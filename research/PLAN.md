@@ -2,7 +2,7 @@
 
 One topic per nightly session. Each produces `research/NN-topic.md`.
 
-- [ ] W1 **Whale bot (owner request, Dec 20): insider buying clusters (SEC Form 4).** Do this first.
+- [x] W1 **Whale bot (owner request, Dec 20): insider buying clusters (SEC Form 4).** Built and backtested Dec 20: see `research/W1-whale-watcher.md`. Live and in Season 1.
   - Data: `insider-data` release, built by `.github/workflows/insiders.yml` (needs the `SEC_CONTACT` secret).
     First build (Dec 20): 209,019 purchase filings (2013-01 to 2026-03), 3,314 whale-cluster stocks, prices for
     only 769 of them. Two gaps to fix first: (1) quarters 2026q2 to q3 came back missing; check whether SEC changed

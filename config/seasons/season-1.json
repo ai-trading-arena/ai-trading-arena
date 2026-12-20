@@ -35,8 +35,7 @@
       "goal": null,
       "strategy": "whale",
       "owner": "claude",
-      "color_slot": 5,
-      "pending": "Being built now: follows big insider buying (SEC filings). Joins on Jan 4, win or lose."
+      "color_slot": 5
     },
     "crystal": {
       "name": "Crystal Ball",

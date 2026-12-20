@@ -167,10 +167,14 @@ def main(argv: list[str]) -> None:
            "data_end": panel.dates[-1].strftime("%Y-%m-%d"), "portfolios": {}}
     from . import season as seasons
     season = seasons.load(cfg["default_season"])
+    panel_ins = None
     for key, pf in seasons.competitors(season).items():
         if only and key not in only:
             continue
-        sim = Sim(panel, strat_cfg[pf["strategy"]])
+        params = strat_cfg[pf["strategy"]]
+        if params.get("type") == "insider":
+            panel_ins = panel_ins or load_panel(insiders=True)
+        sim = Sim(panel_ins if params.get("type") == "insider" else panel, params)
         w_all = windows(sim, pf["goal"], cash)
         w_recent = windows(sim, pf["goal"], cash, since="2020-01-01")
         fr = full_run(sim, cash)

@@ -60,6 +60,8 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
 
 
 def target_series(panel: Panel, p: dict) -> list[dict]:
+    if p.get("type") == "insider":
+        return insider_targets(panel, p)
     if p.get("type") in ("buy_hold", "recipe"):
         return [dict(p["holdings"]) for _ in range(len(panel.dates))]
     f = features(panel, p)
@@ -153,3 +155,65 @@ def describe_recipe(p: dict) -> str:
         again = "and stays out for the rest of the season" if p.get("stay_out_after_stop", True) else "and may buy it back a week later"
         lines.append(f"If any holding falls {stop:.0%} from its highest price, it sells that holding {again}.")
     return " ".join(lines)
+
+
+# ---------------------------------------------------------------- whale watcher
+# Follows "whale clusters" of insider buying: 2+ different company insiders buying
+# their own stock in the open market, $1M+ in total, within 30 days. Uses SEC Form 4
+# filings by FILING date (when the public could see them), so there is no look-ahead.
+# On the first trading day of each month it picks the biggest clusters among liquid
+# stocks and holds them equally weighted until the next month; unused slots go to SPY.
+_PURCHASES = None
+
+
+def insider_purchases():
+    global _PURCHASES
+    if _PURCHASES is None:
+        import pandas as pd
+        from .data import INSIDER_DIR
+        files = [f for f in (INSIDER_DIR / "purchases.csv.gz", INSIDER_DIR / "recent.csv.gz") if f.exists()]
+        if not files:
+            raise FileNotFoundError("whale data missing: download the insider-data release into data/insiders/")
+        df = pd.concat(pd.read_csv(f, dtype={"owner": str}) for f in files).drop_duplicates()
+        df["filed"] = pd.to_datetime(df["filed"])
+        _PURCHASES = df.sort_values("filed").reset_index(drop=True)
+    return _PURCHASES
+
+
+def whale_picks(df, close_row, adv_row, day, p: dict) -> list[str]:
+    import pandas as pd
+    win = df[(df["filed"] > day - pd.Timedelta(days=p.get("lookback_days", 30))) & (df["filed"] <= day)]
+    if win.empty:
+        return []
+    g = win.groupby("ticker").agg(n=("owner", "nunique"), usd=("value", "sum"))
+    g = g[(g["n"] >= p.get("min_insiders", 2)) & (g["usd"] >= p.get("min_usd", 1e6))].sort_values("usd", ascending=False)
+    picks = []
+    for t in g.index:
+        px, dv = close_row.get(t), adv_row.get(t)
+        if px is None or dv is None or not (np.isfinite(px) and np.isfinite(dv)):
+            continue  # no price history (often delisted): survivorship bias, noted in the research write-up
+        if px >= p.get("min_price", 5) and dv >= p.get("min_dollar_volume", 2e7):
+            picks.append(t)
+        if len(picks) >= p.get("top_n", 8):
+            break
+    return picks
+
+
+def insider_targets(panel: Panel, p: dict) -> list[dict]:
+    try:
+        df = insider_purchases()
+    except FileNotFoundError:   # data not downloaded: hold the fallback rather than crash a tick
+        return [{p["fallback"]: 0.99} if p.get("fallback") else {} for _ in panel.dates]
+    adv, close = panel.adv(), panel.close
+    out, cur, period = [], {}, None
+    for i, day in enumerate(panel.dates):
+        if (day.year, day.month) != period:   # refresh once a month
+            period = (day.year, day.month)
+            picks = whale_picks(df, close.iloc[i], adv.iloc[i], day, p)
+            n = p.get("top_n", 8)
+            cur = {t: 1.0 / n for t in picks}
+            spare = 1.0 - sum(cur.values())
+            if spare > 1e-6 and p.get("fallback"):
+                cur[p["fallback"]] = cur.get(p["fallback"], 0) + spare * 0.99
+        out.append(dict(cur))
+    return out

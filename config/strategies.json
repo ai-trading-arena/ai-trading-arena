@@ -175,5 +175,18 @@
     },
     "trailing_stop": 1.0,
     "rebalance_band": 1.0
+  },
+  "whale": {
+    "type": "insider",
+    "lookback_days": 30,
+    "min_insiders": 3,
+    "min_usd": 1000000,
+    "top_n": 8,
+    "min_price": 5,
+    "min_dollar_volume": 20000000,
+    "fallback": "SPY",
+    "trailing_stop": 0.25,
+    "rebalance_band": 0.5,
+    "stay_out_after_stop": false
   }
 }

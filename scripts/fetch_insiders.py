@@ -34,7 +34,13 @@ sys.path.insert(0, str(ROOT))
 from arena.safety import check_url  # noqa: E402  (refuses anything but the read-only data hosts)
 
 OUT = ROOT / "out"
-URL = "https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/{y}q{q}_form345.zip"
+URLS = [  # SEC has moved these files before; try each pattern, record what answered in SUMMARY.md
+    "https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/{y}q{q}_form345.zip",
+    "https://www.sec.gov/files/structureddata/data/form-345/{y}q{q}_form345.zip",
+    "https://www.sec.gov/files/dera/data/form-345/{y}q{q}_form345.zip",
+]
+DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index/{y}/QTR{q}/form.{ymd}.idx"
+ARCHIVE = "https://www.sec.gov/Archives/{path}"
 FIRST_YEAR = 2013               # one year of warm-up before the 2014 backtest start
 WHALE_CLUSTER_USD = 1_000_000   # a stock qualifies once 2+ insiders bought $1M+ within 30 days
 CLUSTER_DAYS = 30
@@ -65,12 +71,19 @@ def _date(s: pd.Series) -> pd.Series:
     return d
 
 
+TRIED: dict[str, list[int]] = {}
+
+
 def quarter(s: requests.Session, y: int, q: int) -> pd.DataFrame | None:
-    r = s.get(check_url(URL.format(y=y, q=q)), timeout=120)
-    time.sleep(0.2)
-    if r.status_code == 404:
+    r = None
+    for pattern in URLS:
+        r = s.get(check_url(pattern.format(y=y, q=q)), timeout=120)
+        time.sleep(0.2)
+        TRIED.setdefault(f"{y}q{q}", []).append(r.status_code)
+        if r.status_code == 200:
+            break
+    if r is None or r.status_code != 200:
         return None
-    r.raise_for_status()
     z = zipfile.ZipFile(io.BytesIO(r.content))
     sub = _tsv(z, "SUBMISSION.TSV", ["ACCESSION_NUMBER", "FILING_DATE", "DOCUMENT_TYPE", "ISSUERTRADINGSYMBOL"])
     own = _tsv(z, "REPORTINGOWNER.TSV", ["ACCESSION_NUMBER", "RPTOWNERCIK", "RPTOWNER_RELATIONSHIP"])
@@ -124,6 +137,76 @@ def prices(tickers: list[str], dest: Path) -> list[str]:
     return got
 
 
+# ---------------------------------------------------------------- recent filings (daily)
+# The quarterly data sets arrive months late. For live trading, read each day's
+# Form 4 filings straight from EDGAR's daily index and keep open-market purchases.
+def _x(block: str, tag: str) -> str | None:
+    import re
+    m = re.search(rf"<{tag}>\s*(?:<value>)?\s*([^<]*?)\s*(?:</value>)?\s*</{tag}>", block, re.S)
+    return m.group(1).strip() if m else None
+
+
+def parse_form4(text: str, filed: str) -> dict | None:
+    """One Form 4 submission -> {filed, ticker, owner, role, value} if it reports open-market purchases."""
+    import re
+    xml = text[text.find("<ownershipDocument"):text.rfind("</ownershipDocument>")]
+    if not xml:
+        return None
+    total = 0.0
+    for tx in re.findall(r"<nonDerivativeTransaction>(.*?)</nonDerivativeTransaction>", xml, re.S):
+        if _x(tx, "transactionCode") != "P" or _x(tx, "transactionAcquiredDisposedCode") != "A":
+            continue
+        try:
+            total += float(_x(tx, "transactionShares")) * float(_x(tx, "transactionPricePerShare"))
+        except (TypeError, ValueError):
+            continue
+    ticker = (_x(xml, "issuerTradingSymbol") or "").upper().replace(".", "-")
+    if total <= 0 or not re.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", ticker):
+        return None
+    roles = [r for r, t in (("Director", "isDirector"), ("Officer", "isOfficer"), ("TenPercentOwner", "isTenPercentOwner"))
+             if (_x(xml, t) or "").lower() in ("1", "true")]
+    return {"filed": filed, "ticker": ticker, "owner": _x(xml, "rptOwnerCik"), "role": ",".join(roles), "value": total}
+
+
+def recent(s: requests.Session, days: int) -> pd.DataFrame:
+    from datetime import timedelta
+    rows, seen = [], set()
+    for k in range(days, -1, -1):
+        d = date.today() - timedelta(days=k)
+        if d.weekday() >= 5:
+            continue
+        r = s.get(check_url(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, ymd=d.strftime("%Y%m%d"))), timeout=60)
+        time.sleep(0.12)
+        if r.status_code != 200:
+            continue
+        paths = []
+        for line in r.text.splitlines():
+            parts = line.split()
+            if parts and parts[0] in ("4", "4/A") and parts[-1].endswith(".txt") and parts[-1] not in seen:
+                seen.add(parts[-1])
+                paths.append(parts[-1])
+        for path in paths:
+            f = s.get(check_url(ARCHIVE.format(path=path)), timeout=60)
+            time.sleep(0.12)   # SEC asks for at most 10 requests a second
+            if f.status_code == 200:
+                row = parse_form4(f.text, d.isoformat())
+                if row:
+                    rows.append(row)
+        print(f"{d}: {len(paths)} Form 4 filings, {len(rows)} purchases so far", flush=True)
+    return pd.DataFrame(rows, columns=["filed", "ticker", "owner", "role", "value"])
+
+
+def main_recent(days: int) -> None:
+    """Append the last `days` days of purchases to out/recent.csv.gz (keeping earlier rows from data/insiders)."""
+    OUT.mkdir(exist_ok=True)
+    new = recent(session(), days)
+    old_f = ROOT / "data" / "insiders" / "recent.csv.gz"
+    old = pd.read_csv(old_f, dtype={"owner": str}) if old_f.exists() else new.iloc[0:0]
+    allr = pd.concat([old, new]).drop_duplicates().sort_values(["filed", "ticker"])
+    allr.to_csv(OUT / "recent.csv.gz", index=False)
+    print(f"recent purchases: {len(allr):,} rows, {allr['filed'].min()} to {allr['filed'].max()}")
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     s = session()
@@ -147,7 +230,8 @@ def main() -> None:
         tar.add(OUT / "prices", arcname="prices")
     (OUT / "SUMMARY.md").write_text(
         f"Insider purchase filings: {len(p):,} ({p['filed'].min()} to {p['filed'].max()})\n\n"
-        f"Quarters not published yet or missing: {', '.join(missing) or 'none'}\n\n"
+        f"Quarters not published yet or missing: {', '.join(missing) or 'none'}"
+        f" (HTTP status per URL pattern: {', '.join(f'{k} {v}' for k, v in TRIED.items() if k in missing) or 'n/a'})\n\n"
         f"Whale-cluster stocks (2+ insiders, $1M+ within {CLUSTER_DAYS} days, at least once): {len(w):,}\n\n"
         f"Price history fetched: {len(got):,} stocks\n\n"
         f"Built {today.isoformat()} by scripts/fetch_insiders.py\n")
@@ -155,4 +239,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == "--recent":
+        main_recent(int(sys.argv[2]))
+    else:
+        main()

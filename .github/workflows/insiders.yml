@@ -3,6 +3,10 @@ name: Whale bot data (SEC insider buys)
 # and publishes them as the `insider-data` release (kept out of git history).
 on:
   workflow_dispatch:
+    inputs:
+      recent_days:
+        description: "Only fetch the last N days of filings from EDGAR (0 = rebuild everything)"
+        default: "0"
   schedule:
     - cron: "17 9 5 1,4,7,10 *"   # quarterly, after the SEC posts a new quarter
 permissions:
@@ -13,20 +17,32 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
+      - name: Recent filings only
+        if: ${{ inputs.recent_days != '' && inputs.recent_days != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: |
+          scripts/get_insider_data.sh
+          python scripts/fetch_insiders.py --recent "${{ inputs.recent_days }}"
+          gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
       - name: Fetch insider filings and prices
+        if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python scripts/fetch_insiders.py
       - name: Publish release
+        if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release download insider-data -p recent.csv.gz -D out --clobber || true   # keep the daily feed
           gh release delete insider-data --yes --cleanup-tag || true
-          gh release create insider-data out/purchases.csv.gz out/prices.tar.gz \
+          gh release create insider-data out/purchases.csv.gz out/prices.tar.gz $(ls out/recent.csv.gz 2>/dev/null) \
             --title "Whale bot data (SEC insider buys)" --notes-file out/SUMMARY.md --latest=false

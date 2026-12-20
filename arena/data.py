@@ -34,13 +34,21 @@ class Panel:
         return np.log(self.close).diff().rolling(window, min_periods=10).std() * np.sqrt(252)
 
 
-def load_panel(symbols: list[str] | None = None, calendar: str = "SPY") -> Panel:
+INSIDER_DIR = config.DATA_DIR / "insiders"   # whale bot data, downloaded from the insider-data release (git-ignored)
+
+
+def load_panel(symbols: list[str] | None = None, calendar: str = "SPY", insiders: bool = False) -> Panel:
+    """Daily history. insiders=True adds every stock in data/insiders/prices (the whale bot's universe)."""
     syms = symbols or list(config.universe()) + ["^VIX"]
     frames = {}
     for s in syms:
         f = config.HISTORY_DIR / f"{s.replace('^', '_')}.csv"
         if f.exists():
             frames[s] = pd.read_csv(f, index_col=0, parse_dates=True)
+    if insiders and (INSIDER_DIR / "prices").exists():
+        for f in sorted((INSIDER_DIR / "prices").glob("*.csv")):
+            if f.stem not in frames:
+                frames[f.stem] = pd.read_csv(f, index_col=0, parse_dates=True)
     cal = frames[calendar].index
     out = {}
     for field in ("Open", "High", "Low", "Close", "Volume"):

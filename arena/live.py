@@ -29,7 +29,7 @@ DECISION_TIME = time(9, 45)
 
 
 def _strategy_targets(panel, params: dict) -> dict:
-    if params.get("type") in ("buy_hold", "recipe"):
+    if params.get("type") in ("buy_hold", "recipe", "insider"):
         return target_series(panel, params)[-1]
     return targets_at(features(panel, params), len(panel.dates) - 1, params)
 
@@ -54,7 +54,9 @@ def tick(now: datetime | None = None) -> dict:
         site.build(report)
         return report
 
-    panel = load_panel()
+    needs_insiders = any(seasons.strategy_params(c).get("type") == "insider"
+                         for s in active for c in seasons.competitors(s).values())
+    panel = load_panel(insiders=needs_insiders)
     last_bar = panel.dates[-1].date()
     if (now.date() - last_bar).days > 4:
         report["warnings"].append(f"price history is stale (last bar {last_bar})")
@@ -66,6 +68,8 @@ def tick(now: datetime | None = None) -> dict:
         for cid, comp in seasons.competitors(s).items():
             p = seasons.strategy_params(comp)
             syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {}))
+            if p.get("type") == "insider":
+                syms |= set(_strategy_targets(panel, p))   # this month's whale picks need live quotes too
             st = store.load_state(s["id"], cid)
             states[(s["id"], cid)] = st
             if st:
