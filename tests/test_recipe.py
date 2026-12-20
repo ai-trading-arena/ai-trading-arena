@@ -76,3 +76,13 @@ def test_claude_pick_validates_and_falls_back():
     assert claude_pick.targets(p, as_of) == pick["targets"]
     assert claude_pick.targets(p, as_of + timedelta(days=30)) == {"SPY": 0.99}   # stale: hold the market
     assert claude_pick.problems({"targets": {"NOPE": 0.5, "SPY": 0.9}, "reasoning": "x"}, p)
+
+
+def test_bank_the_goal_keeps_trading_the_extra():
+    from arena.strategies import apply_lock_in
+    p = {"lock_in": True, "lock_in_buffer": 1.0}
+    tgt = {"QQQ": 0.6, "SMH": 0.6}
+    assert apply_lock_in(tgt, 100_000, 125_000, p, 100_000) == tgt            # not there yet: unchanged
+    out = apply_lock_in(tgt, 150_000, 125_000, p, 160_000)
+    assert abs(out["BIL"] - 125_000 / 160_000) < 1e-9                       # goal parked in T-bills
+    assert abs(out["QQQ"] - 0.6 * (0.99 - 125_000 / 160_000)) < 1e-9          # extra keeps the strategy's mix

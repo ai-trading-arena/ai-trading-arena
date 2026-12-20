@@ -153,7 +153,7 @@ function renderCards() {
   const cards = comps.map((c, i) => {
     const vsBench = bench && !c.benchmark && bench.started ? c.after_tax - bench.after_tax : null;
     const chips = [];
-    if (c.locked_in) chips.push("🔒 Goal locked in");
+    if (c.locked_in) chips.push("🔒 Goal banked, playing with the extra");
     if (c.margin_calls) chips.push(`⚠️ ${c.margin_calls} margin call${c.margin_calls > 1 ? "s" : ""}`);
     if (c.benchmark) chips.push("benchmark");
     const goalBlock = c.goal ? el("div", { class: "goal" },

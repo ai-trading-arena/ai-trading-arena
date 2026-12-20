@@ -53,10 +53,15 @@ def test_bold_play_sizes_toward_goal_and_respects_liquidity():
     assert a.cash >= 0
 
 
-def test_goal_reached_stops_betting():
+def test_goal_reached_banks_goal_and_bets_only_the_extra():
     a = predict.EventAccount(100_000)
     a.s["cash"] = 900_000
-    assert predict.decide(a, [mk("A", .47, .49, vol=1_000_000)], NOW, 500_000, "t") == []
+    protected = predict.pretax_target(500_000, 100_000)
+    fills = predict.decide(a, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t")
+    assert fills and a.cash >= protected - 1          # the goal amount was never put at risk
+    b = predict.EventAccount(100_000)
+    b.s["cash"] = protected + 50                         # extra too small to bet
+    assert predict.decide(b, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t") == []
 
 
 def test_kalshi_reads_allowed_orders_refused():

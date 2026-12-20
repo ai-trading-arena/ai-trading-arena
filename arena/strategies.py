@@ -52,11 +52,18 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     return {s: float(wi * gross) for s, wi in zip(picks, w)}
 
 
-def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: dict) -> dict:
-    """Goal reached: park everything in T-bills (BIL) and stop taking risk."""
-    if goal and p.get("lock_in") and after_tax_value >= goal * p.get("lock_in_buffer", 1.0):
-        return {"BIL": 0.99}
-    return targets
+def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: dict, equity: float | None = None) -> dict:
+    """Goal reached: bank it. The goal amount moves to T-bills (BIL) and stays there; only the extra
+    above the goal keeps trading, using the strategy's normal picks scaled down to that slice.
+    (Owner's rule, Dec 20: don't stop at the goal, protect it and keep playing with the extra.)"""
+    if not (goal and p.get("lock_in") and after_tax_value >= goal * p.get("lock_in_buffer", 1.0)):
+        return targets
+    eq = equity or after_tax_value
+    safe = min(0.99, goal / eq)
+    extra = max(0.0, 0.99 - safe)
+    out = {s: w * extra for s, w in targets.items() if w * extra > 1e-4}
+    out["BIL"] = out.get("BIL", 0.0) + safe
+    return out
 
 
 def target_series(panel: Panel, p: dict) -> list[dict]:

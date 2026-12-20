@@ -144,28 +144,40 @@ def candidates(markets: list[dict], now: datetime, r: dict) -> list[dict]:
 
 def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, when: str, r: dict | None = None) -> list[dict]:
     """Bold play: stake so that winning gets as close to the goal as possible, spread over the most liquid
-    near-coin-flip markets, each capped by a share of its daily volume. Stops once the goal is reached."""
+    near-coin-flip markets, each capped by a share of its daily volume. Once the goal is reached it banks it and bets only the extra."""
     r = r or rules()
     st = r["strategy"]
-    if acct.s["busted"] or acct.after_tax()[0] >= goal:
+    if acct.s["busted"]:
         return []
-    need = pretax_target(goal, acct.s["start_cash"]) - acct.equity()
+    target = pretax_target(goal, acct.s["start_cash"])
+    banked = acct.after_tax()[0] >= goal
+    if banked:
+        # Goal reached: the goal stays safe in cash; only the extra above it is bet, aiming to double that extra.
+        spare = acct.equity() - target
+        if spare < st["min_stake"]:
+            return []
+        need = spare
+        budget = min(acct.cash, spare)
+    else:
+        need = target - acct.equity()
+        budget = acct.cash
     held = {k.split(":")[0] for k in acct.s["positions"]}
     fills = []
     for m in candidates(markets, now, r):
-        if len(acct.s["positions"]) >= st["max_positions"] or need <= 0 or acct.cash < st["min_stake"]:
+        if len(acct.s["positions"]) >= st["max_positions"] or need <= 0 or budget < st["min_stake"]:
             break
         if m["ticker"] in held:
             continue
         side = "yes" if m["mid"] <= 0.5 else "no"    # the cheaper side: biggest payoff per dollar
         price = m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]
         cap = st["max_share_of_volume"] * (m.get("volume_24h") or 0) * price
-        stake = min(acct.cash, cap, need * price / (1 - price))
+        stake = min(budget, cap, need * price / (1 - price))
         if stake < st["min_stake"]:
             continue
         tr = acct.buy(m, side, stake, when, st["slippage"])
         if tr:
             fills.append(tr)
             need -= tr["qty"] * (1 - tr["price"])
+            budget -= tr["qty"] * tr["price"] + tr["fees"]
             held.add(m["ticker"])
     return fills

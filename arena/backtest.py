@@ -62,7 +62,7 @@ class Sim:
             op = {**self.closes[i - 1], **self.opens[i]}
             tgt = dict(self.targets[i - 1])
             if goal and p.get("lock_in"):
-                tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p)
+                tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p, acct.equity(op))
             syms = set(tgt) | set(acct.positions())
             m = self.meta(i - 1, syms)
             acct.mark(op, when_open)

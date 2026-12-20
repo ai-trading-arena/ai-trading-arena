@@ -16,7 +16,7 @@ money and no real orders, ever.
 | Moonshot   | $1,000,000 | Options + max leverage, "bold play" |
 | Aggressive | $250,000   | Leveraged ETFs, options sleeve |
 | Steady     | $125,000   | Momentum ETFs with modest leverage |
-| Cautious   | $110,000   | Diversified momentum, locks in the goal |
+| Cautious   | $110,000   | Diversified momentum, banks the goal |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
 | Crystal Ball | $500,000 | Kid-friendly prediction markets: bold-play bets on near coin-flip Kalshi event contracts (public market data, simulated fills) |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
@@ -237,7 +237,7 @@ answer (Dubins and Savage, "bold play") is to take enough risk that the goal
 becomes reachable, and to stop taking risk the moment it is reached. So every
 competitor gets:
 1. An engine sized to its goal: options and max leverage for Moonshot, scaling down to diversified momentum for Cautious.
-2. A **lock-in rule**: once after-tax value clears the goal, move to T-bills and hold (Cautious, Steady, Aggressive). Moonshot keeps a small re-entry sleeve.
+2. A **bank-the-goal rule** (owner's change, Dec 20): once after-tax value clears the goal, the goal amount moves to T-bills and stays there, and only the extra above the goal keeps trading with the bot's normal strategy. Crystal Ball does the same with cash: the goal stays put and it bets only the extra.
 
 **Baseline result vs. the S&P 500 (prototype, no options, no lock-in):** the
 plain buy-and-hold benchmark had the best median 90-day outcome and made money

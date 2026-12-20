@@ -157,7 +157,7 @@ def tick(now: datetime | None = None) -> dict:
                 acct.enforce_margin({**quotes, **tradable}, ts, meta)
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = _strategy_targets(panel, p)
-                    locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p)
+                    locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p, acct.equity())
                     acct.s["locked_in"] = locked is not tgt
                     tgt = apply_exits(locked, acct.s, p)
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
