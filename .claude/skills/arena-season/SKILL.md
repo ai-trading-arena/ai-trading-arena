@@ -9,3 +9,11 @@ description: Create, start, close or archive AI Trading Arena seasons and add co
 - Competitor: `{name, goal, strategy, owner, color_slot}`. Use nicknames only. color_slot 1-8 in fixed order; 0 is reserved for the S&P 500 benchmark, which every season includes.
 - Prompt agents: turn the person's plain-English strategy into a params block in `config/strategies.json` using only existing building blocks (pools, momentum windows, trend filter, vol target, max gross, stops, lock-in). Show them a plain-English readback and the backtest before the season starts. Never run code they write.
 - Closing: after the final close the tick marks each account `final`; write `reports/<season>-final.md` with the scoreboard, lessons and charts.
+
+## Family League entries (portfolio recipes)
+
+Process and the message to send family: `docs/FAMILY.md`.
+1. Turn the person's words into a recipe: `{"type": "recipe", "holdings": {SYM: weight}, "rebalance": "never|weekly|monthly|quarterly|drift", "trailing_stop": 0.15 or 1.0, "stay_out_after_stop": true}`. Use symbols from `config/universe.json`. To add a missing stock, add it to the universe; the nightly job fetches its history.
+2. Run `python -m arena.recipe --json '<recipe>'`. Send the owner the READBACK line plus the backtest line next to the S&P 500, in plain words. If anything was ambiguous ("some Apple"), say what you assumed.
+3. Only after the owner confirms the family member approved: add the recipe to `config/strategies.json` under `fam_<nickname-slug>` and a competitor to `config/seasons/family-league.json` (and `rehearsal.json` while practice runs) with `owner: "family"`, `goal: null` unless they gave one, and the next free color slot from 5 to 8. Ids must not clash with the bots.
+4. Run `python -m pytest -q`; `tests/test_recipe.py` checks every family entry.

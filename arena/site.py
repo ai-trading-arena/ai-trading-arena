@@ -35,7 +35,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     st = store.load_state(season["id"], cid)
     base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"),
             "color_slot": comp.get("color_slot", 0), "benchmark": bool(comp.get("benchmark")),
-            "strategy": comp["strategy"]}
+            "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:
         start = season["starting_cash"]
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
@@ -91,6 +91,20 @@ def _backtest() -> dict | None:
     return out
 
 
+def _combined_views(built: list[dict]) -> list[dict]:
+    """'All players' views: a family season shown together with the bot season it runs beside."""
+    by_id = {s["id"]: s for s in built}
+    views = []
+    for s in seasons.all_seasons():
+        cv = s.get("combined_view")
+        if not cv or cv["with"] not in by_id or s["id"] not in by_id:
+            continue
+        main, fam = by_id[cv["with"]], by_id[s["id"]]
+        comps = list(main["competitors"]) + [c for c in fam["competitors"] if not c["benchmark"]]
+        views.append({**main, "id": cv["id"], "name": cv["name"], "mode": "combined", "competitors": comps})
+    return views
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     out = {"generated": now.isoformat(timespec="seconds"), "tick": tick_report, "seasons": []}
@@ -105,6 +119,7 @@ def build(tick_report: dict | None = None) -> dict:
         out["seasons"].append({"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
                                "end": s["end"], "status": status, "starting_cash": s["starting_cash"],
                                "competitors": comps})
+    out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
     store.write_site("summary.json", out)
     bt = _backtest()

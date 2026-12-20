@@ -22,7 +22,7 @@ import numpy as np
 from . import config, taxes
 from .broker import Account
 from .data import Panel, load_panel
-from .strategies import apply_lock_in, target_series
+from .strategies import apply_exits, apply_lock_in, band_for, target_series
 
 WINDOW = 63
 WARMUP = 210
@@ -66,9 +66,11 @@ class Sim:
             syms = set(tgt) | set(acct.positions())
             m = self.meta(i - 1, syms)
             acct.mark(op, when_open)
-            acct.check_stops(op, p["trailing_stop"], when_open, m)
+            acct.check_stops(op, p.get("trailing_stop", 1.0), when_open, m)
             acct.enforce_margin(op, when_open, m)
-            acct.rebalance(tgt, op, when_open, p["rebalance_band"], m)
+            tgt = apply_exits(tgt, acct.s, p)
+            prev = self.day[i - 1] if i > start else None
+            acct.rebalance(tgt, op, when_open, band_for(p, self.day[i], prev), m)
             # April 15: pay last year's tax bill out of the account.
             d = date.fromisoformat(self.day[i])
             if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:

@@ -23,13 +23,13 @@ from . import config, season as seasons, site, store
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_panel, live_quotes
-from .strategies import apply_lock_in, features, target_series, targets_at
+from .strategies import apply_exits, apply_lock_in, band_for, features, target_series, targets_at
 
 DECISION_TIME = time(9, 45)
 
 
 def _strategy_targets(panel, params: dict) -> dict:
-    if params.get("type") == "buy_hold":
+    if params.get("type") in ("buy_hold", "recipe"):
         return target_series(panel, params)[-1]
     return targets_at(features(panel, params), len(panel.dates) - 1, params)
 
@@ -106,9 +106,9 @@ def tick(now: datetime | None = None) -> dict:
                     tgt = _strategy_targets(panel, p)
                     locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p)
                     acct.s["locked_in"] = locked is not tgt
-                    tgt = locked
+                    tgt = apply_exits(locked, acct.s, p)
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
-                    acct.rebalance(tgt, tradable, ts, p.get("rebalance_band", 0.05), meta)
+                    acct.rebalance(tgt, tradable, ts, band_for(p, today, acct.s.get("last_decision")), meta)
                     acct.s["last_decision"] = today
             at, tax = after_tax_value(acct)
             point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2),

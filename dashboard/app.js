@@ -78,7 +78,7 @@ async function selectSeason(id) {
   await Promise.all(comps.map(async c => {
     const key = id + "/" + c.id;
     if (!state.details[key]) {
-      try { state.details[key] = await getJSON(`data/${id}/${c.id}.json`); } catch { state.details[key] = { curve: [], trades: [] }; }
+      try { state.details[key] = await getJSON(`data/${c.detail || id + "/" + c.id + ".json"}`); } catch { state.details[key] = { curve: [], trades: [] }; }
     }
   }));
   drawCurve();
@@ -90,7 +90,7 @@ function renderMeta() {
   const start = new Date(s.start), end = new Date(s.end), now = new Date();
   const total = Math.round((end - start) / 864e5), done = Math.max(0, Math.min(total, Math.round((now - start) / 864e5)));
   const bits = [
-    el("span", {}, el("strong", {}, s.mode === "rehearsal" ? "Practice run" : "Official season"), " · ", fmtDate(start), " to ", fmtDate(end)),
+    el("span", {}, el("strong", {}, ({ rehearsal: "Practice run", family: "Family League", combined: "Bots and family together" })[s.mode] || "Official season"), " · ", fmtDate(start), " to ", fmtDate(end)),
     el("span", {}, s.status === "upcoming" ? (d => d <= 1 ? "Starts tomorrow" : `Starts in ${d} days`)(Math.ceil((start - now) / 864e5)) : s.status === "live" ? `Day ${done} of ${total}` : "Finished"),
     el("span", {}, "Starting cash ", usd(s.starting_cash)),
   ];
