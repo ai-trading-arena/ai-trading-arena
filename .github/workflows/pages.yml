@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { ref: data, path: store, persist-credentials: false }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
