@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
+from .safety import check_url
 
 
 @dataclass
@@ -75,7 +76,7 @@ def _alpaca_quotes(symbols, hdr) -> dict:
     stocks = [s for s in symbols if config.sym_info(s)["class"] != "crypto"]
     crypto = [s.replace("-USD", "/USD") for s in symbols if config.sym_info(s)["class"] == "crypto"]
     if stocks:
-        r = requests.get("https://data.alpaca.markets/v2/stocks/snapshots", headers=hdr,
+        r = requests.get(check_url("https://data.alpaca.markets/v2/stocks/snapshots"), headers=hdr,
                          params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=20)
         r.raise_for_status()
         for s, snap in r.json().items():
@@ -84,7 +85,7 @@ def _alpaca_quotes(symbols, hdr) -> dict:
             mid = (bid + ask) / 2 if bid and ask and ask >= bid and (ask - bid) / ask < 0.02 else 0
             out[s] = float(mid or t.get("p") or 0)
     if crypto:
-        r = requests.get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", headers=hdr,
+        r = requests.get(check_url("https://data.alpaca.markets/v1beta3/crypto/us/snapshots"), headers=hdr,
                          params={"symbols": ",".join(crypto)}, timeout=20)
         r.raise_for_status()
         for s, snap in r.json().get("snapshots", {}).items():

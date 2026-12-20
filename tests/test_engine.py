@@ -1,0 +1,56 @@
+import json
+import os
+
+from arena import config, taxes
+from arena.broker import Account
+
+
+def setup_module():
+    os.environ.pop("TAX_PROFILE", None)
+    config.arena.cache_clear()
+
+
+def test_bracket_math():
+    b = [[100, 0.1], [None, 0.2]]
+    assert taxes.bracket_tax(50, b) == 5
+    assert abs(taxes.bracket_tax(150, b) - 20) < 1e-9
+
+
+def test_buy_sell_costs_and_gain():
+    a = Account(100000)
+    a.trade("SPY", 100, 500.0, "2027-01-04T10:00:00")
+    assert a.cash < 100000 - 50000            # paid slippage
+    a.trade("SPY", -100, 510.0, "2027-01-05T10:00:00")
+    st, lt = a.realized_by_year(2027)
+    assert 0 < st < 1000                     # gain minus slippage and fees
+    assert a.s["costs"]["sec_fee"] > 0 and a.s["costs"]["finra_taf"] > 0
+
+
+def test_wash_sale_defers_loss():
+    a = Account(100000)
+    a.trade("QQQ", 10, 400.0, "2027-01-04T10:00:00", slip=0.0)
+    a.trade("QQQ", -10, 380.0, "2027-01-05T10:00:00", slip=0.0)
+    a.trade("QQQ", 10, 385.0, "2027-01-10T10:00:00", slip=0.0)
+    st, _ = a.realized_by_year(2027)
+    assert abs(st) < 1.0                     # loss disallowed...
+    assert a.s["lots"]["QQQ"][0]["cost"] > 395  # ...and added to the new basis
+
+
+def test_leveraged_etf_margin_limits():
+    a = Account(100000)
+    a.rebalance({"TQQQ": 3.0}, {"TQQQ": 50.0}, "2027-01-04T10:00:00", band=0.0)
+    # FINRA 4210: 3x ETF needs 75% margin, so at most ~1.33x equity can be held.
+    assert a.market_value({"TQQQ": 50.0})["TQQQ"] <= 100000 / 0.75 + 1
+
+
+def test_crypto_is_cash_only():
+    a = Account(10000)
+    a.rebalance({"BTC-USD": 2.0}, {"BTC-USD": 50000.0}, "2027-01-04T10:00:00", band=0.0)
+    assert a.cash >= -1
+
+
+def test_margin_call_forces_sales():
+    a = Account(100000)
+    a.rebalance({"SPY": 1.9}, {"SPY": 500.0}, "2027-01-04T10:00:00", band=0.0)
+    fills = a.enforce_margin({"SPY": 300.0}, "2027-01-05T10:00:00")
+    assert fills and all(f["reason"] == "margin call" for f in fills)
