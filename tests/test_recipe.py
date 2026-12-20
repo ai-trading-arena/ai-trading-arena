@@ -64,3 +64,15 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
     with pytest.raises(ValueError):
         season.load("family-league")
+
+
+def test_claude_pick_validates_and_falls_back():
+    from datetime import date, timedelta
+    from arena import claude_pick
+    p = config.strategies()["claude"]
+    pick = claude_pick.load()
+    assert claude_pick.problems(pick, p) == []
+    as_of = date.fromisoformat(pick["as_of"])
+    assert claude_pick.targets(p, as_of) == pick["targets"]
+    assert claude_pick.targets(p, as_of + timedelta(days=30)) == {"SPY": 0.99}   # stale: hold the market
+    assert claude_pick.problems({"targets": {"NOPE": 0.5, "SPY": 0.9}, "reasoning": "x"}, p)

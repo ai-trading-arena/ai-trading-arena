@@ -172,6 +172,9 @@ def main(argv: list[str]) -> None:
         if only and key not in only:
             continue
         params = strat_cfg[pf["strategy"]]
+        if params.get("type") == "claude_pick":
+            print(f"{pf['name']:<22} skipped: judgment calls can't be replayed on past data without look-ahead")
+            continue
         if params.get("type") == "prediction":
             from . import predict_backtest as pb
             if not pb.DATA.exists():

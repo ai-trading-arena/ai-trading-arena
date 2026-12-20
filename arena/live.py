@@ -29,6 +29,9 @@ DECISION_TIME = time(9, 45)
 
 
 def _strategy_targets(panel, params: dict) -> dict:
+    if params.get("type") == "claude_pick":
+        from . import claude_pick
+        return claude_pick.targets(params)
     if params.get("type") in ("buy_hold", "recipe", "insider"):
         return target_series(panel, params)[-1]
     return targets_at(features(panel, params), len(panel.dates) - 1, params)
@@ -111,7 +114,7 @@ def tick(now: datetime | None = None) -> dict:
         for cid, comp in seasons.competitors(s).items():
             p = seasons.strategy_params(comp)
             syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {}))
-            if p.get("type") == "insider":
+            if p.get("type") in ("insider", "claude_pick"):
                 syms |= set(_strategy_targets(panel, p))   # this month's whale picks need live quotes too
             st = store.load_state(s["id"], cid)
             states[(s["id"], cid)] = st

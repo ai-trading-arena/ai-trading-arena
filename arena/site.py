@@ -160,6 +160,12 @@ def build(tick_report: dict | None = None) -> dict:
                                "competitors": comps})
     out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
+    try:
+        from . import claude_pick
+        pk = claude_pick.load()
+        out["claude_pick"] = {"as_of": pk["as_of"], "reasoning": pk["reasoning"], "targets": pk["targets"]}
+    except (OSError, ValueError, KeyError):
+        pass
     store.write_site("summary.json", out)
     bt = _backtest()
     if bt:

@@ -192,5 +192,13 @@
   "crystal": {
     "type": "prediction",
     "_doc": "Rules and sizing live in config/prediction_markets.json"
+  },
+  "claude": {
+    "type": "claude_pick",
+    "max_weight": 0.4,
+    "stale_days": 5,
+    "rebalance_band": 0.05,
+    "trailing_stop": 1.0,
+    "_doc": "Targets come from config/claude_pick.json, rewritten by the nightly Claude session."
   }
 }

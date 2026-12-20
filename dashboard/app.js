@@ -35,7 +35,7 @@ const color = slot => `var(--series-${slot || 0})`;
 // a focused family player is a thick ink line with star markers.
 const MARKS = { 0: { shape: null, dash: "5 4" }, 1: { shape: "circle", dash: "" }, 2: { shape: "square", dash: "10 4" },
   3: { shape: "triangle", dash: "10 3 2 3" }, 4: { shape: "diamond", dash: "1.5 4" },
-  5: { shape: "tri-down", dash: "14 3 2 3 2 3" }, 6: { shape: "plus", dash: "5 2" } };  // whale, crystal ball
+  5: { shape: "tri-down", dash: "14 3 2 3 2 3" }, 6: { shape: "plus", dash: "5 2" }, 7: { shape: "hex", dash: "2 2 8 2" } };  // whale, crystal ball, claude
 const isFocus = c => !!state.highlight && c.id === state.highlight;
 const isContext = c => state.highlight ? !isFocus(c) && !c.benchmark : c.color_slot == null;  // the S&P stays as the yardstick
 const colorOf = c => isContext(c) ? "var(--series-ctx)" : c.color_slot == null ? "var(--series-hl)" : color(c.color_slot);
@@ -47,6 +47,7 @@ function shape(kind, x, y, r, fill) {
   if (kind === "square") return svg("rect", { ...ring, x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8 });
   if (kind === "triangle") return poly([[0, -1.15], [1.05, 0.75], [-1.05, 0.75]]);
   if (kind === "diamond") return poly([[0, -1.25], [1.1, 0], [0, 1.25], [-1.1, 0]]);
+  if (kind === "hex") return poly([...Array(6)].map((_, i) => [Math.cos(Math.PI / 3 * i), Math.sin(Math.PI / 3 * i)]));
   if (kind === "tri-down") return poly([[0, 1.15], [1.05, -0.75], [-1.05, -0.75]]);
   if (kind === "plus") return poly([[-0.4, -1.2], [0.4, -1.2], [0.4, -0.4], [1.2, -0.4], [1.2, 0.4], [0.4, 0.4], [0.4, 1.2], [-0.4, 1.2], [-0.4, 0.4], [-1.2, 0.4], [-1.2, -0.4], [-0.4, -0.4]]);
   if (kind === "star") return poly([...Array(10)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.5 : 1.3; return [Math.cos(a) * k, Math.sin(a) * k]; }));
@@ -157,7 +158,8 @@ function renderCards() {
       `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
       el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
         el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
-      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe" : "");
+      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe"
+        : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openDetail(c); } },
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
       el("div", { class: "name" }, key(c), c.name),
@@ -320,9 +322,15 @@ function openDetail(c) {
   document.getElementById("detail-title").textContent = c.name;
   const body = [];
   if (!c.started) {
+    const pk0 = state.summary.claude_pick;
+    if (c.strategy === "claude" && pk0) body.push(el("div", { class: "pick" }, el("h3", {}, `Claude's latest call (${pk0.as_of})`), el("p", {}, pk0.reasoning),
+      el("p", { class: "muted" }, Object.entries(pk0.targets).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(" · "))));
     body.push(el("p", { class: "muted" }, "Not trading yet."));
   } else {
     const t = c.tax || {};
+    const pk = state.summary.claude_pick;
+    if (c.strategy === "claude" && pk) body.push(el("div", { class: "pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning),
+      el("p", { class: "muted" }, Object.entries(pk.targets).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(" · "))));
     body.push(el("div", { class: "kv" },
       kv("Value after tax", usd(c.after_tax)), kv("Value before tax", usd(c.equity)), kv(term("tax owed", "Tax owed if sold now"), usd(t.total || 0)),
       kv("Cash", usd(c.cash)), kv("Trades", c.n_trades), kv("Strategy", c.strategy)));
@@ -371,6 +379,7 @@ async function renderOdds() {
         el("td", {}, usd(w.p10)), el("td", {}, usd(w.p90)), el("td", {}, pct(f.cagr)), el("td", {}, pct(f.max_dd, 0)));
     }), comps.filter(c => !pf(c) && !c.benchmark).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
       el("td", { colspan: 8, class: "muted" }, c.pending ? "Backtest in progress: being built and tested now. Results here by Jan 2."
+        : c.strategy === "claude" ? "Can't be backtested: Claude makes a fresh judgment call each night with that day's news, and the past can't be replayed without knowing what happened next."
         : "Backtest waiting for its history download. Results appear after the next nightly run.")))))));
   document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
 }

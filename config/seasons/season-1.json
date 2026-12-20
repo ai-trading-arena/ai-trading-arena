@@ -44,6 +44,13 @@
       "owner": "claude",
       "color_slot": 6
     },
+    "claude": {
+      "name": "Claude's Pick",
+      "goal": null,
+      "strategy": "claude",
+      "owner": "claude",
+      "color_slot": 7
+    },
     "sp500": {
       "name": "S&P 500 (buy & hold)",
       "goal": null,
