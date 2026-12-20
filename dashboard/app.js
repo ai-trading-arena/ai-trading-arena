@@ -102,6 +102,7 @@ function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
   if (name === "odds") renderOdds();
+  if (name === "rivals") renderRivals();
 }
 
 async function selectSeason(id) {
@@ -118,6 +119,7 @@ async function selectSeason(id) {
       try { state.details[key] = await getJSON(`data/${c.detail || id + "/" + c.id + ".json"}`); } catch { state.details[key] = { curve: [], trades: [] }; }
     }
   }));
+  renderRace();   // now that curves are loaded, the replay slider can appear
   drawCurve();
 }
 
@@ -472,25 +474,100 @@ function lanePos(v, start, goal) {
   if (v <= start) return Math.max(0, (v / start) * RACE_START);
   return RACE_START + (100 - RACE_START) * Math.min(1, (v - start) / ((goal || start * 1.5) - start));
 }
+function replayDays() {
+  const days = new Set();
+  for (const c of state.season.competitors.filter(c => c.started)) {
+    const d = state.details[state.season.id + "/" + c.id];
+    for (const p of (d && d.curve) || []) days.add(p[0].slice(0, 10));
+  }
+  return [...days].sort();
+}
+function valueOn(c, day) {
+  if (!day) return c.after_tax;
+  const d = state.details[state.season.id + "/" + c.id], pts = (d && d.curve) || [];
+  let v = c.started ? state.season.starting_cash : c.after_tax;
+  for (const p of pts) { if (p[0].slice(0, 10) <= day) v = p[2]; else break; }
+  return v;
+}
 function renderRace() {
-  const s = state.season, start = s.starting_cash, box = document.getElementById("race");
-  const bench = s.competitors.find(c => c.benchmark && c.started);
-  const spRet = bench ? bench.after_tax / start - 1 : null;
-  const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || b.after_tax - a.after_tax);
+  const s = state.season, box = document.getElementById("race");
   const anyStarted = s.competitors.some(c => c.started);
+  const days = anyStarted ? replayDays() : [];
+  if (state.replay && state.replay.season !== s.id) state.replay = null;
+  const lanesBox = el("div", { class: "lanes" });
+  const drawLanes = day => {
+    const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
+    const spRet = bench ? valueOn(bench, day) / start - 1 : null;
+    const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day) - valueOn(a, day));
+    lanesBox.replaceChildren(...lanes.map(c => {
+      const v = valueOn(c, day), pos = lanePos(v, start, c.goal), m = markOf(c);
+      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
+      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
+      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => c.pending ? null : openDetail(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
+        el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
+        el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
+        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(v)));
+    }));
+  };
+  let controls = null;
+  if (days.length > 1) {
+    const label = el("span", { class: "muted replay-day" });
+    const slider = el("input", { type: "range", min: 0, max: days.length - 1, value: days.length - 1, "aria-label": "Replay the season day by day" });
+    const show = i => { const day = days[i]; label.textContent = i == days.length - 1 ? "Today" : fmtDate(day + "T12:00:00"); drawLanes(i == days.length - 1 ? null : day); };
+    let timer = null;
+    const play = el("button", { class: "replay-btn", type: "button", onclick: () => {
+      if (timer) { clearInterval(timer); timer = null; play.textContent = "▶ Replay"; return; }
+      let i = +slider.value >= days.length - 1 ? 0 : +slider.value;
+      play.textContent = "❚❚ Pause";
+      timer = setInterval(() => { slider.value = i; show(i); if (++i >= days.length) { clearInterval(timer); timer = null; play.textContent = "▶ Replay"; } }, Math.max(60, 4000 / days.length));
+    } }, "▶ Replay");
+    slider.addEventListener("input", () => show(+slider.value));
+    controls = el("div", { class: "replay" }, play, slider, label);
+    label.textContent = "Today";
+  }
   box.replaceChildren(
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
       el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
         : "Everyone is on the starting line. Each lane ends at that bot's own goal.")),
-    ...lanes.map(c => {
-      const pos = lanePos(c.after_tax, start, c.goal), m = markOf(c);
-      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
-      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
-      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => c.pending ? null : openDetail(c), "aria-label": `${c.name}: ${usd(c.after_tax)} after tax` },
-        el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
-        el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
-        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(c.after_tax)));
-    }));
+    controls, lanesBox);
+  drawLanes(null);
+}
+
+// ---------------------------------------------------------------- rivals (other arenas, e.g. a friend's Gemini-built one)
+async function renderRivals() {
+  const box = document.getElementById("rivals"), rivals = state.summary.rivals || [];
+  const mine = state.summary.seasons.find(s => s.mode === "official");
+  const team = (label, s) => (s ? s.competitors : []).filter(c => !c.pending).map(c => ({ ...c, team: label }));
+  if (!rivals.length) {
+    box.replaceChildren(el("h2", {}, "Rivals"), el("p", {}, "Other arenas built from this code by a different AI can race here, bot against bot. Once a friend's arena is running, add its scoreboard address to config/rivals.json (or ask Claude to) and it shows up here."));
+    return;
+  }
+  box.replaceChildren(el("h2", {}, "Rivals"), el("p", { class: "muted" }, "Loading the other arenas…"));
+  const teams = [{ label: "Claude", comps: team("Claude", mine) }];
+  for (const r of rivals) {
+    try {
+      const sum = await getJSON(r.scoreboard_url.replace(/\/$/, "") + "/data/summary.json");
+      const off = sum.seasons.find(s => s.mode === "official") || sum.seasons[0];
+      teams.push({ label: r.name, comps: team(r.name, off), updated: sum.generated });
+    } catch { teams.push({ label: r.name, comps: [], error: true }); }
+  }
+  const all = teams.flatMap(t => t.comps.filter(c => !c.benchmark)).sort((a, b) => b.after_tax - a.after_tax);
+  const card = t => {
+    const bots = t.comps.filter(c => !c.benchmark), bench = t.comps.find(c => c.benchmark);
+    const best = [...bots].sort((a, b) => b.after_tax - a.after_tax)[0];
+    const avg = bots.length ? bots.reduce((a, c) => a + c.return_pct, 0) / bots.length : 0;
+    return el("div", { class: "team" }, el("h3", {}, `Team ${t.label}`),
+      t.error ? el("p", { class: "muted" }, "Couldn't load this scoreboard right now.") : el("div", { class: "kv" },
+        kv("Bots", bots.length), kv("Best bot", best ? `${best.name} ${pct(best.return_pct)}` : "-"), kv("Average bot", pct(avg)),
+        kv("Beating the S&P 500", bench ? `${bots.filter(c => c.after_tax > bench.after_tax).length} of ${bots.length}` : "-")));
+  };
+  box.replaceChildren(el("h2", {}, "Rivals: Claude vs the world"),
+    el("p", { class: "muted" }, "Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots."),
+    el("div", { class: "teams" }, ...teams.map(card)),
+    el("h3", {}, "Every bot, one leaderboard"),
+    el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["#", "Bot", "Team", "Value after tax", "Change"].map(h => el("th", {}, h)))),
+      el("tbody", {}, all.map((c, i) => el("tr", {}, el("td", {}, i + 1), el("td", {}, c.name), el("td", {}, c.team), el("td", {}, usd(c.after_tax)),
+        el("td", { class: c.return_pct >= 0 ? "up" : "down" }, pct(c.return_pct))))))));
 }
 
 // ---------------------------------------------------------------- plain-English reasons

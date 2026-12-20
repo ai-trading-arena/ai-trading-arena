@@ -213,3 +213,11 @@ ul.why li { margin: 4px 0; }
 .diary { font-size: 13px; font-style: italic; margin: 6px 0 0; }
 .bio { margin: 0 0 8px; }
 @media (max-width: 600px) { .card .tagline, .card .diary { display: none; } }
+.replay { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.replay input[type=range] { flex: 1; accent-color: var(--text-primary); }
+.replay-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 13px; min-height: 32px; }
+.replay-day { width: 54px; font-size: 12px; text-align: right; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.team { background: var(--surface-2); border-radius: 12px; padding: 10px 14px; }
+.team h3 { margin: 0 0 6px; }
+#rivals td:nth-child(2), #rivals td:nth-child(3), #rivals th:nth-child(2), #rivals th:nth-child(3) { text-align: left; }

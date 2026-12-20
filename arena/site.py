@@ -160,6 +160,8 @@ def build(tick_report: dict | None = None) -> dict:
                                "competitors": comps})
     out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
+    rv = config.CONFIG_DIR / "rivals.json"
+    out["rivals"] = [r for r in json.loads(rv.read_text()).get("rivals", []) if r.get("scoreboard_url")] if rv.exists() else []
     out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
     diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
     if diaries:
