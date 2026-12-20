@@ -8,6 +8,16 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
       Moonshot holds options; a "Predictions" board for Crystal Ball (question, crowd odds, days to close, result);
       a Learn hub (one lesson card per concept, tied to what a bot actually did that week). Screenshot phone and
       desktop, light and dark, before shipping.
+      Review findings (Dec 20) to address, in order: (1) no hero: lead with one big number per bot and the
+      day's move, like a brokerage home screen; (2) a market strip (S&P 500, Nasdaq, Bitcoin, VIX, 10-year rate
+      today) so visitors see what the bots are reacting to; (3) a live "moves" feed across all bots, newest first,
+      each explained in one line; (4) "Odds to reach the goal from here": for each bot, rerun its backtest windows
+      from today's position and days left, shown as a probability bar, Kalshi-style, updated daily; (5) a
+      predictions board for Crystal Ball like a prediction-market site: question cards with a probability bar,
+      volume, countdown and the bot's position; (6) seven tabs is too many: Leaderboard, Bots, Predictions, Learn,
+      About (fold Backtest odds into Bots, Rivals into Leaderboard, How it works and Behind the scenes into About);
+      (7) a real per-bot value chart (area, with buy and sell markers) on the profile; (8) typography and colour
+      with more personality (a display face for numbers, a confident accent), dark mode checked.
 
 - [ ] Options in the backtest Sim and live tick: options sleeve (alloc, pool, DTE, moneyness, roll on DTE/delta), expiry settlement, live pricing from Yahoo option chains (bid/ask). Tests for fees, expiry and margin.
 - [ ] Control Room: private claude.ai page with a db: proposals list with approve/reject checkboxes, release notes. Reviewer writes proposals to it; builder reads approvals.

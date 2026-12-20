@@ -254,3 +254,19 @@ table.holds td { vertical-align: top; }
 .changes { padding-left: 18px; } .changes li { margin: 0 0 8px; }
 .learnbox { background: var(--surface-2); }
 @media (max-width: 800px) { .bot-grid, .two-col { grid-template-columns: 1fr; } .bot-hero { grid-template-columns: auto minmax(0, 1fr); } .bot-hero .bot-stats { grid-column: 1 / -1; } }
+/* phone first screen: get to the race fast */
+.tabs { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-top: 6px; padding-bottom: 6px; }
+@media (max-width: 600px) {
+  .top { padding-top: 10px; padding-bottom: 4px; gap: 8px; }
+  .top h1 { font-size: 20px; }
+  .top .sub { display: none; }
+  .top .notice { font-size: 11px; }
+  .logo { font-size: 18px; }
+  .season-pick { font-size: 0; width: 100%; }
+  .season-pick select { font-size: 14px; width: 100%; }
+  .headline { font-size: 13px; padding: 4px 16px; }
+  .banner { font-size: 12px; padding: 6px 10px; margin-bottom: 6px; }
+  .tabs button { font-size: 14px; padding: 6px 10px; }
+  .season-meta { font-size: 12px; }
+  .race-head p { display: none; }
+}
