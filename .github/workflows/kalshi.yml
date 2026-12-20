@@ -26,7 +26,9 @@ jobs:
       - name: Fetch settled markets and daily prices
         env:
           MAX_MINUTES: ${{ inputs.max_minutes || '240' }}
-        run: python scripts/fetch_kalshi.py
+        run: |
+          case "$MAX_MINUTES" in ''|*[!0-9]*) echo "max_minutes must be a whole number"; exit 1;; esac
+          python scripts/fetch_kalshi.py
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

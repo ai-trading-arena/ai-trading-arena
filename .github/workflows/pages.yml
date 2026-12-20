@@ -8,8 +8,6 @@ on:
     paths: [dashboard/**, arena/**, config/**, data/backtest/**, reports/**, .github/workflows/pages.yml]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages-deploy
   cancel-in-progress: true
@@ -19,8 +17,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
+        with: { persist-credentials: false }
       - uses: actions/checkout@v5
-        with: { ref: data, path: store }
+        with: { ref: data, path: store, persist-credentials: false }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
@@ -41,6 +40,9 @@ jobs:
         with: { path: _site }
   deploy:
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment: { name: github-pages }
     steps:

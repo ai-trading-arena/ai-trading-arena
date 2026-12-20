@@ -1,0 +1,12 @@
+# Keeps dependencies and GitHub Actions current: Dependabot opens a pull request each week when a newer
+# version exists (security fixes come right away). CI, including the CVE scan, runs on each one.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly, day: saturday }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: saturday }
+    open-pull-requests-limit: 5

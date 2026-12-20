@@ -28,9 +28,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          RECENT_DAYS: ${{ inputs.recent_days }}
         run: |
+          case "$RECENT_DAYS" in ''|*[!0-9]*) echo "recent_days must be a whole number"; exit 1;; esac
           scripts/get_insider_data.sh
-          python scripts/fetch_insiders.py --recent "${{ inputs.recent_days }}"
+          python scripts/fetch_insiders.py --recent "$RECENT_DAYS"
           gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
       - name: Fetch insider filings and prices
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}

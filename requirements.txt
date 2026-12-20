@@ -1,4 +1,6 @@
-yfinance>=0.2.50
-pandas>=2.2
-numpy>=1.26
-requests>=2.31
+# Pinned to exact versions so every run uses known-good code; Dependabot proposes updates weekly
+# and pip-audit (CI) fails the build if any pinned version has a known vulnerability.
+yfinance==1.9.0
+pandas==3.1.2
+numpy==2.5.5
+requests==2.34.2
