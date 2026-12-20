@@ -50,7 +50,7 @@ jobs:
           mkdir -p _site/data
           cp -r dashboard/. _site/
           cp -r store/site/. _site/data/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: _site }
   deploy:
     # Needs GitHub Pages enabled (Settings > Pages > Source: GitHub Actions).
