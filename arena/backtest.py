@@ -105,12 +105,12 @@ def after_tax_value(acct: Account) -> tuple[float, dict]:
     return acct.equity() - t["total"], t
 
 
-def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None) -> dict:
+def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None, length: int = WINDOW) -> dict:
     n = len(sim.day)
-    starts = [i for i in range(max(WARMUP, 1), n - WINDOW, step) if not since or sim.day[i] >= since]
+    starts = [i for i in range(max(WARMUP, 1), n - length, step) if not since or sim.day[i] >= since]
     res = []
     for i in starts:
-        acct, curve = sim.run(i, i + WINDOW - 1, cash, goal=goal)
+        acct, curve = sim.run(i, i + length - 1, cash, goal=goal)
         eq = np.array([c[1] for c in curve])
         at, t = after_tax_value(acct)
         res.append({"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),

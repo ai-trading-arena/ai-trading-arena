@@ -66,6 +66,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     }
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
+    summary["day_change"] = _day_change(curve, summary["after_tax"])
     detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
               "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
@@ -80,7 +81,8 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     positions = sorted(({"sym": p["title"][:70] + (" (No)" if p["side"] == "no" else " (Yes)"), "qty": p["qty"],
                          "price": round(acct.s["last_prices"].get(k, 0), 4), "value": round(acct.value_of(k, p), 2),
                          "weight": round(acct.value_of(k, p) / eq, 4) if eq else 0,
-                         "unrealized": round(acct.value_of(k, p) - p["cost"], 2)} for k, p in st["positions"].items()),
+                         "unrealized": round(acct.value_of(k, p) - p["cost"], 2), "close_time": p.get("close_time"),
+                         "side": p["side"], "question": p["title"][:120]} for k, p in st["positions"].items()),
                        key=lambda p: -p["value"])
     goal = base.get("goal")
     summary = {**base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
@@ -91,11 +93,49 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
                "margin_calls": 0, "locked_in": at >= (goal or 1e18), "final": st.get("final")}
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
+    summary["day_change"] = _day_change(curve, summary["after_tax"])
     trades = store.read_jsonl(season["id"], cid, "trades")[-250:][::-1]
     for t in trades:
         t["sym"] = (t.get("title") or t["sym"])[:60]
     return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
                      "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
+
+
+def _day_change(curve: list, now_value: float) -> float | None:
+    """Change since the last point of the previous day (None before there is a previous day)."""
+    if not curve:
+        return None
+    today = curve[-1][0][:10]
+    prev = [c for c in curve if c[0][:10] < today]
+    return round(now_value / prev[-1][2] - 1, 4) if prev and prev[-1][2] else None
+
+
+def _market() -> list[dict]:
+    """Yesterday's close and daily change for a few market gauges (from the nightly price history)."""
+    import pandas as pd
+    out = []
+    for sym, name in (("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("BTC-USD", "Bitcoin"), ("^VIX", "Fear gauge (VIX)"), ("TLT", "Long bonds"), ("GLD", "Gold")):
+        f = config.HISTORY_DIR / f"{sym.replace('^', '_')}.csv"
+        if not f.exists():
+            continue
+        c = pd.read_csv(f)["Close"].dropna()
+        if len(c) > 1:
+            out.append({"sym": sym, "name": name, "close": round(float(c.iloc[-1]), 2), "change": round(float(c.iloc[-1] / c.iloc[-2] - 1), 4)})
+    return out
+
+
+def _moves(built: list[dict], limit: int = 40) -> dict:
+    """Newest trades across all bots, per public season, for the live moves feed."""
+    out = {}
+    for s in built:
+        rows = []
+        for c in s["competitors"]:
+            if not c.get("started"):
+                continue
+            for t in store.read_jsonl(s["id"], c["id"], "trades")[-limit:]:
+                rows.append({**t, "bot": c["id"], "sym": (t.get("title") or t["sym"])[:60]})
+        out[s["id"]] = sorted(rows, key=lambda t: t["time"], reverse=True)[:limit]
+    return out
 
 
 def _latest_report() -> dict | None:
@@ -162,6 +202,11 @@ def build(tick_report: dict | None = None) -> dict:
                                "competitors": comps})
     out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
+    out["market"] = _market()
+    out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
+    odds_f = config.DATA_DIR / "backtest" / "odds.json"
+    if odds_f.exists():
+        out["odds"] = json.loads(odds_f.read_text())
     rv = config.CONFIG_DIR / "rivals.json"
     out["rivals"] = [r for r in json.loads(rv.read_text()).get("rivals", []) if r.get("scoreboard_url")] if rv.exists() else []
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())

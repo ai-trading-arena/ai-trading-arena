@@ -39,20 +39,20 @@
   <div id="alert" class="banner alert" role="status" hidden></div>
   <div id="banner" class="banner" hidden></div>
 
-  <nav class="tabs" role="tablist">
+  <div class="tabs-wrap"><button class="tab-arrow left" data-dir="left" aria-label="More tabs to the left">‹</button><nav class="tabs" role="tablist">
     <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button>
     <button role="tab" data-tab="bots">Bots</button>
-    <button role="tab" data-tab="odds">Backtest odds</button>
-    <button role="tab" data-tab="report">Claude's report</button>
-    <button role="tab" data-tab="about">How it works</button>
-    <button role="tab" data-tab="rivals">Rivals</button>
-    <button role="tab" data-tab="built">Behind the scenes</button>
-  </nav>
+    <button role="tab" data-tab="predictions">Predictions</button>
+    <button role="tab" data-tab="learn">Learn</button>
+    <button role="tab" data-tab="about">About</button>
+  </nav><button class="tab-arrow right" data-dir="right" aria-label="More tabs to the right">›</button></div>
 
   <main>
     <section id="tab-board" class="tab">
       <div id="season-meta" class="season-meta"></div>
       <section id="recap" class="panel recap" hidden></section>
+      <section id="hero" class="hero"></section>
+      <section id="market" class="market" aria-label="Markets at the last close"></section>
       <section id="race" class="panel race"></section>
       <div id="cards" class="cards"></div>
 
@@ -74,9 +74,13 @@
         <div class="panel-head"><h2 id="detail-title"></h2><button id="detail-close" class="link">Close</button></div>
         <div id="detail-body"></div>
       </div>
+      <section class="panel"><h2>Latest moves</h2><p class="muted small">Every trade by every bot, newest first, explained.</p><div id="moves"></div></section>
+      <section class="panel"><h2>Claude's daily report</h2><div class="panel"><div id="report" class="report"></div></div></section>
+      <section id="rivals-wrap" hidden><div id="rivals" class="panel prose"></div></section>
     </section>
+    <section id="tab-bots" class="tab" hidden><div id="bot-pick" class="bot-pick" role="tablist" aria-label="Choose a bot"></div><div id="bot-profile"></div>
+      <h2 class="section-title">What history says</h2>
 
-    <section id="tab-odds" class="tab" hidden>
       <div class="panel">
         <h2>What history says about these strategies</h2>
         <p class="muted" id="odds-intro"></p>
@@ -87,12 +91,16 @@
         <p class="muted">Each bar counts historical windows ending in that range. The dashed line is the goal.</p>
         <div id="odds-hists" class="multiples"></div>
       </div>
+        </section>
+    <section id="tab-predictions" class="tab" hidden>
+      <div id="predictions"></div>
     </section>
-
-    <section id="tab-report" class="tab" hidden>
-      <div class="panel"><div id="report" class="report"></div></div>
+    <section id="tab-learn" class="tab" hidden>
+      <div class="panel prose"><h2>Learn: investing and predictions, by example</h2>
+        <p>Every lesson is tied to a bot you can watch. Tap any dotted word anywhere on the site for a quick definition.</p></div>
+      <div id="learn" class="lessons"></div>
+      <div class="panel prose"><h2>Glossary</h2><dl id="glossary" class="glossary"></dl></div>
     </section>
-
     <section id="tab-about" class="tab" hidden>
       <div class="panel prose">
         <h2>How it works</h2>
@@ -116,16 +124,11 @@
         </ul>
         <h3>The benchmark</h3>
         <p>"S&amp;P 500 (buy &amp; hold)" buys an S&amp;P 500 ETF on day one and never trades. Any bot that can't beat it after costs and taxes isn't adding value.</p>
-        <h3>Learn it in 10 seconds</h3>
-        <p class="muted">Tap any dotted-underlined word on the site for a quick explanation. Here they all are:</p>
-        <dl id="glossary" class="glossary"></dl>
+
         <h3>Safety</h3>
         <p>Simulation only. The code can only read market data; brokerage trading endpoints are blocked and checked automatically on every change. No real money exists anywhere in this system.</p>
       </div>
-    </section>
-    <section id="tab-bots" class="tab" hidden><div id="bot-pick" class="bot-pick" role="tablist" aria-label="Choose a bot"></div><div id="bot-profile"></div></section>
-    <section id="tab-rivals" class="tab" hidden><div id="rivals" class="panel prose"></div></section>
-    <section id="tab-built" class="tab" hidden>
+
       <div class="panel prose built">
         <h2>Behind the scenes: how this was built</h2>
         <p>One person who doesn't build apps for a living, plus Claude as the engineering partner, went from an empty repository to this running system in one weekend day. Here is how it works and who does what.</p>
@@ -163,7 +166,7 @@
           <li>Being honest about costs, taxes and look-ahead bias changes the results a lot. Most "amazing" strategies online skip those.</li>
         </ul>
       </div>
-    </section>
+        </section>
   </main>
   <div id="gloss" class="gloss" role="tooltip" hidden></div>
   <dialog id="quick" class="quick" aria-label="Bot quick view"></dialog>

@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: data, path: store, persist-credentials: false }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
@@ -32,6 +34,9 @@ jobs:
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.
       - name: Official backtest (generic tax setting)
         run: python -m arena.backtest
+      - name: Odds to reach each goal from here
+        env: { STORE_DIR: store }
+        run: python -m arena.odds
       - name: Private-words guard
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

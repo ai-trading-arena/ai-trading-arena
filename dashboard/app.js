@@ -94,6 +94,9 @@ async function boot() {
   renderReport();
   renderHeadline();
   renderGlossary();
+  renderMarket();
+  tabHints();
+  if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);
 }
@@ -101,9 +104,25 @@ async function boot() {
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
-  if (name === "odds") renderOdds();
-  if (name === "rivals") renderRivals();
-  if (name === "bots") renderBots();
+  const btn = document.querySelector(`.tabs button[data-tab="${name}"]`);
+  if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  if (name === "bots") { renderBots(); renderOdds(); }
+  if (name === "predictions") renderPredictions();
+  if (name === "learn") renderLearn();
+}
+
+// Phone: fade the edges of the tab bar and show arrows when more tabs are off screen.
+function tabHints() {
+  const nav = document.querySelector(".tabs"), wrap = document.querySelector(".tabs-wrap");
+  if (!nav || !wrap) return;
+  const upd = () => {
+    wrap.classList.toggle("can-left", nav.scrollLeft > 4);
+    wrap.classList.toggle("can-right", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+  };
+  nav.addEventListener("scroll", upd, { passive: true });
+  window.addEventListener("resize", upd);
+  wrap.querySelectorAll(".tab-arrow").forEach(a => a.onclick = () => nav.scrollBy({ left: (a.dataset.dir === "left" ? -1 : 1) * nav.clientWidth * 0.7, behavior: "smooth" }));
+  upd();
 }
 
 async function selectSeason(id) {
@@ -111,8 +130,10 @@ async function selectSeason(id) {
   document.getElementById("detail").hidden = true;
   renderMeta();
   renderRecap();
+  renderHero();
   renderRace();
   renderCards();
+  renderMoves();
   const comps = state.season.competitors.filter(c => c.started);
   await Promise.all(comps.map(async c => {
     const key = id + "/" + c.id;
@@ -171,6 +192,7 @@ function renderCards() {
       el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
       goalBlock,
+      oddsBar(c),
       diaryLine(c),
       sparkline(c),
       chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
@@ -534,6 +556,102 @@ function renderRace() {
   drawLanes(null);
 }
 
+// ---------------------------------------------------------------- hero, market strip, moves, odds
+const goalOdds = c => ((state.summary.odds || {}).bots || {})[c.id];
+function oddsBar(c) {
+  const o = goalOdds(c);
+  if (c.strategy === "crystal") return el("div", { class: "odds" }, el("div", { class: "obar" }, el("span", { style: "width:20%" })), el("span", { class: "small muted" }, "At best about 20%, if every bet were fair"));
+  if (!o) return null;
+  const p = o.p;
+  return el("div", { class: "odds", title: `Based on ${o.n || "past"} historical stretches of ${state.summary.odds.days_left} trading days` },
+    el("div", { class: "obar" }, el("span", { style: `width:${Math.max(1, p * 100)}%` })),
+    el("span", { class: "small" }, el("b", {}, p < 0.005 ? "<1%" : Math.round(p * 100) + "%"), " chance to reach its goal from here"));
+}
+function renderHero() {
+  const box = document.getElementById("hero"), s = state.season;
+  const live = s.competitors.filter(c => c.started && !c.pending);
+  const ranked = [...live].sort((a, b) => b.after_tax - a.after_tax);
+  const bench = live.find(c => c.benchmark);
+  if (!ranked.length) {
+    const start = new Date(s.start), days = Math.max(0, Math.ceil((start - new Date()) / 864e5));
+    const best = s.competitors.filter(c => goalOdds(c)).sort((a, b) => goalOdds(b).p - goalOdds(a).p)[0];
+    box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, s.mode === "rehearsal" ? "Practice run" : "Season 1"),
+      el("div", { class: "hero-num" }, days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`),
+      el("p", {}, `until the opening bell. ${s.competitors.length - 1} bots, $100,000 of pretend money each, one yardstick: the S&P 500.`)),
+      best ? el("div", { class: "hero-side" }, el("small", {}, "Best odds to hit its goal"), el("b", {}, `${avatarText(best)} ${best.name}`), oddsBar(best)) : null);
+    return;
+  }
+  const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
+  box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, "Leader"),
+      el("div", { class: "hero-num" }, `${avatarText(lead)} ${usd(lead.after_tax)}`),
+      el("p", {}, el("b", {}, lead.name), ` ${pct(lead.return_pct)} after tax`, lead.day_change != null ? el("span", { class: lead.day_change >= 0 ? "up" : "down" }, ` · ${pct(lead.day_change)} today`) : null)),
+    el("div", { class: "hero-side" }, el("small", {}, "Bots beating the S&P 500"), el("b", { class: "hero-mid" }, `${beat} of ${ranked.filter(c => !c.benchmark).length}`),
+      bench ? el("p", { class: "muted small" }, `S&P 500: ${pct(bench.return_pct)} after tax`) : null));
+}
+const avatarText = c => (persona(c) || {}).avatar || "";
+function renderMarket() {
+  const m = state.summary.market || [];
+  document.getElementById("market").replaceChildren(...m.map(x => el("div", { class: "tick" }, el("small", {}, x.name),
+    el("b", {}, x.sym === "^VIX" ? x.close.toFixed(1) : x.sym === "BTC-USD" ? usd(x.close) : usd(x.close, 2)),
+    el("span", { class: x.sym === "^VIX" ? "muted" : x.change >= 0 ? "up" : "down" }, (x.change >= 0 ? "▲ " : "▼ ") + pct(x.change)))),
+    m.length ? el("div", { class: "tick note" }, el("small", {}, "Last close"), el("span", { class: "muted small" }, "What the bots react to")) : null);
+}
+function renderMoves() {
+  const rows = ((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
+  const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
+  document.getElementById("moves").replaceChildren(rows.length ? el("ul", { class: "feed" }, rows.map(x => { const c = byId[x.bot] || { id: x.bot, name: x.bot };
+    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, why(x))); }))
+    : el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
+}
+
+// ---------------------------------------------------------------- predictions board
+async function renderPredictions() {
+  const box = document.getElementById("predictions");
+  const s = ["official", "rehearsal"].includes(state.season.mode) ? state.season : state.summary.seasons.find(x => x.mode === "official");
+  const c = s.competitors.find(x => x.strategy === "crystal");
+  const lesson = el("div", { class: "panel prose" }, el("h3", {}, "How to read a prediction market"),
+    el("p", {}, "Each question has a Yes and a No. A contract pays $1 if its side happens and $0 if not, so its price is the crowd's guess at the odds: 62¢ means the crowd thinks 62%. Crystal Ball buys the cheaper side of near coin flips, staking just enough that a win moves it toward $500,000."),
+    el("p", { class: "muted small" }, "Kid-friendly topics only: weather, the economy, science, companies, entertainment, transportation. No sports or politics."));
+  if (!c) { box.replaceChildren(lesson); return; }
+  const key_ = s.id + "/" + c.id;
+  if (c.started && !state.details[key_]) { try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { trades: [] }; } }
+  const pos = (c.positions || []);
+  const card = q => { const p = Math.round((q.price || 0) * 100), close = q.close_time ? new Date(q.close_time) : null;
+    const hrs = close ? Math.max(0, (close - new Date()) / 36e5) : null;
+    return el("div", { class: "pcard" }, el("p", { class: "pq" }, q.question || q.sym),
+      el("div", { class: "pbar" }, el("span", { class: "yes", style: `width:${q.side === "yes" ? p : 100 - p}%` }, "Yes " + (q.side === "yes" ? p : 100 - p) + "%"), el("span", { class: "no" }, "No " + (q.side === "yes" ? 100 - p : p) + "%")),
+      el("div", { class: "pmeta small" }, el("span", {}, `Crystal Ball holds ${q.side === "yes" ? "Yes" : "No"}: ${q.qty.toLocaleString()} contracts`), el("span", {}, `Worth ${usd(q.value)} · pays ${usd(q.qty)} if right`),
+        hrs != null ? el("span", { class: "muted" }, hrs < 24 ? `closes in ${Math.round(hrs)} h` : `closes in ${Math.round(hrs / 24)} days`) : null)); };
+  const settled = ((state.details[key_] || {}).trades || []).filter(t => t.side === "settle").slice(0, 12);
+  box.replaceChildren(
+    el("div", { class: "panel" }, el("h2", {}, "🔮 Crystal Ball's predictions"), el("div", { class: "bot-stats" },
+      el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))), el("div", {}, el("small", {}, "Open bets"), el("b", {}, pos.length)),
+      el("div", {}, el("small", {}, "Won / lost"), el("b", {}, `${settled.filter(t => t.price > 0).length} / ${settled.filter(t => t.price === 0).length}`))), oddsBar(c)),
+    pos.length ? el("div", { class: "pgrid" }, pos.map(card)) : el("div", { class: "panel" }, el("p", { class: "muted" }, c.started ? "No open bets right now." : "First bets after 10 AM ET on the first trading day.")),
+    settled.length ? el("div", { class: "panel" }, el("h3", {}, "Recently settled"), el("ul", { class: "why" }, settled.map(t => el("li", {}, el("b", {}, t.price > 0 ? "✅ Won: " : "❌ Lost: "), t.sym, el("span", { class: t.gain >= 0 ? "up" : "down" }, ` ${usd(t.gain)}`))))) : null,
+    lesson);
+}
+
+// ---------------------------------------------------------------- learn hub
+const LESSONS = [
+  ["📈", "The yardstick", "S&P 500", "Most professional investors fail to beat simply owning the whole market. Every bot here is measured against it.", "sp500"],
+  ["🧮", "After-tax is what counts", "after tax", "Quick gains are taxed like a paycheck. A 10% win can shrink to about 6% after tax, so the arena scores what you'd keep.", "cautious"],
+  ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Aggressive: big swings, frequent crashes.", "moonshot"],
+  ["🎢", "3x funds leak in choppy markets", "leveraged ETF", "A fund that moves 3x a day doesn't give 3x over a month. Up 10%, down 10% loses money, and 3x makes it worse.", "aggressive"],
+  ["🪂", "Safety nets", "safety net", "A stop-loss sells after a set drop. It prevents disasters but can sell right before a bounce.", "steady"],
+  ["🐋", "Do insiders know more?", "insider buying", "Company bosses must report their own trades. When several buy at once, is it a signal? Whale Watcher tests it.", "whale"],
+  ["🔮", "Prices are probabilities", "prediction market", "In a prediction market a 30¢ contract means a 30% chance. Betting big on coin flips usually ends in a bust.", "crystal"],
+  ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot will need them to have any shot at $1 million.", "moonshot"],
+  ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Claude's Pick can't: judgment changes with the news. Which wins?", "claude"],
+];
+function renderLearn() {
+  const s = state.summary.seasons.find(x => x.mode === "official");
+  const byId = Object.fromEntries((s ? s.competitors : []).map(c => [c.id, c]));
+  document.getElementById("learn").replaceChildren(...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
+    el("div", { class: "lesson-ic" }, ic), el("h3", {}, t), el("p", {}, body),
+    el("p", { class: "small" }, term(word, "Definition"), byId[bot] ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId[bot]) }, `Watch ${byId[bot].name} →`)) : null))));
+}
+
 // ---------------------------------------------------------------- quick view
 function openQuick(c) {
   const dlg = document.getElementById("quick"), p = persona(c) || {}, info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {};
@@ -586,7 +704,8 @@ async function renderBots() {
     el("div", { class: "bot-stats" },
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
       el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
-      el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))));
+      el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))),
+    el("div", { class: "hero-odds" }, oddsBar(c)));
   const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
     ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
     Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("h4", {}, "Current settings") : null,
@@ -594,6 +713,9 @@ async function renderBots() {
   const thinking = el("section", { class: "panel two-col" },
     el("div", {}, el("h3", {}, "How it's doing"), el("p", {}, notes.thoughts || "No notes yet."), notes.updated ? el("p", { class: "muted small" }, "Claude's read, " + fmtDate(notes.updated + "T12:00:00")) : null, diaryLine(c)),
     el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
+  const chartBox = el("section", { class: "panel" }, el("h3", {}, "Value over time"),
+    (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
+    el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."));
   const pk = state.summary.claude_pick;
   const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
   // holdings now
@@ -635,7 +757,7 @@ async function renderBots() {
   const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
     el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
-    el("div", {}, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, learn, changes, movesBox)));
+    el("div", {}, chartBox, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, learn, changes, movesBox)));
 }
 const LEARN_BY_BOT = {
   moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
@@ -647,6 +769,29 @@ const LEARN_BY_BOT = {
   claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
+function valueChart(curve, trades, start, goal) {
+  const W = 640, H = 220, m = { l: 52, r: 10, t: 10, b: 22 };
+  const pts = curve.map(p => [Date.parse(p[0]), p[2]]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  let lo = Math.min(...ys, start), hi = Math.max(...ys, start);
+  const pad = (hi - lo) * 0.1 || hi * 0.02; lo -= pad; hi += pad;
+  const x0 = xs[0], x1 = xs[xs.length - 1];
+  const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const line = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+  const area = line + `L${X(x1).toFixed(1)} ${H - m.b}L${X(x0).toFixed(1)} ${H - m.b}Z`;
+  const up = ys[ys.length - 1] >= start, col = up ? "var(--up)" : "var(--down)";
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": `Value from ${usd(ys[0])} to ${usd(ys[ys.length - 1])}` });
+  for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, usdK(v)));
+  root.append(svg("path", { d: area, fill: col, opacity: 0.12 }), svg("line", { x1: m.l, x2: W - m.r, y1: Y(start), y2: Y(start), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }),
+    svg("path", { d: line, fill: "none", stroke: col, "stroke-width": 2 }));
+  for (const t of trades.slice(0, 120)) {
+    const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
+    const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);
+    const buy = t.side === "buy" || t.qty > 0, x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
+    root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${why(t)}`)));
+  }
+  return root;
+}
 function holdTable(rows) {
   return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
     el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},

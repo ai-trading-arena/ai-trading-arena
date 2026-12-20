@@ -1,5 +1,9 @@
 .viz-root {
   color-scheme: light;
+  --up: #0a7a3a;
+  --down: #c62828;
+  --accent: #1f5eff;
+  --hero: #0b1f3a;
   --bg: #f6f6f4;
   --surface-1: #ffffff;
   --surface-2: #f1f1ef;
@@ -42,6 +46,10 @@
     --series-7: #9887ef;
     --series-8: #eb6263;
     --series-ctx: #4a4f56;
+    --up: #4fd18a;
+    --down: #ff7a7a;
+    --accent: #6f9bff;
+    --hero: #0e2747;
     --series-hl: #efefef;
     --good: #3ccf6a;
     --bad: #ff6b6b;
@@ -269,4 +277,50 @@ table.holds td { vertical-align: top; }
   .tabs button { font-size: 14px; padding: 6px 10px; }
   .season-meta { font-size: 12px; }
   .race-head p { display: none; }
+}
+
+/* ---------- design pass: personality, hero, market strip, feed, odds, predictions, learn ---------- */
+body { font-feature-settings: "tnum" 1, "ss01" 1; }
+h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
+.up { color: var(--up); } .down { color: var(--down); }
+.hero { max-width: 1100px; margin: 0 auto 12px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(135deg, var(--hero), #12386b); color: #f2f6ff; }
+.hero > div { padding: 18px 22px; } .hero-side { background: rgba(255,255,255,.06); border-left: 1px solid rgba(255,255,255,.1); }
+.hero small { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; opacity: .75; font-weight: 700; }
+.hero-num { font-size: clamp(34px, 6vw, 52px); font-weight: 800; line-height: 1.05; margin: 4px 0 6px; }
+.hero-mid { display: block; font-size: 30px; font-weight: 800; margin: 4px 0; } .hero p { margin: 0; opacity: .9; } .hero .muted { color: #c9d6ee; }
+.hero .up { color: #7ff0b0; } .hero .down { color: #ff9b9b; } .hero .obar { background: rgba(255,255,255,.15); } .hero .obar span { background: #ffd34d; }
+.market { max-width: 1100px; margin: 0 auto 12px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.tick { flex: 1 0 auto; min-width: 120px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; display: grid; gap: 1px; }
+.tick small { color: var(--text-secondary); font-size: 11px; } .tick b { font-size: 16px; } .tick span { font-size: 12px; font-weight: 600; } .tick.note { background: none; border-style: dashed; }
+.odds { margin-top: 8px; } .obar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; margin-bottom: 3px; } .obar span { display: block; height: 100%; background: var(--accent); }
+.hero-odds { grid-column: 1 / -1; }
+.feed { list-style: none; padding: 0; margin: 0; } .feed li { padding: 9px 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+.feed li > div { grid-column: 1 / -1; font-size: 14px; } .feed-who { font-weight: 700; display: flex; align-items: center; }
+.section-title { max-width: 1100px; margin: 20px auto 8px; font-size: 20px; }
+.vchart { width: 100%; height: auto; } .axis-t { font-size: 11px; fill: var(--text-secondary); }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pcard { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+.pq { font-weight: 700; margin: 0 0 8px; } .pbar { display: flex; height: 28px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700; }
+.pbar .yes { background: color-mix(in srgb, var(--up) 22%, var(--surface-1)); color: var(--up); display: flex; align-items: center; padding-left: 8px; white-space: nowrap; }
+.pbar .no { flex: 1; background: color-mix(in srgb, var(--down) 18%, var(--surface-1)); color: var(--down); display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; white-space: nowrap; }
+.pmeta { display: grid; gap: 2px; margin-top: 8px; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.lesson { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; } .lesson h3 { margin: 6px 0; } .lesson p { margin: 0 0 6px; }
+.lesson-ic { font-size: 30px; } .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; font-weight: 600; }
+/* tab bar: arrows and fades when more tabs are off screen */
+.tabs-wrap { position: sticky; top: 0; z-index: 10; background: var(--bg); max-width: 1100px; margin: 0 auto; }
+.tabs-wrap .tabs { position: static; }
+.tab-arrow { display: none; position: absolute; top: 0; bottom: 0; width: 44px; border: 0; z-index: 2; font-size: 26px; font-weight: 700; color: var(--text-primary); cursor: pointer; }
+.tab-arrow.left { left: 0; background: linear-gradient(90deg, var(--bg) 55%, transparent); text-align: left; padding-left: 6px; }
+.tab-arrow.right { right: 0; background: linear-gradient(270deg, var(--bg) 55%, transparent); text-align: right; padding-right: 6px; }
+.tabs-wrap.can-left .tab-arrow.left, .tabs-wrap.can-right .tab-arrow.right { display: block; }
+.tabs { scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+@media (max-width: 600px) {
+  .hero { grid-template-columns: 1fr; margin: 0 12px 10px; } .hero-side { border-left: 0; border-top: 1px solid rgba(255,255,255,.1); }
+  .market { padding: 0 12px; } .tick { min-width: 104px; }
+}
+@media (max-width: 600px) {
+  .hero > div { padding: 12px 16px; } .hero-num { font-size: 32px; } .hero-mid { font-size: 22px; display: inline; margin-right: 6px; }
+  .hero-side small { display: block; } .lesson-ic { font-size: 24px; }
 }
