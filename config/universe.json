@@ -1,0 +1,25 @@
+{
+  "_doc": "Tradable universe. leverage = daily leverage factor of the fund (drives FINRA 4210 margin). class drives slippage and margin rules.",
+  "symbols": {
+    "SPY":  {"class": "etf", "leverage": 1}, "QQQ": {"class": "etf", "leverage": 1}, "IWM": {"class": "etf", "leverage": 1},
+    "DIA":  {"class": "etf", "leverage": 1}, "TLT": {"class": "etf", "leverage": 1}, "GLD": {"class": "etf", "leverage": 1},
+    "SLV":  {"class": "etf", "leverage": 1}, "USO": {"class": "etf", "leverage": 1}, "XLE": {"class": "etf", "leverage": 1},
+    "XLF":  {"class": "etf", "leverage": 1}, "XLK": {"class": "etf", "leverage": 1}, "XLV": {"class": "etf", "leverage": 1},
+    "XLI":  {"class": "etf", "leverage": 1}, "XLY": {"class": "etf", "leverage": 1}, "XLU": {"class": "etf", "leverage": 1},
+    "SMH":  {"class": "etf", "leverage": 1}, "XBI": {"class": "etf", "leverage": 1}, "ARKK": {"class": "etf", "leverage": 1},
+    "BIL":  {"class": "cash", "leverage": 1},
+    "TQQQ": {"class": "lev_etf", "leverage": 3}, "UPRO": {"class": "lev_etf", "leverage": 3}, "SOXL": {"class": "lev_etf", "leverage": 3},
+    "TECL": {"class": "lev_etf", "leverage": 3}, "TNA":  {"class": "lev_etf", "leverage": 3}, "FAS":  {"class": "lev_etf", "leverage": 3},
+    "LABU": {"class": "lev_etf", "leverage": 3}, "ERX":  {"class": "lev_etf", "leverage": 2}, "UDOW": {"class": "lev_etf", "leverage": 3},
+    "TMF":  {"class": "lev_etf", "leverage": 3}, "NUGT": {"class": "lev_etf", "leverage": 2}, "YINN": {"class": "lev_etf", "leverage": 3},
+    "SQQQ": {"class": "lev_etf", "leverage": 3, "inverse": true}, "SPXU": {"class": "lev_etf", "leverage": 3, "inverse": true},
+    "SOXS": {"class": "lev_etf", "leverage": 3, "inverse": true},
+    "NVDA": {"class": "stock", "leverage": 1}, "TSLA": {"class": "stock", "leverage": 1}, "AMD":  {"class": "stock", "leverage": 1},
+    "META": {"class": "stock", "leverage": 1}, "AMZN": {"class": "stock", "leverage": 1}, "AAPL": {"class": "stock", "leverage": 1},
+    "MSFT": {"class": "stock", "leverage": 1}, "GOOGL": {"class": "stock", "leverage": 1}, "NFLX": {"class": "stock", "leverage": 1},
+    "AVGO": {"class": "stock", "leverage": 1}, "MU":   {"class": "stock", "leverage": 1}, "PLTR": {"class": "stock", "leverage": 1},
+    "COIN": {"class": "stock", "leverage": 1}, "MSTR": {"class": "stock", "leverage": 1}, "SMCI": {"class": "stock", "leverage": 1},
+    "BTC-USD": {"class": "crypto", "leverage": 1}, "ETH-USD": {"class": "crypto", "leverage": 1}, "SOL-USD": {"class": "crypto", "leverage": 1}
+  },
+  "reference": ["^VIX"]
+}
