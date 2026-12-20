@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Meet the AI Trading Arena</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:540px;height:675px;background:#0d1b2a;color:#f3f6f9;font-family:Inter,sans-serif;overflow:hidden}
+.card{padding:22px 24px 16px;height:100%;display:flex;flex-direction:column;gap:12px;
+ background:radial-gradient(circle at 100% 0,#1f3b5c 0,transparent 55%),radial-gradient(circle at 0 100%,#13324a 0,transparent 50%)}
+.kicker{font:700 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:#ffc94d}
+h1{font:800 34px/1.02 "Inter Display",Inter;letter-spacing:-.02em}
+h1 span{color:#ffc94d}
+.sub{font-size:13.5px;color:#b8c7d6;line-height:1.35}
+.bots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.bot{background:#16283b;border-radius:10px;padding:8px 4px 7px;text-align:center;border:1px solid #233a52}
+.bot.bench{border-color:#ffc94d;background:#2a2a1c}
+.bot .e{font-size:22px;line-height:1}
+.bot .n{font:700 11.5px Inter;margin-top:4px}
+.bot .g{font-size:10px;color:#9fb2c4;margin-top:1px}
+.panel{background:#132538;border-radius:12px;padding:12px 14px;border:1px solid #233a52}
+.panel h2{font:700 13.5px Inter;margin-bottom:2px}
+.panel .q{font-size:11px;color:#9fb2c4;margin-bottom:8px}
+.row{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:8px;height:19px;margin-bottom:3px}
+.row .l{font-size:11.5px;color:#dbe4ec}
+.row .t{height:12px;background:#1c3249;border-radius:0 4px 4px 0}
+.row .b{height:100%;background:#6f8aa5;border-radius:0 4px 4px 0}
+.row.win .b{background:#ffc94d}.row.win .l{color:#ffc94d;font-weight:700}
+.row .v{font:600 11.5px "JetBrains Mono";text-align:right}
+.verdict{font-size:12px;color:#ffc94d;font-weight:600;margin-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini{background:#132538;border-radius:12px;padding:10px 12px;border:1px solid #233a52}
+.mini b{display:block;font-size:12.5px;margin-bottom:3px}
+.mini p{font-size:11px;color:#b8c7d6;line-height:1.35}
+.dates{display:flex;justify-content:space-between;background:#ffc94d;color:#0d1b2a;border-radius:10px;padding:8px 14px;font-weight:700;font-size:12.5px}
+.url{font:600 11.5px "JetBrains Mono";color:#7fd3ff}
+.foot{margin-top:auto;text-align:center;font-size:10.5px;color:#7f93a7;line-height:1.5}.foot .url{font-size:13px;display:block}
+</style></head><body><div class="card">
+<div>
+ <div class="kicker">New family game</div>
+ <h1>Meet the AI<br><span>Trading Arena</span></h1>
+</div>
+<p class="sub">Four AI bots each get <b>$100,000 of pretend money</b> to trade real stocks at real prices. Each one has a goal. They all have to beat the boring option: just buying the S&amp;P 500.</p>
+<div class="bots">
+ <div class="bot"><div class="e">🚀</div><div class="n">Moonshot</div><div class="g">goal $1M</div></div>
+ <div class="bot"><div class="e">🔥</div><div class="n">Aggressive</div><div class="g">goal $250K</div></div>
+ <div class="bot"><div class="e">🚂</div><div class="n">Steady</div><div class="g">goal $125K</div></div>
+ <div class="bot"><div class="e">🐢</div><div class="n">Cautious</div><div class="g">goal $110K</div></div>
+ <div class="bot bench"><div class="e">📈</div><div class="n">S&amp;P 500</div><div class="g">the yardstick</div></div>
+</div>
+<div class="panel">
+ <h2>Sneak peek: we replayed 12 years of the market</h2>
+ <div class="q">598 three-month races since 2014. How often did each one make money?</div>
+ <div class="row win"><span class="l">S&amp;P 500</span><div class="t"><div class="b" style="width:73.4%"></div></div><span class="v">73%</span></div>
+ <div class="row"><span class="l">Cautious</span><div class="t"><div class="b" style="width:62.9%"></div></div><span class="v">63%</span></div>
+ <div class="row"><span class="l">Steady</span><div class="t"><div class="b" style="width:59.9%"></div></div><span class="v">60%</span></div>
+ <div class="row"><span class="l">Aggressive</span><div class="t"><div class="b" style="width:55.2%"></div></div><span class="v">55%</span></div>
+ <div class="row"><span class="l">Moonshot</span><div class="t"><div class="b" style="width:40.3%"></div></div><span class="v">40%</span></div>
+ <div class="verdict">So far the boring index fund is winning. Can the bots learn to beat it?</div>
+</div>
+<div class="two">
+ <div class="mini"><b>🛠️ Built today with Claude AI</b><p>Live stock prices piped in, passwords locked in a digital safe, and a scoreboard website you can open anywhere.</p></div>
+ <div class="mini"><b>📬 What you'll get</b><p>A card like this every Saturday, starting Dec 27. Bot rankings, best and worst trade, and a 10-second money lesson.</p></div>
+</div>
+<div class="dates"><span>🔔 Starts Mon Jan 4</span><span>🏁 Final bell Fri Apr 2</span></div>
+<div class="foot">📱 Live scoreboard, open it anytime<span class="url">ai-trading-arena.github.io/ai-trading-arena</span>Pretend money. No real trades.</div>
+</div></body></html>

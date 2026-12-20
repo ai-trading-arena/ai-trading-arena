@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>What I built with AI today</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:960px;height:540px;background:#f6f7f9;color:#14181f;font-family:Inter,sans-serif;overflow:hidden}
+.card{height:100%;padding:24px 28px 16px;display:grid;grid-template-rows:auto auto 1fr auto;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:flex-end}
+.kicker{font:700 10.5px Inter;letter-spacing:.14em;text-transform:uppercase;color:#d9480f}
+h1{font:800 29px/1.05 "Inter Display",Inter;letter-spacing:-.02em;margin-top:4px}
+.tag{font-size:12.5px;color:#4b5563;margin-top:5px;max-width:560px;line-height:1.35}
+.stats{display:flex;gap:8px}
+.stat{background:#14181f;color:#fff;border-radius:10px;padding:8px 12px;min-width:86px}
+.stat b{display:block;font:800 21px "Inter Display";line-height:1}
+.stat span{font-size:9.5px;color:#aab4c0}
+.flow{display:grid;grid-template-columns:1fr 18px 1fr 18px 1fr 18px 1fr;align-items:stretch;background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:10px 12px}
+.step{padding:2px 4px}
+.step .h{font:700 11.5px Inter}
+.step .d{font-size:10.5px;color:#4b5563;line-height:1.3;margin-top:2px}
+.arr{display:grid;place-items:center;color:#d9480f;font-weight:800}
+.flowlbl{grid-column:1/-1;font:700 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:#6b7280;margin-bottom:5px}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;min-height:0}
+.box{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:12px 14px}
+.box h2{font:700 13.5px Inter;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}
+.it{display:grid;grid-template-columns:22px 1fr;gap:6px}
+.it .i{font-size:15px;line-height:1.2}
+.it b{font-size:11.5px;display:block}
+.it p{font-size:10.5px;color:#4b5563;line-height:1.3}
+.it.hl b{color:#d9480f}
+ul{list-style:none;padding:0;display:grid;gap:7px}
+li{display:grid;grid-template-columns:64px 1fr;gap:8px;font-size:11px;line-height:1.3}
+li .w{font:700 10px "JetBrains Mono";color:#d9480f;padding-top:1px}
+li b{font-size:11.5px}
+li p{color:#4b5563;font-size:10.5px}
+.lesson{margin-top:9px;background:#fff4e6;border-radius:8px;padding:7px 10px;font-size:10.5px;line-height:1.35;color:#7a2e08}
+.foot{display:flex;justify-content:space-between;font-size:10px;color:#6b7280}
+.foot .u{font:600 10.5px "JetBrains Mono";color:#1d4ed8}
+</style></head><body><div class="card">
+<div class="top">
+ <div>
+  <div class="kicker">Weekend AI build · Dec 20</div>
+  <h1>One day, one AI teammate:<br>a live trading simulation, end to end</h1>
+  <p class="tag">Working with Claude as my engineering partner, I went from an empty repo to a running system with real market data, encrypted secrets, automated jobs and a public website.</p>
+ </div>
+ <div class="stats">
+  <div class="stat"><b>1 day</b><span>empty repo to live</span></div>
+  <div class="stat"><b>598</b><span>backtest windows</span></div>
+  <div class="stat"><b>$0</b><span>extra cost</span></div>
+ </div>
+</div>
+<div class="flow">
+ <div class="flowlbl">How it runs: code trades, AI thinks</div>
+ <div class="step"><div class="h">📡 Live market data</div><div class="d">Real-time quotes via a market-data API, read-only keys</div></div>
+ <div class="arr">→</div>
+ <div class="step"><div class="h">⚙️ Trading engine</div><div class="d">Plain Python every 15 min. Fees, margin and taxes modeled</div></div>
+ <div class="arr">→</div>
+ <div class="step"><div class="h">🌐 Public dashboard</div><div class="d">Auto-published website, viewable on any phone or laptop</div></div>
+ <div class="arr">→</div>
+ <div class="step"><div class="h">🧠 AI review loop</div><div class="d">Claude analyzes daily and proposes fixes. I approve, it ships</div></div>
+</div>
+<div class="cols">
+ <div class="box">
+  <h2>What we set up today</h2>
+  <div class="grid">
+   <div class="it hl"><span class="i">🔑</span><div><b>API keys wired in</b><p>Live price feed from a broker's free paper account. Read-only, no real money.</p></div></div>
+   <div class="it hl"><span class="i">🔒</span><div><b>Secrets, done right</b><p>Keys and private settings encrypted in GitHub Secrets. Never in the code.</p></div></div>
+   <div class="it hl"><span class="i">🌐</span><div><b>A web page viewable anywhere</b><p>Live scoreboard on GitHub Pages, refreshed automatically.</p></div></div>
+   <div class="it"><span class="i">🛡️</span><div><b>Safety by design</b><p>A code guard and tests block any real order. Simulation only.</p></div></div>
+   <div class="it"><span class="i">⏱️</span><div><b>Automation on free compute</b><p>Scheduled GitHub Actions run trades, data refresh and backtests.</p></div></div>
+   <div class="it"><span class="i">🙈</span><div><b>Privacy first</b><p>Neutral org, hidden email, 2FA everywhere, repo scanned before going public.</p></div></div>
+  </div>
+ </div>
+ <div class="box">
+  <h2>What's next</h2>
+  <ul>
+   <li><span class="w">DEC 21+</span><div><b>Daily AI research sprints</b><p>Claude builds and backtests one strategy family per day.</p></div></li>
+   <li><span class="w">JAN 4</span><div><b>Season 1 opening bell</b><p>4 AI bots, $100K pretend each, vs the S&amp;P 500.</p></div></li>
+   <li><span class="w">MONTHLY</span><div><b>A work recap card like this one</b><p>Results, what the AI changed, and lessons learned.</p></div></li>
+  </ul>
+  <div class="lesson"><b>Honest early result:</b> in backtests, plain buy-and-hold made money in 73% of 3-month windows, more often than any bot. Beating it is the real test.</div>
+ </div>
+</div>
+<div class="foot"><span>Live dashboard: <span class="u">ai-trading-arena.github.io/ai-trading-arena</span></span><span>Built with Claude · Simulated money only, no real trades</span></div>
+</div></body></html>
