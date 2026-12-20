@@ -19,6 +19,17 @@ def test_trading_endpoints_refused():
 
 def test_market_data_allowed():
     assert safety.check_url("https://data.alpaca.markets/v2/stocks/snapshots")
+    assert safety.check_url("https://data.alpaca.markets/v1/event_contracts/quotes")
+    assert safety.check_url("https://api.elections.kalshi.com/trade-api/v2/markets")
+
+
+def test_prediction_market_orders_refused():
+    import pytest
+    for url in ("https://api.elections.kalshi.com/trade-api/v2/portfolio/orders",
+                "https://api.elections.kalshi.com/trade-api/v2/portfolio/balance",
+                "https://paper-api.alpaca.markets/v2/orders"):
+        with pytest.raises(safety.SafetyViolation):
+            safety.check_url(url)
 
 
 def test_no_trading_hosts_or_sdks_in_code():

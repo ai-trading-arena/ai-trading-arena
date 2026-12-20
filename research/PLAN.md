@@ -13,6 +13,20 @@ One topic per nightly session. Each produces `research/NN-topic.md`.
   - Live: the quarterly SEC data sets lag; for the season, read new Form 4 filings daily from EDGAR's daily index.
   - If it holds up out of sample, add competitor "whale" (name "Whale Watcher", goal set with the owner) to
     `config/seasons/season-1.json` and `rehearsal.json` before the Jan 2 freeze. Owner must approve the lineup change.
+- [ ] W2 **Crystal Ball: prediction-markets bot (owner request and approval, Dec 20).** $100,000, goal $500,000, kid friendly.
+  - Rules live in `config/prediction_markets.json`: allowed categories, blocked title words, Kalshi fee formula,
+    $1/$0 settlement, short-term tax, no margin. Never touch Alpaca or Kalshi order, balance or portfolio endpoints
+    (the safety guard refuses them); every fill is simulated in our ledger.
+  - Engine: add an `event` asset class to the broker (price 0.01 to 0.99, fees per the config, settlement on the
+    resolved result, no wash-sale rules), live quotes from `data.alpaca.markets/v1/event_contracts/` in `arena/data.py`,
+    results from Kalshi's public `/markets` data. Tests for fees, settlement and the category filter.
+  - History: a fetch script like `scripts/fetch_insiders.py` that saves settled markets in the allowed categories
+    (price candles and outcomes) to a release, run in Actions (Kalshi is not reachable from the Claude sandbox).
+  - Strategy: goal-seeking bold play. With fair prices the best possible chance of 5x is about 20%; fees and the
+    favorite-longshot bias cut it. Test: stake sizes, near-50/50 vs favorites, stop at goal, holding to settlement
+    vs exiting early. Report P(goal), P(bust), median, all after fees and tax, against the S&P 500.
+  - If it works: competitor `crystal` (name "Crystal Ball", goal 500000, next free color slot, marker shape and
+    line pattern) in `season-1.json` and `rehearsal.json` before Jan 2. Approved by the owner on Dec 20.
 
 - [ ] 01 Options convexity: rolling OTM calls on the momentum leader (moneyness, DTE, roll rules). Needs options support in the backtest Sim (see BACKLOG).
 - [ ] 02 Goal-seeking sizing: bold play, CPPI/ratchet, lock-in thresholds

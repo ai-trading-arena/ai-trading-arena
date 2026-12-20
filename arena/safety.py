@@ -21,6 +21,8 @@ ALLOWED_HOSTS = {
     "fc.yahoo.com",
     "guce.yahoo.com",
     "www.sec.gov",                  # public insider filings (SEC Form 4 data sets), read-only
+    "api.elections.kalshi.com",     # Kalshi public market data and settled results (history), read-only;
+                                    # its /portfolio (orders, balances) paths are refused below
 }
 
 # Hosts and paths that can place orders or move money at real or paper brokers.
@@ -31,7 +33,7 @@ FORBIDDEN_HOSTS = {
     "api.coinbase.com", "api.exchange.coinbase.com", "api.kraken.com", "api.binance.com",
     "api.binance.us", "api.gemini.com", "localhost:7497", "localhost:4001",
 }
-FORBIDDEN_PATH_PARTS = ("/orders", "/positions", "/transfers", "/ach_relationships", "/account/")
+FORBIDDEN_PATH_PARTS = ("/orders", "/positions", "/transfers", "/ach_relationships", "/account/", "/portfolio")
 
 FORBIDDEN_MODULES = (
     "alpaca_trade_api", "alpaca.trading", "alpaca.broker", "ib_insync", "ibapi", "robin_stocks",
