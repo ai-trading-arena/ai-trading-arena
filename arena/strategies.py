@@ -53,5 +53,7 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
 
 
 def target_series(panel: Panel, p: dict) -> list[dict]:
+    if p.get("type") == "buy_hold":
+        return [dict(p["holdings"]) for _ in range(len(panel.dates))]
     f = features(panel, p)
     return [targets_at(f, i, p) for i in range(len(panel.dates))]

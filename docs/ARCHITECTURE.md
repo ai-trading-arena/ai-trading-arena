@@ -17,6 +17,12 @@ money and no real orders, ever.
 | Aggressive | $250,000   | Leveraged ETFs, options sleeve |
 | Steady     | $125,000   | Momentum ETFs with modest leverage |
 | Cautious   | $110,000   | Diversified momentum, locks in the goal |
+| **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
+
+The goals are deliberately extreme. The point is to see how an agentic system
+attacks an impossible target, how it fails, and what we learn. Every bot is
+judged against the boring alternative: just buying an S&P 500 fund. Beating
+it, net of costs and taxes, is the real test.
 
 Short-term gains are taxed as ordinary income, so each competitor has to earn
 well above its goal before tax. The scoreboard ranks on **after-tax value at the
@@ -218,7 +224,12 @@ competitor gets:
 1. An engine sized to its goal: options and max leverage for Moonshot, scaling down to diversified momentum for Cautious.
 2. A **lock-in rule**: once after-tax value clears the goal, move to T-bills and hold (Cautious, Steady, Aggressive). Moonshot keeps a small re-entry sleeve.
 
-**Baseline result (today's prototype, no options, no lock-in):** over 600+
+**Baseline result vs. the S&P 500 (prototype, no options, no lock-in):** the
+plain buy-and-hold benchmark had the best median 90-day outcome and made money
+in 73% of windows, more often than any bot. Over the full 2014 to 2026 run it
+compounded 11.1%/yr with a 34% worst drop; the Aggressive bot matched its
+return only by suffering an 80% drop, and Moonshot lost nearly everything.
+In addition, over 600+
 historical 63-day windows, no competitor reached its goal more than 2% of the
 time. That is the bar research has to beat.
 

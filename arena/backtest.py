@@ -116,7 +116,7 @@ def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None
     mult = at / cash
     return {
         "n": len(res),
-        "hit_goal": round(float(np.mean(at >= goal)), 4),
+        "hit_goal": round(float(np.mean(at >= goal)), 4) if goal else None,
         "lose_half": round(float(np.mean(at <= cash * 0.5)), 4),
         "wipeout": round(float(np.mean(np.array([r["min_equity"] for r in res]) <= cash * 0.05)), 4),
         "profit": round(float(np.mean(at > cash)), 4),
@@ -170,9 +170,10 @@ def main(argv: list[str]) -> None:
         out["portfolios"][key] = {"name": pf["name"], "goal": pf["goal"], "params": strat_cfg[pf["strategy"]],
                                   "windows_all": w_all, "windows_since_2020": {k: v for k, v in w_recent.items() if k != "windows"},
                                   "full_run": fr}
-        print(f"{pf['name']:<11} hit={w_all['hit_goal']:.1%} lose_half={w_all['lose_half']:.1%} "
+        hit = lambda w: "  n/a" if w["hit_goal"] is None else f"{w['hit_goal']:.1%}"
+        print(f"{pf['name']:<22} hit={hit(w_all)} lose_half={w_all['lose_half']:.1%} "
               f"wipe={w_all['wipeout']:.1%} profit={w_all['profit']:.1%} median=${w_all['median']:,.0f} "
-              f"p90=${w_all['p90']:,.0f} best=${w_all['best']:,.0f} | since2020 hit={w_recent['hit_goal']:.1%} "
+              f"p90=${w_all['p90']:,.0f} best=${w_all['best']:,.0f} | since2020 hit={hit(w_recent)} "
               f"lose_half={w_recent['lose_half']:.1%} | full CAGR={fr['cagr']:.1%} DD={fr['max_dd']:.1%}")
     if "--no-save" not in argv:
         path = config.DATA_DIR / "backtest" / "results.json"

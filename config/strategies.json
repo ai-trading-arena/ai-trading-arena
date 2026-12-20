@@ -159,5 +159,13 @@
     "max_gross": 1.2,
     "trailing_stop": 0.08,
     "rebalance_band": 0.05
+  },
+  "sp500": {
+    "type": "buy_hold",
+    "holdings": {
+      "SPY": 0.995
+    },
+    "trailing_stop": 1.0,
+    "rebalance_band": 1.0
   }
 }
