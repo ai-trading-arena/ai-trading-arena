@@ -36,7 +36,7 @@
       "strategy": "whale",
       "owner": "claude",
       "color_slot": 5,
-      "pending": "In testing: follows big insider buying (SEC filings). Joins by Jan 4 if it passes the backtest."
+      "pending": "Being built now: follows big insider buying (SEC filings). Joins on Jan 4, win or lose."
     },
     "crystal": {
       "name": "Crystal Ball",
@@ -44,7 +44,7 @@
       "strategy": "crystal",
       "owner": "claude",
       "color_slot": 6,
-      "pending": "In testing: kid-friendly prediction markets (weather, economy, science). Joins by Jan 4 if it passes the backtest."
+      "pending": "Being built now: kid-friendly prediction markets (weather, economy, science). Joins on Jan 4, win or lose."
     },
     "sp500": {
       "name": "S&P 500 (buy & hold)",

@@ -80,7 +80,7 @@ async function boot() {
   const pick = seasons.find(s => s.status === "live" && s.mode === "official") || seasons.find(s => s.status === "live")
     || seasons.find(s => s.status === "upcoming" && s.mode === "official") || seasons[seasons.length - 1];
   const sel = document.getElementById("season");
-  sel.replaceChildren(...seasons.map(s => el("option", { value: s.id, selected: s.id === pick.id }, `${s.name} (${s.status})`)));
+  sel.replaceChildren(...seasons.map(s => el("option", { value: s.id, selected: s.id === pick.id }, `${s.name} (${s.status === "finished" ? "final results" : s.status})`)));
   sel.onchange = () => selectSeason(sel.value);
   document.querySelectorAll("[data-basis]").forEach(b => b.onclick = () => {
     state.basis = b.dataset.basis;
@@ -91,6 +91,9 @@ async function boot() {
   document.getElementById("detail-close").onclick = () => (document.getElementById("detail").hidden = true);
   renderHealth();
   renderReport();
+  renderHeadline();
+  renderGlossary();
+  document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);
 }
 
@@ -104,6 +107,8 @@ async function selectSeason(id) {
   state.season = state.summary.seasons.find(s => s.id === id);
   document.getElementById("detail").hidden = true;
   renderMeta();
+  renderRecap();
+  renderRace();
   renderCards();
   const comps = state.season.competitors.filter(c => c.started);
   await Promise.all(comps.map(async c => {
@@ -138,16 +143,16 @@ function renderCards() {
   const pendingCards = state.season.competitors.filter(c => c.pending).map(c =>
     el("div", { class: "card pending" },
       el("div", { class: "name" }, key(c), c.name),
-      el("div", { class: "chips" }, el("span", { class: "chip" }, "In testing")),
+      el("div", { class: "chips" }, el("span", { class: "chip" }, "Joins Jan 4")),
       el("div", { class: "value muted" }, "$100,000 start"),
       c.goal ? el("div", { class: "goal" }, `Goal ${usdK(c.goal)}`) : null,
-      el("p", { class: "muted pend" }, c.pending.replace(/^In testing: (.)/, (m, a) => a.toUpperCase()))));
+      el("p", { class: "muted pend" }, c.pending)));
   const cards = comps.map((c, i) => {
     const vsBench = bench && !c.benchmark && bench.started ? c.after_tax - bench.after_tax : null;
     const chips = [];
     if (c.locked_in) chips.push("🔒 Goal locked in");
     if (c.margin_calls) chips.push(`⚠️ ${c.margin_calls} margin call${c.margin_calls > 1 ? "s" : ""}`);
-    if (c.benchmark) chips.push("Benchmark");
+    if (c.benchmark) chips.push("benchmark");
     const goalBlock = c.goal ? el("div", { class: "goal" },
       `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
       el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
@@ -157,11 +162,11 @@ function renderCards() {
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
       el("div", { class: "name" }, key(c), c.name),
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (!c.return_pct ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} after tax`,
+      el("div", { class: "chg " + (!c.return_pct ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
       goalBlock,
       sparkline(c),
-      chips.length ? el("div", { class: "chips" }, chips.map(t => el("span", { class: "chip" }, t))) : null);
+      chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
   });
   document.getElementById("cards").replaceChildren(...cards, ...pendingCards);
 }
@@ -319,7 +324,7 @@ function openDetail(c) {
   } else {
     const t = c.tax || {};
     body.push(el("div", { class: "kv" },
-      kv("Value after tax", usd(c.after_tax)), kv("Value before tax", usd(c.equity)), kv("Tax owed if sold now", usd(t.total || 0)),
+      kv("Value after tax", usd(c.after_tax)), kv("Value before tax", usd(c.equity)), kv(term("tax owed", "Tax owed if sold now"), usd(t.total || 0)),
       kv("Cash", usd(c.cash)), kv("Trades", c.n_trades), kv("Strategy", c.strategy)));
     const costs = { ...c.costs, "income tax": Math.max(0, t.total || 0) };
     const maxC = Math.max(1, ...Object.values(costs));
@@ -333,10 +338,12 @@ function openDetail(c) {
       : el("p", { class: "muted" }, "All cash."));
     const d = state.details[state.season.id + "/" + c.id];
     const trades = (d && d.trades) || [];
+    if (trades.length) body.push(el("h3", {}, "Why did it do that?"),
+      el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x)))));
     body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
       el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, x.side), el("td", {}, x.sym), el("td", {}, x.qty),
-        el("td", {}, usd(x.price, 2)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, x.reason))))))
+        el("td", {}, usd(x.price, 2)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x)))))))
       : el("p", { class: "muted" }, "No trades yet."));
   }
   document.getElementById("detail-body").replaceChildren(...body);
@@ -427,6 +434,128 @@ function renderHealth() {
   if (warn.length) bits.push("⚠️ " + warn.join("; "));
   bits.push("Simulated money only. No real trades.");
   document.getElementById("health").textContent = bits.join(" · ");
+  const late = lateBy();
+  const alert = document.getElementById("alert");
+  alert.hidden = !late;
+  if (late) alert.textContent = `⚠️ Updates are running late: the last one was ${late} ago. The bots may be paused. It usually fixes itself; if not, Claude checks the next night.`;
+}
+
+// ---------------------------------------------------------------- race track
+// Every bot races to its own finish line (its goal). The left quarter of each lane is
+// the danger zone, $0 to $100,000; the start line is at the quarter mark. A gray tick
+// in each lane shows where that bot would be if it had just bought the S&P 500.
+const RACE_START = 25;
+function lanePos(v, start, goal) {
+  if (v <= start) return Math.max(0, (v / start) * RACE_START);
+  return RACE_START + (100 - RACE_START) * Math.min(1, (v - start) / ((goal || start * 1.5) - start));
+}
+function renderRace() {
+  const s = state.season, start = s.starting_cash, box = document.getElementById("race");
+  const bench = s.competitors.find(c => c.benchmark && c.started);
+  const spRet = bench ? bench.after_tax / start - 1 : null;
+  const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || b.after_tax - a.after_tax);
+  const anyStarted = s.competitors.some(c => c.started);
+  box.replaceChildren(
+    el("div", { class: "race-head" }, el("h2", {}, "The race"),
+      el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
+        : "Everyone is on the starting line. Each lane ends at that bot's own goal.")),
+    ...lanes.map(c => {
+      const pos = lanePos(c.after_tax, start, c.goal), m = markOf(c);
+      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
+      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
+      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => c.pending ? null : openDetail(c), "aria-label": `${c.name}: ${usd(c.after_tax)} after tax` },
+        el("span", { class: "lane-name" }, key(c), c.name.replace(" (buy & hold)", "")),
+        el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
+        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(c.after_tax)));
+    }));
+}
+
+// ---------------------------------------------------------------- plain-English reasons
+function why(x) {
+  const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
+  const stop = r.match(/trailing stop (\d+)%/);
+  if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
+  if (r === "entry") return `Bought ${x.sym}: its strategy picked it.`;
+  if (r === "exit") return `Sold ${x.sym}: it dropped out of the bot's picks.`;
+  if (r === "rebalance") return buy ? `Added ${x.sym} to get back to its target mix.` : `Trimmed ${x.sym} to get back to its target mix.`;
+  if (r === "margin call") return `Forced sale of ${x.sym}: it borrowed too much and the account dropped (a margin call).`;
+  if (r === "account wiped out") return "Account wiped out: everything was sold.";
+  if (r.startsWith("expired worthless")) return `${x.sym} expired worth nothing.`;
+  if (r.startsWith("expired")) return `${x.sym} expired and was settled for its value.`;
+  return x.reason || "";
+}
+
+// ---------------------------------------------------------------- headline strip
+function renderHeadline() {
+  const box = document.getElementById("headline"), r = state.summary.report;
+  const line = r && (r.markdown.match(/^Headline:\s*(.+)$/m) || [])[1];
+  let text = line;
+  if (!text) {
+    const now = new Date(), live = state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined");
+    const next = state.summary.seasons.filter(s => s.status === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start))[0];
+    const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
+    text = live ? `${live.name} is on. Tap any lane in the race to see what that bot is doing and why.`
+      : next ? `Next up: ${next.name} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
+  }
+  box.replaceChildren(el("span", { class: "hl-tag" }, line ? "Today" : "Coming up"), el("span", {}, text));
+}
+
+// ---------------------------------------------------------------- learn it in 10 seconds
+const GLOSSARY = {
+  "after tax": "What the bot would keep if it sold everything today and paid the tax. Short-term gains are taxed like a paycheck, so this is the number that counts.",
+  "tax owed": "The income tax due on gains if everything were sold today.",
+  "goal": "The amount each bot is trying to reach by the final bell. Most goals are wildly ambitious on purpose.",
+  "benchmark": "The S&P 500 bot just buys the market once and holds. If a bot can't beat that, all its trading isn't helping.",
+  "safety net": "A stop-loss: an automatic sale when something falls a set percent from its highest price, to limit the damage.",
+  "leverage": "Investing borrowed money on top of your own. Gains and losses both get bigger.",
+  "margin call": "When an account that borrowed money drops too far, the broker forces a sale to cover the loan.",
+  "backtest": "Running a strategy on past prices to see how it would have done. Useful, but the past never repeats exactly.",
+  "S&P 500": "An index of 500 big US companies. Buying it is the simplest way to invest in the whole market.",
+  "insider buying": "When a company's own executives buy its stock with their own money. They must report it publicly within 2 business days.",
+  "prediction market": "A market on a yes-or-no question, like 'Will it snow in Chicago on Friday?'. A contract pays $1 if the answer is yes, so its price is the crowd's guess at the odds.",
+};
+function term(word, label = word, cls = "") {
+  return el("button", { class: "term " + cls, type: "button", "aria-label": `What does ${word} mean?`, onclick: e => {
+    e.stopPropagation();
+    const g = document.getElementById("gloss"), r = e.currentTarget.getBoundingClientRect();
+    g.replaceChildren(el("strong", {}, word.charAt(0).toUpperCase() + word.slice(1)), el("p", {}, GLOSSARY[word]));
+    g.hidden = false;
+    g.style.left = Math.max(8, Math.min(window.innerWidth - g.offsetWidth - 8, r.left)) + "px";
+    g.style.top = (r.bottom + window.scrollY + 6) + "px";
+  } }, label);
+}
+function renderGlossary() {
+  const box = document.getElementById("glossary");
+  if (box) box.replaceChildren(...Object.entries(GLOSSARY).map(([k, v]) => el("div", { class: "gl" }, el("dt", {}, k.charAt(0).toUpperCase() + k.slice(1)), el("dd", {}, v))));
+}
+
+// ---------------------------------------------------------------- missed updates
+function lateBy() {
+  const live = state.summary.seasons.some(s => s.status === "live" && s.mode !== "combined");
+  if (!live) return null;
+  const now = new Date(), age = (now - new Date(state.summary.generated)) / 6e4;
+  const et = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
+  const p = Object.fromEntries(et.map(x => [x.type, x.value])), mins = (+p.hour % 24) * 60 + +p.minute;
+  const marketOpen = !["Sat", "Sun"].includes(p.weekday) && mins >= 9 * 60 + 45 && mins <= 16 * 60;
+  const limit = marketOpen ? 45 : 6 * 60;  // every 15 min in market hours; every 1 to 4 h otherwise
+  if (age <= limit) return null;
+  return age < 120 ? `${Math.round(age)} minutes` : `${Math.round(age / 60)} hours`;
+}
+
+// ---------------------------------------------------------------- final results
+function renderRecap() {
+  const s = state.season, box = document.getElementById("recap");
+  if (s.status !== "finished") { box.hidden = true; return; }
+  const ranked = s.competitors.filter(c => c.started).sort((a, b) => b.after_tax - a.after_tax);
+  const bench = ranked.find(c => c.benchmark);
+  const medals = ["🥇", "🥈", "🥉"];
+  box.hidden = false;
+  box.replaceChildren(el("h2", {}, `Final results: ${s.name}`),
+    el("p", { class: "muted" }, `Final bell ${fmtDate(new Date(s.end))}. Scored on value after tax.`),
+    el("ol", { class: "podium" }, ranked.map((c, i) => el("li", {}, el("span", { class: "medal" }, medals[i] || `#${i + 1}`), key(c), el("b", {}, c.name),
+      el("span", {}, ` ${usd(c.after_tax)} (${pct(c.return_pct)})`),
+      c.goal ? el("span", { class: "muted" }, c.after_tax >= c.goal ? " · reached its goal" : ` · goal ${usdK(c.goal)} missed`) : null,
+      bench && !c.benchmark ? el("span", { class: "muted" }, c.after_tax >= bench.after_tax ? " · beat the S&P 500" : " · lost to the S&P 500") : null))));
 }
 
 window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(drawCurve, 150); });

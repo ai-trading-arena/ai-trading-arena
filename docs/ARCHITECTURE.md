@@ -21,8 +21,10 @@ money and no real orders, ever.
 | Crystal Ball *(in testing)* | $500,000 | Kid-friendly prediction markets (Kalshi event contracts via Alpaca market data) |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
-Bots "in testing" show on the dashboard but don't trade until they pass a fair
-backtest (research plan W1 and W2) and the owner approves them, before the Jan 2 freeze.
+Whale Watcher and Crystal Ball are being built during the research phase and **join on
+Jan 4 win or lose**: the point of the arena is to see how AI does against these goals, not
+to field only bots that look good on paper. Until their strategies ship they show on the
+dashboard as "in testing" and don't trade.
 
 **Family League** (private): family members enter plain-English portfolio recipes under
 nicknames. It runs beside Season 1 with the same dates and cash, but never appears on the
@@ -360,5 +362,5 @@ competitor (kept friendly) and a family leaderboard.
 4. Alpaca paper account set up; its keys read market data only.
 5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
 6. Public numbers use a generic tax setting (not the household's real one).
-7. Two more bots approved for research: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
+7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
 8. Family League: private, any number of players, entries by text to the owner, nicknames only.

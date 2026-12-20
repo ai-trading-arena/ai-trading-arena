@@ -6,7 +6,8 @@ description: Write the AI Trading Arena daily report after the US market close f
 # Daily analyst
 
 1. `git worktree add ../store data` (or `git -C ../store pull`). Read `../store/site/summary.json` (small) for standings; open a competitor's ledger only to explain a specific move.
-2. Write `reports/YYYY-MM-DD.md` (plain language, no em dashes, no personal data):
+2. Write `reports/YYYY-MM-DD.md` (plain language, no em dashes, no personal data). Its first line must be
+   `Headline: <one fun sentence about the day>`; the dashboard shows it in the headline strip.
    - **Scoreboard:** after-tax value, day and season change, progress to goal, gap vs S&P 500.
    - **What happened:** market in two sentences; each bot's key trades and why its rules fired.
    - **Costs and taxes:** fees, slippage, interest, tax owed.
