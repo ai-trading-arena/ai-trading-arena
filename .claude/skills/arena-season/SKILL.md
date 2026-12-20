@@ -17,3 +17,7 @@ Process and the message to send family: `docs/FAMILY.md`.
 2. Run `python -m arena.recipe --json '<recipe>'`. Send the owner the READBACK line plus the backtest line next to the S&P 500, in plain words. If anything was ambiguous ("some Apple"), say what you assumed.
 3. Only after the owner confirms the family member approved: add them to the roster (next free id `p01`, `p02`, ...; `name` = nickname; recipe under `params`; no `color_slot`). The roster is private: write it to the owner's private "Family League" claude.ai page (db collection `roster`, doc id = the p-id, fields name, readback, params, goal, joined), never in the repo, then ask the owner to click **Copy secret value** there and update the `FAMILY_LEAGUE` secret. Nothing about family entries goes into commits, config files, reports or the public dashboard.
 4. Run `python -m pytest -q`. To test a roster locally, `FAMILY_LEAGUE='<json>' python -m pytest -q tests/test_recipe.py`.
+5. **Monthly changes:** when a player sends a new portfolio during the season, check it the same way, then in the
+   roster doc set `next: {effective: <first trading day of next month>, params: <new recipe>}` (keep `params` as is),
+   log `{date, bot: "family", what, why}` only in the private page (never in the repo), and ask the owner to click
+   Copy secret value and update `FAMILY_LEAGUE`. On or after the effective date, fold `next` into `params`.

@@ -107,3 +107,13 @@ def test_rule_bot_settings_inside_written_limits():
         for k, (lo, hi) in ((k, v) for k, v in lim.items() if isinstance(v, list)):
             if k in S[bot]:
                 assert lo <= S[bot][k] <= hi, f"{bot}.{k}={S[bot][k]} outside {lo} to {hi}"
+
+
+def test_family_monthly_change_waits_for_effective_date(monkeypatch):
+    import json
+    old = {"type": "recipe", "holdings": {"SPY": 1.0}}
+    new = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}}
+    for eff, expect in (("2099-02-01", old), ("2000-02-01", new)):
+        roster = {"competitors": {"p01": {"name": "Test Pilot", "params": dict(old), "next": {"effective": eff, "params": new}}}}
+        monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(roster))
+        assert season.load("family-league")["competitors"]["p01"]["params"] == expect

@@ -24,6 +24,7 @@
     "max_gross": 1.0,
     "param_tuning": "none",
     "structural_changes": "owner-only",
+    "changes": "monthly: a new recipe takes effect on the first trading day of the next month",
     "entries_close": "2027-01-02"
   },
   "scoring": "after_tax_value_at_final_close",

@@ -32,7 +32,9 @@ Copy everything in the box into the family group chat.
 > portfolio: it finds the right stock symbols, makes the percentages add up, and suggests tweaks if something
 > won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
 >
-> Entries close **Jan 2**. Results show on the family scoreboard and the Saturday card in this chat. 🔮🐋🚀
+> Entries close **Jan 2**. Changed your mind later? You can send a new portfolio once a month: it switches on the
+> first trading day of the next month (Feb 1 or Mar 1). Results show on the family scoreboard and the Saturday
+> card in this chat. 🔮🐋🚀
 
 ## What Claude does with each reply
 
@@ -72,6 +74,8 @@ The Family League is private. Nothing in this repo names anyone:
 - Nicknames only. No real names or initials, ages, schools, towns, teams or photos.
 - Stocks, ETFs and crypto from `config/universe.json`. A stock that isn't listed yet can be added; its price history arrives with the next nightly run.
 - No borrowing (margin), no options, no shorting. Weights add up to 100% or less.
-- Recipes are locked once the season starts. Claude doesn't tune family entries.
+- **Monthly changes (owner, Dec 20):** a player may send a new portfolio any time; it takes effect on the first trading
+  day of the next month (Feb 1, Mar 1). Claude stores it in the roster as `"next": {"effective": "YYYY-MM-DD", "params": {...}}`;
+  the engine switches on that date and makes one full rebalance. Claude never changes a family portfolio on its own.
 - Any number of players.
 - Kids never need a GitHub, Alpaca or Claude account: entries come in by text to the owner.

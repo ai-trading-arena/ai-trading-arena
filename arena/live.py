@@ -13,6 +13,7 @@ stocks and ETFs only trade during regular hours.
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 import time as _time
@@ -164,7 +165,11 @@ def tick(now: datetime | None = None) -> dict:
                     acct.s["locked_in"] = locked is not tgt
                     tgt = apply_exits(locked, acct.s, p)
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
-                    acct.rebalance(tgt, tradable, ts, band_for(p, today, acct.s.get("last_decision")), meta)
+                    # A changed strategy (a family member's new monthly recipe, a new Claude's Pick) gets one full rebalance.
+                    sig = json.dumps(p, sort_keys=True)
+                    band = band_for(p, today, acct.s.get("last_decision")) if acct.s.get("params_sig", sig) == sig else 0.01
+                    acct.s["params_sig"] = sig
+                    acct.rebalance(tgt, tradable, ts, band, meta)
                     acct.s["last_decision"] = today
                     eq = acct.equity()
                     mv = acct.market_value()

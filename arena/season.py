@@ -27,9 +27,15 @@ def private_roster(secret_name: str) -> dict:
     if not raw:
         return {}
     comps = json.loads(raw).get("competitors", {})
+    today = datetime.now().date().isoformat()
     for cid, c in comps.items():
         if not ROSTER_ID.match(cid):
             raise ValueError(f"private roster ids must look like p01, p02 (got an id of length {len(cid)})")
+        # Monthly changes (owner, Dec 20): a new recipe waits in "next" until its effective date,
+        # the first trading day of the following month, so every player switches on the same day.
+        nxt = c.get("next")
+        if nxt and nxt.get("effective", "9999") <= today:
+            c["params"] = nxt["params"]
         c.setdefault("owner", "family")
         c.setdefault("strategy", "recipe")
     return comps
