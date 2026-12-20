@@ -1,11 +1,11 @@
 name: Publish dashboard
-# Redeploys the website as soon as dashboard code changes on main, without waiting
+# Redeploys the website as soon as anything it shows changes on main (code, bots, backtests, reports), without waiting
 # for the next trading tick. Uses the latest data the tick saved on the data branch.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [dashboard/**, arena/site.py, config/seasons/**, .github/workflows/pages.yml]
+    paths: [dashboard/**, arena/**, config/**, data/backtest/**, reports/**, .github/workflows/pages.yml]
 permissions:
   contents: read
   pages: write
