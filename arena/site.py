@@ -34,7 +34,7 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
 def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     st = store.load_state(season["id"], cid)
     base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"),
-            "color_slot": comp.get("color_slot", 0), "benchmark": bool(comp.get("benchmark")),
+            "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:
         start = season["starting_cash"]

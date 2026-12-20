@@ -33,4 +33,4 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 - Stocks, ETFs and crypto from `config/universe.json`. A stock that isn't listed yet can be added; its price history arrives with the next nightly run.
 - No borrowing (margin), no options, no shorting. Weights add up to 100% or less.
 - Recipes are locked once the season starts. Claude doesn't tune family entries.
-- Up to 4 family entries get their own colors (slots 5 to 8). More than 4 needs a design change first.
+- Any number of players. On the chart, family lines are gray and one player at a time is highlighted (pick a name, or tap their card). Cards and the leaderboard list everyone by nickname.

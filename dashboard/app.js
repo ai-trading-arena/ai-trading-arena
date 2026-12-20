@@ -4,7 +4,7 @@
 "use strict";
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const state = { summary: null, season: null, basis: "after_tax", details: {}, backtest: null };
+const state = { summary: null, season: null, basis: "after_tax", details: {}, backtest: null, highlight: "" };
 
 // ---------------------------------------------------------------- helpers
 function el(tag, attrs = {}, ...kids) {
@@ -28,6 +28,12 @@ const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-
 const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 const pct = (v, d = 1) => (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 const color = slot => `var(--series-${slot || 0})`;
+// Bots and the benchmark own fixed colors. Family players can number more than
+// the palette holds, so they share a quiet context gray and one player at a time
+// is highlighted in the accent color (pick in the menu, or tap their card).
+const colorOf = c => c.id === state.highlight && c.color_slot == null ? "var(--series-hl)"
+  : c.color_slot == null ? "var(--series-ctx)" : color(c.color_slot);
+const isContext = c => c.color_slot == null && c.id !== state.highlight;
 const fmtDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const fmtDT = t => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -112,11 +118,11 @@ function renderCards() {
     const goalBlock = c.goal ? el("div", { class: "goal" },
       `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
       el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
-        el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${color(c.color_slot)}` })))
-      : el("div", { class: "goal" }, "Buys the S&P 500 and holds. The bar to beat.");
-    return el("button", { class: "card", onclick: () => openDetail(c) },
+        el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${colorOf(c)}` })))
+      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe" : "");
+    return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { if (c.color_slot == null) setHighlight(c.id); openDetail(c); } },
       el("span", { class: "rank" }, "#" + (i + 1)),
-      el("div", { class: "name" }, el("span", { class: "swatch" + (c.benchmark ? " dash" : ""), style: `background:${color(c.color_slot)}` }), c.name),
+      el("div", { class: "name" }, el("span", { class: "swatch" + (c.benchmark ? " dash" : ""), style: `background:${colorOf(c)}` }), c.name),
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + (c.return_pct >= 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} after tax`,
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
@@ -133,7 +139,7 @@ function sparkline(c) {
   const min = Math.min(...v), max = Math.max(...v), w = 200, h = 28, pad = 2;
   const pts = v.map((y, i) => `${(i / (v.length - 1)) * w},${h - pad - ((y - min) / (max - min || 1)) * (h - 2 * pad)}`).join(" ");
   return svg("svg", { class: "spark", viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": "true" },
-    svg("polyline", { points: pts, fill: "none", stroke: color(c.color_slot), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": c.benchmark ? "4 3" : "" }));
+    svg("polyline", { points: pts, fill: "none", stroke: colorOf(c), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": c.benchmark ? "4 3" : "" }));
 }
 
 // ---------------------------------------------------------------- main curve
@@ -141,23 +147,41 @@ function seriesFor(season) {
   return season.competitors.filter(c => c.started).map(c => {
     const d = state.details[season.id + "/" + c.id] || { curve: [] };
     const idx = state.basis === "equity" ? 1 : 2;
-    return { id: c.id, name: c.name, slot: c.color_slot, dashed: c.benchmark, points: d.curve.map(p => [Date.parse(p[0]), p[idx]]) };
+    return { id: c.id, name: c.name, c, dashed: c.benchmark, points: d.curve.map(p => [Date.parse(p[0]), p[idx]]) };
   }).filter(s => s.points.length);
 }
 
 function drawCurve() {
   const box = document.getElementById("curve");
   const series = seriesFor(state.season);
-  document.getElementById("legend").replaceChildren(...series.map(s =>
-    el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${color(s.slot)}` }), s.name)));
+  renderHighlightPicker();
+  const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
+  document.getElementById("legend").replaceChildren(...named.map(s =>
+    el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${colorOf(s.c)}` }), s.name)),
+    ctx ? el("span", {}, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other player${ctx > 1 ? "s" : ""} (hover to see)`) : null);
   if (!series.length || series.every(s => s.points.length < 2)) {
     box.replaceChildren(el("p", { class: "empty" }, state.season.status === "upcoming" ? "The chart fills in once trading starts." : "Waiting for more data points."));
     document.getElementById("curve-table").replaceChildren();
     return;
   }
-  const goalLines = state.season.competitors.filter(c => c.goal && c.started).map(c => ({ v: c.goal, slot: c.color_slot }));
+  const goalLines = state.season.competitors.filter(c => c.goal && c.started && !isContext(c)).map(c => ({ v: c.goal, col: colorOf(c) }));
   lineChart(box, series, { start: state.season.starting_cash, goals: goalLines });
   curveTable(series);
+}
+
+function renderHighlightPicker() {
+  const sel = document.getElementById("highlight"), fam = state.season.competitors.filter(c => c.color_slot == null);
+  document.getElementById("highlight-wrap").hidden = !fam.length;
+  if (state.highlight && !fam.some(c => c.id === state.highlight)) state.highlight = "";
+  sel.replaceChildren(el("option", { value: "" }, "Nobody"),
+    ...[...fam].sort((a, b) => a.name.localeCompare(b.name)).map(c => el("option", { value: c.id, selected: c.id === state.highlight }, c.name)));
+  sel.onchange = () => setHighlight(sel.value);
+}
+
+function setHighlight(id) {
+  state.highlight = id;
+  renderCards();
+  drawCurve();
 }
 
 function niceTicks(min, max, n = 5) {
@@ -189,18 +213,19 @@ function lineChart(box, series, opts) {
   }
   root.append(grid, axis);
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(opts.start), y2: Y(opts.start), stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "2 3", opacity: 0.7 }));
-  for (const g of opts.goals || []) if (g.v <= ymax) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(g.v), y2: Y(g.v), stroke: color(g.slot), "stroke-width": 1, "stroke-dasharray": "6 4", opacity: 0.6 }));
-  for (const s of series) {
+  for (const g of opts.goals || []) if (g.v <= ymax) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(g.v), y2: Y(g.v), stroke: g.col, "stroke-width": 1, "stroke-dasharray": "6 4", opacity: 0.6 }));
+  // Context lines first, so the named and highlighted lines sit on top.
+  for (const s of [...series].sort((a, b) => isContext(b.c) - isContext(a.c) || (a.c.id === state.highlight) - (b.c.id === state.highlight))) {
     const d = s.points.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
-    root.append(svg("path", { d, fill: "none", stroke: color(s.slot), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dashed ? "5 4" : "" }));
+    root.append(svg("path", { d, fill: "none", stroke: colorOf(s.c), "stroke-width": s.c.id === state.highlight ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dashed ? "5 4" : "" }));
   }
   // Direct labels at line ends, nudged apart to avoid collisions.
-  const ends = series.map(s => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
+  const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
   for (const e of ends) root.append(svg("text", { x: W - m.r + 6, y: e.y + 4, "font-size": 11, fill: "var(--text-primary)" }, e.s.name.replace(" (buy & hold)", "")));
   // Crosshair + tooltip.
   const cross = svg("line", { y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-width": 1, visibility: "hidden" });
-  const dots = series.map(s => svg("circle", { r: 4, fill: color(s.slot), stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }));
+  const dots = series.map(s => svg("circle", { r: 4, fill: colorOf(s.c), stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }));
   const hit = svg("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent" });
   root.append(cross, ...dots, hit);
   const tip = document.getElementById("tip");
@@ -218,7 +243,7 @@ function lineChart(box, series, opts) {
     cross.setAttribute("x1", X(rows[0][1][0])); cross.setAttribute("x2", X(rows[0][1][0])); cross.setAttribute("visibility", "visible");
     rows.sort((a, b) => b[1][1] - a[1][1]);
     tip.replaceChildren(el("div", { class: "muted" }, fmtDT(rows[0][1][0])), ...rows.map(([s, p]) =>
-      el("div", { class: "row" }, el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${color(s.slot)}` }), s.name), el("strong", {}, usd(p[1])))));
+      el("div", { class: "row" }, el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${colorOf(s.c)}` }), s.name), el("strong", {}, usd(p[1])))));
     tip.hidden = false;
     const tx = Math.min(window.innerWidth - tip.offsetWidth - 8, ev.clientX + 14);
     tip.style.left = tx + "px"; tip.style.top = Math.max(8, ev.clientY - tip.offsetHeight - 12) + "px";

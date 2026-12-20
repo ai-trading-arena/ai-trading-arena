@@ -16,6 +16,8 @@
   --series-6: #008a17;
   --series-7: #6a4ce2;
   --series-8: #ec4647;
+  --series-ctx: #c4c8cd;        /* family players not highlighted */
+  --series-hl: #191919;         /* the one highlighted family player: ink, thick line, stands apart from every hue */
   --good: #0a7f2e;
   --bad: #c8302f;
   --accent: #257de0;
@@ -39,6 +41,8 @@
     --series-6: #0aac23;
     --series-7: #9887ef;
     --series-8: #eb6263;
+    --series-ctx: #4a4f56;
+    --series-hl: #efefef;
     --good: #3ccf6a;
     --bad: #ff6b6b;
     --accent: #338ced;
@@ -129,3 +133,7 @@ th { color: var(--text-secondary); font-weight: 500; }
 .tip .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .tip .row span:first-child { display: inline-flex; gap: 6px; align-items: center; }
 @media (forced-colors: active) { .swatch, .bar > span { forced-color-adjust: none; } }
+
+.card.hl { box-shadow: 0 0 0 2px var(--series-hl); }
+.pick { font-size: 13px; color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; }
+.pick select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }

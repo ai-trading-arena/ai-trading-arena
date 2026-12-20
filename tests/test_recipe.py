@@ -42,5 +42,5 @@ def test_family_league_matches_season_1():
     for cid, c in fam["competitors"].items():
         if c.get("benchmark"):
             continue
-        assert cid not in bot_ids and c["color_slot"] in (5, 6, 7, 8)
+        assert cid not in bot_ids and c.get("color_slot") is None  # family share the highlight scheme
         assert check_recipe(config.strategies()[c["strategy"]], config.universe()) == []

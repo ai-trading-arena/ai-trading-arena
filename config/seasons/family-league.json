@@ -3,7 +3,7 @@
   "id": "family-league",
   "name": "Family League",
   "mode": "family",
-  "_doc": "Family members' portfolio recipes. Nicknames only, never real names. Same dates and cash as Season 1, and also shown with the AI bots in the 'All players' view. Family color slots are 5-8 so they never clash with the bots (1-4).",
+  "_doc": "Family members' portfolio recipes. Nicknames only, never real names. Same dates and cash as Season 1, and also shown with the AI bots in the 'All players' view. Family entries have no color_slot: the dashboard draws them gray and highlights one player at a time, so any number can play.",
   "start": "2027-01-04T09:30:00-05:00",
   "end": "2027-04-02T16:00:00-04:00",
   "starting_cash": 100000,
