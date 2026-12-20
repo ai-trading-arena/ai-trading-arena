@@ -41,6 +41,7 @@
 
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button>
+    <button role="tab" data-tab="bots">Bots</button>
     <button role="tab" data-tab="odds">Backtest odds</button>
     <button role="tab" data-tab="report">Claude's report</button>
     <button role="tab" data-tab="about">How it works</button>
@@ -122,6 +123,7 @@
         <p>Simulation only. The code can only read market data; brokerage trading endpoints are blocked and checked automatically on every change. No real money exists anywhere in this system.</p>
       </div>
     </section>
+    <section id="tab-bots" class="tab" hidden><div id="bot-pick" class="bot-pick" role="tablist" aria-label="Choose a bot"></div><div id="bot-profile"></div></section>
     <section id="tab-rivals" class="tab" hidden><div id="rivals" class="panel prose"></div></section>
     <section id="tab-built" class="tab" hidden>
       <div class="panel prose built">
@@ -164,6 +166,7 @@
     </section>
   </main>
   <div id="gloss" class="gloss" role="tooltip" hidden></div>
+  <dialog id="quick" class="quick" aria-label="Bot quick view"></dialog>
 
   <footer id="health" class="health"></footer>
   <div id="tip" class="tip" role="tooltip" hidden></div>

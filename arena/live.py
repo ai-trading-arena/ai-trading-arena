@@ -75,6 +75,9 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
         if not ended and now.hour >= r["strategy"]["decide_after_hour_et"] and acct.s.get("last_decision") != today:
             decide(acct, kalshi.markets(kalshi.series_in(r["allowed_categories"])), now, comp.get("goal") or 1e12, ts, r)
             acct.s["last_decision"] = today
+            eq = acct.equity()
+            store.append(s["id"], cid, "holdings", [{"d": today, "w": {p["title"][:40]: round(acct.value_of(k, p) / eq, 4)
+                                                                        for k, p in acct.s["positions"].items() if eq}}])
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
     at, tax = acct.after_tax()
@@ -163,6 +166,9 @@ def tick(now: datetime | None = None) -> dict:
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
                     acct.rebalance(tgt, tradable, ts, band_for(p, today, acct.s.get("last_decision")), meta)
                     acct.s["last_decision"] = today
+                    eq = acct.equity()
+                    mv = acct.market_value()
+                    store.append(s["id"], cid, "holdings", [{"d": today, "w": {k: round(v / eq, 4) for k, v in mv.items() if eq and v / eq > 0.002}}])
             at, tax = after_tax_value(acct)
             point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2),
                      "cash": round(acct.cash, 2), "tax": tax["total"]}

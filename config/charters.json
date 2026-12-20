@@ -1,25 +1,103 @@
 {
   "_doc": "Each bot's charter: its own goal and strategy family. Owner's rule (Dec 20): Claude may change any Claude-owned bot's strategy, big or small, without asking, as long as it stays in that bot's charter, chases that bot's goal, and stays simulation-only. Bots must stay distinct: never move two bots onto the same approach. Research (Dec 21 to Jan 2) builds each bot's own starting strategy; from Jan 4 each bot evolves from there.",
-  "moonshot": {"family": "Convexity and bold play", "goal": 1000000,
+  "moonshot": {
+    "family": "Convexity and bold play",
+    "goal": 1000000,
     "core": "Options on the strongest momentum names and leveraged ETFs, sized by bold play: take as much risk as the goal needs, bank the goal when reached.",
-    "may_use": ["options", "leveraged ETFs", "crypto", "margin"], "research": ["01", "02", "07"]},
-  "aggressive": {"family": "Short-term swing trading", "goal": 250000,
+    "may_use": [
+      "options",
+      "leveraged ETFs",
+      "crypto",
+      "margin"
+    ],
+    "research": [
+      "01",
+      "02",
+      "07"
+    ]
+  },
+  "aggressive": {
+    "family": "Short-term swing trading",
+    "goal": 250000,
     "core": "Days-long swing trades on leveraged ETFs: buy sharp pullbacks in uptrends (mean reversion, RSI(2), IBS), with volatility-decay-aware holding rules.",
-    "may_use": ["leveraged ETFs", "inverse ETFs", "margin"], "research": ["03", "08"]},
-  "steady": {"family": "Trend following", "goal": 125000,
+    "may_use": [
+      "leveraged ETFs",
+      "inverse ETFs",
+      "margin"
+    ],
+    "research": [
+      "03",
+      "08"
+    ]
+  },
+  "steady": {
+    "family": "Trend following",
+    "goal": 125000,
     "core": "Time-series trend following across stock, sector, bond and gold ETFs with market-regime detection and modest leverage.",
-    "may_use": ["ETFs", "leveraged ETFs", "margin"], "research": ["04", "05"]},
-  "cautious": {"family": "Risk-managed diversified allocation", "goal": 110000,
+    "may_use": [
+      "ETFs",
+      "leveraged ETFs",
+      "margin"
+    ],
+    "research": [
+      "04",
+      "05"
+    ]
+  },
+  "cautious": {
+    "family": "Risk-managed diversified allocation",
+    "goal": 110000,
     "core": "Volatility-targeted mix of stocks, bonds, gold and T-bills with calendar and event tilts and tax-aware execution; banks the goal early.",
-    "may_use": ["ETFs", "T-bills", "modest margin"], "research": ["06", "09", "10"]},
-  "whale": {"family": "Smart money following", "goal": null,
-    "core": "Follows what insiders and other informed money disclose: Form 4 insider clusters now; 13F and other public disclosures may be added.",
-    "may_use": ["stocks", "SPY as filler"], "research": ["W1"]},
-  "crystal": {"family": "Prediction markets", "goal": 500000,
-    "core": "Kid-friendly prediction markets only (config/prediction_markets.json), goal-seeking bold play.",
-    "may_use": ["event contracts in allowed categories"], "research": ["W2"]},
-  "claude": {"family": "Discretionary judgment", "goal": null,
+    "may_use": [
+      "ETFs",
+      "T-bills",
+      "modest margin"
+    ],
+    "research": [
+      "06",
+      "09",
+      "10"
+    ]
+  },
+  "whale": {
+    "family": "Smart money following",
+    "goal": null,
+    "core": "Follows what company insiders disclose: when 3 or more bosses buy $1M+ of their own stock within a month, it buys too.",
+    "may_use": [
+      "stocks",
+      "SPY as filler"
+    ],
+    "research": [
+      "W1"
+    ]
+  },
+  "crystal": {
+    "family": "Prediction markets",
+    "goal": 500000,
+    "core": "Bets on kid-friendly yes-or-no questions (weather, the economy, science, companies), staking just enough on near coin-flips that a win gets closer to $500,000.",
+    "may_use": [
+      "event contracts in allowed categories"
+    ],
+    "research": [
+      "W2"
+    ]
+  },
+  "claude": {
+    "family": "Discretionary judgment",
+    "goal": null,
     "core": "No fixed rules: Claude reads the market nightly and chooses the portfolio, with reasoning.",
-    "may_use": ["anything in the universe except options"], "research": []},
-  "sp500": {"family": "Benchmark", "goal": null, "core": "Buys SPY once and holds. Never changes.", "may_use": ["SPY"], "research": []}
+    "may_use": [
+      "anything in the universe except options"
+    ],
+    "research": []
+  },
+  "sp500": {
+    "family": "Benchmark",
+    "goal": null,
+    "core": "Buys SPY once and holds. Never changes.",
+    "may_use": [
+      "SPY"
+    ],
+    "research": []
+  }
 }

@@ -26,7 +26,7 @@ function svg(tag, attrs = {}, ...kids) {
 }
 const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
-const pct = (v, d = 1) => (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
+const pct = (v, d = 1) => Math.abs(v) < 0.5 * 10 ** -(d + 2) ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 const color = slot => `var(--series-${slot || 0})`;
 // Identity never rests on color alone (some viewers are red-green color blind):
 // every bot also has its own line pattern and marker shape, every line is named
@@ -103,6 +103,7 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
   if (name === "odds") renderOdds();
   if (name === "rivals") renderRivals();
+  if (name === "bots") renderBots();
 }
 
 async function selectSeason(id) {
@@ -162,12 +163,12 @@ function renderCards() {
         el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
       : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe"
         : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
-    return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openDetail(c); } },
+    return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
       el("div", { class: "name" }, key(c), avatar(c), c.name),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (!c.return_pct ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
+      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
       goalBlock,
       diaryLine(c),
@@ -503,7 +504,7 @@ function renderRace() {
       const v = valueOn(c, day), pos = lanePos(v, start, c.goal), m = markOf(c);
       const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
       const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
-      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => c.pending ? null : openDetail(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
+      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
         el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
         el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
         el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(v)));
@@ -531,6 +532,133 @@ function renderRace() {
         : "Everyone is on the starting line. Each lane ends at that bot's own goal.")),
     controls, lanesBox);
   drawLanes(null);
+}
+
+// ---------------------------------------------------------------- quick view
+function openQuick(c) {
+  const dlg = document.getElementById("quick"), p = persona(c) || {}, info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {};
+  const top = (c.positions || []).slice(0, 3);
+  dlg.replaceChildren(...[el("div", { class: "q-head" }, el("span", { class: "bot-av" }, p.avatar || ""),
+      el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || "")),
+      el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
+    el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
+      el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Goal"), el("b", {}, c.goal ? usdK(c.goal) : "Beat the S&P"))),
+    el("h3", {}, ch.family || "Strategy"), el("p", {}, ch.core || p.bio || ""),
+    (info.notes || {}).thoughts ? el("p", { class: "muted" }, info.notes.thoughts) : null,
+    top.length ? el("p", {}, el("b", {}, "Top holdings: "), top.map(x => `${x.sym} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: () => { dlg.close(); state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "Full profile →"))].filter(Boolean));
+  dlg.showModal();
+}
+
+// ---------------------------------------------------------------- bot profiles
+const SETTING_NAMES = {
+  top_n: ["Holdings at once", v => v], vol_target: ["Risk level (volatility target)", v => Math.round(v * 100) + "% a year"],
+  max_gross: ["Most it can invest (with borrowing)", v => v.toFixed(1) + "x its money"], trailing_stop: ["Safety net", v => v >= 1 ? "none" : `sell after a ${Math.round(v * 100)}% drop from the high`],
+  rebalance_band: ["Rebalances when a holding drifts", v => v >= 1 ? "never" : "more than " + Math.round(v * 100) + "%"], trend_sma: ["Trend line", v => v + "-day average"],
+  lock_in: ["Banks its goal when reached", v => v ? "yes" : "no"], lookback_days: ["Looks back for insider buying", v => v + " days"],
+  min_insiders: ["Insiders needed", v => v + " or more"], min_usd: ["Insider buying needed", v => usdK(v)], max_weight: ["Biggest single holding", v => Math.round(v * 100) + "%"],
+  stale_days: ["Falls back to S&P 500 after", v => v + " days without a fresh pick"],
+};
+const fmtSetting = (k, v) => SETTING_NAMES[k] ? [SETTING_NAMES[k][0], String(SETTING_NAMES[k][1](v))] : null;
+const symInfo = s => (state.summary.symbols || {})[s];
+const SEG = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];
+
+async function renderBots() {
+  const s = ["official", "rehearsal"].includes(state.season.mode) ? state.season : state.summary.seasons.find(x => x.mode === "official");
+  const bots = s.competitors;
+  state.botPick = state.botPick && bots.some(c => c.id === state.botPick) ? state.botPick : bots[0].id;
+  document.getElementById("bot-pick").replaceChildren(...bots.map(c => el("button", { class: "pill" + (c.id === state.botPick ? " on" : ""), role: "tab",
+    "aria-selected": c.id === state.botPick, onclick: () => { state.botPick = c.id; renderBots(); } }, avatar(c), c.name.replace(" (buy & hold)", ""))));
+  const c = bots.find(x => x.id === state.botPick), info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {}, notes = info.notes || {};
+  const key_ = s.id + "/" + c.id;
+  if (c.started && !state.details[key_]) {
+    try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { curve: [], trades: [], holdings: [] }; }
+  }
+  const d = state.details[key_] || { trades: [], holdings: [] };
+  const p = persona(c) || {};
+  const ranked = bots.filter(x => x.started).sort((a, b) => b.after_tax - a.after_tax);
+  const rank = ranked.findIndex(x => x.id === c.id);
+  const hero = el("div", { class: "bot-hero" },
+    el("div", { class: "bot-av" }, p.avatar || ""),
+    el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || ""),
+      el("div", { class: "chips" }, ch.family ? el("span", { class: "chip" }, ch.family) : null, c.goal ? el("span", { class: "chip" }, "Goal " + usdK(c.goal)) : el("span", { class: "chip" }, "Goal: beat the S&P 500"))),
+    el("div", { class: "bot-stats" },
+      el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
+      el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))));
+  const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
+    ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
+    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("h4", {}, "Current settings") : null,
+    el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))));
+  const thinking = el("section", { class: "panel two-col" },
+    el("div", {}, el("h3", {}, "How it's doing"), el("p", {}, notes.thoughts || "No notes yet."), notes.updated ? el("p", { class: "muted small" }, "Claude's read, " + fmtDate(notes.updated + "T12:00:00")) : null, diaryLine(c)),
+    el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
+  const pk = state.summary.claude_pick;
+  const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
+  // holdings now
+  const isEvent = c.strategy === "crystal";
+  const pos = c.positions || [];
+  const nowBox = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Open predictions" : "What it owns now"),
+    !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell. Here's what it is set up to buy:") : null,
+    !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
+    c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
+    c.started && pos.length ? (isEvent ? predTable(pos) : holdTable(pos)) : null,
+    isEvent ? el("p", { class: "muted small" }, "Each contract pays $1 if its side happens and $0 if not, so the price is the crowd's guess at the odds. ", term("prediction market", "Learn more")) : null);
+  // holdings over time
+  const hist = (d.holdings || []).filter(h => Object.keys(h.w).length);
+  const step = Math.max(1, Math.ceil(hist.length / 16));
+  const sample = hist.filter((_, i) => i % step === 0 || i === hist.length - 1);
+  const order = [];
+  for (const h of sample) for (const [s, w] of Object.entries(h.w).sort((a, b) => b[1] - a[1])) if (!order.includes(s)) order.push(s);
+  const colorFor = s => order.indexOf(s) < SEG.length - 1 ? SEG[order.indexOf(s)] : "var(--series-ctx)";
+  const overTime = el("section", { class: "panel" }, el("h3", {}, "Holdings over time"),
+    sample.length ? el("div", { class: "htime" }, sample.map(h => el("div", { class: "hrow" }, el("span", { class: "muted small" }, fmtDate(h.d + "T12:00:00")),
+      el("div", { class: "hbarstack", role: "img", "aria-label": Object.entries(h.w).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(", ") },
+        Object.entries(h.w).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([s, w]) =>
+          el("span", { title: `${s} ${Math.round(w * 100)}%`, style: `width:${Math.min(100, w * 100)}%;background:${colorFor(s)}` }))))),
+      el("div", { class: "legend" }, order.slice(0, SEG.length - 1).map(s => el("span", {}, el("span", { class: "swatch", style: `background:${colorFor(s)}` }), s))))
+      : el("p", { class: "muted" }, "Fills in day by day once it starts trading."));
+  // options
+  const opts = pos.filter(x => / /.test(x.sym));
+  const optBox = c.id === "moonshot" ? el("section", { class: "panel" }, el("h3", {}, "Options"),
+    opts.length ? holdTable(opts) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
+    el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
+  // changes
+  const changes = el("section", { class: "panel" }, el("h3", {}, "What changed and why"),
+    (info.changes || []).length ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
+      : el("p", { class: "muted" }, "No changes yet."));
+  // recent moves
+  const moves = (d.trades || []).slice(0, 8);
+  const movesBox = el("section", { class: "panel" }, el("h3", {}, "Recent moves, explained"),
+    moves.length ? el("ul", { class: "why" }, moves.map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x)))) : el("p", { class: "muted" }, "No trades yet."));
+  const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
+    el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
+  document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
+    el("div", {}, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, learn, changes, movesBox)));
+}
+const LEARN_BY_BOT = {
+  moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
+  aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
+  steady: ["Steady follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
+  cautious: ["Cautious spreads its bets and banks its goal in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
+  whale: ["Whale Watcher copies ", ["insider buying"], ". The test: do company bosses know something the market doesn't?"],
+  crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. Betting big on coin flips usually ends in a bust."],
+  claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
+  sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
+};
+function holdTable(rows) {
+  return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
+    el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},
+      el("td", {}, el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : null),
+      el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
+      el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
+      el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); }))));
+}
+function predTable(rows) {
+  return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Question and side", "Crowd odds now", "Contracts", "Worth now", "Pays if right"].map(h => el("th", {}, h)))),
+    el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.sym), el("td", {}, Math.round((r.price || 0) * 100) + "%"), el("td", {}, r.qty),
+      el("td", {}, usd(r.value)), el("td", {}, usd(r.qty)))))));
 }
 
 // ---------------------------------------------------------------- rivals (other arenas, e.g. a friend's Gemini-built one)
@@ -605,6 +733,11 @@ function renderHeadline() {
 
 // ---------------------------------------------------------------- learn it in 10 seconds
 const GLOSSARY = {
+  "option": "A contract that gives the right to buy (a call) or sell (a put) a stock at a set price before a set date. Small cost, big leverage: it can multiply or go to zero.",
+  "ETF": "Exchange-traded fund: one ticker that holds a basket of many stocks or bonds, traded like a single stock.",
+  "leveraged ETF": "A fund built to move 2 or 3 times the daily move of an index. Great in steady trends, painful in choppy markets.",
+  "T-bills": "Short-term US government IOUs. The closest thing to cash that still earns interest.",
+  "volatility": "How much something bounces around. Higher volatility means bigger swings both ways.",
   "after tax": "What the bot would keep if it sold everything today and paid the tax. Short-term gains are taxed like a paycheck, so this is the number that counts.",
   "tax owed": "The income tax due on gains if everything were sold today.",
   "goal": "The amount each bot is trying to reach by the final bell. Most goals are wildly ambitious on purpose.",

@@ -67,6 +67,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
+              "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
     return summary, detail
 
@@ -93,7 +94,8 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     trades = store.read_jsonl(season["id"], cid, "trades")[-250:][::-1]
     for t in trades:
         t["sym"] = (t.get("title") or t["sym"])[:60]
-    return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1]}
+    return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
+                     "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
 
 
 def _latest_report() -> dict | None:
@@ -162,6 +164,17 @@ def build(tick_report: dict | None = None) -> dict:
     out["report"] = _latest_report()
     rv = config.CONFIG_DIR / "rivals.json"
     out["rivals"] = [r for r in json.loads(rv.read_text()).get("rivals", []) if r.get("scoreboard_url")] if rv.exists() else []
+    charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
+    notes = json.loads((REPORTS_DIR / "bot_notes.json").read_text()) if (REPORTS_DIR / "bot_notes.json").exists() else {}
+    changes = json.loads((REPORTS_DIR / "changes.json").read_text()) if (REPORTS_DIR / "changes.json").exists() else []
+    strat = config.strategies()
+    s1 = next((s for s in seasons.all_seasons() if s.get("mode") == "official"), None)
+    out["bots"] = {}
+    for cid, comp in (s1["competitors"].items() if s1 else []):
+        params = {k: v for k, v in strat.get(comp["strategy"], {}).items() if not k.startswith("_") and not isinstance(v, (list, dict))}
+        out["bots"][cid] = {"charter": {k: v for k, v in charters.get(cid, {}).items()}, "notes": notes.get(cid, {}),
+                            "settings": params, "changes": [c for c in changes if c["bot"] in (cid, "all")][-40:][::-1]}
+    out["symbols"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "symbol_info.json").read_text()).items() if k != "_doc"}
     out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
     diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
     if diaries:
