@@ -1,0 +1,47 @@
+name: Publish dashboard
+# Redeploys the website as soon as dashboard code changes on main, without waiting
+# for the next trading tick. Uses the latest data the tick saved on the data branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [dashboard/**, arena/site.py, config/seasons/**, .github/workflows/pages.yml]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: data, path: store }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Rebuild site data with the current code (nothing is pushed)
+        env:
+          STORE_DIR: store
+        run: python -m arena.site
+      - name: Assemble site
+        run: |
+          mkdir -p _site/data
+          cp -r dashboard/. _site/
+          cp -r store/site/. _site/data/
+      - name: Private-words guard
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python -m arena.privacy _site/data
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/deploy-pages@v4

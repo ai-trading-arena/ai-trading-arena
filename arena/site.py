@@ -131,3 +131,11 @@ def build(tick_report: dict | None = None) -> dict:
     if bt:
         store.write_site("backtest.json", bt)
     return out
+
+
+if __name__ == "__main__":
+    # Rebuild the dashboard JSON from saved state, keeping the last tick's health report.
+    prev = store.root() / "site" / "summary.json"
+    last_tick = json.loads(prev.read_text()).get("tick") if prev.exists() else None
+    build(last_tick)
+    print("site rebuilt")
