@@ -107,8 +107,13 @@ def _combined_views(built: list[dict]) -> list[dict]:
 
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
+    if tick_report:
+        public_ids = {s["id"] for s in seasons.all_seasons() if seasons.is_public(s)}
+        tick_report = {**tick_report, "seasons": [r for r in tick_report.get("seasons", []) if r["id"] in public_ids]}
     out = {"generated": now.isoformat(timespec="seconds"), "tick": tick_report, "seasons": []}
     for s in seasons.all_seasons():
+        if not seasons.is_public(s):
+            continue  # private leagues are never published
         status = "upcoming" if now < s["start_dt"] else "finished" if now > s["end_dt"] else "live"
         comps = []
         for cid, comp in s["competitors"].items():

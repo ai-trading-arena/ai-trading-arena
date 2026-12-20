@@ -133,4 +133,8 @@ if __name__ == "__main__":
     import json
 
     when = datetime.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
-    print(json.dumps(tick(when), indent=1))
+    rep = tick(when)
+    # Action logs are public: leave private leagues out of the printed report.
+    public_ids = {s["id"] for s in seasons.all_seasons() if seasons.is_public(s)}
+    rep["seasons"] = [r for r in rep["seasons"] if r["id"] in public_ids]
+    print(json.dumps(rep, indent=1))

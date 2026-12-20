@@ -14,3 +14,7 @@ description: Write the AI Trading Arena daily report after the US market close f
    - **Watch tomorrow:** one line per bot.
 3. Bounded tuning: you may change numeric params in `config/strategies.json` only within ±20% of the season-start value, at most 2 params per bot per week, never the benchmark. Log every change in `reports/CHANGELOG.md` with the reason. Structural changes go to `arena-reviewer` as proposals.
 4. Commit and push. The next tick publishes the report to the dashboard.
+
+## Privacy
+- The Family League (`family-league`, `family-practice`) is private. Never mention family players, nicknames or their trades in reports, the dashboard, commits or anything public. Family news goes only on the Saturday family card.
+- All public numbers use the generic tax setting; never refer to the owner's real tax situation.

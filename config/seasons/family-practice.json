@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "family-practice",
+  "name": "Family practice (resets Jan 4)",
+  "mode": "rehearsal",
+  "_doc": "Private practice run for Family League entries before the real start. Same roster secret. Not on the public dashboard.",
+  "start": "2026-12-21T09:30:00-05:00",
+  "end": "2027-01-03T23:59:00-05:00",
+  "starting_cash": 100000,
+  "competitors": {
+    "sp500": {
+      "name": "S&P 500 (buy & hold)",
+      "goal": null,
+      "strategy": "sp500",
+      "owner": "benchmark",
+      "color_slot": 0,
+      "benchmark": true
+    }
+  },
+  "rules": {
+    "allow_options": false,
+    "allow_crypto": true,
+    "allow_margin": false,
+    "max_gross": 1.0,
+    "param_tuning": "none",
+    "structural_changes": "owner-only",
+    "entries_close": "2027-01-02"
+  },
+  "scoring": "after_tax_value_at_final_close",
+  "public": false,
+  "roster_secret": "FAMILY_LEAGUE"
+}

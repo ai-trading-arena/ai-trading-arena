@@ -34,13 +34,33 @@ def test_stopped_holding_stays_out():
     assert "AAPL" not in apply_exits(dict(R["holdings"]), a.s, R)
 
 
-def test_family_league_matches_season_1():
+def test_family_league_matches_season_1_and_is_private():
     fam, s1 = season.load("family-league"), season.load("season-1")
     assert (fam["start"], fam["end"], fam["starting_cash"]) == (s1["start"], s1["end"], s1["starting_cash"])
-    assert any(c.get("benchmark") for c in fam["competitors"].values())
-    bot_ids = set(s1["competitors"])
-    for cid, c in fam["competitors"].items():
-        if c.get("benchmark"):
-            continue
-        assert cid not in bot_ids and c.get("color_slot") is None  # family share the highlight scheme
-        assert check_recipe(config.strategies()[c["strategy"]], config.universe()) == []
+    assert not season.is_public(fam) and fam["roster_secret"] == "FAMILY_LEAGUE"
+    # The public file holds only the benchmark: no nicknames, no recipes.
+    import json
+    raw = json.loads((season.SEASON_DIR / "family-league.json").read_text())
+    assert list(raw["competitors"]) == ["sp500"]
+
+
+ROSTER = {"competitors": {"p01": {"name": "Test Pilot", "goal": None,
+          "params": {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}, "rebalance": "monthly", "trailing_stop": 1.0}}}}
+
+
+def test_private_roster_from_secret(monkeypatch, tmp_path):
+    import json
+    import pytest
+    from arena import site, store
+    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(ROSTER))
+    monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    fam = season.load("family-league")
+    c = fam["competitors"]["p01"]
+    assert c["owner"] == "family" and c.get("color_slot") is None
+    assert check_recipe(season.strategy_params(c), config.universe()) == []
+    out = site.build({"seasons": [{"id": "family-league", "competitors": {"p01": {}}}], "warnings": []})
+    blob = json.dumps(out)
+    assert "Test Pilot" not in blob and "family-league" not in blob and "family-practice" not in blob
+    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
+    with pytest.raises(ValueError):
+        season.load("family-league")

@@ -22,15 +22,27 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 1. Paste the reply into a Claude Code session for this repo, with the nickname.
 2. Claude turns it into a recipe and runs `python -m arena.recipe --json '<recipe>'`.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
-3. Forward the readback to the family member. Once they say yes, Claude adds them
-   to `config/seasons/family-league.json` (and to the practice season if it's still running).
-4. They appear on the dashboard under **Family League** and **All players: bots + family**,
-   and on the Saturday family card.
+3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
+4. The family follows the race through the Saturday card. The Family League is **not** on the public dashboard.
+
+## Privacy: the roster is a secret
+
+The Family League is private. Nothing in this repo names anyone:
+- The roster (nicknames and recipes) lives only in the `FAMILY_LEAGUE` GitHub secret, as JSON:
+  `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}}}}`.
+- Ids are opaque (`p01`, `p02`, ...), so the trade ledgers on the `data` branch say "p03 bought AAPL", never who.
+- `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are marked `"public": false`:
+  they never appear on the dashboard, in its data files or in the public Action logs.
+- Claude keeps the master copy of the roster in the owner's private claude.ai page and hands the owner the
+  updated JSON to paste into the secret (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
+- The **private-words guard** (`PRIVATE_WORDS` secret: real names, schools, towns) blocks any publish or
+  commit that contains one of them. It covers the Saturday card too.
 
 ## Rules
 
-- Nicknames only. No real names, ages, schools, towns or photos.
+- Nicknames only. No real names or initials, ages, schools, towns, teams or photos.
 - Stocks, ETFs and crypto from `config/universe.json`. A stock that isn't listed yet can be added; its price history arrives with the next nightly run.
 - No borrowing (margin), no options, no shorting. Weights add up to 100% or less.
 - Recipes are locked once the season starts. Claude doesn't tune family entries.
-- Any number of players. On the chart, family lines are gray and one player at a time is highlighted (pick a name, or tap their card). Cards and the leaderboard list everyone by nickname.
+- Any number of players.
+- Kids never need a GitHub, Alpaca or Claude account: entries come in by text to the owner.

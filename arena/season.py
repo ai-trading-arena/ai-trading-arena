@@ -7,6 +7,8 @@ not new code.
 from __future__ import annotations
 
 import json
+import os
+import re
 from datetime import datetime, timedelta
 
 from . import config
@@ -14,8 +16,33 @@ from . import config
 SEASON_DIR = config.CONFIG_DIR / "seasons"
 
 
+ROSTER_ID = re.compile(r"^p\d{2}$")
+
+
+def private_roster(secret_name: str) -> dict:
+    """Competitors kept out of the public repo, read from a GitHub secret (JSON):
+    {"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}}}}.
+    Ids are opaque (p01, p02, ...) so the public data branch never names anyone."""
+    raw = os.environ.get(secret_name)
+    if not raw:
+        return {}
+    comps = json.loads(raw).get("competitors", {})
+    for cid, c in comps.items():
+        if not ROSTER_ID.match(cid):
+            raise ValueError(f"private roster ids must look like p01, p02 (got an id of length {len(cid)})")
+        c.setdefault("owner", "family")
+        c.setdefault("strategy", "recipe")
+    return comps
+
+
+def is_public(s: dict) -> bool:
+    return s.get("public", True)
+
+
 def load(season_id: str) -> dict:
     s = json.loads((SEASON_DIR / f"{season_id}.json").read_text())
+    if s.get("roster_secret"):
+        s["competitors"] = {**s["competitors"], **private_roster(s["roster_secret"])}
     s["start_dt"] = datetime.fromisoformat(s["start"])
     s["end_dt"] = datetime.fromisoformat(s["end"])
     return s
@@ -35,4 +62,4 @@ def competitors(season: dict) -> dict:
 
 
 def strategy_params(comp: dict) -> dict:
-    return config.strategies()[comp["strategy"]]
+    return comp.get("params") or config.strategies()[comp["strategy"]]

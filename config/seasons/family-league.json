@@ -3,15 +3,10 @@
   "id": "family-league",
   "name": "Family League",
   "mode": "family",
-  "_doc": "Family members' portfolio recipes. Nicknames only, never real names. Same dates and cash as Season 1, and also shown with the AI bots in the 'All players' view. Family entries have no color_slot: the dashboard draws them gray and highlights one player at a time, so any number can play.",
+  "_doc": "Family portfolio recipes. PRIVATE: the roster (nicknames + recipes) lives only in the FAMILY_LEAGUE secret, ids are opaque (p01, p02, ...), and this season never appears on the public dashboard. Family follow it through the Saturday card. See docs/FAMILY.md.",
   "start": "2027-01-04T09:30:00-05:00",
   "end": "2027-04-02T16:00:00-04:00",
   "starting_cash": 100000,
-  "combined_view": {
-    "with": "season-1",
-    "id": "all-players",
-    "name": "All players: bots + family"
-  },
   "competitors": {
     "sp500": {
       "name": "S&P 500 (buy & hold)",
@@ -31,5 +26,7 @@
     "structural_changes": "owner-only",
     "entries_close": "2027-01-02"
   },
-  "scoring": "after_tax_value_at_final_close"
+  "scoring": "after_tax_value_at_final_close",
+  "public": false,
+  "roster_secret": "FAMILY_LEAGUE"
 }

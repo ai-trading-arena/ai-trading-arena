@@ -211,8 +211,10 @@ main branch                     data branch (bot-written)
 | Corporate actions | Splits via adjusted history; dividends not credited (small, conservative) |
 | Not modeled | Short selling (we use inverse ETFs instead), futures, hard-to-borrow, halts |
 
-The household tax profile (income, filing status, state) is **not stored in the repo**. They live in a GitHub
-secret (`TAX_PROFILE`) that only the workflows can read.
+The household tax profile (income, filing status, state) is **not stored in the repo**. It lives in a GitHub
+secret (`TAX_PROFILE`). Since Dec 20 every public number (dashboard, backtests, cards) uses the generic
+default in `config/arena.json` instead, because real after-tax figures could hint at the household's
+tax bracket to people who know the owner.
 
 ## 7. Strategy approach and research plan
 
@@ -305,7 +307,7 @@ What's on it:
 - **Play of the week:** the smartest trade and the worst one, in one plain sentence each
 - **"Learn it in 10 seconds":** one concept explained for all ages (what a stop-loss is, why taxes matter, what leverage does)
 - **Prediction corner:** what each bot is betting on next week
-- A small footer: "Simulated money. No real trades."
+- A small footer: "Simulated money. No real trades. Not investment advice."
 
 **Getting it into the family chat:** nothing outside Apple can post into an
 iMessage group, so the last step is one tap on your phone:

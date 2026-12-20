@@ -4,7 +4,9 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 
 ## Hard rules
 - **Simulation only.** Never add code that places orders, moves money, or calls a brokerage trading API. `arena/safety.py` and `tests/test_safety.py` enforce this; never weaken them.
-- **No personal data in the repo, commits, dashboard, reports or family cards**: no names, emails, income, location or family details. The household tax profile comes only from the `TAX_PROFILE` secret in Actions. Family competitors use nicknames.
+- **No personal data in the repo, commits, dashboard, reports or family cards**: no names, emails, income, location or family details. Family competitors use nicknames, and the Family League roster lives only in the `FAMILY_LEAGUE` secret (see `docs/FAMILY.md`).
+- **Everything public uses the generic tax setting** in `config/arena.json` (owner decision, Dec 20). The `TAX_PROFILE` secret is not passed to any workflow; real after-tax numbers could hint at the household's bracket. Don't wire it back in unless the owner asks.
+- **Private-words guard**: the `PRIVATE_WORDS` secret lists real names, schools and towns. `arena/privacy.py` blocks any publish or commit that contains one. Never weaken it, and never print a matched word.
 - Never change season rules, starting cash, fees, margin, tax logic or the scoring formula unless the owner asks directly.
 - No em dashes in user-facing text (dashboard, reports, cards, docs).
 - Commit after each finished unit of work so a usage limit never loses work. Push to `main` (no PRs for this repo).
@@ -19,6 +21,6 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 
 ## Commands
 - Tests: `python -m pytest -q`
-- Backtest (local, default tax profile, good for comparing ideas): `python -m arena.backtest [competitor ...] --no-save`
-- Official backtest with the real tax profile: dispatch the `nightly.yml` workflow (`gh api -X POST repos/<owner>/<repo>/actions/workflows/nightly.yml/dispatches -f ref=main`), then pull `main`.
+- Backtest (local): `python -m arena.backtest [competitor ...] --no-save`
+- Official backtest (generic tax setting): dispatch the `nightly.yml` workflow (`gh api -X POST repos/<owner>/<repo>/actions/workflows/nightly.yml/dispatches -f ref=main`), then pull `main`.
 - Live state: `git worktree add ../store data` then `STORE_DIR=../store python -m arena.site` style reads.

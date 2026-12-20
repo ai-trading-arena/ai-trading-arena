@@ -141,3 +141,4 @@ th { color: var(--text-secondary); font-weight: 500; }
 .leg { display: inline-flex; align-items: center; border: 1px solid transparent; background: none; color: inherit; font: inherit; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
 .leg.on { border-color: var(--text-secondary); }
 button.leg:hover { background: var(--surface-2); }
+.notice { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }

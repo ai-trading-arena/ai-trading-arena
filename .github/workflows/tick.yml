@@ -27,10 +27,14 @@ jobs:
       - name: Tick
         env:
           STORE_DIR: store
-          TAX_PROFILE: ${{ secrets.TAX_PROFILE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python -m arena.live
+      - name: Private-words guard (ledgers and site data)
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python -m arena.privacy store
       - name: Save state
         working-directory: store
         run: |
