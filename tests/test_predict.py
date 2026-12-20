@@ -1,0 +1,85 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from arena import predict, safety
+
+NOW = datetime(2027, 1, 5, 15, 0, tzinfo=timezone.utc)
+
+
+def mk(ticker, bid, ask, cat="Climate and Weather", title="Will Chicago's high be above 40F?", vol=50_000, hours=30):
+    return {"ticker": ticker, "title": title, "subtitle": "", "category": cat, "yes_bid": bid, "yes_ask": ask,
+            "volume_24h": vol, "close_time": "x", "close_dt": NOW + timedelta(hours=hours)}
+
+
+def test_kalshi_fee_rounds_up_to_the_cent():
+    assert predict.fee(100, 0.5) == 1.75
+    assert predict.fee(1, 0.5) == 0.02
+
+
+def test_kid_friendly_filter():
+    r = predict.rules()
+    assert predict.kid_friendly(mk("A", .4, .45), r)
+    assert not predict.kid_friendly(mk("B", .4, .45, cat="Sports"), r)
+    assert not predict.kid_friendly(mk("C", .4, .45, cat="Politics"), r)
+    assert not predict.kid_friendly(mk("D", .4, .45, cat="Economics", title="Will the Senate pass the budget?"), r)
+    assert predict.kid_friendly(mk("E", .4, .45, title="Will it be warm in Miami? Heat warning?"), r)
+    assert not predict.kid_friendly(mk("F", .4, .45, cat="Entertainment", title="Will the trade wars end?"), r)
+
+
+def test_buy_settle_and_after_tax():
+    a = predict.EventAccount(100_000)
+    tr = a.buy(mk("A", .48, .50), "yes", 10_000, "2027-01-05T10:00", slip=0.01)
+    assert tr["qty"] == 19607 and a.cash < 90_000
+    a.settle("A:yes", True, "2027-01-06T10:00")
+    assert a.cash > 109_000 and not a.s["positions"]
+    at, tax = a.after_tax()
+    assert tax["total"] > 0 and at < a.equity()
+    b = predict.EventAccount(1_000)
+    b.buy(mk("B", .48, .50), "yes", 1_000, "t")
+    b.settle("B:yes", False, "t2")
+    assert b.s["busted"] or b.equity() < 30
+
+
+def test_bold_play_sizes_toward_goal_and_respects_liquidity():
+    a = predict.EventAccount(100_000)
+    markets = [mk("A", .47, .49, vol=1_000_000), mk("B", .50, .52, vol=20_000), mk("C", .10, .12),   # C: not a coin flip
+               mk("D", .45, .47, cat="Sports", vol=9_000_000), mk("E", .45, .47, hours=400)]           # D blocked, E too far
+    fills = predict.decide(a, markets, NOW, 500_000, "t")
+    names = [f["sym"].split(":")[0] for f in fills]
+    assert names[0] == "A" and "C" not in names and "D" not in names and "E" not in names
+    b_fill = [f for f in fills if f["sym"].startswith("B")]
+    assert not b_fill or b_fill[0]["qty"] * b_fill[0]["price"] <= 0.10 * 20_000 * 0.53 + 1   # capped by volume
+    assert a.cash >= 0
+
+
+def test_goal_reached_stops_betting():
+    a = predict.EventAccount(100_000)
+    a.s["cash"] = 900_000
+    assert predict.decide(a, [mk("A", .47, .49, vol=1_000_000)], NOW, 500_000, "t") == []
+
+
+def test_kalshi_reads_allowed_orders_refused():
+    assert safety.check_url(predict.rules()["api_base"] + "/markets")
+    with pytest.raises(safety.SafetyViolation):
+        safety.check_url(predict.rules()["api_base"] + "/portfolio/orders")
+
+
+def test_backtest_runs_on_daily_history(tmp_path, monkeypatch):
+    import pandas as pd
+    from arena import predict_backtest as pb
+    rows = []
+    for k in range(120):
+        d = (datetime(2024, 1, 1) + timedelta(days=k)).date()
+        close = f"{(d + timedelta(days=1)).isoformat()}T20:00:00Z"
+        rows.append({"date": d.isoformat(), "ticker": f"W{k}", "series": "KXHIGH", "category": "Climate and Weather",
+                     "title": "Will it be warm?", "close_time": close, "yes_bid": 0.47, "yes_ask": 0.49,
+                     "volume": 500_000, "result": "yes" if k % 2 else "no"})
+    f = tmp_path / "k.csv.gz"
+    pd.DataFrame(rows).to_csv(f, index=False)
+    monkeypatch.setattr(pb, "DATA", f)
+    days = pb.load()
+    w = pb.windows(days, 500_000)
+    assert w["n"] >= 1 and all(x["trades"] > 0 for x in w["windows"])
+    fr = pb.full_run(days, 500_000)
+    assert "cagr" in fr and fr["final"] >= 0

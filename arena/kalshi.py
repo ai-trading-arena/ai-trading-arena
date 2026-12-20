@@ -1,0 +1,88 @@
+"""Read-only Kalshi public market data for Crystal Ball (no account, no keys, no orders).
+
+Every URL goes through arena.safety.check_url, which refuses Kalshi's /portfolio
+(orders, balances) paths, so this module can only ever read prices and results.
+Prices are normalized to dollars (0.01 to 0.99); Kalshi has sent both cents
+(yes_bid: 56) and dollar strings (yes_bid_dollars: "0.5600"), so both are handled.
+"""
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+
+import requests
+
+from .predict import rules
+from .safety import check_url
+
+
+def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
+    url = check_url(rules()["api_base"] + path)
+    for k in range(tries):
+        r = requests.get(url, params=params or {}, timeout=30, headers={"Accept": "application/json"})
+        if r.status_code == 429:
+            time.sleep(2 * (k + 1))
+            continue
+        r.raise_for_status()
+        time.sleep(0.08)   # stay well under public rate limits
+        return r.json()
+    r.raise_for_status()
+    return {}
+
+
+def _px(m: dict, name: str) -> float | None:
+    if m.get(f"{name}_dollars") not in (None, ""):
+        return float(m[f"{name}_dollars"])
+    v = m.get(name)
+    return None if v in (None, "") else float(v) / 100
+
+
+def _dt(s: str | None) -> datetime | None:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+def normalize(m: dict, category: str | None) -> dict:
+    title = m.get("title") or ""
+    sub = m.get("yes_sub_title") or m.get("subtitle") or ""
+    return {"ticker": m["ticker"], "event_ticker": m.get("event_ticker"), "series": m.get("series_ticker"),
+            "title": f"{title} ({sub})" if sub and sub not in title else title, "subtitle": sub,
+            "category": category or m.get("category"), "yes_bid": _px(m, "yes_bid"), "yes_ask": _px(m, "yes_ask"),
+            "volume_24h": m.get("volume_24h") or 0, "close_time": m.get("close_time"), "close_dt": _dt(m.get("close_time")),
+            "status": m.get("status"), "result": (m.get("result") or "").lower() or None}
+
+
+def series_in(categories: list[str]) -> dict[str, str]:
+    """series ticker -> category, for the allowed (kid-friendly) categories."""
+    out = {}
+    for cat in categories:
+        for s in _get("/series", {"category": cat}).get("series", []) or []:
+            if s.get("category", cat) == cat:
+                out[s["ticker"]] = cat
+    return out
+
+
+def markets(series: dict[str, str], status: str = "open", limit_pages: int = 20) -> list[dict]:
+    out = []
+    for st, cat in series.items():
+        cursor = None
+        for _ in range(limit_pages):
+            j = _get("/markets", {"series_ticker": st, "status": status, "limit": 1000, **({"cursor": cursor} if cursor else {})})
+            out += [normalize({**m, "series_ticker": st}, cat) for m in j.get("markets", [])]
+            cursor = j.get("cursor")
+            if not cursor:
+                break
+    return out
+
+
+def by_ticker(tickers: list[str]) -> dict[str, dict]:
+    """Current quote and status for specific markets (for marking and settling held positions)."""
+    out = {}
+    for i in range(0, len(tickers), 100):
+        j = _get("/markets", {"tickers": ",".join(tickers[i:i + 100]), "limit": 1000})
+        for m in j.get("markets", []):
+            out[m["ticker"]] = normalize(m, None)
+    return out
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)

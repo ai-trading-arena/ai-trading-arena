@@ -42,8 +42,7 @@
       "goal": 500000,
       "strategy": "crystal",
       "owner": "claude",
-      "color_slot": 6,
-      "pending": "Being built now: kid-friendly prediction markets (weather, economy, science). Joins on Jan 4, win or lose."
+      "color_slot": 6
     },
     "sp500": {
       "name": "S&P 500 (buy & hold)",

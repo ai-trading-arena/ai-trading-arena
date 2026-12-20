@@ -172,6 +172,19 @@ def main(argv: list[str]) -> None:
         if only and key not in only:
             continue
         params = strat_cfg[pf["strategy"]]
+        if params.get("type") == "prediction":
+            from . import predict_backtest as pb
+            if not pb.DATA.exists():
+                print(f"{pf['name']:<22} skipped: no prediction-market history in data/kalshi yet")
+                continue
+            days = pb.load()
+            w_all = pb.windows(days, pf["goal"], cash)
+            out["portfolios"][key] = {"name": pf["name"], "goal": pf["goal"], "params": params, "windows_all": w_all,
+                                      "windows_since_2020": {k: v for k, v in w_all.items() if k != "windows"},
+                                      "full_run": pb.full_run(days, pf["goal"], cash)}
+            print(f"{pf['name']:<22} hit={w_all.get('hit_goal', 0):.1%} profit={w_all.get('profit', 0):.1%} "
+                  f"median=${w_all.get('median', 0):,.0f} windows={w_all['n']}")
+            continue
         if params.get("type") == "insider":
             panel_ins = panel_ins or load_panel(insiders=True)
         sim = Sim(panel_ins if params.get("type") == "insider" else panel, params)

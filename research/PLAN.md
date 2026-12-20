@@ -19,7 +19,7 @@ One topic per nightly session. Each produces `research/NN-topic.md`.
     Ship a working version by Jan 2 even if the backtest is poor; report the results honestly. To go live, give
     "whale" a strategy in `config/strategies.json` and remove its `"pending"` line in `season-1.json` and `rehearsal.json`.
     Goal: none set yet (ask the owner; until then it races the S&P 500).
-- [ ] W2 **Crystal Ball: prediction-markets bot (owner request and approval, Dec 20).** $100,000, goal $500,000, kid friendly.
+- [x] W2 **Crystal Ball: prediction-markets bot (owner request and approval, Dec 20).** Built Dec 20 (`arena/predict.py`, `arena/kalshi.py`, `arena/predict_backtest.py`, `scripts/fetch_kalshi.py`); live in the practice run. Backtest runs once the `kalshi-data` release exists. Analyst: check the first live days for data problems. $100,000, goal $500,000, kid friendly.
   - Rules live in `config/prediction_markets.json`: allowed categories, blocked title words, Kalshi fee formula,
     $1/$0 settlement, short-term tax, no margin. Never touch Alpaca or Kalshi order, balance or portfolio endpoints
     (the safety guard refuses them); every fill is simulated in our ledger.

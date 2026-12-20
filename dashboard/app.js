@@ -369,8 +369,9 @@ async function renderOdds() {
       return el("tr", {}, el("td", {}, key(c), c.name),
         el("td", {}, fmtP(w.hit_goal)), el("td", {}, fmtP(w.profit)), el("td", {}, fmtP(w.lose_half)), el("td", {}, usd(w.median)),
         el("td", {}, usd(w.p10)), el("td", {}, usd(w.p90)), el("td", {}, pct(f.cagr)), el("td", {}, pct(f.max_dd, 0)));
-    }), comps.filter(c => !pf(c) && c.pending).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
-      el("td", { colspan: 8, class: "muted" }, "Backtest in progress: being built and tested in the nightly research sessions. Results here by Jan 2.")))))));
+    }), comps.filter(c => !pf(c) && !c.benchmark).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
+      el("td", { colspan: 8, class: "muted" }, c.pending ? "Backtest in progress: being built and tested now. Results here by Jan 2."
+        : "Backtest waiting for its history download. Results appear after the next nightly run.")))))));
   document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
 }
 
@@ -476,6 +477,9 @@ function why(x) {
   const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
+  if (r === "bold play") return `Bet ${usd(x.qty * x.price)} at ${Math.round(x.price * 100)}¢ a contract on "${x.sym}". A win pays $1 per contract and moves it toward its goal.`;
+  if (r === "settled: won") return `Won "${x.sym}": paid $1 per contract.`;
+  if (r === "settled: lost") return `Lost "${x.sym}": those contracts paid nothing.`;
   if (r === "entry") return `Bought ${x.sym}: its strategy picked it.`;
   if (r === "exit") return `Sold ${x.sym}: it dropped out of the bot's picks.`;
   if (r === "rebalance") return buy ? `Added ${x.sym} to get back to its target mix.` : `Trimmed ${x.sym} to get back to its target mix.`;

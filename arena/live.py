@@ -43,6 +43,49 @@ def _meta(panel, syms) -> dict:
     return out
 
 
+def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
+    """Crystal Ball: settle finished markets, mark open ones, and once a day place new bold-play bets."""
+    from . import kalshi
+    from .predict import EventAccount, decide, rules
+    acct = EventAccount(state=st) if st else EventAccount(s["starting_cash"])
+    acct.s.setdefault("meta", {"season": s["id"], "competitor": cid, "created": ts})
+    if not started:
+        return "waiting for opening bell"
+    if ended and acct.s.get("final"):
+        return "final"
+    n_trades = len(acct.s["trades"])
+    try:
+        held = sorted({k.split(":")[0] for k in acct.s["positions"]})
+        q = kalshi.by_ticker(held) if held else {}
+        prices = {}
+        for key in list(acct.s["positions"]):
+            t, side = key.split(":")
+            m = q.get(t)
+            if not m:
+                continue
+            if m["result"] in ("yes", "no"):
+                acct.settle(key, m["result"] == side, ts)
+            elif m["yes_bid"] is not None and m["yes_ask"] is not None:
+                prices[key] = m["yes_bid"] if side == "yes" else 1 - m["yes_ask"]   # what it could sell for now
+        acct.mark(prices)
+        r = rules()
+        if not ended and now.hour >= r["strategy"]["decide_after_hour_et"] and acct.s.get("last_decision") != today:
+            decide(acct, kalshi.markets(kalshi.series_in(r["allowed_categories"])), now, comp.get("goal") or 1e12, ts, r)
+            acct.s["last_decision"] = today
+    except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
+        report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
+    at, tax = acct.after_tax()
+    point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2), "tax": tax["total"]}
+    if ended:
+        acct.s["final"] = point
+    new_trades = acct.s["trades"][n_trades:]
+    store.append(s["id"], cid, "trades", new_trades)
+    store.append(s["id"], cid, "equity", [point])
+    acct.s["trades"] = acct.s["trades"][-300:]
+    store.save_state(s["id"], cid, acct.to_dict())
+    return {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades)}
+
+
 def tick(now: datetime | None = None) -> dict:
     t0 = _time.time()
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
@@ -72,7 +115,7 @@ def tick(now: datetime | None = None) -> dict:
                 syms |= set(_strategy_targets(panel, p))   # this month's whale picks need live quotes too
             st = store.load_state(s["id"], cid)
             states[(s["id"], cid)] = st
-            if st:
+            if st and st.get("kind") != "event":
                 syms |= set(Account(state=st).positions())
     syms = sorted(x for x in syms if " " not in x)
     quotes, src = live_quotes(syms)
@@ -92,6 +135,9 @@ def tick(now: datetime | None = None) -> dict:
         ended = now > s["end_dt"]
         for cid, comp in seasons.competitors(s).items():
             st = states[(s["id"], cid)]
+            if seasons.strategy_params(comp).get("type") == "prediction":
+                srep["competitors"][cid] = _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report)
+                continue
             acct = Account(cash=s["starting_cash"], state=st) if st else Account(s["starting_cash"])
             acct.s.setdefault("meta", {"season": s["id"], "competitor": cid, "created": ts})
             n_trades = len(acct.s["trades"])

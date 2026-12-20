@@ -23,6 +23,7 @@ jobs:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: |
           scripts/get_insider_data.sh
+          scripts/get_kalshi_data.sh
           if [ -n "$SEC_CONTACT" ] && [ -f data/insiders/purchases.csv.gz ]; then
             python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz
             gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"

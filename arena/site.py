@@ -39,6 +39,8 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     if not st:
         start = season["starting_cash"]
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
+    if st.get("kind") == "event":
+        return _event_competitor(season, cid, base, st)
     acct = Account(state=st)
     at, tax = after_tax_value(acct)
     eq = acct.equity()
@@ -67,6 +69,31 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
               "realized": acct.s["realized"][-250:][::-1]}
     return summary, detail
+
+
+def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dict, dict]:
+    from .predict import EventAccount
+    acct = EventAccount(state=st)
+    at, tax = acct.after_tax()
+    eq, start = acct.equity(), st.get("start_cash", season["starting_cash"])
+    positions = sorted(({"sym": p["title"][:70] + (" (No)" if p["side"] == "no" else " (Yes)"), "qty": p["qty"],
+                         "price": round(acct.s["last_prices"].get(k, 0), 4), "value": round(acct.value_of(k, p), 2),
+                         "weight": round(acct.value_of(k, p) / eq, 4) if eq else 0,
+                         "unrealized": round(acct.value_of(k, p) - p["cost"], 2)} for k, p in st["positions"].items()),
+                       key=lambda p: -p["value"])
+    goal = base.get("goal")
+    summary = {**base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
+               "return_pct": round(at / start - 1, 4), "pretax_return_pct": round(eq / start - 1, 4),
+               "progress": round(max(0.0, (at - start) / (goal - start)), 4) if goal and goal > start else None,
+               "tax": tax, "costs": {k: round(v, 2) for k, v in st["costs"].items()}, "positions": positions,
+               "n_trades": len(store.read_jsonl(season["id"], cid, "trades")), "last_targets": {},
+               "margin_calls": 0, "locked_in": at >= (goal or 1e18), "final": st.get("final")}
+    curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
+    summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
+    trades = store.read_jsonl(season["id"], cid, "trades")[-250:][::-1]
+    for t in trades:
+        t["sym"] = (t.get("title") or t["sym"])[:60]
+    return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1]}
 
 
 def _latest_report() -> dict | None:

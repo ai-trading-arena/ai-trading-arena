@@ -16,6 +16,7 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - `config/` universe, fees/margin/tax rules (`arena.json`), strategy params (`strategies.json`), seasons (`seasons/*.json`).
 - `dashboard/` static UI (GitHub Pages), reads `data/*.json` built by `arena/site.py`. `pages.yml` redeploys it on every dashboard change; ticks redeploy it with fresh numbers.
 - `scripts/` data fetchers that run in Actions (Yahoo history, SEC insider buys). `arena/recipe.py` checks family recipes; `arena/privacy.py` is the private-words guard.
+- Crystal Ball (prediction markets) has its own simulator: `arena/predict.py` (account, fees, kid-friendly filter, bold play), `arena/kalshi.py` (read-only public data), `arena/predict_backtest.py`. Whale Watcher's data comes from the `insider-data` release, Crystal Ball's from `kalshi-data`.
 - Competitors marked `"pending"` in a season file are bots still in research: shown on the dashboard, never traded.
 - `data/history/` daily prices (nightly job). `data/backtest/results.json` official backtest (nightly job, uses the real tax profile).
 - `data` branch: live state and ledgers (written by the tick workflow only).

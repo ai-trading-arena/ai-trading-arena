@@ -1,0 +1,171 @@
+"""Crystal Ball: a simulated prediction-market account and its bold-play strategy.
+
+Event contracts are Yes/No questions ("Will Chicago's high be above 40F on Friday?").
+A contract costs its price (1 to 99 cents) and pays $1 if its side wins, $0 if not.
+Nothing here talks to a broker: quotes and results come from public market data, and
+every fill, fee and settlement is computed in this ledger.
+
+Costs follow Kalshi's published taker fee, rounded up to the cent per order:
+    fee = ceil(rate * contracts * price * (1 - price))
+plus a small slippage allowance. Gains are taxed as short-term income (conservative).
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from datetime import datetime
+
+from . import config, taxes
+
+
+def rules() -> dict:
+    return json.loads((config.CONFIG_DIR / "prediction_markets.json").read_text())
+
+
+def fee(contracts: float, price: float, rate: float = 0.07) -> float:
+    return math.ceil(rate * contracts * price * (1 - price) * 100 - 1e-9) / 100
+
+
+def kid_friendly(m: dict, r: dict | None = None) -> bool:
+    r = r or rules()
+    if m.get("category") not in r["allowed_categories"]:
+        return False
+    text = f"{m.get('title', '')} {m.get('subtitle', '')}".lower()
+    # Whole words (plus plurals and past tense), so "war" blocks "wars" but not "warm" or "warning".
+    return not any(re.search(rf"\b{re.escape(w)}(?:s|es|ed|d)?\b", text) for w in r["blocked_title_words"])
+
+
+class EventAccount:
+    def __init__(self, cash: float | None = None, state: dict | None = None):
+        self.s = state or {"kind": "event", "cash": float(cash), "start_cash": float(cash), "positions": {},
+                           "trades": [], "realized": [], "costs": {"exchange_fees": 0.0, "slippage": 0.0},
+                           "last_prices": {}, "busted": False}
+
+    # -- valuation
+    @property
+    def cash(self) -> float:
+        return self.s["cash"]
+
+    def value_of(self, t: str, pos: dict) -> float:
+        px = self.s["last_prices"].get(t, pos["cost"] / pos["qty"])
+        return pos["qty"] * px
+
+    def equity(self) -> float:
+        return self.cash + sum(self.value_of(t, p) for t, p in self.s["positions"].items())
+
+    def gain(self) -> float:
+        realized = sum(r["gain"] for r in self.s["realized"])
+        unreal = sum(self.value_of(t, p) - p["cost"] for t, p in self.s["positions"].items())
+        return realized + unreal
+
+    def after_tax(self) -> tuple[float, dict]:
+        t = taxes.estimate(self.gain(), 0.0)
+        return self.equity() - t["total"], t
+
+    def mark(self, prices: dict) -> None:
+        for t in self.s["positions"]:
+            if t in prices:
+                self.s["last_prices"][t] = prices[t]
+
+    # -- trading
+    def buy(self, m: dict, side: str, stake: float, when: str, slip: float = 0.01) -> dict | None:
+        price = min(0.99, (m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]) + slip)
+        qty = math.floor(stake / price)
+        f = fee(qty, price)
+        while qty > 0 and qty * price + f > self.cash:
+            qty -= 1
+            f = fee(qty, price)
+        if qty <= 0:
+            return None
+        key = f"{m['ticker']}:{side}"
+        cost = qty * price + f
+        self.s["cash"] -= cost
+        pos = self.s["positions"].setdefault(key, {"qty": 0, "cost": 0.0, "title": m.get("title", ""),
+                                                   "side": side, "close_time": m.get("close_time")})
+        pos["qty"] += qty
+        pos["cost"] += cost
+        self.s["last_prices"][key] = price - slip
+        self.s["costs"]["exchange_fees"] += f
+        self.s["costs"]["slippage"] += qty * slip
+        tr = {"time": when, "side": "buy", "sym": key, "qty": qty, "price": round(price, 4), "fees": f,
+              "reason": "bold play", "title": m.get("title", "")}
+        self.s["trades"].append(tr)
+        return tr
+
+    def settle(self, key: str, won: bool, when: str) -> dict:
+        pos = self.s["positions"].pop(key)
+        payout = pos["qty"] * (1.0 if won else 0.0)
+        self.s["cash"] += payout
+        self.s["last_prices"].pop(key, None)
+        g = payout - pos["cost"]
+        self.s["realized"].append({"sym": key, "gain": round(g, 2), "term": "ST", "date": when[:10]})
+        tr = {"time": when, "side": "settle", "sym": key, "qty": pos["qty"], "price": 1.0 if won else 0.0, "fees": 0.0,
+              "gain": round(g, 2), "reason": "settled: won" if won else "settled: lost", "title": pos["title"]}
+        self.s["trades"].append(tr)
+        if self.equity() < 1:
+            self.s["busted"] = True
+        return tr
+
+    def to_dict(self) -> dict:
+        return self.s
+
+
+def pretax_target(goal: float, start: float) -> float:
+    """Equity needed so that value after tax reaches the goal (taxes climb through the brackets)."""
+    lo, hi = goal, goal * 3
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if mid - taxes.estimate(mid - start, 0.0)["total"] >= goal:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def candidates(markets: list[dict], now: datetime, r: dict) -> list[dict]:
+    st = r["strategy"]
+    out = []
+    for m in markets:
+        if not kid_friendly(m, r) or m.get("yes_bid") is None or m.get("yes_ask") is None:
+            continue
+        hours = (m["close_dt"] - now).total_seconds() / 3600
+        mid = (m["yes_bid"] + m["yes_ask"]) / 2
+        if not (st["min_hours_to_close"] <= hours <= st["max_days_to_close"] * 24):
+            continue
+        if not (st["price_low"] <= mid <= st["price_high"]) or m["yes_ask"] - m["yes_bid"] > st["max_spread"]:
+            continue
+        if (m.get("volume_24h") or 0) < st["min_volume_24h"]:
+            continue
+        out.append({**m, "mid": mid})
+    # Most liquid first: that is where a big stake is most realistic.
+    return sorted(out, key=lambda m: -(m.get("volume_24h") or 0))
+
+
+def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, when: str, r: dict | None = None) -> list[dict]:
+    """Bold play: stake so that winning gets as close to the goal as possible, spread over the most liquid
+    near-coin-flip markets, each capped by a share of its daily volume. Stops once the goal is reached."""
+    r = r or rules()
+    st = r["strategy"]
+    if acct.s["busted"] or acct.after_tax()[0] >= goal:
+        return []
+    need = pretax_target(goal, acct.s["start_cash"]) - acct.equity()
+    held = {k.split(":")[0] for k in acct.s["positions"]}
+    fills = []
+    for m in candidates(markets, now, r):
+        if len(acct.s["positions"]) >= st["max_positions"] or need <= 0 or acct.cash < st["min_stake"]:
+            break
+        if m["ticker"] in held:
+            continue
+        side = "yes" if m["mid"] <= 0.5 else "no"    # the cheaper side: biggest payoff per dollar
+        price = m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]
+        cap = st["max_share_of_volume"] * (m.get("volume_24h") or 0) * price
+        stake = min(acct.cash, cap, need * price / (1 - price))
+        if stake < st["min_stake"]:
+            continue
+        tr = acct.buy(m, side, stake, when, st["slippage"])
+        if tr:
+            fills.append(tr)
+            need -= tr["qty"] * (1 - tr["price"])
+            held.add(m["ticker"])
+    return fills

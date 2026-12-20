@@ -17,8 +17,8 @@ money and no real orders, ever.
 | Aggressive | $250,000   | Leveraged ETFs, options sleeve |
 | Steady     | $125,000   | Momentum ETFs with modest leverage |
 | Cautious   | $110,000   | Diversified momentum, locks in the goal |
-| Whale Watcher *(in testing)* | to be set | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
-| Crystal Ball *(in testing)* | $500,000 | Kid-friendly prediction markets (Kalshi event contracts via Alpaca market data) |
+| Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
+| Crystal Ball | $500,000 | Kid-friendly prediction markets: bold-play bets on near coin-flip Kalshi event contracts (public market data, simulated fills) |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
 Whale Watcher and Crystal Ball are being built during the research phase and **join on

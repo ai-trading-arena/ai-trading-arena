@@ -188,5 +188,9 @@
     "trailing_stop": 0.25,
     "rebalance_band": 0.5,
     "stay_out_after_stop": false
+  },
+  "crystal": {
+    "type": "prediction",
+    "_doc": "Rules and sizing live in config/prediction_markets.json"
   }
 }
