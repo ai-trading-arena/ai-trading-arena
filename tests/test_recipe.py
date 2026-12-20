@@ -86,3 +86,24 @@ def test_bank_the_goal_keeps_trading_the_extra():
     out = apply_lock_in(tgt, 150_000, 125_000, p, 160_000)
     assert abs(out["BIL"] - 125_000 / 160_000) < 1e-9                       # goal parked in T-bills
     assert abs(out["QQQ"] - 0.6 * (0.99 - 125_000 / 160_000)) < 1e-9          # extra keeps the strategy's mix
+
+
+def test_every_competitor_has_a_charter_and_overlap_math():
+    import json
+    from arena.overlap import overlap
+    charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
+    s1 = season.load("season-1")
+    for cid in s1["competitors"]:
+        assert cid in charters, f"{cid} needs a charter"
+    families = [c["family"] for k, c in charters.items() if not k.startswith("_")]
+    assert len(families) == len(set(families))   # every bot has its own strategy family
+    assert overlap({"SPY": 0.5, "BIL": 0.5}, {"SPY": 0.3, "BIL": 0.7}) == 0.3
+
+
+def test_rule_bot_settings_inside_written_limits():
+    S = config.strategies()
+    lim = S["_limits"]
+    for bot in ("moonshot", "aggressive", "steady", "cautious"):
+        for k, (lo, hi) in ((k, v) for k, v in lim.items() if isinstance(v, list)):
+            if k in S[bot]:
+                assert lo <= S[bot][k] <= hi, f"{bot}.{k}={S[bot][k]} outside {lo} to {hi}"

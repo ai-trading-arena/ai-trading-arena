@@ -156,8 +156,9 @@ same written playbook:
 | `arena-season` | On demand | Create/close seasons, add competitors (incl. compiling prompt agents) |
 
 **Guardrails on self-improvement:**
-- Parameter tuning is automatic only within bounds set in `config/strategies.json`, logged in `reports/CHANGELOG.md`.
-- Structural algorithm changes need your approval on the proposals page, and must beat the current version out-of-sample: trained on 2014 to 2019 windows, then tested on 2020 onward.
+- **Charters** (`config/charters.json`): each bot has its own goal and strategy family (convexity, swing trading, trend following, diversified allocation, smart money, prediction markets, judgment). Bots must stay distinct; a weekly overlap check flags any two that drift together.
+- **Autonomy (owner, Dec 20):** Claude may make any strategy change, big or small, inside a bot's charter without asking, as long as it chases that bot's goal and stays simulation-only. Every change is backtested (2014-2019 to build, 2020+ to check) and logged with its reason in `reports/CHANGELOG.md`.
+- **Cadence:** rule-based bots are tuned weekly (Friday night), at most 25% per setting per week, inside written limits; structural changes ship when evidence supports them, not after one bad day. Claude's Pick is decided nightly.
 - The builder can't change season rules, money, fees, taxes or the scoring formula. Those need your direct ask.
 - Every release is a git tag, so any release can be rolled back.
 

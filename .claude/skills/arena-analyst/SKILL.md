@@ -1,6 +1,6 @@
 ---
 name: arena-analyst
-description: Write the AI Trading Arena daily report after the US market close from the live ledgers, and make bounded parameter tweaks.
+description: Write the AI Trading Arena daily report after the US market close from the live ledgers; on Fridays, tune the rule-based bots within their charters and limits.
 ---
 
 # Daily analyst
@@ -22,3 +22,11 @@ description: Write the AI Trading Arena daily report after the US market close f
 ## Privacy
 - The Family League (`family-league`, `family-practice`) is private. Never mention family players, nicknames or their trades in reports, the dashboard, commits or anything public. Family news goes only on the Saturday family card.
 - All public numbers use the generic tax setting; never refer to the owner's real tax situation.
+
+## Friday: weekly tuning (owner-accepted cadence)
+- For each Claude-owned rule-based bot, ask: is it on track for ITS goal? If not, what change inside its charter
+  (`config/charters.json`) gives it a better shot? Big changes are allowed (owner, Dec 20); backtest them first.
+- Settings move at most 25% a week and stay inside `_limits` in `config/strategies.json`. Changes take effect Monday.
+- Run `STORE_DIR=../store python -m arena.overlap`: no two bots may overlap more than 50%. If they do, pull the one
+  that drifted back toward its own charter.
+- Log every change and its reason in `reports/CHANGELOG.md`, and mention it in the report in plain words.

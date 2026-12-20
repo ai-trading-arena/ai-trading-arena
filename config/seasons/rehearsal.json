@@ -65,8 +65,8 @@
     "allow_crypto": true,
     "allow_margin": true,
     "max_gross": 2.0,
-    "param_tuning": "claude-within-bounds",
-    "structural_changes": "owner-approval"
+    "param_tuning": "claude-weekly-within-limits",
+    "structural_changes": "claude-autonomous-within-charter"
   },
   "scoring": "after_tax_value_at_final_close",
   "id": "rehearsal",

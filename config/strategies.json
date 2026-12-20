@@ -1,5 +1,5 @@
 {
-  "_doc": "Tunable strategy parameters. The daily Claude analysis may adjust these within the documented bounds; every change must be logged in reports/CHANGELOG.md.",
+  "_doc": "Strategy parameters. Claude may change any Claude-owned bot's strategy, big or small, without asking, as long as it stays in the bot's charter (config/charters.json) and simulation-only (owner, Dec 20). Cadence (owner-accepted): rule-based bots are tuned weekly on Friday night; each numeric setting moves at most 25% a week and stays inside _limits; Claude's Pick is decided nightly. Log every change with its reason in reports/CHANGELOG.md.",
   "steady": {
     "risk_on_pool": [
       "QQQ",
@@ -200,5 +200,37 @@
     "rebalance_band": 0.05,
     "trailing_stop": 1.0,
     "_doc": "Targets come from config/claude_pick.json, rewritten by the nightly Claude session."
+  },
+  "_limits": {
+    "_doc": "Hard limits for every rule-based bot's settings (tests enforce them).",
+    "vol_target": [
+      0.05,
+      3.0
+    ],
+    "max_gross": [
+      0.5,
+      2.0
+    ],
+    "trailing_stop": [
+      0.03,
+      1.0
+    ],
+    "rebalance_band": [
+      0.01,
+      1.0
+    ],
+    "top_n": [
+      1,
+      10
+    ],
+    "trend_sma": [
+      20,
+      250
+    ],
+    "lock_in_buffer": [
+      1.0,
+      1.2
+    ],
+    "max_weight_change_per_week": 0.25
   }
 }

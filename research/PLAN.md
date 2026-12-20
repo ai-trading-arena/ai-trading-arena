@@ -1,6 +1,46 @@
 # Research plan (Dec 21, 2026 to Jan 3, 2027)
 
-One topic per nightly session. Each produces `research/NN-topic.md`.
+Goal of the research phase (owner, Dec 20): give **every bot its own solid starting strategy**, built from its
+charter in `config/charters.json`, so no two bots run the same approach. One topic per nightly session, in order.
+Each produces `research/NN-topic.md` and, if it holds up out of sample, becomes that bot's strategy (no approval
+needed). From Jan 4 each bot evolves from its starting point inside its charter.
+
+Today four bots share one momentum engine with different settings. The tracks below replace that with four
+different engines.
+
+| Night | Bot | Topic |
+|---|---|---|
+| Dec 21 | Aggressive | 03 Swing trading on leveraged ETFs: buy sharp pullbacks in uptrends (RSI(2), IBS, Connors), hold days not weeks. New engine. |
+| Dec 22 | Steady | 04 Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing. New engine. |
+| Dec 23 | Cautious | 09 Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal. New engine. |
+| Dec 24 | Moonshot | 01 Options convexity: options in the backtest Sim (Black-Scholes model in arena/options.py), rolling OTM calls on momentum leaders; moneyness, DTE, roll grid. |
+| Dec 25 | Moonshot | 02 Bold-play sizing with options: how much premium to risk vs distance to goal and days left. |
+| Dec 26 | Steady | 05 Regime detection for the trend engine: VIX term structure, breadth, trend ensembles. |
+| Dec 27 | Aggressive | 08 Leveraged-ETF volatility decay: when holding 3x is rational; exit rules for the swing engine. |
+| Dec 28 | Cautious | 06 + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting). |
+| Dec 29 | Moonshot | 07 Crypto trend and weekend effects as a sleeve. |
+| Dec 30 | Whale Watcher | W1 follow-ups: weight CEO/CFO buys, require buying into a drop, 2 to 3 month holds. |
+| Dec 31 | Crystal Ball | W2 review: read its backtest (kalshi-data), tune price band, stake caps and market mix. |
+| Jan 1 | All | 11 Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2. |
+| Jan 2-3 | All | 12 Dress rehearsal; confirm everything resets to $100,000 for Jan 4. |
+
+## Checklist (tick as done)
+
+- [ ] 03 Aggressive: Swing trading on leveraged ETFs
+- [ ] 04 Steady: Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing
+- [ ] 09 Cautious: Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal
+- [ ] 01 Moonshot: Options convexity
+- [ ] 02 Moonshot: Bold-play sizing with options
+- [ ] 05 Steady: Regime detection for the trend engine
+- [ ] 08 Aggressive: Leveraged-ETF volatility decay
+- [ ] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting)
+- [ ] 07 Moonshot: Crypto trend and weekend effects as a sleeve
+- [ ] W1 Whale Watcher: follow-ups
+- [ ] W2 Crystal Ball: review
+- [ ] 11 All: Walk-forward check of every bot's chosen version; `arena
+- [ ] 12 All: Dress rehearsal; confirm everything resets to $100,000 for Jan 4
+
+## Done
 
 - [x] W1 **Whale bot (owner request, Dec 20): insider buying clusters (SEC Form 4).** Built and backtested Dec 20: see `research/W1-whale-watcher.md`. Live and in Season 1.
   - Data: `insider-data` release, built by `.github/workflows/insiders.yml` (needs the `SEC_CONTACT` secret).
