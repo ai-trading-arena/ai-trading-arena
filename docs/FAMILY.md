@@ -23,7 +23,7 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 2. Claude turns it into a recipe and runs `python -m arena.recipe --json '<recipe>'`.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. The family follows the race through the Saturday card. The Family League is **not** on the public dashboard.
+4. The family follows the race on the private Family League page and the Saturday card. It is **not** on the public dashboard.
 
 ## Privacy: the roster is a secret
 
@@ -33,8 +33,9 @@ The Family League is private. Nothing in this repo names anyone:
 - Ids are opaque (`p01`, `p02`, ...), so the trade ledgers on the `data` branch say "p03 bought AAPL", never who.
 - `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are marked `"public": false`:
   they never appear on the dashboard, in its data files or in the public Action logs.
-- Claude keeps the master copy of the roster in the owner's private claude.ai page and hands the owner the
-  updated JSON to paste into the secret (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
+- The master copy of the roster lives in the owner's private **Family League** page on claude.ai, which also
+  shows the standings. Its **Copy secret value** button builds the JSON; the owner pastes it into the secret
+  (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
 - The **private-words guard** (`PRIVATE_WORDS` secret: real names, schools, towns) blocks any publish or
   commit that contains one of them. It covers the Saturday card too.
 
