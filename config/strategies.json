@@ -1,0 +1,163 @@
+{
+  "_doc": "Tunable strategy parameters. The daily Claude analysis may adjust these within the documented bounds; every change must be logged in reports/CHANGELOG.md.",
+  "steady": {
+    "risk_on_pool": [
+      "QQQ",
+      "SPY",
+      "SMH",
+      "XLK",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLV",
+      "GLD",
+      "TQQQ",
+      "UPRO"
+    ],
+    "risk_off_pool": [
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 3,
+    "mom_windows": [
+      21,
+      63,
+      126
+    ],
+    "mom_weights": [
+      0.5,
+      0.3,
+      0.2
+    ],
+    "trend_sma": 150,
+    "vol_target": 0.3,
+    "max_gross": 1.5,
+    "trailing_stop": 0.12,
+    "rebalance_band": 0.05
+  },
+  "aggressive": {
+    "risk_on_pool": [
+      "TQQQ",
+      "SOXL",
+      "TECL",
+      "UPRO",
+      "TNA",
+      "FAS",
+      "NVDA",
+      "TSLA",
+      "AMD",
+      "META",
+      "AVGO",
+      "MU",
+      "PLTR",
+      "COIN",
+      "MSTR",
+      "BTC-USD",
+      "ETH-USD"
+    ],
+    "risk_off_pool": [
+      "SQQQ",
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 2,
+    "mom_windows": [
+      10,
+      21,
+      63
+    ],
+    "mom_weights": [
+      0.4,
+      0.4,
+      0.2
+    ],
+    "trend_sma": 100,
+    "vol_target": 0.75,
+    "max_gross": 1.6,
+    "trailing_stop": 0.18,
+    "rebalance_band": 0.08
+  },
+  "moonshot": {
+    "risk_on_pool": [
+      "TQQQ",
+      "SOXL",
+      "TECL",
+      "TNA",
+      "FAS",
+      "LABU",
+      "YINN",
+      "NUGT",
+      "NVDA",
+      "TSLA",
+      "AMD",
+      "SMCI",
+      "PLTR",
+      "COIN",
+      "MSTR",
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD"
+    ],
+    "risk_off_pool": [
+      "SQQQ",
+      "SOXS",
+      "SPXU",
+      "NUGT",
+      "BIL"
+    ],
+    "top_n": 1,
+    "mom_windows": [
+      5,
+      10,
+      21
+    ],
+    "mom_weights": [
+      0.3,
+      0.4,
+      0.3
+    ],
+    "trend_sma": 50,
+    "vol_target": 3.0,
+    "max_gross": 2.0,
+    "trailing_stop": 0.22,
+    "rebalance_band": 0.1
+  },
+  "cautious": {
+    "risk_on_pool": [
+      "QQQ",
+      "SPY",
+      "SMH",
+      "XLK",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLV",
+      "GLD",
+      "TQQQ",
+      "UPRO"
+    ],
+    "risk_off_pool": [
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 4,
+    "mom_windows": [
+      21,
+      63,
+      126
+    ],
+    "mom_weights": [
+      0.5,
+      0.3,
+      0.2
+    ],
+    "trend_sma": 150,
+    "vol_target": 0.18,
+    "max_gross": 1.2,
+    "trailing_stop": 0.08,
+    "rebalance_band": 0.05
+  }
+}

@@ -1,0 +1,110 @@
+"""Market data: daily history panel (from data/history) and live quotes.
+
+Live quotes come from Alpaca's market-data API when ALPACA_API_KEY and
+ALPACA_SECRET_KEY are set (real-time), otherwise from Yahoo via yfinance.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from . import config
+
+
+@dataclass
+class Panel:
+    open: pd.DataFrame
+    high: pd.DataFrame
+    low: pd.DataFrame
+    close: pd.DataFrame
+    volume: pd.DataFrame
+
+    @property
+    def dates(self) -> pd.DatetimeIndex:
+        return self.close.index
+
+    def adv(self, window: int = 20) -> pd.DataFrame:
+        return (self.close * self.volume).rolling(window, min_periods=5).mean()
+
+    def vol(self, window: int = 20) -> pd.DataFrame:
+        return np.log(self.close).diff().rolling(window, min_periods=10).std() * np.sqrt(252)
+
+
+def load_panel(symbols: list[str] | None = None, calendar: str = "SPY") -> Panel:
+    syms = symbols or list(config.universe()) + ["^VIX"]
+    frames = {}
+    for s in syms:
+        f = config.HISTORY_DIR / f"{s.replace('^', '_')}.csv"
+        if f.exists():
+            frames[s] = pd.read_csv(f, index_col=0, parse_dates=True)
+    cal = frames[calendar].index
+    out = {}
+    for field in ("Open", "High", "Low", "Close", "Volume"):
+        df = pd.DataFrame({s: d[field] for s, d in frames.items()})
+        # Trade on NYSE days only; crypto prints are sampled on those days.
+        out[field.lower()] = df.reindex(cal)
+    return Panel(**out)
+
+
+# ---------------------------------------------------------------- live quotes
+def _alpaca_headers() -> dict | None:
+    k, s = os.environ.get("ALPACA_API_KEY"), os.environ.get("ALPACA_SECRET_KEY")
+    if not k or not s:
+        return None
+    return {"APCA-API-KEY-ID": k, "APCA-API-SECRET-KEY": s}
+
+
+def live_quotes(symbols: list[str]) -> tuple[dict, str]:
+    """Latest tradeable price per symbol (mid of bid/ask when available). Returns (prices, source)."""
+    hdr = _alpaca_headers()
+    if hdr:
+        try:
+            return _alpaca_quotes(symbols, hdr), "alpaca"
+        except Exception as e:  # fall back rather than miss a tick
+            print("alpaca quote error:", e)
+    return _yahoo_quotes(symbols), "yahoo"
+
+
+def _alpaca_quotes(symbols, hdr) -> dict:
+    import requests
+
+    out = {}
+    stocks = [s for s in symbols if config.sym_info(s)["class"] != "crypto"]
+    crypto = [s.replace("-USD", "/USD") for s in symbols if config.sym_info(s)["class"] == "crypto"]
+    if stocks:
+        r = requests.get("https://data.alpaca.markets/v2/stocks/snapshots", headers=hdr,
+                         params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=20)
+        r.raise_for_status()
+        for s, snap in r.json().items():
+            q, t = snap.get("latestQuote") or {}, snap.get("latestTrade") or {}
+            bid, ask = q.get("bp") or 0, q.get("ap") or 0
+            mid = (bid + ask) / 2 if bid and ask and ask >= bid and (ask - bid) / ask < 0.02 else 0
+            out[s] = float(mid or t.get("p") or 0)
+    if crypto:
+        r = requests.get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", headers=hdr,
+                         params={"symbols": ",".join(crypto)}, timeout=20)
+        r.raise_for_status()
+        for s, snap in r.json().get("snapshots", {}).items():
+            t = snap.get("latestTrade") or {}
+            out[s.replace("/USD", "-USD")] = float(t.get("p") or 0)
+    return {k: v for k, v in out.items() if v > 0}
+
+
+def _yahoo_quotes(symbols) -> dict:
+    import yfinance as yf
+
+    data = yf.download(symbols, period="1d", interval="1m", prepost=True, progress=False,
+                       auto_adjust=False, threads=True)
+    out = {}
+    if data is None or data.empty:
+        return out
+    close = data["Close"] if isinstance(data.columns, pd.MultiIndex) else data[["Close"]].rename(columns={"Close": symbols[0]})
+    for s in symbols:
+        if s in close:
+            ser = close[s].dropna()
+            if len(ser):
+                out[s] = float(ser.iloc[-1])
+    return out

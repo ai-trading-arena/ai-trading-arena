@@ -1,0 +1,185 @@
+"""Backtester.
+
+Two views:
+  * full run: one continuous account from the first usable date to today,
+    paying taxes every April 15 like a real investor
+  * 90-day windows: start a fresh $100k account every week in history, run
+    it for 63 trading days (the length of the Jan 4 - Apr 2 contest) and
+    measure how often each portfolio hits its goal, loses half, or blows up
+
+Signals use closes through day t-1; orders fill at day t's open (no look-ahead).
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+import time
+from datetime import date
+
+import numpy as np
+
+from . import config, taxes
+from .broker import Account
+from .data import Panel, load_panel
+from .strategies import target_series
+
+WINDOW = 63
+WARMUP = 210
+
+
+def _row(df, i) -> dict:
+    r = df.iloc[i]
+    return {k: float(v) for k, v in r.items() if isinstance(v, (int, float)) and math.isfinite(v) and v > 0}
+
+
+class Sim:
+    def __init__(self, panel: Panel, params: dict):
+        self.p = panel
+        self.params = params
+        self.targets = target_series(panel, params)
+        self.adv = panel.adv()
+        self.vol = panel.vol()
+        self.opens = [_row(panel.open, i) for i in range(len(panel.dates))]
+        self.closes = [_row(panel.close, i) for i in range(len(panel.dates))]
+        self.day = [d.strftime("%Y-%m-%d") for d in panel.dates]
+
+    def meta(self, i, syms) -> dict:
+        out = {}
+        for s in syms:
+            a, v = self.adv.iat[i, self.adv.columns.get_loc(s)], self.vol.iat[i, self.vol.columns.get_loc(s)]
+            out[s] = {"adv": float(a) if math.isfinite(a) else None, "vol": float(v) if math.isfinite(v) else None}
+        return out
+
+    def run(self, start: int, end: int, cash: float, pay_taxes: bool = False, record_trades: bool = False):
+        acct = Account(cash)
+        curve = []
+        paid_years = set()
+        p = self.params
+        for i in range(start, end + 1):
+            when_open = self.day[i] + "T09:30:00"
+            op = {**self.closes[i - 1], **self.opens[i]}
+            tgt = dict(self.targets[i - 1])
+            syms = set(tgt) | set(acct.positions())
+            m = self.meta(i - 1, syms)
+            acct.mark(op, when_open)
+            acct.check_stops(op, p["trailing_stop"], when_open, m)
+            acct.enforce_margin(op, when_open, m)
+            acct.rebalance(tgt, op, when_open, p["rebalance_band"], m)
+            # April 15: pay last year's tax bill out of the account.
+            d = date.fromisoformat(self.day[i])
+            if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:
+                st, lt = acct.realized_by_year(d.year - 1)
+                bill = taxes.estimate(st, lt)["total"]
+                if bill > 0:
+                    acct.s["cash"] -= bill
+                    acct.s.setdefault("taxes_paid", []).append({"date": self.day[i], "year": d.year - 1, "amount": bill})
+                paid_years.add(d.year - 1)
+            cl = {**op, **self.closes[i]}
+            when_close = self.day[i] + "T16:00:00"
+            acct.mark(cl, when_close)
+            acct.enforce_margin(cl, when_close, m)
+            curve.append((self.day[i], acct.equity(cl)))
+            if acct.s["busted"]:
+                break
+        if not record_trades:
+            acct.s["trades"] = acct.s["trades"][-200:]
+        return acct, curve
+
+
+def drawdown(eq: np.ndarray) -> float:
+    peak = np.maximum.accumulate(eq)
+    return float(np.min(eq / peak - 1))
+
+
+def after_tax_value(acct: Account) -> tuple[float, dict]:
+    """Equity minus the tax owed if everything were sold now (all short-term)."""
+    st = sum(r["gain"] for r in acct.s["realized"] if r["term"] == "ST") + acct.unrealized()
+    lt = sum(r["gain"] for r in acct.s["realized"] if r["term"] == "LT")
+    t = taxes.estimate(st, lt)
+    return acct.equity() - t["total"], t
+
+
+def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None) -> dict:
+    n = len(sim.day)
+    starts = [i for i in range(max(WARMUP, 1), n - WINDOW, step) if not since or sim.day[i] >= since]
+    res = []
+    for i in starts:
+        acct, curve = sim.run(i, i + WINDOW - 1, cash)
+        eq = np.array([c[1] for c in curve])
+        at, t = after_tax_value(acct)
+        res.append({"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),
+                    "min_equity": round(float(eq.min()), 2), "max_dd": round(drawdown(eq), 4),
+                    "trades": len(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2),
+                    "tax": t["total"]})
+    at = np.array([r["after_tax"] for r in res])
+    mult = at / cash
+    return {
+        "n": len(res),
+        "hit_goal": round(float(np.mean(at >= goal)), 4),
+        "lose_half": round(float(np.mean(at <= cash * 0.5)), 4),
+        "wipeout": round(float(np.mean(np.array([r["min_equity"] for r in res]) <= cash * 0.05)), 4),
+        "profit": round(float(np.mean(at > cash)), 4),
+        "median": round(float(np.median(at)), 2),
+        "p10": round(float(np.percentile(at, 10)), 2),
+        "p90": round(float(np.percentile(at, 90)), 2),
+        "best": round(float(at.max()), 2),
+        "worst": round(float(at.min()), 2),
+        "mean_mult": round(float(mult.mean()), 4),
+        "avg_costs": round(float(np.mean([r["costs"] for r in res])), 2),
+        "avg_trades": round(float(np.mean([r["trades"] for r in res])), 1),
+        "windows": res,
+    }
+
+
+def full_run(sim: Sim, cash: float) -> dict:
+    start = WARMUP
+    acct, curve = sim.run(start, len(sim.day) - 1, cash, pay_taxes=True)
+    eq = np.array([c[1] for c in curve])
+    rets = np.diff(eq) / eq[:-1]
+    years = (len(eq) - 1) / 252
+    cagr = (eq[-1] / cash) ** (1 / years) - 1 if eq[-1] > 0 and years > 0 else -1.0
+    sharpe = float(np.mean(rets) / np.std(rets) * np.sqrt(252)) if np.std(rets) > 0 else 0.0
+    step = max(1, len(curve) // 600)
+    return {
+        "start": curve[0][0], "end": curve[-1][0], "final": round(eq[-1], 2), "cagr": round(cagr, 4),
+        "sharpe": round(sharpe, 2), "max_dd": round(drawdown(eq), 4), "busted": acct.s["busted"],
+        "taxes_paid": acct.s.get("taxes_paid", []), "costs": {k: round(v, 2) for k, v in acct.s["costs"].items()},
+        "margin_calls": acct.s["margin_calls"],
+        "curve": [[d, round(v, 2)] for d, v in curve[::step]] + ([[curve[-1][0], round(curve[-1][1], 2)]] if (len(curve) - 1) % step else []),
+        "recent_trades": acct.s["trades"][-40:],
+    }
+
+
+def main(argv: list[str]) -> None:
+    t0 = time.time()
+    cfg = config.arena()
+    strat_cfg = config.strategies()
+    panel = load_panel()
+    cash = cfg["starting_cash"]
+    only = [a for a in argv if not a.startswith("-")]
+    out = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "window_days": WINDOW,
+           "data_end": panel.dates[-1].strftime("%Y-%m-%d"), "portfolios": {}}
+    for key, pf in cfg["portfolios"].items():
+        if only and key not in only:
+            continue
+        sim = Sim(panel, strat_cfg[pf["strategy"]])
+        w_all = windows(sim, pf["goal"], cash)
+        w_recent = windows(sim, pf["goal"], cash, since="2020-01-01")
+        fr = full_run(sim, cash)
+        out["portfolios"][key] = {"name": pf["name"], "goal": pf["goal"], "params": strat_cfg[pf["strategy"]],
+                                  "windows_all": w_all, "windows_since_2020": {k: v for k, v in w_recent.items() if k != "windows"},
+                                  "full_run": fr}
+        print(f"{pf['name']:<11} hit={w_all['hit_goal']:.1%} lose_half={w_all['lose_half']:.1%} "
+              f"wipe={w_all['wipeout']:.1%} profit={w_all['profit']:.1%} median=${w_all['median']:,.0f} "
+              f"p90=${w_all['p90']:,.0f} best=${w_all['best']:,.0f} | since2020 hit={w_recent['hit_goal']:.1%} "
+              f"lose_half={w_recent['lose_half']:.1%} | full CAGR={fr['cagr']:.1%} DD={fr['max_dd']:.1%}")
+    if "--no-save" not in argv:
+        path = config.DATA_DIR / "backtest" / "results.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(out, separators=(",", ":")))
+    print(f"done in {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

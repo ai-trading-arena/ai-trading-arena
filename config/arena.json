@@ -1,0 +1,177 @@
+{
+  "_doc": "Arena configuration. Strategy parameters live in config/strategies.json (the daily Claude analysis may tune those; it must never edit this file's rules).",
+  "starting_cash": 100000,
+  "live_start": "2027-01-04T09:30:00-05:00",
+  "live_end": "2027-04-02T16:00:00-04:00",
+  "portfolios": {
+    "moonshot": {
+      "name": "Moonshot",
+      "goal": 1000000,
+      "color": "#e4572e",
+      "strategy": "moonshot"
+    },
+    "aggressive": {
+      "name": "Aggressive",
+      "goal": 250000,
+      "color": "#f3a712",
+      "strategy": "aggressive"
+    },
+    "steady": {
+      "name": "Steady",
+      "goal": 125000,
+      "color": "#29a19c",
+      "strategy": "steady"
+    },
+    "cautious": {
+      "name": "Cautious",
+      "goal": 110000,
+      "color": "#4c6ef5",
+      "strategy": "cautious"
+    }
+  },
+  "fees": {
+    "_doc": "Retail broker model (Alpaca/Schwab-like). SEC Section 31 fee and FINRA TAF apply to sells only.",
+    "commission_per_trade": 0.0,
+    "sec_fee_rate": 2.78e-05,
+    "finra_taf_per_share": 0.000166,
+    "finra_taf_max": 8.3,
+    "crypto_fee_rate": 0.0025,
+    "option_fee_per_contract": 0.65,
+    "slippage_bps": {
+      "cash": 1,
+      "etf": 2,
+      "lev_etf": 5,
+      "stock": 4,
+      "crypto": 10
+    },
+    "impact_coeff": 0.1,
+    "option_reg_fee_per_contract": 0.03,
+    "option_half_spread_pct": 0.02,
+    "option_min_half_spread": 0.02
+  },
+  "margin": {
+    "_doc": "Reg T + FINRA 4210. Maintenance on leveraged ETFs = min(100%, 25% x leverage). Crypto is cash-only.",
+    "enabled": true,
+    "initial_req": 0.5,
+    "maint_req": 0.25,
+    "crypto_req": 1.0,
+    "annual_rate": 0.0725,
+    "pdt_min_equity": 25000
+  },
+  "tax": {
+    "_doc": "Short-term gains are taxed as ordinary income on top of base income. 2026 brackets until 2027 tables are loaded. The household's real profile is NOT stored here: it comes from the TAX_PROFILE secret (JSON) at runtime.",
+    "filing_status": "mfj",
+    "base_taxable_income": 200000,
+    "base_magi": 200000,
+    "state": "NONE",
+    "wash_sale_crypto": false,
+    "federal_brackets": {
+      "mfj": [
+        [
+          24800,
+          0.1
+        ],
+        [
+          100800,
+          0.12
+        ],
+        [
+          211400,
+          0.22
+        ],
+        [
+          403550,
+          0.24
+        ],
+        [
+          512450,
+          0.32
+        ],
+        [
+          768700,
+          0.35
+        ],
+        [
+          null,
+          0.37
+        ]
+      ],
+      "single": [
+        [
+          12400,
+          0.1
+        ],
+        [
+          50400,
+          0.12
+        ],
+        [
+          105700,
+          0.22
+        ],
+        [
+          201775,
+          0.24
+        ],
+        [
+          256225,
+          0.32
+        ],
+        [
+          640600,
+          0.35
+        ],
+        [
+          null,
+          0.37
+        ]
+      ]
+    },
+    "ltcg_brackets": {
+      "mfj": [
+        [
+          98900,
+          0.0
+        ],
+        [
+          613700,
+          0.15
+        ],
+        [
+          null,
+          0.2
+        ]
+      ],
+      "single": [
+        [
+          49450,
+          0.0
+        ],
+        [
+          545500,
+          0.15
+        ],
+        [
+          null,
+          0.2
+        ]
+      ]
+    },
+    "niit_rate": 0.038,
+    "niit_threshold": {
+      "mfj": 250000,
+      "single": 200000
+    },
+    "state_rates": {
+      "NONE": 0.0
+    },
+    "capital_loss_limit": 3000,
+    "estimated_payment_dates": [
+      "2027-04-15",
+      "2027-06-15",
+      "2027-09-15",
+      "2028-01-15"
+    ],
+    "state_rate": 0.0
+  }
+}

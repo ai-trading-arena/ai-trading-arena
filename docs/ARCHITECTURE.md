@@ -1,0 +1,300 @@
+# AI Trading Arena: Architecture and Design
+
+Status: **draft for approval** (2026-12-20). Nothing beyond the core engine prototype gets built until this is approved.
+
+## 1. What we are building
+
+A simulated trading competition. Agents ("competitors") each get a fictional
+$100,000 brokerage account, trade real instruments at real market prices with
+realistic costs and taxes, and compete over a fixed window ("season"). No real
+money and no real orders, ever.
+
+**Season 1** (Jan 4 to Apr 2, 2027, 63 trading days, opening bell to closing bell):
+
+| Competitor | Goal (after tax) | Personality |
+|---|---|---|
+| Moonshot   | $1,000,000 | Options + max leverage, "bold play" |
+| Aggressive | $250,000   | Leveraged ETFs, options sleeve |
+| Steady     | $125,000   | Momentum ETFs with modest leverage |
+| Cautious   | $110,000   | Diversified momentum, locks in the goal |
+
+Short-term gains are taxed as ordinary income, so each competitor has to earn
+well above its goal before tax. The scoreboard ranks on **after-tax value at the
+final close**, because that is what you would actually keep.
+
+Later seasons add more criteria and new competitors, including agents designed by
+family members. The architecture treats "season" and "competitor" as first-class from
+day one so that is a config change, not a rebuild.
+
+## 2. Design principles
+
+1. **Code trades, Claude thinks.** Every tick is plain deterministic Python, so trading costs zero Claude usage and can't hallucinate an order. Claude does analysis, research, review and engineering on a schedule.
+2. **Real, not flattering.** Fills cross the spread and pay slippage and fees; margin rules and margin calls are enforced; taxes are computed lot by lot with wash sales. If the simulation errs, it errs against us.
+3. **No look-ahead.** Decisions use data available at decision time only; backtests fill at the next open.
+4. **Every change is versioned and explained.** Strategy versions, releases and parameter tweaks are logged, so you can see why a competitor behaved as it did.
+5. **Fair competition.** All competitors see the same prices at the same tick and pay the same costs. Season rules cap what each one may do.
+6. **Cheap to run.** Free GitHub Actions for compute, static files for the UI, and a Claude budget sized to the Pro plan.
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+  subgraph GitHub["GitHub repo"]
+    subgraph Actions["GitHub Actions (free compute)"]
+      T[Tick runner<br/>every 15 min in market hours]
+      H[Nightly data job<br/>history, chains, calendars]
+      B[Backtest job<br/>on demand + nightly]
+    end
+    M[(main branch<br/>code, config, skills)]
+    D[(data branch<br/>state, ledgers, market data, site JSON)]
+    P[GitHub Pages<br/>live dashboard]
+  end
+  subgraph Claude["Claude (your Pro plan)"]
+    A[Daily analyst + reviewer]
+    R[Researcher<br/>Dec 21 - Jan 3]
+    BL[Builder<br/>ships approved items]
+    CR[Control Room page<br/>claude.ai artifact + db]
+  end
+  Q[Market data<br/>Alpaca real-time, Yahoo fallback]
+  Q --> T & H
+  M --> T & B
+  T --> D --> P
+  D --> A
+  A -->|proposals| CR
+  CR -->|your picks| BL
+  BL -->|release| M
+  R -->|strategy candidates + backtests| M
+  You((You: phone / Mac)) --> P & CR
+```
+
+## 4. Components
+
+### 4.1 Engine (`arena/`, Python 3.12)
+| Module | Job |
+|---|---|
+| `broker.py` | Simulated account: fills, fees, Reg T + FINRA 4210 margin, margin calls, PDT rule, FIFO tax lots, wash sales, option expiry |
+| `taxes.py` | Incremental federal brackets, NIIT, state tax, $3K loss limit, carryforward |
+| `options.py` | Option symbols, Black-Scholes model for backtests, strike/expiry rules |
+| `data.py` | History panel loader, live quotes (Alpaca, else Yahoo) |
+| `strategies/` | Strategy plugins (see 4.2) |
+| `backtest.py` | Full-history run + rolling 63-day "season windows" scoring |
+| `live.py` | One tick: quotes, mark, stops, margin, decisions, orders, save |
+| `season.py` | Season lifecycle: rehearsal, start, run, final close, archive |
+| `site.py` | Builds compact JSON for the dashboard |
+
+**Already prototyped (in this repo):** broker, taxes, options model, data loader,
+momentum strategy, backtester. A first backtest runs all four competitors over
+every 63-day window since 2014 in about 40 seconds.
+
+### 4.2 Strategy plugins and competitors
+A **strategy** is a Python class with one required method:
+
+```python
+class Strategy:
+    def decide(self, ctx) -> Decision:   # ctx: prices, history, account, calendar, season rules
+        ...                               # Decision: target weights and/or explicit orders
+```
+
+A **competitor** is a strategy plus parameters, an owner and a budget:
+
+```json
+{ "id": "moonshot", "owner": "claude", "strategy": "momentum_options@v3",
+  "params": {...}, "goal": 1000000, "edit_policy": "claude-tunable" }
+```
+
+Three ways to make a competitor, so future seasons can include non-programmers:
+1. **Code strategies** (Claude-built, like Season 1).
+2. **Recipes**: a no-code JSON built from blocks (universe, signal, sizing, risk rules, exits) using a form in the Control Room. Beginner-friendly: "buy the 3 strongest tech stocks, sell if down 10%".
+3. **Prompt agents**: someone writes a plain-English strategy; Claude compiles it into a recipe at season start and shows the result for approval. It never runs arbitrary code.
+
+Season rules then decide, per competitor: allowed instruments, max leverage,
+whether options are allowed, how often its owner may change it, and its Claude
+budget, so a beginner's agent and a Claude agent compete on equal terms.
+
+### 4.3 Runner (GitHub Actions)
+| Workflow | When | Typical run |
+|---|---|---|
+| `tick.yml` | Every 15 min, 9:00 to 16:15 ET weekdays; hourly pre/post market; every 4 h weekends (crypto) | ~40 s |
+| `nightly.yml` | 9:30 PM ET: daily bars, option chains, earnings/FOMC calendars, then backtests | ~5 min |
+| `backtest.yml` | On demand (Claude or you) | 1 to 5 min |
+
+Ticks serialize through a concurrency group, so two runs never write state at
+the same time. GitHub's scheduler can be late by a few minutes; the engine
+uses the actual quote time, never the scheduled time. A health check flags
+missed ticks on the dashboard.
+
+### 4.4 Claude loop (scheduled cloud sessions on your account)
+Each job is a **repo skill** in `.claude/skills/`, so every session follows the
+same written playbook:
+
+| Skill | Cadence | Output |
+|---|---|---|
+| `arena-research` | Daily, Dec 21 to Jan 3 | Implements and backtests one algorithm family per day; writes `research/<topic>.md` |
+| `arena-analyst` | Daily after close (season) | Market + portfolio report on the dashboard; bounded parameter tuning |
+| `arena-reviewer` | Daily, same session as analyst | 3 to 6 proposals (UX, reporting, algorithms, data, infra), each with evidence, effort and risk |
+| `arena-builder` | Nightly, only if you approved items | Implements picks, runs tests + backtests, ships a tagged release with notes |
+| `arena-backtest` | Used by the others | Standard way to run and compare backtests |
+| `arena-season` | On demand | Create/close seasons, add competitors (incl. compiling prompt agents) |
+
+**Guardrails on self-improvement:**
+- Parameter tuning is automatic only within bounds set in `config/strategies.json`, logged in `reports/CHANGELOG.md`.
+- Structural algorithm changes need your approval on the proposals page, and must beat the current version out-of-sample: trained on 2014 to 2019 windows, then tested on 2020 onward.
+- The builder can't change season rules, money, fees, taxes or the scoring formula. Those need your direct ask.
+- Every release is a git tag, so any release can be rolled back.
+
+### 4.5 User interface
+Two surfaces, both phone friendly:
+
+1. **Live dashboard** (GitHub Pages, refreshed every tick):
+   - Leaderboard with progress-to-goal bars
+   - Equity curves vs. S&P 500
+   - After-tax value and tax owed
+   - Positions, trade blotter, cost breakdown (fees, slippage, interest, tax)
+   - Daily Claude report, backtest odds, health status
+   - Season archive
+2. **Control Room** (private claude.ai page, opens in the Claude app):
+   - Proposals list with checkboxes (your picks are saved in the page's database and read by the nightly builder)
+   - Release notes
+   - Later: season setup and the no-code strategy builder
+
+## 5. Data, storage and performance
+
+### 5.1 Data sources
+| Need | Source | Notes |
+|---|---|---|
+| Live stock/ETF quotes | Alpaca market data (free key) | Real-time IEX feed; Yahoo fallback |
+| Live crypto | Alpaca crypto | 24/7 |
+| Option chains (live) | Yahoo via yfinance | Real bid/ask; Alpaca options as upgrade |
+| Daily history | Yahoo via yfinance | 2014 onward, ~55 symbols, nightly refresh |
+| Volatility regime | ^VIX daily | |
+| Event calendars | Earnings (yfinance), FOMC/CPI (static file) | Feeds event-aware strategies |
+| News/sentiment | Claude analyst session only | Expensive; used for daily context, not per tick |
+
+### 5.2 Storage layout
+Code and data are split so 15-minute ticks don't bloat the code history:
+
+```
+main branch                     data branch (bot-written)
+  arena/       engine             market/daily/<SYM>.csv.gz        ~3 MB total
+  config/      rules, universe    market/options/<date>.json.gz    chains used by live
+  seasons/<id>/season.json        seasons/<id>/state/<comp>.json   current account (<200 KB)
+  .claude/skills/                 seasons/<id>/ledger/<comp>/trades.jsonl, equity.jsonl
+  dashboard/   UI source          seasons/<id>/reports/<date>.md
+  research/    notes              backtests/<run>/results.json
+  docs/                           site/  summary.json + per-competitor JSON (what Pages serves)
+```
+
+- **Size:** a season with 4 competitors produces about 5 MB of ledgers, and market data adds ~25 MB per year. The data branch is squashed monthly (ledgers are append-only files, so nothing is lost) to keep clones fast.
+- **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.
+
+### 5.3 Performance
+- **Dashboard:** loads one `summary.json` (<50 KB) first, then lazy-loads each competitor's detail. Curves are pre-downsampled: 15-minute points for the last 5 days, daily before that. No framework; static files on GitHub's CDN.
+- **Tick:** <60 s, with cached pip dependencies and one batched quote request for all symbols.
+- **Backtests:** signals are vectorized with pandas, and only order execution loops. If research needs more, windows run in parallel processes.
+
+## 6. Realism model
+| Item | Model |
+|---|---|
+| Commissions | $0 stocks/ETFs; $0.65 + $0.03 regulatory per option contract; 0.25% crypto |
+| Regulatory fees | SEC Section 31 on sales, FINRA TAF per share (capped) |
+| Spread/slippage | 1 to 10 bps by asset class + square-root market impact; options cross half the bid/ask |
+| Margin | Reg T 50% initial; maintenance 25%, or 25% x leverage for leveraged ETFs (FINRA 4210); crypto and options cash-only; 7.25% interest; margin calls force-sell |
+| PDT | Day trades blocked under $25K equity |
+| Taxes | FIFO lots; short-term as ordinary income on top of the household's base income; NIIT; state tax; wash sales (not crypto); $3K loss limit |
+| Tax timing | Liability accrues live and is shown at all times. The real Q1 2027 estimated payment is due Apr 15, after the season, so the final score deducts the full liability at the Apr 2 close. |
+| Corporate actions | Splits via adjusted history; dividends not credited (small, conservative) |
+| Not modeled | Short selling (we use inverse ETFs instead), futures, hard-to-borrow, halts |
+
+The household tax profile (income, filing status, state) is **not stored in the repo**. They live in a GitHub
+secret (`TAX_PROFILE`) that only the workflows can read.
+
+## 7. Strategy approach and research plan
+
+**The math problem.** Hitting a goal far above expected return in a short
+window is a different problem from "make good returns". The probability-optimal
+answer (Dubins and Savage, "bold play") is to take enough risk that the goal
+becomes reachable, and to stop taking risk the moment it is reached. So every
+competitor gets:
+1. An engine sized to its goal: options and max leverage for Moonshot, scaling down to diversified momentum for Cautious.
+2. A **lock-in rule**: once after-tax value clears the goal, move to T-bills and hold (Cautious, Steady, Aggressive). Moonshot keeps a small re-entry sleeve.
+
+**Baseline result (today's prototype, no options, no lock-in):** over 600+
+historical 63-day windows, no competitor reached its goal more than 2% of the
+time. That is the bar research has to beat.
+
+**Research schedule, Dec 21 to Jan 3** (one topic per daily session, each
+implemented and backtested the same way):
+
+| Day | Topic |
+|---|---|
+| 1 | Options convexity: rolling OTM calls on the momentum leader; moneyness/DTE/roll grid |
+| 2 | Goal-seeking sizing: bold play, CPPI/ratchet, lock-in thresholds |
+| 3 | Short-term mean reversion on leveraged ETFs (RSI(2), IBS, Connors) |
+| 4 | Time-series vs cross-sectional momentum; volatility-managed momentum |
+| 5 | Regime detection: VIX term structure, breadth, trend ensembles |
+| 6 | Calendar/event effects: overnight drift, turn of month, pre-FOMC drift, earnings drift (PEAD) |
+| 7 | Crypto trend + weekend effects |
+| 8 | Leveraged-ETF volatility decay and when holding 3x ETFs is rational |
+| 9 | Ensembles/meta-allocation across signals; Kelly fractions |
+| 10 | Tax-aware execution: lot selection, wash-sale avoidance, loss harvesting |
+| 11 to 12 | Walk-forward selection; final configs frozen Jan 2; rehearsal Jan 3 |
+
+**Validation protocol:** in-sample 2014 to 2019, out-of-sample 2020 to present.
+Report goal-hit rate, median outcome, P(lose 50%), and P(wipeout). Prefer simple
+rules that hold up out of sample over tuned ones that only shine in-sample.
+
+## 8. Claude budget (Pro plan)
+
+Pro has rolling 5-hour and weekly usage limits that your own Claude use shares.
+Plan:
+
+| Period | Scheduled sessions | Est. share of Pro capacity |
+|---|---|---|
+| Dec 21 to Jan 3 | 1 research session/day | moderate |
+| Season | 1 analyst+reviewer/day after close; builder only on nights you approve items; 1 weekly deep review | low to moderate |
+
+Sessions are told to keep reads tight (summaries, not raw ledgers). If limits
+start to bite, the dashboard shows it and the analyst drops to every other day.
+Trading never depends on Claude, so a missed session never misses a trade.
+
+**Using spare capacity.** Claude sessions cannot read how much of a usage
+window is left, so "spend it right before it resets" can't be measured
+directly. Instead:
+- An **improvement backlog** (`research/BACKLOG.md`) is always kept full of small, independent tasks: extra backtests, UI polish, tests, research follow-ups.
+- **Opportunistic sessions** run at hours when you are usually not using Claude (late night and early morning ET). Each one pulls the top backlog items and works until done or until it hits the limit.
+- Work is committed after every item, so hitting a limit mid-session loses nothing.
+- Cadence is a single setting, so it can be raised or lowered after watching a week of real usage.
+
+## 9. Hosting, access and security
+
+**Recommended: make the repo public.**
+- Unlimited free Actions minutes; private repos get 2,000/month, which 15-minute ticks plus nightly backtests would exceed.
+- Free GitHub Pages dashboard on your phone and work Mac with no login.
+- **What becomes visible:** code, strategies, simulated trades and balances.
+- **Never visible:** API keys and your tax profile (GitHub Secrets, encrypted, not exposed to forks or pull requests), and the Control Room (private claude.ai page).
+- **Future competitors:** use nicknames on the public dashboard.
+- **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; no secrets in code (CI scans for them).
+
+**Alternative if you'd rather keep it private:** 30-minute ticks (fits the free
+minutes) and the dashboard hosted on Cloudflare Pages behind a free Cloudflare
+Access login. That works, but needs a Cloudflare account and ~15 minutes of
+setup that I would walk you through.
+
+## 10. Timeline
+| Dates | Milestone |
+|---|---|
+| Dec 21 | Architecture approved; refactor into seasons/competitors; data branch; skills |
+| Dec 22 to 23 | Options + lock-in in engine; live tick runner in **rehearsal mode** on real prices |
+| Dec 23 to 27 | Dashboard + Control Room v1; daily reviewer starts proposing |
+| Dec 21 to Jan 3 | Daily research sessions; strategy candidates compete in backtests |
+| Jan 2 | Strategy freeze for Season 1 |
+| Jan 3 | Full dress rehearsal; reset all accounts to $100,000 |
+| **Jan 4, 9:30 ET** | **Season 1 starts** |
+| Apr 2, 16:00 ET | Final close, after-tax scoring, season report |
+
+## 11. Decisions needed from you
+1. Public repo (recommended) or private + Cloudflare?
+2. OK to create the scheduled Claude sessions in section 8?
+3. Mid-season policy: Claude may tune parameters within bounds automatically, and structural changes wait for your approval. Agree?
+4. Alpaca: sign up when convenient (5 minutes, I'll guide you). Until then Yahoo prices are used.
+5. Add two GitHub secrets yourself (I can't set secrets from here): `TAX_PROFILE`, and later the Alpaca keys.
