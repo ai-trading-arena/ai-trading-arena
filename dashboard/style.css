@@ -204,3 +204,4 @@ ul.why li { margin: 4px 0; }
 }
 .chart.is-empty .empty { padding: 16px 0; margin: 0; }
 @media (max-width: 600px) { .lane-name .key { display: none; } .lane { grid-template-columns: 92px minmax(0, 1fr) 48px; } }
+.pending-row td { opacity: .75; font-style: italic; }

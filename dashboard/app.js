@@ -369,7 +369,8 @@ async function renderOdds() {
       return el("tr", {}, el("td", {}, key(c), c.name),
         el("td", {}, fmtP(w.hit_goal)), el("td", {}, fmtP(w.profit)), el("td", {}, fmtP(w.lose_half)), el("td", {}, usd(w.median)),
         el("td", {}, usd(w.p10)), el("td", {}, usd(w.p90)), el("td", {}, pct(f.cagr)), el("td", {}, pct(f.max_dd, 0)));
-    })))));
+    }), comps.filter(c => !pf(c) && c.pending).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
+      el("td", { colspan: 8, class: "muted" }, "Backtest in progress: being built and tested in the nightly research sessions. Results here by Jan 2.")))))));
   document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
 }
 
