@@ -280,12 +280,38 @@ minutes) and the dashboard hosted on Cloudflare Pages behind a free Cloudflare
 Access login. That works, but needs a Cloudflare account and ~15 minutes of
 setup that I would walk you through.
 
+## 9a. Family updates (weekly infographic for the group chat)
+
+Every Saturday morning a workflow renders a **"Week N in the Arena"** card:
+a portrait PNG (1080 x 1350) that looks good in an iMessage thread, plus a
+two-line caption. It is built from an HTML template with the headless browser
+already used for testing, so it costs no Claude usage. Claude's Friday analyst
+session writes the fun parts.
+
+What's on it:
+- **The race:** a mini racetrack or bar race showing each competitor's progress to its goal, with the leader's trophy
+- **Big number:** best performer this week, in % and fake dollars
+- **Play of the week:** the smartest trade and the worst one, in one plain sentence each
+- **"Learn it in 10 seconds":** one concept explained for all ages (what a stop-loss is, why taxes matter, what leverage does)
+- **Prediction corner:** what each bot is betting on next week
+- A small footer: "Simulated money. No real trades."
+
+**Getting it into the family chat:** nothing outside Apple can post into an
+iMessage group, so the last step is one tap on your phone:
+1. The card is published at a fixed address, `.../family/latest.png`, and archived by week.
+2. An **iOS Shortcut** (setup instructions included) runs every Saturday at 10 AM. It downloads the latest card and opens a message to the family group with the card and caption ready. You tap Send.
+3. Backup: a phone notification from Claude with the image link, and the card is also on the dashboard's Family tab with a Share button.
+
+Later seasons with family competitors get a weekly "trash talk" line per
+competitor (kept friendly) and a family leaderboard.
+
 ## 10. Timeline
 | Dates | Milestone |
 |---|---|
 | Dec 21 | Architecture approved; refactor into seasons/competitors; data branch; skills |
 | Dec 22 to 23 | Options + lock-in in engine; live tick runner in **rehearsal mode** on real prices |
 | Dec 23 to 27 | Dashboard + Control Room v1; daily reviewer starts proposing |
+| Dec 27 | First family card (a "meet the bots" preview) + iOS Shortcut instructions |
 | Dec 21 to Jan 3 | Daily research sessions; strategy candidates compete in backtests |
 | Jan 2 | Strategy freeze for Season 1 |
 | Jan 3 | Full dress rehearsal; reset all accounts to $100,000 |
@@ -297,4 +323,5 @@ setup that I would walk you through.
 2. OK to create the scheduled Claude sessions in section 8?
 3. Mid-season policy: Claude may tune parameters within bounds automatically, and structural changes wait for your approval. Agree?
 4. Alpaca: sign up when convenient (5 minutes, I'll guide you). Until then Yahoo prices are used.
-5. Add two GitHub secrets yourself (I can't set secrets from here): `TAX_PROFILE`, and later the Alpaca keys.
+5. Family card: OK to publish it at a public address (needed for the Shortcut to fetch it)? It shows only simulated results.
+6. Add two GitHub secrets yourself (I can't set secrets from here): `TAX_PROFILE`, and later the Alpaca keys.
