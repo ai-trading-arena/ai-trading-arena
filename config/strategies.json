@@ -31,8 +31,8 @@
       0.2
     ],
     "trend_sma": 150,
-    "vol_target": 0.3,
-    "max_gross": 1.5,
+    "vol_target": 0.45,
+    "max_gross": 2.0,
     "trailing_stop": 0.12,
     "rebalance_band": 0.05,
     "lock_in": true,
@@ -78,7 +78,7 @@
     "trend_sma": 100,
     "vol_target": 0.75,
     "max_gross": 1.6,
-    "trailing_stop": 0.18,
+    "trailing_stop": 0.108,
     "rebalance_band": 0.08,
     "lock_in": true,
     "lock_in_buffer": 1.01
@@ -161,8 +161,8 @@
       0.2
     ],
     "trend_sma": 150,
-    "vol_target": 0.18,
-    "max_gross": 1.2,
+    "vol_target": 0.27,
+    "max_gross": 1.7,
     "trailing_stop": 0.08,
     "rebalance_band": 0.05,
     "lock_in": true,
