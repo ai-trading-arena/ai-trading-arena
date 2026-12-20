@@ -162,11 +162,13 @@ function renderCards() {
         : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openDetail(c); } },
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
-      el("div", { class: "name" }, key(c), c.name),
+      el("div", { class: "name" }, key(c), avatar(c), c.name),
+      persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + (!c.return_pct ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
       goalBlock,
+      diaryLine(c),
       sparkline(c),
       chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
   });
@@ -321,6 +323,8 @@ function openDetail(c) {
   const panel = document.getElementById("detail");
   document.getElementById("detail-title").textContent = c.name;
   const body = [];
+  if (persona(c)) body.push(el("p", { class: "bio" }, el("span", { class: "big-av" }, persona(c).avatar), " ", persona(c).bio));
+  if (diaryLine(c)) body.push(diaryLine(c));
   if (!c.started) {
     const pk0 = state.summary.claude_pick;
     if (c.strategy === "claude" && pk0) body.push(el("div", { class: "pick" }, el("h3", {}, `Claude's latest call (${pk0.as_of})`), el("p", {}, pk0.reasoning),
@@ -451,6 +455,14 @@ function renderHealth() {
   if (late) alert.textContent = `⚠️ Updates are running late: the last one was ${late} ago. The bots may be paused. It usually fixes itself; if not, Claude checks the next night.`;
 }
 
+// ---------------------------------------------------------------- personalities
+const persona = c => (state.summary.personalities || {})[c.id];
+const avatar = c => persona(c) ? el("span", { class: "av", "aria-hidden": "true" }, persona(c).avatar) : null;
+function diaryLine(c) {
+  const d = state.summary.diary, line = d && d.lines[c.id];
+  return line ? el("p", { class: "diary" }, el("span", { class: "muted" }, `Diary, ${fmtDate(d.date + "T12:00:00")}: `), `"${line}"`) : null;
+}
+
 // ---------------------------------------------------------------- race track
 // Every bot races to its own finish line (its goal). The left quarter of each lane is
 // the danger zone, $0 to $100,000; the start line is at the quarter mark. A gray tick
@@ -475,7 +487,7 @@ function renderRace() {
       const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
       const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
       return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => c.pending ? null : openDetail(c), "aria-label": `${c.name}: ${usd(c.after_tax)} after tax` },
-        el("span", { class: "lane-name" }, key(c), c.name.replace(" (buy & hold)", "")),
+        el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
         el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
         el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(c.after_tax)));
     }));

@@ -8,6 +8,9 @@ description: Write the AI Trading Arena daily report after the US market close f
 1. `git worktree add ../store data` (or `git -C ../store pull`). Read `../store/site/summary.json` (small) for standings; open a competitor's ledger only to explain a specific move.
 2. Write `reports/YYYY-MM-DD.md` (plain language, no em dashes, no personal data). Its first line must be
    `Headline: <one fun sentence about the day>`; the dashboard shows it in the headline strip.
+   Also write `reports/diary/YYYY-MM-DD.json`: one short first-person diary line per bot id, in its personality
+   from `config/personalities.json` (e.g. `{"moonshot": "Rode Nvidia up 6% today. Feeling dizzy."}`). Kid friendly,
+   under 120 characters, true to what the bot actually did today, no em dashes, no family entries.
    - **Scoreboard:** after-tax value, day and season change, progress to goal, gap vs S&P 500.
    - **What happened:** market in two sentences; each bot's key trades and why its rules fired.
    - **Costs and taxes:** fees, slippage, interest, tax owed.

@@ -1,0 +1,127 @@
+"""Weekly family card: a 1080 x 1350 PNG for the family group chat, plus a caption.
+
+    python scripts/family_card.py <site_dir> <out_dir>     # site_dir holds summary.json from arena/site.py
+
+Writes <out_dir>/latest.html, latest.png, latest.txt and an archived copy per week. Before Season 1
+starts it makes a "Meet the bots" preview; after that, "Week N in the Arena". Rendering uses
+Playwright (installed in the workflow). Public numbers only: bots, never Family League entries.
+"""
+from __future__ import annotations
+
+import html
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+LEARN = [
+    ("Leverage", "Investing borrowed money on top of your own. Wins get bigger, and so do losses."),
+    ("Stop-loss", "An automatic sale when something falls a set amount, so one bad day can't sink you."),
+    ("After tax", "What you keep. Quick gains are taxed like a paycheck, so a 10% win can shrink to 6%."),
+    ("The S&P 500", "500 big US companies in one fund. Most pros fail to beat it over time."),
+    ("Diversify", "Don't put all your eggs in one basket. Owning many things smooths the bumps."),
+    ("Insider buying", "When company bosses buy their own stock. They must tell the public within 2 days."),
+    ("Prediction market", "Bets on yes-or-no questions. A 30 cent price means the crowd thinks it's a 30% chance."),
+    ("Compounding", "Gains that earn more gains. 10% a year doubles your money in about 7 years."),
+]
+CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;background:#0d1b2a;color:#f3f6f9;font-family:Inter,sans-serif;overflow:hidden}
+.c{padding:22px 24px 14px;height:100%;display:flex;flex-direction:column;gap:10px;background:radial-gradient(circle at 100% 0,#1f3b5c 0,transparent 55%)}
+.k{font:700 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:#ffc94d}h1{font:800 30px/1.05 "Inter Display",Inter}
+.hl{font-size:13px;color:#dbe4ec;background:#132538;border-left:3px solid #ffc94d;padding:7px 10px;border-radius:6px}
+.row{display:grid;grid-template-columns:24px 98px 1fr 74px;gap:6px;align-items:center;font-size:12px;height:24px}
+.av{font-size:16px}.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t{position:relative;height:12px;background:#1c3249;border-radius:6px}
+.t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#6f8aa5}.t .s{position:absolute;left:25%;top:-2px;bottom:-2px;border-left:2px solid #9fb2c4}
+.v{text-align:right;font:600 11.5px "JetBrains Mono"}.up{color:#7ee2a8}.dn{color:#ff8f8f}.win i{background:#ffc94d}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b{background:#132538;border-radius:10px;padding:9px 11px;border:1px solid #233a52}
+.b b{display:block;font-size:12px;margin-bottom:3px;color:#ffc94d}.b p{font-size:11px;color:#c8d4e0;line-height:1.35}
+.bio{display:grid;grid-template-columns:28px 1fr;gap:6px;font-size:11.5px;line-height:1.3;color:#c8d4e0}.bio span{font-size:18px}.bio b{color:#fff}
+.f{margin-top:auto;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}"""
+
+
+def lane(v: float, goal: float | None, start: float = 100_000) -> float:
+    if v <= start:
+        return max(0.0, v / start * 25)
+    return 25 + 75 * min(1.0, (v - start) / ((goal or start * 1.5) - start))
+
+
+def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
+    seasons = summary["seasons"]
+    off = next(s for s in seasons if s["mode"] == "official")
+    pers = summary.get("personalities", {})
+    started = [c for c in off["competitors"] if c.get("started")]
+    e = html.escape
+    now = datetime.now(timezone.utc)
+    learn = LEARN[now.isocalendar()[1] % len(LEARN)]
+    head = (summary.get("report") or {}).get("markdown", "")
+    headline = next((l[9:].strip() for l in head.splitlines() if l.startswith("Headline:")), "")
+    if not started:
+        days = (datetime.fromisoformat(off["start"]) - now).days + 1
+        tag, title = f"{days} days to the opening bell", "Meet the bots"
+        body = "".join(f'<div class="bio"><span>{e(pers.get(c["id"], {}).get("avatar", ""))}</span><div><b>{e(c["name"])}</b>'
+                       f'{" · goal $" + format(int(c["goal"]), ",") if c.get("goal") else ""}: {e(pers.get(c["id"], {}).get("bio", ""))}</div></div>'
+                       for c in off["competitors"])
+        extra = (f'<div class="two"><div class="b"><b>How it works</b><p>Each bot gets $100,000 of pretend money and trades real stocks at real prices '
+                 f'from Jan 4 to Apr 2. Taxes and fees count.</p></div><div class="b"><b>Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div></div>')
+        caption = f"Meet the bots! {days} days until the AI Trading Arena opening bell on Jan 4. Pretend money, real prices."
+    else:
+        week = max(1, (now - datetime.fromisoformat(off["start"])).days // 7 + 1)
+        tag, title = off["name"], f"Week {week} in the Arena"
+        ranked = sorted(started, key=lambda c: -c["after_tax"])
+        body = "".join(
+            f'<div class="row{" win" if i == 0 else ""}"><span class="av">{e(pers.get(c["id"], {}).get("avatar", ""))}</span>'
+            f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
+            f'<span class="v {"up" if c["return_pct"] >= 0 else "dn"}">{c["return_pct"] * 100:+.1f}%</span></div>' for i, c in enumerate(ranked))
+        best, worst = ranked[0], ranked[-1]
+        plays = []
+        for c in started:
+            try:
+                d = json.loads((site_dir / off["id"] / f"{c['id']}.json").read_text())
+            except OSError:
+                continue
+            for t in d.get("trades", [])[:80]:
+                if t.get("gain") is not None:
+                    plays.append((t["gain"], c["name"], t.get("sym", "")))
+        good = max(plays, default=None)
+        bad = min(plays, default=None)
+        extra = (f'<div class="two"><div class="b"><b>🏆 Leader</b><p>{e(best["name"])} is up {best["return_pct"] * 100:+.1f}% after tax. '
+                 f'Last place: {e(worst["name"])} at {worst["return_pct"] * 100:+.1f}%.</p></div>'
+                 f'<div class="b"><b>🎯 Play of the week</b><p>' +
+                 (f'Best: {e(good[1])} made ${good[0]:,.0f} on {e(good[2][:40])}. Worst: {e(bad[1])} lost ${-bad[0]:,.0f} on {e(bad[2][:40])}.' if good and bad and bad[0] < 0
+                  else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
+                 f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
+        caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {best['return_pct'] * 100:+.1f}%. Pretend money, real prices."
+    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
+            f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
+            + (f'<div class="hl">{e(headline)}</div>' if headline else "") +
+            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}'
+            f'<div class="f">Live scoreboard<span>{e(url)}</span>Pretend money. No real trades. Not investment advice.</div></div></body></html>')
+    stamp = now.strftime("%Y-%m-%d")
+    return page, caption, stamp
+
+
+def render(html_path: Path, png_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 540, "height": 675}, device_scale_factor=2)
+        pg.goto(html_path.resolve().as_uri())
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(png_path))
+        b.close()
+
+
+def main(site_dir: str, out_dir: str, url: str = "ai-trading-arena.github.io/ai-trading-arena") -> None:
+    site, out = Path(site_dir), Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    page, caption, stamp = build(json.loads((site / "summary.json").read_text()), site, url)
+    (out / "latest.html").write_text(page)
+    (out / "latest.txt").write_text(caption + "\n")
+    if "--html-only" in sys.argv:
+        return
+    render(out / "latest.html", out / "latest.png")
+    (out / f"{stamp}.png").write_bytes((out / "latest.png").read_bytes())
+    print(caption)
+
+
+if __name__ == "__main__":
+    main(*[a for a in sys.argv[1:] if not a.startswith("--")])

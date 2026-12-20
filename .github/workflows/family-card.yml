@@ -1,0 +1,42 @@
+name: Family card (Saturday)
+# Renders the weekly family card and publishes it at .../data/family/latest.png for the iPhone Shortcut.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 14 * * 6"   # Saturday 9:41 AM ET (winter), before the 10 AM Shortcut
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: arena-writer
+  cancel-in-progress: false
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: data, path: store }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt playwright && python -m playwright install --with-deps chromium
+      - name: Build the card
+        env: { STORE_DIR: store }
+        run: |
+          python -m arena.site
+          python scripts/family_card.py store/site store/site/family
+      - name: Private-words guard
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python -m arena.privacy store/site/family
+      - name: Save and publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        working-directory: store
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena-bot@users.noreply.github.com"
+          git add site/family
+          git diff --cached --quiet || git commit -qm "family card $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin data && git push -q origin HEAD:data && break; sleep 5; done
+          gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main

@@ -160,6 +160,10 @@ def build(tick_report: dict | None = None) -> dict:
                                "competitors": comps})
     out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
+    out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
+    diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
+    if diaries:
+        out["diary"] = {"date": diaries[-1].stem, "lines": json.loads(diaries[-1].read_text())}
     try:
         from . import claude_pick
         pk = claude_pick.load()
