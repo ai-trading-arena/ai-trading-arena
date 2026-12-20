@@ -30,6 +30,9 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from arena.safety import check_url  # noqa: E402  (refuses anything but the read-only data hosts)
+
 OUT = ROOT / "out"
 URL = "https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/{y}q{q}_form345.zip"
 FIRST_YEAR = 2013               # one year of warm-up before the 2014 backtest start
@@ -63,7 +66,7 @@ def _date(s: pd.Series) -> pd.Series:
 
 
 def quarter(s: requests.Session, y: int, q: int) -> pd.DataFrame | None:
-    r = s.get(URL.format(y=y, q=q), timeout=120)
+    r = s.get(check_url(URL.format(y=y, q=q)), timeout=120)
     time.sleep(0.2)
     if r.status_code == 404:
         return None

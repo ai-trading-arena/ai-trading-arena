@@ -20,6 +20,7 @@ ALLOWED_HOSTS = {
     "query2.finance.yahoo.com",
     "fc.yahoo.com",
     "guce.yahoo.com",
+    "www.sec.gov",                  # public insider filings (SEC Form 4 data sets), read-only
 }
 
 # Hosts and paths that can place orders or move money at real or paper brokers.
