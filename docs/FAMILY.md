@@ -5,17 +5,45 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 
 ## The message to send family
 
-> Want to play in the AI Trading Arena? You get $100,000 of pretend money to
-> invest from Jan 4 to Apr 2, against the AI bots and the S&P 500. Reply with:
+Copy everything in the box into the family group chat.
+
+> 🏁 **Join the AI Trading Arena Family League!**
 >
-> 1. **A nickname.** The scoreboard is public, so not your real name.
-> 2. **Your portfolio.** What to buy and how much, adding up to 100% or less (the rest stays in cash).
->    Example: 50% Apple, 30% Nvidia, 20% Bitcoin.
-> 3. **Optional rules:**
->    - Rebalance: never, every week, every month, or every 3 months.
->    - Safety net: sell anything that drops X% from its high.
+> You get **$100,000 of pretend money** to invest from **Jan 4 to Apr 2**. You race each other, the AI bots and
+> the S&P 500. No real money, no real trades, no app or account needed. Just text me back.
 >
-> Entries close Jan 2. You'll get a plain-English readback to approve first.
+> **Send me two things:**
+> 1. **A nickname** (not your real name, e.g. "Taco Tycoon" or "Captain Compound")
+> 2. **Your portfolio**, in your own words. Pick any of these styles, or make up your own:
+>
+> - **Favorites:** "Half Apple, half Nike."
+> - **Stuff I use every day:** "Equal amounts of Apple, Netflix, Amazon, Starbucks and Spotify."
+> - **Keep it simple:** "All of it in the S&P 500." (Brave: that's the bar everyone's trying to beat!)
+> - **Safe with a little fun:** "60% S&P 500, 20% bonds, 20% Nvidia."
+> - **Big swing:** "70% Bitcoin, 30% Tesla."
+> - **A theme:** "I want to bet on AI" or "video games" or "space". Claude picks the companies.
+> - **A sector:** "Healthcare and energy, 50/50."
+>
+> **Optional rules you can add:**
+> - "Sell anything that drops 15%" (a safety net)
+> - "Rebalance every month" (trade back to your percentages so one winner doesn't take over)
+>
+> **Don't worry about getting it perfect.** Claude (the AI running the arena) turns your idea into a real
+> portfolio: it finds the right stock symbols, makes the percentages add up, and suggests tweaks if something
+> won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
+>
+> Entries close **Jan 2**. Results show on the family scoreboard and the Saturday card in this chat. 🔮🐋🚀
+
+## What Claude does with each reply
+
+- **Translates:** company names to symbols (Nike to NKE, Disney to DIS), themes to 3 to 6 well-known companies
+  (and says which), "bonds" to a bond fund, "the market" to the S&P 500.
+- **Fixes:** percentages that add up to more or less than 100% (leftover stays in cash), duplicates, anything not
+  allowed (borrowing, options, shorting) with a close allowed alternative.
+- **Suggests, never forces:** if a pick has very little history or is extremely risky, Claude says so and offers an
+  option; the player decides.
+- **Adds** any stock not tracked yet to `config/universe.json` so its prices get fetched.
+- **Reads it back** in plain words with a backtest line, for the player to approve.
 
 ## What happens next
 
