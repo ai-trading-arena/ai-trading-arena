@@ -4,6 +4,10 @@ One topic per nightly session. Each produces `research/NN-topic.md`.
 
 - [ ] W1 **Whale bot (owner request, Dec 20): insider buying clusters (SEC Form 4).** Do this first.
   - Data: `insider-data` release, built by `.github/workflows/insiders.yml` (needs the `SEC_CONTACT` secret).
+    First build (Dec 20): 209,019 purchase filings (2013-01 to 2026-03), 3,314 whale-cluster stocks, prices for
+    only 769 of them. Two gaps to fix first: (1) quarters 2026q2 to q3 came back missing; check whether SEC changed
+    the file name pattern and fix `scripts/fetch_insiders.py`. (2) Yahoo returned prices for under a quarter of the
+    stocks: retry in smaller batches with pauses, and record which are delisted (survivorship bias) in the write-up.
     Download with `gh api repos/{owner}/{repo}/releases/tags/insider-data` and the asset URLs; extract to `data/insiders/` (git-ignored).
   - Signal (start simple): on each day, using filings with FILING_DATE <= t-1 only, score stocks by distinct insiders
     buying in the last 30 days and total $ bought; require 2+ insiders and $1M+; skip price < $5 or 20-day
