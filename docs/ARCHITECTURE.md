@@ -302,6 +302,12 @@ iMessage group, so the last step is one tap on your phone:
 2. An **iOS Shortcut** (setup instructions included) runs every Saturday at 10 AM. It downloads the latest card and opens a message to the family group with the card and caption ready. You tap Send.
 3. Backup: a phone notification from Claude with the image link, and the card is also on the dashboard's Family tab with a Share button.
 
+**Sharing beyond family (e.g. coworkers):** the dashboard is read-only and
+holds nothing personal, so its link can be shared as is. It will also get a
+**"How this was built"** page: the architecture, the agent loop, what Claude
+did versus plain code, and lessons learned. A "work" variant of the weekly card
+drops the family touches.
+
 Later seasons with family competitors get a weekly "trash talk" line per
 competitor (kept friendly) and a family leaderboard.
 
