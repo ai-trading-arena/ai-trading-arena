@@ -15,3 +15,8 @@ description: Research, implement and backtest one trading-algorithm family for t
    By Jan 2 every bot must run its own family; if a family is not ready, keep the current version and finish in season.
    Never touch the benchmark. Log it in `reports/CHANGELOG.md`.
 7. Tick the topic in `research/PLAN.md`, commit, push.
+
+## Keep the bot profiles current (dashboard Bots tab)
+- Every strategy change: append `{date, bot, what, why}` to `reports/changes.json` (plain words, kid friendly).
+- `reports/bot_notes.json`: refresh that bot's `thoughts` (how it's doing vs its goal and the S&P 500) and
+  `testing_next` (what you'll test for it next), with `updated` = today. No em dashes.

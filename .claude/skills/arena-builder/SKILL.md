@@ -11,3 +11,8 @@ description: Implement AI Trading Arena strategy changes (autonomous within each
 4. Never edit season rules, cash, fees, margin, taxes, scoring, the benchmark, safety guards, or anything owner-only (see CLAUDE.md).
 5. One commit per item, push to `main`. Release notes: add a dated section to `reports/CHANGELOG.md`; tag notable releases `vYYYY.MM.DD`.
 6. Mark items done (`[x]`) with the commit id.
+
+## Keep the bot profiles current (dashboard Bots tab)
+- Every strategy change: append `{date, bot, what, why}` to `reports/changes.json` (plain words, kid friendly).
+- `reports/bot_notes.json`: refresh that bot's `thoughts` (how it's doing vs its goal and the S&P 500) and
+  `testing_next` (what you'll test for it next), with `updated` = today. No em dashes.
