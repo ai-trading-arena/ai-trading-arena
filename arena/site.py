@@ -117,6 +117,13 @@ def build(tick_report: dict | None = None) -> dict:
         status = "upcoming" if now < s["start_dt"] else "finished" if now > s["end_dt"] else "live"
         comps = []
         for cid, comp in s["competitors"].items():
+            if comp.get("pending"):
+                start = s["starting_cash"]
+                comps.append({"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"),
+                              "color_slot": comp.get("color_slot"), "benchmark": False, "strategy": comp["strategy"],
+                              "pending": comp["pending"], "started": False, "equity": start, "after_tax": start,
+                              "return_pct": 0.0})
+                continue
             summary, detail = _competitor(s, cid, comp)
             comps.append(summary)
             if detail:

@@ -1,6 +1,6 @@
 # AI Trading Arena: Architecture and Design
 
-Status: **draft for approval** (2026-12-20). Nothing beyond the core engine prototype gets built until this is approved.
+Status: **approved and running** (2026-12-20). Setup is done; the practice run starts Dec 21 and Season 1 on Jan 4. Section 11 records the decisions made so far.
 
 ## 1. What we are building
 
@@ -17,7 +17,16 @@ money and no real orders, ever.
 | Aggressive | $250,000   | Leveraged ETFs, options sleeve |
 | Steady     | $125,000   | Momentum ETFs with modest leverage |
 | Cautious   | $110,000   | Diversified momentum, locks in the goal |
+| Whale Watcher *(in testing)* | to be set | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
+| Crystal Ball *(in testing)* | $500,000 | Kid-friendly prediction markets (Kalshi event contracts via Alpaca market data) |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
+
+Bots "in testing" show on the dashboard but don't trade until they pass a fair
+backtest (research plan W1 and W2) and the owner approves them, before the Jan 2 freeze.
+
+**Family League** (private): family members enter plain-English portfolio recipes under
+nicknames. It runs beside Season 1 with the same dates and cash, but never appears on the
+public dashboard; see `docs/FAMILY.md`.
 
 The goals are deliberately extreme. The point is to see how an agentic system
 attacks an impossible target, how it fails, and what we learn. Every bot is
@@ -122,7 +131,9 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 |---|---|---|
 | `tick.yml` | Every 15 min, 9:00 to 16:15 ET weekdays; hourly pre/post market; every 4 h weekends (crypto) | ~40 s |
 | `nightly.yml` | 9:30 PM ET: daily bars, option chains, earnings/FOMC calendars, then backtests | ~5 min |
-| `backtest.yml` | On demand (Claude or you) | 1 to 5 min |
+| `pages.yml` | Whenever dashboard code changes on main | ~1 min |
+| `insiders.yml` | Quarterly, or on demand: SEC insider purchases + prices, published as the `insider-data` release | ~10 min |
+| `ci.yml` | Every push: tests, safety checks, private-words guard | ~30 s |
 
 Ticks serialize through a concurrency group, so two runs never write state at
 the same time. GitHub's scheduler can be late by a few minutes; the engine
@@ -280,13 +291,17 @@ directly. Instead:
 
 ## 9. Hosting, access and security
 
-**Recommended: make the repo public.**
+**Decision: the repo is public** (Dec 20), owned by a neutral GitHub organization.
 - Unlimited free Actions minutes; private repos get 2,000/month, which 15-minute ticks plus nightly backtests would exceed.
 - Free GitHub Pages dashboard on your phone and work Mac with no login.
 - **What becomes visible:** code, strategies, simulated trades and balances.
 - **Never visible:** API keys and your tax profile (GitHub Secrets, encrypted, not exposed to forks or pull requests), and the Control Room (private claude.ai page).
 - **Future competitors:** use nicknames on the public dashboard.
-- **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; no secrets in code (CI scans for them).
+- **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; Issues and Projects are off (no public comments); no secrets in code.
+- **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked, and anything containing one is blocked (`arena/privacy.py`).
+- **Tax privacy:** everything public uses a generic tax setting, so after-tax numbers can't hint at the household's bracket.
+- **Family League:** roster in the `FAMILY_LEAGUE` secret, opaque ids in the public ledgers, never on the dashboard.
+- **Secrets in use:** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (market data only), `PRIVATE_WORDS`, `SEC_CONTACT`, `FAMILY_LEAGUE` (once family joins). `TAX_PROFILE` is kept but no longer used.
 
 **Alternative if you'd rather keep it private:** 30-minute ticks (fits the free
 minutes) and the dashboard hosted on Cloudflare Pages behind a free Cloudflare
@@ -338,10 +353,12 @@ competitor (kept friendly) and a family leaderboard.
 | **Jan 4, 9:30 ET** | **Season 1 starts** |
 | Apr 2, 16:00 ET | Final close, after-tax scoring, season report |
 
-## 11. Decisions needed from you
-1. Public repo (recommended) or private + Cloudflare?
-2. OK to create the scheduled Claude sessions in section 8?
-3. Mid-season policy: Claude may tune parameters within bounds automatically, and structural changes wait for your approval. Agree?
-4. Alpaca: sign up when convenient (5 minutes, I'll guide you). Until then Yahoo prices are used.
-5. Family card: OK to publish it at a public address (needed for the Shortcut to fetch it)? It shows only simulated results.
-6. Add two GitHub secrets yourself (I can't set secrets from here): `TAX_PROFILE`, and later the Alpaca keys.
+## 11. Decisions made (Dec 20)
+1. Public repo, in a neutral organization, with the hardening in section 9.
+2. Scheduled Claude sessions: nightly (11:43 PM ET) and early-morning backlog (5:17 AM ET).
+3. Mid-season: Claude tunes parameters within bounds; structural changes need the owner's approval.
+4. Alpaca paper account set up; its keys read market data only.
+5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
+6. Public numbers use a generic tax setting (not the household's real one).
+7. Two more bots approved for research: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
+8. Family League: private, any number of players, entries by text to the owner, nicknames only.

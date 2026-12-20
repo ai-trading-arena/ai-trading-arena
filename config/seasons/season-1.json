@@ -30,6 +30,22 @@
       "owner": "claude",
       "color_slot": 4
     },
+    "whale": {
+      "name": "Whale Watcher",
+      "goal": null,
+      "strategy": "whale",
+      "owner": "claude",
+      "color_slot": 5,
+      "pending": "In testing: follows big insider buying (SEC filings). Joins by Jan 4 if it passes the backtest."
+    },
+    "crystal": {
+      "name": "Crystal Ball",
+      "goal": 500000,
+      "strategy": "crystal",
+      "owner": "claude",
+      "color_slot": 6,
+      "pending": "In testing: kid-friendly prediction markets (weather, economy, science). Joins by Jan 4 if it passes the backtest."
+    },
     "sp500": {
       "name": "S&P 500 (buy & hold)",
       "goal": null,

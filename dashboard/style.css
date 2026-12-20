@@ -142,3 +142,8 @@ th { color: var(--text-secondary); font-weight: 500; }
 .leg.on { border-color: var(--text-secondary); }
 button.leg:hover { background: var(--surface-2); }
 .notice { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.card.pending { cursor: default; border-style: dashed; }
+.card .pend { font-size: 12px; margin: 6px 0 0; line-height: 1.35; }
+svg.key { width: 30px !important; height: 12px !important; flex: none; }
+.chart.is-empty { height: auto; padding: 24px 0; }
+.chg.flat { color: var(--text-secondary); }

@@ -22,9 +22,12 @@ Want your own copy, with your own bots, scoreboard and settings? It takes about
    skip anything asking for an SSN or bank). Generate API keys, then in your copy go to **Settings**,
    **Secrets and variables**, **Actions**, **New repository secret** and add `ALPACA_API_KEY` and
    `ALPACA_SECRET_KEY`. Without them, Yahoo prices are used.
-5. **Optional: your own tax setting.** Add a secret named `TAX_PROFILE` (same place) if you want
-   after-tax scores to match your situation. Without it, a generic default is used. Never put it in a file.
-6. **Run it once.** **Actions** tab, **Trading tick**, **Run workflow**, **Run workflow**. When it shows a
+5. **Taxes.** Scores use a generic household tax setting (`config/arena.json`). Leave it generic:
+   real income numbers in a public repo, or after-tax results built from them, can reveal your tax bracket.
+6. **Optional: privacy and extra bots.** Add a `PRIVATE_WORDS` secret (one real name, school or town per
+   line) and nothing on that list can be published. The whale bot's data needs a `SEC_CONTACT` secret
+   (a contact email the SEC sees); then run **Whale bot data** once from the Actions tab.
+7. **Run it once.** **Actions** tab, **Trading tick**, **Run workflow**, **Run workflow**. When it shows a
    green check, your scoreboard is at the address shown on the Pages settings page.
 
 ## Safety rules

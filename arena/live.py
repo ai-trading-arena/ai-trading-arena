@@ -63,7 +63,7 @@ def tick(now: datetime | None = None) -> dict:
     syms = {"SPY", "BIL"}
     states = {}
     for s in active:
-        for cid, comp in s["competitors"].items():
+        for cid, comp in seasons.competitors(s).items():
             p = seasons.strategy_params(comp)
             syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {}))
             st = store.load_state(s["id"], cid)
@@ -86,7 +86,7 @@ def tick(now: datetime | None = None) -> dict:
         srep = {"id": s["id"], "competitors": {}}
         started = now >= s["start_dt"]
         ended = now > s["end_dt"]
-        for cid, comp in s["competitors"].items():
+        for cid, comp in seasons.competitors(s).items():
             st = states[(s["id"], cid)]
             acct = Account(cash=s["starting_cash"], state=st) if st else Account(s["starting_cash"])
             acct.s.setdefault("meta", {"season": s["id"], "competitor": cid, "created": ts})

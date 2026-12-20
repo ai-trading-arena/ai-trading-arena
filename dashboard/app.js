@@ -132,8 +132,16 @@ function renderMeta() {
 }
 
 function renderCards() {
-  const comps = [...state.season.competitors].sort((a, b) => b.after_tax - a.after_tax);
+  const comps = [...state.season.competitors].filter(c => !c.pending).sort((a, b) => b.after_tax - a.after_tax);
   const bench = comps.find(c => c.benchmark);
+  // Bots still in research get their own cards at the end, unranked.
+  const pendingCards = state.season.competitors.filter(c => c.pending).map(c =>
+    el("div", { class: "card pending" },
+      el("div", { class: "name" }, key(c), c.name),
+      el("div", { class: "chips" }, el("span", { class: "chip" }, "In testing")),
+      el("div", { class: "value muted" }, "$100,000 start"),
+      c.goal ? el("div", { class: "goal" }, `Goal ${usdK(c.goal)}`) : null,
+      el("p", { class: "muted pend" }, c.pending.replace(/^In testing: (.)/, (m, a) => a.toUpperCase()))));
   const cards = comps.map((c, i) => {
     const vsBench = bench && !c.benchmark && bench.started ? c.after_tax - bench.after_tax : null;
     const chips = [];
@@ -146,16 +154,16 @@ function renderCards() {
         el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
       : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe" : "");
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openDetail(c); } },
-      el("span", { class: "rank" }, "#" + (i + 1)),
+      c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
       el("div", { class: "name" }, key(c), c.name),
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (c.return_pct >= 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} after tax`,
+      el("div", { class: "chg " + (!c.return_pct ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} after tax`,
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
       goalBlock,
       sparkline(c),
       chips.length ? el("div", { class: "chips" }, chips.map(t => el("span", { class: "chip" }, t))) : null);
   });
-  document.getElementById("cards").replaceChildren(...cards);
+  document.getElementById("cards").replaceChildren(...cards, ...pendingCards);
 }
 
 function sparkline(c) {
@@ -183,13 +191,15 @@ function drawCurve() {
   const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
   document.getElementById("legend").replaceChildren(...named.map(s =>
     el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c), s.name)),
-    ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (hover, or pick in Focus)`) : null);
+    ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (hover, or pick in Focus)`) : null].filter(Boolean));
   if (!series.length || series.every(s => s.points.length < 2)) {
+    box.classList.add("is-empty");
     box.replaceChildren(el("p", { class: "empty" }, state.season.status === "upcoming" ? "The chart fills in once trading starts." : "Waiting for more data points."));
     document.getElementById("curve-table").replaceChildren();
     return;
   }
   const goalLines = state.season.competitors.filter(c => c.goal && c.started && !isContext(c)).map(c => ({ v: c.goal, col: colorOf(c) }));
+  box.classList.remove("is-empty");
   lineChart(box, series, { start: state.season.starting_cash, goals: goalLines });
   curveTable(series);
 }
@@ -349,7 +359,7 @@ async function renderOdds() {
     el("thead", {}, el("tr", {}, ...["Competitor", "Hit goal", "Made money", "Lost half", "Median", "Bad case (10%)", "Good case (90%)", "Long run / yr", "Worst drop"].map(h => el("th", {}, h)))),
     el("tbody", {}, comps.filter(pf).map(c => {
       const w = pf(c).windows_all, f = pf(c).full_run;
-      return el("tr", {}, el("td", {}, el("span", { class: "swatch" + (c.benchmark ? " dash" : ""), style: `background:${color(c.color_slot)};margin-right:6px` }), c.name),
+      return el("tr", {}, el("td", {}, key(c), c.name),
         el("td", {}, fmtP(w.hit_goal)), el("td", {}, fmtP(w.profit)), el("td", {}, fmtP(w.lose_half)), el("td", {}, usd(w.median)),
         el("td", {}, usd(w.p10)), el("td", {}, usd(w.p90)), el("td", {}, pct(f.cagr)), el("td", {}, pct(f.max_dd, 0)));
     })))));
@@ -377,7 +387,7 @@ function histogram(c, p) {
     X(100000) - m.l > 36 && W - m.r - X(100000) > 36 ? svg("text", { x: X(100000), y: H - 4, "text-anchor": "middle" }, "$100K") : null);
   root.append(ax);
   const w = p.windows_all;
-  return el("div", { class: "m" }, el("h3", {}, el("span", { class: "swatch" + (c.benchmark ? " dash" : ""), style: `background:${color(c.color_slot)}` }), c.name),
+  return el("div", { class: "m" }, el("h3", {}, key(c), c.name),
     root, el("div", { class: "muted", style: "font-size:12px" }, goal ? `Reached ${usdK(goal)} in ${(w.hit_goal * 100).toFixed(1)}% of windows` : `Made money in ${(w.profit * 100).toFixed(0)}% of windows`));
 }
 
@@ -412,7 +422,9 @@ function renderHealth() {
   const bits = [`Updated ${fmtDT(state.summary.generated)}`];
   if (t.quote_source) bits.push(`prices from ${t.quote_source === "alpaca" ? "Alpaca (real-time)" : t.quote_source === "yahoo" ? "Yahoo" : t.quote_source}`);
   if (t.session) bits.push(`market ${t.session}`);
-  if (t.warnings && t.warnings.length) bits.push("⚠️ " + t.warnings.join("; "));
+  // "No active season" is normal between seasons, so it is not shown as a warning.
+  const warn = (t.warnings || []).filter(w => w !== "no active season");
+  if (warn.length) bits.push("⚠️ " + warn.join("; "));
   bits.push("Simulated money only. No real trades.");
   document.getElementById("health").textContent = bits.join(" · ");
 }

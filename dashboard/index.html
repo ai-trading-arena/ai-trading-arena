@@ -78,12 +78,20 @@
       <div class="panel prose">
         <h2>How it works</h2>
         <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and once a day rebalances to what its strategy wants. Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
+        <h3>The competitors</h3>
+        <ul>
+          <li><strong>Moonshot, Aggressive, Steady, Cautious:</strong> momentum bots with very different appetites for risk, each chasing its own goal.</li>
+          <li><strong>Whale Watcher</strong> (in testing): buys stocks where company insiders are making big purchases, using public SEC filings.</li>
+          <li><strong>Crystal Ball</strong> (in testing): trades kid-friendly prediction markets (weather, economy, science) with pretend money.</li>
+          <li><strong>S&amp;P 500:</strong> the yardstick. Buys the index fund once and holds.</li>
+        </ul>
+        <p>New bots join only after they pass a fair backtest: trained on 2014 to 2019, then checked on 2020 onward.</p>
         <h3>What makes it realistic</h3>
         <ul>
           <li>Fills pay the bid/ask spread plus slippage and market impact.</li>
           <li>SEC and FINRA fees, options commissions, crypto trading fees.</li>
           <li>Margin rules (Reg T, FINRA 4210 for leveraged ETFs), margin interest and forced selling on margin calls.</li>
-          <li>Taxes by lot: short-term gains taxed as ordinary income, wash-sale rule, $3,000 loss limit. The score is the value after paying all tax owed.</li>
+          <li>Taxes by lot: short-term gains taxed as ordinary income, wash-sale rule, $3,000 loss limit. The score is the value after paying all tax owed, using a typical household tax setting.</li>
         </ul>
         <h3>The benchmark</h3>
         <p>"S&amp;P 500 (buy &amp; hold)" buys an S&amp;P 500 ETF on day one and never trades. Any bot that can't beat it after costs and taxes isn't adding value.</p>

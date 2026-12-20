@@ -167,7 +167,7 @@ def main(argv: list[str]) -> None:
            "data_end": panel.dates[-1].strftime("%Y-%m-%d"), "portfolios": {}}
     from . import season as seasons
     season = seasons.load(cfg["default_season"])
-    for key, pf in season["competitors"].items():
+    for key, pf in seasons.competitors(season).items():
         if only and key not in only:
             continue
         sim = Sim(panel, strat_cfg[pf["strategy"]])

@@ -58,7 +58,8 @@ def active(now: datetime, grace: timedelta = timedelta(hours=2)) -> list[dict]:
 
 
 def competitors(season: dict) -> dict:
-    return season["competitors"]
+    """Competitors that trade. Ones marked "pending" (still in research) are shown on the dashboard only."""
+    return {k: v for k, v in season["competitors"].items() if not v.get("pending")}
 
 
 def strategy_params(comp: dict) -> dict:
