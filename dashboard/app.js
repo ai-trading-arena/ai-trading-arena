@@ -28,12 +28,34 @@ const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-
 const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 const pct = (v, d = 1) => (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 const color = slot => `var(--series-${slot || 0})`;
-// Bots and the benchmark own fixed colors. Family players can number more than
-// the palette holds, so they share a quiet context gray and one player at a time
-// is highlighted in the accent color (pick in the menu, or tap their card).
-const colorOf = c => c.id === state.highlight && c.color_slot == null ? "var(--series-hl)"
-  : c.color_slot == null ? "var(--series-ctx)" : color(c.color_slot);
-const isContext = c => c.color_slot == null && c.id !== state.highlight;
+// Identity never rests on color alone (some viewers are red-green color blind):
+// every bot also has its own line pattern and marker shape, every line is named
+// at its end, and any player can be put in focus (everyone else turns gray).
+// Family players can outnumber the palette, so they are gray until focused;
+// a focused family player is a thick ink line with star markers.
+const MARKS = { 0: { shape: null, dash: "5 4" }, 1: { shape: "circle", dash: "" }, 2: { shape: "square", dash: "10 4" },
+  3: { shape: "triangle", dash: "10 3 2 3" }, 4: { shape: "diamond", dash: "1.5 4" } };
+const isFocus = c => !!state.highlight && c.id === state.highlight;
+const isContext = c => state.highlight ? !isFocus(c) && !c.benchmark : c.color_slot == null;  // the S&P stays as the yardstick
+const colorOf = c => isContext(c) ? "var(--series-ctx)" : c.color_slot == null ? "var(--series-hl)" : color(c.color_slot);
+const markOf = c => isContext(c) ? { shape: null, dash: "" } : c.color_slot == null ? { shape: "star", dash: "" } : (MARKS[c.color_slot] || MARKS[0]);
+function shape(kind, x, y, r, fill) {
+  const ring = { fill, stroke: "var(--surface-1)", "stroke-width": 1.5 };
+  const poly = pts => svg("polygon", { ...ring, points: pts.map(([a, b]) => `${(x + a * r).toFixed(1)},${(y + b * r).toFixed(1)}`).join(" ") });
+  if (kind === "circle") return svg("circle", { ...ring, cx: x, cy: y, r });
+  if (kind === "square") return svg("rect", { ...ring, x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8 });
+  if (kind === "triangle") return poly([[0, -1.15], [1.05, 0.75], [-1.05, 0.75]]);
+  if (kind === "diamond") return poly([[0, -1.25], [1.1, 0], [0, 1.25], [-1.1, 0]]);
+  if (kind === "star") return poly([...Array(10)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.5 : 1.3; return [Math.cos(a) * k, Math.sin(a) * k]; }));
+  return null;
+}
+// Legend key: a short stretch of the line with its pattern and marker.
+function key(c) {
+  const m = markOf(c), col = colorOf(c);
+  return svg("svg", { class: "key", viewBox: "0 0 30 12", width: 30, height: 12, "aria-hidden": "true" },
+    svg("line", { x1: 1, x2: 29, y1: 6, y2: 6, stroke: col, "stroke-width": 2, "stroke-dasharray": m.dash, "stroke-linecap": m.dash.startsWith("1.5") ? "round" : "butt" }),
+    m.shape ? shape(m.shape, 15, 6, 4, col) : null);
+}
 const fmtDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const fmtDT = t => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -118,11 +140,11 @@ function renderCards() {
     const goalBlock = c.goal ? el("div", { class: "goal" },
       `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
       el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
-        el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${colorOf(c)}` })))
+        el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
       : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe" : "");
-    return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { if (c.color_slot == null) setHighlight(c.id); openDetail(c); } },
+    return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openDetail(c); } },
       el("span", { class: "rank" }, "#" + (i + 1)),
-      el("div", { class: "name" }, el("span", { class: "swatch" + (c.benchmark ? " dash" : ""), style: `background:${colorOf(c)}` }), c.name),
+      el("div", { class: "name" }, key(c), c.name),
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + (c.return_pct >= 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} after tax`,
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
@@ -139,7 +161,7 @@ function sparkline(c) {
   const min = Math.min(...v), max = Math.max(...v), w = 200, h = 28, pad = 2;
   const pts = v.map((y, i) => `${(i / (v.length - 1)) * w},${h - pad - ((y - min) / (max - min || 1)) * (h - 2 * pad)}`).join(" ");
   return svg("svg", { class: "spark", viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": "true" },
-    svg("polyline", { points: pts, fill: "none", stroke: colorOf(c), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": c.benchmark ? "4 3" : "" }));
+    svg("polyline", { points: pts, fill: "none", stroke: colorOf(c), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": markOf(c).dash }));
 }
 
 // ---------------------------------------------------------------- main curve
@@ -157,8 +179,8 @@ function drawCurve() {
   renderHighlightPicker();
   const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
   document.getElementById("legend").replaceChildren(...named.map(s =>
-    el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${colorOf(s.c)}` }), s.name)),
-    ctx ? el("span", {}, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other player${ctx > 1 ? "s" : ""} (hover to see)`) : null);
+    el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c), s.name)),
+    ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (hover, or pick in Focus)`) : null);
   if (!series.length || series.every(s => s.points.length < 2)) {
     box.replaceChildren(el("p", { class: "empty" }, state.season.status === "upcoming" ? "The chart fills in once trading starts." : "Waiting for more data points."));
     document.getElementById("curve-table").replaceChildren();
@@ -170,11 +192,11 @@ function drawCurve() {
 }
 
 function renderHighlightPicker() {
-  const sel = document.getElementById("highlight"), fam = state.season.competitors.filter(c => c.color_slot == null);
-  document.getElementById("highlight-wrap").hidden = !fam.length;
-  if (state.highlight && !fam.some(c => c.id === state.highlight)) state.highlight = "";
-  sel.replaceChildren(el("option", { value: "" }, "Nobody"),
-    ...[...fam].sort((a, b) => a.name.localeCompare(b.name)).map(c => el("option", { value: c.id, selected: c.id === state.highlight }, c.name)));
+  const sel = document.getElementById("highlight"), all = state.season.competitors.filter(c => c.started);
+  document.getElementById("highlight-wrap").hidden = all.length < 2;
+  if (state.highlight && !all.some(c => c.id === state.highlight)) state.highlight = "";
+  sel.replaceChildren(el("option", { value: "" }, "Everyone"),
+    ...[...all].sort((a, b) => a.name.localeCompare(b.name)).map(c => el("option", { value: c.id, selected: c.id === state.highlight }, c.name)));
   sel.onchange = () => setHighlight(sel.value);
 }
 
@@ -217,7 +239,13 @@ function lineChart(box, series, opts) {
   // Context lines first, so the named and highlighted lines sit on top.
   for (const s of [...series].sort((a, b) => isContext(b.c) - isContext(a.c) || (a.c.id === state.highlight) - (b.c.id === state.highlight))) {
     const d = s.points.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
-    root.append(svg("path", { d, fill: "none", stroke: colorOf(s.c), "stroke-width": s.c.id === state.highlight ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dashed ? "5 4" : "" }));
+    const mk = markOf(s.c), col = colorOf(s.c);
+    root.append(svg("path", { d, fill: "none", stroke: col, "stroke-width": isFocus(s.c) ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": mk.dash.startsWith("1.5") ? "round" : "butt", "stroke-dasharray": mk.dash }));
+    // Markers along the line (about 8 per line, always one at the end) so each bot reads by shape too.
+    if (mk.shape) {
+      const n = s.points.length, k = Math.max(1, Math.ceil(n / 8));
+      for (let i = n - 1; i >= 0; i -= k) root.append(shape(mk.shape, X(s.points[i][0]), Y(s.points[i][1]), isFocus(s.c) ? 5 : 4, col));
+    }
   }
   // Direct labels at line ends, nudged apart to avoid collisions.
   const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
@@ -243,7 +271,7 @@ function lineChart(box, series, opts) {
     cross.setAttribute("x1", X(rows[0][1][0])); cross.setAttribute("x2", X(rows[0][1][0])); cross.setAttribute("visibility", "visible");
     rows.sort((a, b) => b[1][1] - a[1][1]);
     tip.replaceChildren(el("div", { class: "muted" }, fmtDT(rows[0][1][0])), ...rows.map(([s, p]) =>
-      el("div", { class: "row" }, el("span", {}, el("span", { class: "swatch" + (s.dashed ? " dash" : ""), style: `background:${colorOf(s.c)}` }), s.name), el("strong", {}, usd(p[1])))));
+      el("div", { class: "row" }, el("span", {}, key(s.c), s.name), el("strong", {}, usd(p[1])))));
     tip.hidden = false;
     const tx = Math.min(window.innerWidth - tip.offsetWidth - 8, ev.clientX + 14);
     tip.style.left = tx + "px"; tip.style.top = Math.max(8, ev.clientY - tip.offsetHeight - 12) + "px";

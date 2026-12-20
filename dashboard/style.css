@@ -137,3 +137,7 @@ th { color: var(--text-secondary); font-weight: 500; }
 .card.hl { box-shadow: 0 0 0 2px var(--series-hl); }
 .pick { font-size: 13px; color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; }
 .pick select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+.key { flex: none; vertical-align: middle; margin-right: 6px; overflow: visible; }
+.leg { display: inline-flex; align-items: center; border: 1px solid transparent; background: none; color: inherit; font: inherit; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+.leg.on { border-color: var(--text-secondary); }
+button.leg:hover { background: var(--surface-2); }
