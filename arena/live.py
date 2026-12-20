@@ -1,0 +1,136 @@
+"""One live tick: real quotes in, simulated trades out.
+
+Run by GitHub Actions every 15 minutes. For every active season and
+competitor it:
+  1. marks the account to market at live quotes
+  2. checks trailing stops and margin
+  3. once per trading day (first regular-hours tick after 9:45 ET) asks the
+     strategy for target weights, using daily closes through yesterday,
+     exactly as the backtest does, and rebalances
+  4. appends trades and an equity point to the ledger, saves state
+Then rebuilds the dashboard JSON. Crypto keeps trading on weekends/nights;
+stocks and ETFs only trade during regular hours.
+"""
+from __future__ import annotations
+
+import math
+import sys
+import time as _time
+from datetime import datetime, time
+
+from . import calendar as cal
+from . import config, season as seasons, site, store
+from .backtest import after_tax_value
+from .broker import Account
+from .data import load_panel, live_quotes
+from .strategies import apply_lock_in, features, target_series, targets_at
+
+DECISION_TIME = time(9, 45)
+
+
+def _strategy_targets(panel, params: dict) -> dict:
+    if params.get("type") == "buy_hold":
+        return target_series(panel, params)[-1]
+    return targets_at(features(panel, params), len(panel.dates) - 1, params)
+
+
+def _meta(panel, syms) -> dict:
+    adv, vol = panel.adv().iloc[-1], panel.vol().iloc[-1]
+    out = {}
+    for s in syms:
+        a, v = adv.get(s, float("nan")), vol.get(s, float("nan"))
+        out[s] = {"adv": float(a) if math.isfinite(a) else None, "vol": float(v) if math.isfinite(v) else None}
+    return out
+
+
+def tick(now: datetime | None = None) -> dict:
+    t0 = _time.time()
+    now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
+    sess = cal.session(now)
+    active = seasons.active(now)
+    report = {"time": now.isoformat(timespec="seconds"), "session": sess, "seasons": [], "warnings": []}
+    if not active:
+        report["warnings"].append("no active season")
+        site.build(report)
+        return report
+
+    panel = load_panel()
+    last_bar = panel.dates[-1].date()
+    if (now.date() - last_bar).days > 4:
+        report["warnings"].append(f"price history is stale (last bar {last_bar})")
+
+    # One batched quote request for everything any competitor might touch.
+    syms = {"SPY", "BIL"}
+    states = {}
+    for s in active:
+        for cid, comp in s["competitors"].items():
+            p = seasons.strategy_params(comp)
+            syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {}))
+            st = store.load_state(s["id"], cid)
+            states[(s["id"], cid)] = st
+            if st:
+                syms |= set(Account(state=st).positions())
+    syms = sorted(x for x in syms if " " not in x)
+    quotes, src = live_quotes(syms)
+    report["quote_source"] = src
+    missing = [x for x in syms if x not in quotes]
+    if missing:
+        report["warnings"].append(f"no quote for {', '.join(missing[:8])}{'...' if len(missing) > 8 else ''}")
+
+    regular = sess == "regular"
+    tradable = {k: v for k, v in quotes.items() if regular or config.sym_info(k)["class"] == "crypto"}
+    ts = now.isoformat(timespec="seconds")
+    today = now.date().isoformat()
+
+    for s in active:
+        srep = {"id": s["id"], "competitors": {}}
+        started = now >= s["start_dt"]
+        ended = now > s["end_dt"]
+        for cid, comp in s["competitors"].items():
+            st = states[(s["id"], cid)]
+            acct = Account(cash=s["starting_cash"], state=st) if st else Account(s["starting_cash"])
+            acct.s.setdefault("meta", {"season": s["id"], "competitor": cid, "created": ts})
+            n_trades = len(acct.s["trades"])
+            if not started:
+                srep["competitors"][cid] = "waiting for opening bell"
+                continue
+            if ended and acct.s.get("final"):
+                continue
+            p = seasons.strategy_params(comp)
+            acct.mark(quotes, ts)
+            meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])))
+            if not ended:
+                acct.check_stops(tradable, p.get("trailing_stop", 1.0), ts, meta)
+                acct.enforce_margin({**quotes, **tradable}, ts, meta)
+                if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
+                    tgt = _strategy_targets(panel, p)
+                    locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p)
+                    acct.s["locked_in"] = locked is not tgt
+                    tgt = locked
+                    acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
+                    acct.rebalance(tgt, tradable, ts, p.get("rebalance_band", 0.05), meta)
+                    acct.s["last_decision"] = today
+            at, tax = after_tax_value(acct)
+            point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2),
+                     "cash": round(acct.cash, 2), "tax": tax["total"]}
+            if ended:
+                acct.s["final"] = point
+            new_trades = acct.s["trades"][n_trades:]
+            store.append(s["id"], cid, "trades", new_trades)
+            store.append(s["id"], cid, "equity", [point])
+            acct.s["trades"] = acct.s["trades"][-300:]  # full history lives in the ledger
+            store.save_state(s["id"], cid, acct.to_dict())
+            srep["competitors"][cid] = {"equity": point["equity"], "after_tax": point["after_tax"],
+                                        "new_trades": len(new_trades)}
+        report["seasons"].append(srep)
+
+    report["seconds"] = round(_time.time() - t0, 1)
+    site.build(report)
+    return report
+
+
+if __name__ == "__main__":
+    import json
+
+    when = datetime.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
+    print(json.dumps(tick(when), indent=1))

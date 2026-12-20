@@ -1,0 +1,58 @@
+name: Trading tick
+# Simulated trading only: see arena/safety.py. No real orders are ever placed.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 13-21 * * 1-5"      # US market day (8:00-17:45 ET, both EST and EDT)
+    - cron: "0 0-12,22-23 * * 1-5"    # weeknights hourly (crypto)
+    - cron: "0 */4 * * 0,6"           # weekends every 4 h (crypto)
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: arena-writer
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: store }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Tick
+        env:
+          STORE_DIR: store
+          TAX_PROFILE: ${{ secrets.TAX_PROFILE }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python -m arena.live
+      - name: Save state
+        working-directory: store
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "tick $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3 4; do git pull -q --rebase origin data && git push -q origin HEAD:data && break; sleep $((i*5)); done
+      - name: Assemble site
+        run: |
+          mkdir -p _site/data
+          cp -r dashboard/. _site/
+          cp -r store/site/. _site/data/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    # Needs GitHub Pages enabled (Settings > Pages > Source: GitHub Actions).
+    # Free plans only allow Pages on public repos, so this step fails harmlessly until then.
+    needs: tick
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/deploy-pages@v4

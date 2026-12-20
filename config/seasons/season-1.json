@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "starting_cash": 100000,
+  "competitors": {
+    "moonshot": {
+      "name": "Moonshot",
+      "goal": 1000000,
+      "strategy": "moonshot",
+      "owner": "claude",
+      "color_slot": 1
+    },
+    "aggressive": {
+      "name": "Aggressive",
+      "goal": 250000,
+      "strategy": "aggressive",
+      "owner": "claude",
+      "color_slot": 2
+    },
+    "steady": {
+      "name": "Steady",
+      "goal": 125000,
+      "strategy": "steady",
+      "owner": "claude",
+      "color_slot": 3
+    },
+    "cautious": {
+      "name": "Cautious",
+      "goal": 110000,
+      "strategy": "cautious",
+      "owner": "claude",
+      "color_slot": 4
+    },
+    "sp500": {
+      "name": "S&P 500 (buy & hold)",
+      "goal": null,
+      "strategy": "sp500",
+      "owner": "benchmark",
+      "color_slot": 0,
+      "benchmark": true
+    }
+  },
+  "rules": {
+    "allow_options": true,
+    "allow_crypto": true,
+    "allow_margin": true,
+    "max_gross": 2.0,
+    "param_tuning": "claude-within-bounds",
+    "structural_changes": "owner-approval"
+  },
+  "scoring": "after_tax_value_at_final_close",
+  "id": "season-1",
+  "name": "Season 1: The Impossible Goals",
+  "mode": "official",
+  "start": "2027-01-04T09:30:00-05:00",
+  "end": "2027-04-02T16:00:00-04:00"
+}

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Trading Arena</title>
+<meta name="description" content="Simulated AI trading competition. Fictional money, real market prices.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◆</span>
+      <div>
+        <h1>AI Trading Arena</h1>
+        <p class="sub">Fictional $100K accounts · real prices · real costs and taxes</p>
+      </div>
+    </div>
+    <label class="season-pick">Season
+      <select id="season"></select>
+    </label>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button>
+    <button role="tab" data-tab="odds">Backtest odds</button>
+    <button role="tab" data-tab="report">Claude's report</button>
+    <button role="tab" data-tab="about">How it works</button>
+  </nav>
+
+  <main>
+    <section id="tab-board" class="tab">
+      <div id="season-meta" class="season-meta"></div>
+      <div id="cards" class="cards"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>After-tax value over time</h2>
+          <div class="seg" role="group" aria-label="Value basis">
+            <button data-basis="after_tax" aria-pressed="true">After tax</button>
+            <button data-basis="equity" aria-pressed="false">Before tax</button>
+          </div>
+        </div>
+        <div id="legend" class="legend"></div>
+        <div id="curve" class="chart" aria-label="Value over time"></div>
+        <details class="table-view"><summary>Table view</summary><div id="curve-table"></div></details>
+      </div>
+
+      <div id="detail" class="panel" hidden>
+        <div class="panel-head"><h2 id="detail-title"></h2><button id="detail-close" class="link">Close</button></div>
+        <div id="detail-body"></div>
+      </div>
+    </section>
+
+    <section id="tab-odds" class="tab" hidden>
+      <div class="panel">
+        <h2>What history says about these strategies</h2>
+        <p class="muted" id="odds-intro"></p>
+        <div id="odds-table"></div>
+      </div>
+      <div class="panel">
+        <h2>Every past 90-day window, after tax</h2>
+        <p class="muted">Each bar counts historical windows ending in that range. The dashed line is the goal.</p>
+        <div id="odds-hists" class="multiples"></div>
+      </div>
+    </section>
+
+    <section id="tab-report" class="tab" hidden>
+      <div class="panel"><div id="report" class="report"></div></div>
+    </section>
+
+    <section id="tab-about" class="tab" hidden>
+      <div class="panel prose">
+        <h2>How it works</h2>
+        <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and once a day rebalances to what its strategy wants. Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
+        <h3>What makes it realistic</h3>
+        <ul>
+          <li>Fills pay the bid/ask spread plus slippage and market impact.</li>
+          <li>SEC and FINRA fees, options commissions, crypto trading fees.</li>
+          <li>Margin rules (Reg T, FINRA 4210 for leveraged ETFs), margin interest and forced selling on margin calls.</li>
+          <li>Taxes by lot: short-term gains taxed as ordinary income, wash-sale rule, $3,000 loss limit. The score is the value after paying all tax owed.</li>
+        </ul>
+        <h3>The benchmark</h3>
+        <p>"S&amp;P 500 (buy &amp; hold)" buys an S&amp;P 500 ETF on day one and never trades. Any bot that can't beat it after costs and taxes isn't adding value.</p>
+        <h3>Safety</h3>
+        <p>Simulation only. The code can only read market data; brokerage trading endpoints are blocked and checked automatically on every change. No real money exists anywhere in this system.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer id="health" class="health"></footer>
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

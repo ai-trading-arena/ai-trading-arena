@@ -22,7 +22,7 @@ import numpy as np
 from . import config, taxes
 from .broker import Account
 from .data import Panel, load_panel
-from .strategies import target_series
+from .strategies import apply_lock_in, target_series
 
 WINDOW = 63
 WARMUP = 210
@@ -51,7 +51,8 @@ class Sim:
             out[s] = {"adv": float(a) if math.isfinite(a) else None, "vol": float(v) if math.isfinite(v) else None}
         return out
 
-    def run(self, start: int, end: int, cash: float, pay_taxes: bool = False, record_trades: bool = False):
+    def run(self, start: int, end: int, cash: float, pay_taxes: bool = False, record_trades: bool = False,
+            goal: float | None = None):
         acct = Account(cash)
         curve = []
         paid_years = set()
@@ -60,6 +61,8 @@ class Sim:
             when_open = self.day[i] + "T09:30:00"
             op = {**self.closes[i - 1], **self.opens[i]}
             tgt = dict(self.targets[i - 1])
+            if goal and p.get("lock_in"):
+                tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p)
             syms = set(tgt) | set(acct.positions())
             m = self.meta(i - 1, syms)
             acct.mark(op, when_open)
@@ -105,7 +108,7 @@ def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None
     starts = [i for i in range(max(WARMUP, 1), n - WINDOW, step) if not since or sim.day[i] >= since]
     res = []
     for i in starts:
-        acct, curve = sim.run(i, i + WINDOW - 1, cash)
+        acct, curve = sim.run(i, i + WINDOW - 1, cash, goal=goal)
         eq = np.array([c[1] for c in curve])
         at, t = after_tax_value(acct)
         res.append({"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),
@@ -160,7 +163,9 @@ def main(argv: list[str]) -> None:
     only = [a for a in argv if not a.startswith("-")]
     out = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "window_days": WINDOW,
            "data_end": panel.dates[-1].strftime("%Y-%m-%d"), "portfolios": {}}
-    for key, pf in cfg["portfolios"].items():
+    from . import season as seasons
+    season = seasons.load(cfg["default_season"])
+    for key, pf in season["competitors"].items():
         if only and key not in only:
             continue
         sim = Sim(panel, strat_cfg[pf["strategy"]])

@@ -1,42 +1,6 @@
 {
   "_doc": "Arena configuration. Strategy parameters live in config/strategies.json (the daily Claude analysis may tune those; it must never edit this file's rules).",
   "starting_cash": 100000,
-  "live_start": "2027-01-04T09:30:00-05:00",
-  "live_end": "2027-04-02T16:00:00-04:00",
-  "portfolios": {
-    "moonshot": {
-      "name": "Moonshot",
-      "goal": 1000000,
-      "color": "#e4572e",
-      "strategy": "moonshot"
-    },
-    "aggressive": {
-      "name": "Aggressive",
-      "goal": 250000,
-      "color": "#f3a712",
-      "strategy": "aggressive"
-    },
-    "steady": {
-      "name": "Steady",
-      "goal": 125000,
-      "color": "#29a19c",
-      "strategy": "steady"
-    },
-    "cautious": {
-      "name": "Cautious",
-      "goal": 110000,
-      "color": "#4c6ef5",
-      "strategy": "cautious"
-    },
-    "sp500": {
-      "name": "S&P 500 (buy & hold)",
-      "goal": null,
-      "color": "#868e96",
-      "strategy": "sp500",
-      "benchmark": true,
-      "_doc": "Benchmark: buy SPY at the first open, never trade again. The yardstick every bot is compared to."
-    }
-  },
   "fees": {
     "_doc": "Retail broker model (Alpaca/Schwab-like). SEC Section 31 fee and FINRA TAF apply to sells only.",
     "commission_per_trade": 0.0,
@@ -181,5 +145,6 @@
       "2028-01-15"
     ],
     "state_rate": 0.0
-  }
+  },
+  "default_season": "season-1"
 }

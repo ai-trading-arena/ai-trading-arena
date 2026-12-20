@@ -52,6 +52,13 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     return {s: float(wi * gross) for s, wi in zip(picks, w)}
 
 
+def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: dict) -> dict:
+    """Goal reached: park everything in T-bills (BIL) and stop taking risk."""
+    if goal and p.get("lock_in") and after_tax_value >= goal * p.get("lock_in_buffer", 1.0):
+        return {"BIL": 0.99}
+    return targets
+
+
 def target_series(panel: Panel, p: dict) -> list[dict]:
     if p.get("type") == "buy_hold":
         return [dict(p["holdings"]) for _ in range(len(panel.dates))]

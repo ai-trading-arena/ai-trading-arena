@@ -1,0 +1,113 @@
+"""Builds the small JSON files the dashboard reads.
+
+summary.json (always < ~50 KB) loads first; per-competitor detail and the
+backtest file load only when opened.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+
+from . import config, season as seasons, store
+from .backtest import after_tax_value
+from .broker import Account
+
+REPORTS_DIR = config.ROOT / "reports"
+
+
+def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
+    if not points:
+        return []
+    last_day = points[-1]["t"][:10]
+    cutoff = datetime.fromisoformat(last_day).toordinal() - recent_days
+    out, by_day = [], {}
+    for p in points:
+        d = p["t"][:10]
+        if datetime.fromisoformat(d).toordinal() > cutoff:
+            out.append(p)
+        else:
+            by_day[d] = p  # keep the last point of each older day
+    pts = list(by_day.values()) + out
+    return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
+
+
+def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
+    st = store.load_state(season["id"], cid)
+    base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"),
+            "color_slot": comp.get("color_slot", 0), "benchmark": bool(comp.get("benchmark")),
+            "strategy": comp["strategy"]}
+    if not st:
+        start = season["starting_cash"]
+        return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
+    acct = Account(state=st)
+    at, tax = after_tax_value(acct)
+    eq = acct.equity()
+    start = st.get("start_cash", season["starting_cash"])
+    mv = acct.market_value()
+    positions = []
+    for sym, q in acct.positions().items():
+        lots = acct.s["lots"][sym]
+        cost = sum(l["qty"] * l["cost"] for l in lots)
+        positions.append({"sym": sym, "qty": round(q, 4), "price": round(acct.s["last_prices"].get(sym, 0), 4),
+                          "value": round(mv.get(sym, 0), 2), "weight": round(mv.get(sym, 0) / eq, 4) if eq else 0,
+                          "unrealized": round(mv.get(sym, 0) - cost, 2)})
+    positions.sort(key=lambda p: -p["value"])
+    goal = comp.get("goal")
+    summary = {
+        **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
+        "return_pct": round(at / start - 1, 4), "pretax_return_pct": round(eq / start - 1, 4),
+        "progress": round(max(0.0, (at - start) / (goal - start)), 4) if goal and goal > start else None,
+        "tax": tax, "costs": {k: round(v, 2) for k, v in acct.s["costs"].items()},
+        "positions": positions, "n_trades": len(store.read_jsonl(season["id"], cid, "trades")),
+        "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
+        "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
+    }
+    curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
+    summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
+    detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
+              "realized": acct.s["realized"][-250:][::-1]}
+    return summary, detail
+
+
+def _latest_report() -> dict | None:
+    files = sorted(REPORTS_DIR.glob("20*.md"))
+    if not files:
+        return None
+    return {"date": files[-1].stem, "markdown": files[-1].read_text()[:20000]}
+
+
+def _backtest() -> dict | None:
+    p = config.DATA_DIR / "backtest" / "results.json"
+    if not p.exists():
+        return None
+    r = json.loads(p.read_text())
+    out = {"generated": r["generated"], "data_end": r["data_end"], "window_days": r["window_days"], "portfolios": {}}
+    for k, v in r["portfolios"].items():
+        w = {kk: vv for kk, vv in v["windows_all"].items() if kk != "windows"}
+        out["portfolios"][k] = {"name": v["name"], "goal": v["goal"], "windows_all": w,
+                                "windows_since_2020": v["windows_since_2020"],
+                                "full_run": {kk: vv for kk, vv in v["full_run"].items() if kk != "recent_trades"},
+                                "outcomes": [round(x["after_tax"]) for x in v["windows_all"]["windows"]]}
+    return out
+
+
+def build(tick_report: dict | None = None) -> dict:
+    now = datetime.now().astimezone()
+    out = {"generated": now.isoformat(timespec="seconds"), "tick": tick_report, "seasons": []}
+    for s in seasons.all_seasons():
+        status = "upcoming" if now < s["start_dt"] else "finished" if now > s["end_dt"] else "live"
+        comps = []
+        for cid, comp in s["competitors"].items():
+            summary, detail = _competitor(s, cid, comp)
+            comps.append(summary)
+            if detail:
+                store.write_site(f"{s['id']}/{cid}.json", detail)
+        out["seasons"].append({"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
+                               "end": s["end"], "status": status, "starting_cash": s["starting_cash"],
+                               "competitors": comps})
+    out["report"] = _latest_report()
+    store.write_site("summary.json", out)
+    bt = _backtest()
+    if bt:
+        store.write_site("backtest.json", bt)
+    return out

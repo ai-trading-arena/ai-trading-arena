@@ -1,4 +1,4 @@
-name: Fetch price history
+name: Nightly data and backtest
 on:
   workflow_dispatch:
   schedule:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: repo-writer
+  group: arena-writer
   cancel-in-progress: false
 jobs:
   fetch:
@@ -17,10 +17,14 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
       - run: python scripts/fetch_history.py
+      - name: Official backtest (real tax profile)
+        env:
+          TAX_PROFILE: ${{ secrets.TAX_PROFILE }}
+        run: python -m arena.backtest
       - name: Commit
         run: |
           git config user.name "arena-bot"
           git config user.email "arena-bot@users.noreply.github.com"
-          git add data/history
-          git diff --cached --quiet || git commit -m "Update price history"
+          git add data/history data/backtest
+          git diff --cached --quiet || git commit -m "Nightly price history and backtest"
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
