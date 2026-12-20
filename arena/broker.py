@@ -295,15 +295,23 @@ class Account:
                                         forced=True))
         return [f for f in fills if f]
 
-    def check_stops(self, prices: dict, stop: float, when: str, meta: dict | None = None) -> list:
+    def check_stops(self, prices: dict, stop: float, when: str, meta: dict | None = None, basis: str = "trailing",
+                    skip: tuple = ()) -> list:
+        """Sell anything that fell `stop` below its high (trailing) or below what was paid (purchase)."""
         fills = []
         for sym, q in list(self.positions().items()):
-            if " " in sym:
+            if " " in sym or sym in skip:
                 continue
-            peak, p = self.s["peaks"].get(sym), prices.get(sym)
-            if peak and p and p < peak * (1 - stop):
+            p = prices.get(sym)
+            if basis == "purchase":
+                lots = self.s["lots"].get(sym) or []
+                ref = sum(l["qty"] * l["cost"] for l in lots) / q if q else None
+                label = f"stop {stop:.0%} below purchase"
+            else:
+                ref, label = self.s["peaks"].get(sym), f"trailing stop {stop:.0%}"
+            if ref and p and p < ref * (1 - stop):
                 m = (meta or {}).get(sym, {})
-                f = self.trade(sym, -q, p, when, f"trailing stop {stop:.0%}", m.get("adv"), m.get("vol"))
+                f = self.trade(sym, -q, p, when, label, m.get("adv"), m.get("vol"))
                 if f:
                     self.s["stopped"][sym] = when[:10]
                     fills.append(f)

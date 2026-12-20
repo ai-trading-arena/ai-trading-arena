@@ -24,7 +24,7 @@ from . import config, season as seasons, site, store
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_panel, live_quotes
-from .strategies import apply_exits, apply_lock_in, band_for, features, target_series, targets_at
+from .strategies import apply_exits, apply_lock_in, band_for, features, park_proceeds, target_series, targets_at
 
 DECISION_TIME = time(9, 45)
 
@@ -157,13 +157,15 @@ def tick(now: datetime | None = None) -> dict:
             acct.mark(quotes, ts)
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])))
             if not ended:
-                acct.check_stops(tradable, p.get("trailing_stop", 1.0), ts, meta)
+                stops = acct.check_stops(tradable, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
+                                         skip=(p["park_in"],) if p.get("park_in") else ())
+                park_proceeds(acct, stops, p, tradable, ts, meta)
                 acct.enforce_margin({**quotes, **tradable}, ts, meta)
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = _strategy_targets(panel, p)
                     locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p, acct.equity())
                     acct.s["locked_in"] = locked is not tgt
-                    tgt = apply_exits(locked, acct.s, p)
+                    tgt = apply_exits(locked, acct.s, p, today)
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
                     # A changed strategy (a family member's new monthly recipe, a new Claude's Pick) gets one full rebalance.
                     sig = json.dumps(p, sort_keys=True)

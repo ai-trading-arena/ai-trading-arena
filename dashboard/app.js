@@ -848,6 +848,10 @@ function why(x) {
   const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
+  const pstop = r.match(/stop (\d+)% below purchase/);
+  if (pstop) return `Safety net: ${x.sym} fell ${pstop[1]}% below what it paid, so it sold.`;
+  const park = r.match(/parked in (\S+) after a stop/);
+  if (park) return `Parked the money in ${park[1]} until the next rebalance.`;
   if (r === "bold play") return `Bet ${usd(x.qty * x.price)} at ${Math.round(x.price * 100)}¢ a contract on "${x.sym}". A win pays $1 per contract and moves it toward its goal.`;
   if (r === "settled: won") return `Won "${x.sym}": paid $1 per contract.`;
   if (r === "settled: lost") return `Lost "${x.sym}": those contracts paid nothing.`;

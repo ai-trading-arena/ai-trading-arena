@@ -109,15 +109,45 @@ def band_for(p: dict, day: str, prev_day: str | None) -> float:
     return 1.0
 
 
-def apply_exits(targets: dict, state: dict, p: dict) -> dict:
-    """"Sell if it drops X%" means sold for good: keep stopped-out holdings out of a recipe."""
-    if p.get("type") != "recipe" or not p.get("stay_out_after_stop", True):
+def apply_exits(targets: dict, state: dict, p: dict, day: str | None = None) -> dict:
+    """"Sell if it drops X%" means sold for good: keep stopped-out holdings out of a recipe.
+    With park_in (e.g. SPY), a stopped holding's money waits in that fund and the holding comes back at the
+    next scheduled rebalance."""
+    if p.get("type") != "recipe":
+        return targets
+    if p.get("park_in"):
+        how = p.get("rebalance", "never")
+        cur = str(_period(day, how)) if day and how in ("weekly", "monthly", "quarterly") else "season"
+        parked = state.setdefault("parked", {})
+        for sym in state.get("stopped", {}):
+            parked.setdefault(sym, cur)
+        for sym in [s for s, per in parked.items() if per != cur]:
+            parked.pop(sym)
+            state.get("stopped", {}).pop(sym, None)   # next period: allowed back in at its target weight
+        out = {k: v for k, v in targets.items() if k not in parked}
+        moved = sum(v for k, v in targets.items() if k in parked)
+        if moved:
+            out[p["park_in"]] = out.get(p["park_in"], 0) + moved
+        return out
+    if not p.get("stay_out_after_stop", True):
         return targets
     exited = state.setdefault("exited", [])
     for sym in state.get("stopped", {}):
         if sym not in exited:
             exited.append(sym)
     return {k: v for k, v in targets.items() if k not in exited}
+
+
+def park_proceeds(acct, fills: list, p: dict, prices: dict, when: str, meta: dict | None = None) -> None:
+    """After a stop-loss sale, move the money straight into the recipe's parking fund (e.g. SPY)."""
+    park = p.get("park_in")
+    if not park or not fills or not prices.get(park):
+        return
+    cash = sum(abs(f["qty"]) * f["price"] - f.get("fees", 0) for f in fills if f)
+    spend = min(cash, acct.cash) * 0.995
+    if spend > 50:
+        m = (meta or {}).get(park, {})
+        acct.trade(park, spend / prices[park], prices[park], when, f"parked in {park} after a stop", m.get("adv"), m.get("vol"))
 
 
 def check_recipe(p: dict, universe: dict) -> list[str]:
@@ -140,6 +170,10 @@ def check_recipe(p: dict, universe: dict) -> list[str]:
     stop = p.get("trailing_stop", 1.0)
     if not (0.02 <= stop <= 1.0):
         errs.append("trailing_stop must be between 0.02 and 1.0 (1.0 = no stop)")
+    if p.get("stop_basis", "trailing") not in ("trailing", "purchase"):
+        errs.append("stop_basis must be trailing or purchase")
+    if p.get("park_in") and p["park_in"] not in universe:
+        errs.append(f"park_in {p['park_in']} is not in the universe")
     return errs
 
 
@@ -159,8 +193,14 @@ def describe_recipe(p: dict) -> str:
                   "drift": f"Whenever a holding drifts more than {p.get('rebalance_band', 0.05):.0%} from its target, it trades back."}[how])
     stop = p.get("trailing_stop", 1.0)
     if stop < 1.0:
-        again = "and stays out for the rest of the season" if p.get("stay_out_after_stop", True) else "and may buy it back a week later"
-        lines.append(f"If any holding falls {stop:.0%} from its highest price, it sells that holding {again}.")
+        ref = "what it paid" if p.get("stop_basis") == "purchase" else "its highest price"
+        if p.get("park_in"):
+            again = f"and moves that money into {p['park_in']} until the next rebalance, when the holding comes back"
+        elif p.get("stay_out_after_stop", True):
+            again = "and stays out for the rest of the season"
+        else:
+            again = "and may buy it back a week later"
+        lines.append(f"If any holding falls {stop:.0%} below {ref}, it sells that holding {again}.")
     return " ".join(lines)
 
 

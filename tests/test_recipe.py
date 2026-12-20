@@ -117,3 +117,23 @@ def test_family_monthly_change_waits_for_effective_date(monkeypatch):
         roster = {"competitors": {"p01": {"name": "Test Pilot", "params": dict(old), "next": {"effective": eff, "params": new}}}}
         monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(roster))
         assert season.load("family-league")["competitors"]["p01"]["params"] == expect
+
+
+def test_purchase_stop_parks_in_spy_until_next_rebalance():
+    from arena.broker import Account
+    from arena.strategies import apply_exits, park_proceeds
+    p = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}, "rebalance": "monthly", "trailing_stop": 0.15,
+         "stop_basis": "purchase", "park_in": "SPY"}
+    a = Account(100_000)
+    a.trade("AAPL", 500, 100.0, "2027-01-04T10:00:00")
+    a.trade("SPY", 100, 500.0, "2027-01-04T10:00:00")
+    a.s["peaks"]["AAPL"] = 130.0                     # it ran up first: a trailing stop would sell at 110.5
+    assert not a.check_stops({"AAPL": 90.0, "SPY": 500.0}, 0.15, "2027-01-12T10:00:00", basis="purchase")   # only -10% vs purchase
+    fills = a.check_stops({"AAPL": 84.0, "SPY": 500.0}, 0.15, "2027-01-13T10:00:00", basis="purchase", skip=("SPY",))
+    assert fills and a.qty("AAPL") == 0
+    park_proceeds(a, fills, p, {"SPY": 500.0}, "2027-01-13T10:00:00")
+    assert a.qty("SPY") > 150                         # the money went into SPY
+    jan = apply_exits(dict(p["holdings"]), a.s, p, "2027-01-14")
+    assert "AAPL" not in jan and abs(jan["SPY"] - 1.0) < 1e-9
+    feb = apply_exits(dict(p["holdings"]), a.s, p, "2027-02-01")
+    assert feb == p["holdings"]                       # back to the recipe at the monthly rebalance
