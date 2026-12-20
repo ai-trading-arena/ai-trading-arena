@@ -305,8 +305,9 @@ iMessage group, so the last step is one tap on your phone:
 **Sharing beyond family (e.g. coworkers):** the dashboard is read-only and
 holds nothing personal, so its link can be shared as is. It will also get a
 **"How this was built"** page: the architecture, the agent loop, what Claude
-did versus plain code, and lessons learned. A "work" variant of the weekly card
-drops the family touches.
+did versus plain code, and lessons learned. A **monthly** "work" card (a
+month-in-review version without the family touches) is made on the first
+Saturday of each month.
 
 Later seasons with family competitors get a weekly "trash talk" line per
 competitor (kept friendly) and a family leaderboard.
