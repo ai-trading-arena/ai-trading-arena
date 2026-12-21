@@ -38,9 +38,10 @@ def kid_friendly(m: dict, r: dict | None = None) -> bool:
 
 class EventAccount:
     def __init__(self, cash: float | None = None, state: dict | None = None):
-        self.s = state or {"kind": "event", "cash": float(cash), "start_cash": float(cash), "positions": {},
-                           "trades": [], "realized": [], "costs": {"exchange_fees": 0.0, "slippage": 0.0},
-                           "last_prices": {}, "busted": False}
+        from .broker import upgrade
+        self.s = upgrade(state) if state else {"schema": 1, "kind": "event", "cash": float(cash), "start_cash": float(cash),
+                                               "positions": {}, "trades": [], "realized": [],
+                                               "costs": {"exchange_fees": 0.0, "slippage": 0.0}, "last_prices": {}, "busted": False}
 
     # -- valuation
     @property

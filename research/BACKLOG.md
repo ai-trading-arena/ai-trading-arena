@@ -59,6 +59,6 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
     Architecture review checklist (owner, Dec 21: "clean yet robust, right logs and automations"): strategies as plug-ins behind one interface (one file per type, no engine edits for a new bot); split live.py and app.js by area; one source of truth for shared logic; schema version in every state file with upgrade code; confirm the site rebuilds from ledgers alone; every job safe to re-run (test a half-finished tick); tests for price feed down, missing secret and two writers at once; a structured run log per tick and nightly on the data branch; a weekly health summary in the Control room.
 13. [x] **One decision step for live and backtest** (architecture finding 1): done Dec 21, `arena/step.py`.
 14. [x] **Strategy registry** (finding 2): done Dec 21, one registry and `latest_targets()`; every bot's targets identical before and after.
-15. [x] **Schema version in state files** (finding 5): done Dec 21 for stock accounts (`broker.SCHEMA`, `upgrade()`); prediction accounts still unversioned.
+15. [x] **Schema version in state files** (finding 5): done Dec 21 for stock and prediction accounts (`broker.SCHEMA`, `upgrade()`).
 16. [x] **Ledger replay check** (finding 7): done Dec 21, `arena/replay.py`, part of the weekly health check.
 17. [ ] **Split app.js by tab** into ES modules (finding 6), after opening week.
