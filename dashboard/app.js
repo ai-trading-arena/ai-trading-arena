@@ -897,6 +897,7 @@ async function renderBots() {
     !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell. Here's what it is set up to buy:") : null,
     !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
     c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
+    c.started && pos.length ? allocationDonut(pos) : null,
     c.started && pos.length ? (isEvent ? predTable(pos) : holdTable(pos)) : null,
     isEvent ? el("p", { class: "muted small" }, "Each contract pays $1 if its side happens and $0 if not, so the price is the crowd's guess at the odds. ", term("prediction market", "Learn more")) : null);
   // holdings over time
@@ -1000,10 +1001,39 @@ function valueChart(curve, trades, start, goal) {
   }
   return root;
 }
+// What a bot owns, by kind of holding. Each slice is labeled with its name and share (not color alone).
+const KINDS = [["stock", "Single companies"], ["etf", "Funds"], ["lev_etf", "2x and 3x funds"], ["option", "Options"],
+  ["crypto", "Crypto"], ["event", "Prediction bets"], ["cash", "T-bills (cash)"]];
+function kindOf(sym) {
+  if (/ /.test(sym)) return "option";
+  if (/:(yes|no)$/.test(sym)) return "event";
+  if (sym === "BIL") return "cash";
+  return (state.summary.classes || {})[sym] || (sym.endsWith("-USD") ? "crypto" : "stock");
+}
+function allocationDonut(pos) {
+  const tot = {};
+  for (const p of pos) tot[kindOf(p.sym)] = (tot[kindOf(p.sym)] || 0) + Math.max(0, p.weight || 0);
+  // Same color for the same kind on every bot.
+  const parts = KINDS.map(([k, label], i) => ({ k, label, w: tot[k] || 0, color: SEG[i % SEG.length] })).filter(p => p.w > 0.005);
+  if (!parts.length) return null;
+  const sum = parts.reduce((a, b) => a + b.w, 0), R = 52, r = 32, cx = 60, cy = 60;
+  let ang = -Math.PI / 2;
+  const arcs = parts.map(p => {
+    const a0 = ang, a1 = ang + (p.w / sum) * Math.PI * 2 * 0.9999; ang = a1;
+    const big = a1 - a0 > Math.PI ? 1 : 0, P = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`;
+    return svg("path", { d: `M ${P(R, a0)} A ${R} ${R} 0 ${big} 1 ${P(R, a1)} L ${P(r, a1)} A ${r} ${r} 0 ${big} 0 ${P(r, a0)} Z`, fill: p.color, stroke: "var(--surface-1)", "stroke-width": 2 });
+  });
+  const lev = sum > 1.02 ? `Owns ${Math.round(sum * 100)}% of its value: the extra is borrowed (margin).` : null;
+  return el("div", { class: "donut-wrap" },
+    svg("svg", { viewBox: "0 0 120 120", class: "donut", role: "img", "aria-label": parts.map(p => `${p.label} ${Math.round(p.w * 100)}%`).join(", ") }, ...arcs),
+    el("ul", { class: "donut-legend" }, parts.map(p => el("li", {}, el("span", { class: "swatch", style: `background:${p.color}` }), el("b", {}, `${Math.round(p.w * 100)}%`), " ", p.label)),
+      lev ? el("li", { class: "muted small" }, lev) : null));
+}
+
 function holdTable(rows) {
   return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
     el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},
-      el("td", {}, el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : null),
+      el("td", {}, el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : optName(r.sym) ? el("div", { class: "muted small" }, optName(r.sym)) : null),
       el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
       el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
       el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); }))));

@@ -77,6 +77,9 @@ def main(out_dir: str = "out/ui") -> int:
                         page.wait_for_timeout(700)
                         text = page.inner_text(f"#tab-{tab}")
                         bad = re.search(r"\b(undefined|NaN|null)\b", text)
+                        wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                        if wide > 2:
+                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: page scrolls sideways by {wide}px")
                         if len(text.strip()) < 80 or bad:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: looks empty or broken"
                                             + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))

@@ -234,6 +234,7 @@ def build(tick_report: dict | None = None) -> dict:
         out["bots"][cid] = {"charter": {k: v for k, v in charters.get(cid, {}).items()}, "notes": notes.get(cid, {}),
                             "settings": params, "changes": [c for c in changes if c["bot"] in (cid, "all")][-40:][::-1]}
     out["symbols"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "symbol_info.json").read_text()).items() if k != "_doc"}
+    out["classes"] = {k: v.get("class", "stock") for k, v in config.universe().items()}   # for the allocation donut
     out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
     diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
     if diaries:

@@ -24,6 +24,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] Family card: weekly 1080x1350 PNG rendered in Actions (Playwright) from an HTML template, published at `family/latest.png`; monthly work variant; iOS Shortcut setup guide in `docs/FAMILY_CARD.md`.
 - [ ] "How this was built" page on the dashboard.
 - [ ] Dashboard: per-competitor equity chart in the detail panel; drawdown chart; trade markers on the curve.
+- [x] Dec 21: allocation donut on bot profiles, Moonshot options explainer with payoff picture, phone sideways-scroll fix on the Bots tab (website check now fails on any sideways scroll).
 - [x] Health: alert on the dashboard when ticks are missed (>45 min gap during market hours). Fixed Dec 21: it now measures the last trading tick (not the last page rebuild) and judges live seasons by the clock.
 - [x] Data branch monthly squash job: not needed (measured Dec 21: ~15 to 30 MB a season, shallow checkouts) and blocked by branch protection.
 - [x] Parallelize backtest windows with multiprocessing (Dec 21): about 4x faster on 4 cores, identical results; ARENA_WORKERS=1 for the plain loop.
