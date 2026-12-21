@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
-from .safety import check_url
+from .safety import safe_get
 
 
 @dataclass
@@ -100,7 +100,6 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
     hdr = _alpaca_headers()
     if not hdr:
         return {}
-    import requests
     from .options import from_occ
     out, token = {}, None
     try:
@@ -109,8 +108,8 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
                       "expiration_date_gte": exp_from.isoformat(), "expiration_date_lte": exp_to.isoformat(),
                       "strike_price_gte": round(spot * 0.5, 2), "strike_price_lte": round(spot * 2.0, 2), "limit": 1000,
                       **({"page_token": token} if token else {})}
-            r = requests.get(check_url(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}"),
-                             headers=hdr, params=params, timeout=20)
+            r = safe_get(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}",
+                         headers=hdr, params=params, timeout=20)
             r.raise_for_status()
             j = r.json()
             for code, snap in (j.get("snapshots") or {}).items():
@@ -128,28 +127,44 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
     return out
 
 
-def _alpaca_quotes(symbols, hdr) -> dict:
-    import requests
+TRADE_MAX_AGE_MIN = 30   # an Alpaca last trade older than this is not a live price (thin stocks can go hours)
 
+
+def _fresh_trade_price(trade: dict, now: pd.Timestamp | None = None) -> float:
+    """Price of an Alpaca snapshot's latestTrade, or 0 when it is missing, undated or older than
+    TRADE_MAX_AGE_MIN minutes (`t` is an RFC 3339 time). A 0 leaves the symbol to the Yahoo fill-in."""
+    try:
+        when = pd.Timestamp(trade.get("t"))
+        if when.tzinfo is None:
+            when = when.tz_localize("UTC")
+        now = now if now is not None else pd.Timestamp.now(tz="UTC")
+        if pd.isna(when) or now - when > pd.Timedelta(minutes=TRADE_MAX_AGE_MIN):
+            return 0.0
+        return float(trade.get("p") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _alpaca_quotes(symbols, hdr) -> dict:
     out = {}
     stocks = [s for s in symbols if config.sym_info(s)["class"] != "crypto"]
     crypto = [s.replace("-USD", "/USD") for s in symbols if config.sym_info(s)["class"] == "crypto"]
     if stocks:
-        r = requests.get(check_url("https://data.alpaca.markets/v2/stocks/snapshots"), headers=hdr,
-                         params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=20)
+        r = safe_get("https://data.alpaca.markets/v2/stocks/snapshots", headers=hdr,
+                     params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=20)
         r.raise_for_status()
         for s, snap in r.json().items():
             q, t = snap.get("latestQuote") or {}, snap.get("latestTrade") or {}
             bid, ask = q.get("bp") or 0, q.get("ap") or 0
             mid = (bid + ask) / 2 if bid and ask and ask >= bid and (ask - bid) / ask < 0.02 else 0
-            out[s] = float(mid or t.get("p") or 0)
+            out[s] = float(mid or _fresh_trade_price(t) or 0)
     if crypto:
-        r = requests.get(check_url("https://data.alpaca.markets/v1beta3/crypto/us/snapshots"), headers=hdr,
-                         params={"symbols": ",".join(crypto)}, timeout=20)
+        r = safe_get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", headers=hdr,
+                     params={"symbols": ",".join(crypto)}, timeout=20)
         r.raise_for_status()
         for s, snap in r.json().get("snapshots", {}).items():
             t = snap.get("latestTrade") or {}
-            out[s.replace("/USD", "-USD")] = float(t.get("p") or 0)
+            out[s.replace("/USD", "-USD")] = float(_fresh_trade_price(t) or 0)
     return {k: v for k, v in out.items() if v > 0}
 
 

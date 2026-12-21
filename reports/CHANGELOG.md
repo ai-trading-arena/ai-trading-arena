@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Safer data downloads: every redirect is now checked against the allowed-hosts list (at most 3 hops), and API keys and the contact address are dropped if a redirect goes to a different host. Alpaca's last trade is no longer used as a live price when it is more than 30 minutes old (Yahoo fills in instead).
 - 2026-12-21: Season rules now protected in code. The money rules (fees, margin, tax, each season's rules, cash, scoring and dates) are fingerprinted in config/frozen.json, and a test fails if they change during a live season (or the week before one starts) without `python -m arena.freeze --approve 'reason'`. Season rules (no options, no crypto, no margin, gross limit) are now enforced in the shared trading step for live and backtest alike; today's backtest results are unchanged.
 - 2026-12-21: Private-words guard tightened: it now also reads names hidden by JSON or web-page escaping (an accent saved as \u00e9, an apostrophe saved as &#x27;), ignores accents, case and odd letter widths, and checks text files, program code and workflows too (in code a hit must start with a capital letter). Only pictures, lock files and big downloaded market data are skipped. Still never prints the word.
 - 2026-12-21: Owner decision: release gate. The bots, the family card and the website now run code from a `live` branch that CI moves forward only when every check passes on main; prices, backtests, the calendar, Claude's Pick and reports still come straight from main.
