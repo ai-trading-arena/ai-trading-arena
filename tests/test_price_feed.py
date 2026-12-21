@@ -79,3 +79,17 @@ def test_first_trade_waits_for_prices(tmp_path, monkeypatch):
     monkeypatch.setattr(live, "live_quotes", good)
     live.tick(datetime(2026, 12, 21, 10, 20, tzinfo=cal.ET))
     assert state("steady")["trades"]
+
+
+def test_small_unquoted_holding_does_not_freeze_the_bot():
+    """A holding that lost its quote for good (bought out, halted) only stops trading if it is a big part of the book."""
+    from arena import live
+    from arena.broker import Account
+    a = Account(100_000)
+    a.s["lots"] = {"SPY": [{"qty": 180.0, "cost": 500.0, "date": "2026-12-01"}],
+                   "GONE": [{"qty": 100.0, "cost": 50.0, "date": "2026-12-01"}]}
+    a.s["last_prices"] = {"SPY": 500.0, "GONE": 50.0}
+    assert live._blind(a, {"SPY": 501.0}) == []            # GONE is about 5% of the book
+    assert live._blind(a, {}) == ["GONE", "SPY"]            # nothing priced: sit out
+    a.s["lots"]["GONE"][0]["qty"] = 1000.0
+    assert live._blind(a, {"SPY": 501.0}) == ["GONE"]       # GONE is about 36%: sit out

@@ -101,12 +101,20 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     return {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades)}
 
 
-def _blind(acct: Account, quotes: dict) -> list[str]:
-    """Held symbols (an option's underlying) with no live quote. Trading on them would use stale or model prices,
-    so the bot holds still for this update (price-feed outage test, Dec 21)."""
+def _blind(acct: Account, quotes: dict, share: float = 0.25) -> list[str]:
+    """Held symbols (an option's underlying) with no live quote, when they are over `share` of the account's value.
+    Trading then would use stale or model prices for much of the book, so the bot holds still for this update
+    (price-feed outage test, Dec 21). A small holding that has lost its quote for good (a stock bought out or
+    halted) must not freeze the bot for the rest of the season, so below that share it trades as usual."""
     from .options import is_option, parse
-    need = {parse(k)[0] if is_option(k) else k for k in acct.positions()}
-    return sorted(x for x in need if x not in quotes)
+    under = lambda k: parse(k)[0] if is_option(k) else k
+    missing = sorted({under(k) for k in acct.positions() if under(k) not in quotes})
+    if not missing:
+        return []
+    mv = acct.market_value()
+    gross = sum(abs(v) for v in mv.values()) or 1.0
+    lost = sum(abs(v) for k, v in mv.items() if under(k) in missing)
+    return missing if lost / gross > share else []
 
 
 def tick(now: datetime | None = None) -> dict:
