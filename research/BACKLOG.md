@@ -33,7 +33,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 2. [ ] **Crystal Ball on real history.** Once the kalshi-data release has rows: run its backtest, publish its odds, and test looking for bets on every tick instead of once a day (adopt only if the backtest supports it).
 3. [ ] **Live option prices for Moonshot.** Price options from real option-chain quotes (bid and ask) in the tick when available, falling back to the model; record which was used.
 4. [ ] **Event calendar.** Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.
-5. [ ] **Control Room.** Private claude.ai page with proposals and approve or reject buttons; the reviewer writes proposals, the builder reads approvals.
+5. [x] **Control Room.** Done Dec 21: private page "Control room" with Approve and Reject buttons and notes; the reviewer and builder skills read and write it. Private claude.ai page with proposals and approve or reject buttons; the reviewer writes proposals, the builder reads approvals.
 6. [ ] **"How this was built" page** on the dashboard: the story, the safety rules, the stack, the timeline.
 7. [ ] **Drawdown chart** on bot profiles (how far below its best it has fallen).
 8. [ ] **Monthly work variant** of the family card.

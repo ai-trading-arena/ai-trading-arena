@@ -5,7 +5,7 @@ description: Implement AI Trading Arena strategy changes (autonomous within each
 
 # Builder
 
-1. Collect work: approved proposals (Control Room db, or ticked `[x]` lines in `research/PROPOSALS.md`), then `research/BACKLOG.md` top to bottom.
+1. Collect work: approved proposals (the "Control room" page's `proposals` collection where `status` is `approved`, read with `ArtifactData` or `mcp__claude-artifacts__db_*`; or ticked `[x]` lines in `research/PROPOSALS.md`), then `research/BACKLOG.md` top to bottom. Read the owner's `note` on each approval and follow it. When an approved proposal ships, set its `status` to `done` and `shipped` to a one-line description, and add the same line to the top of `releases/latest.items` (`{date: "Mon D", what}`, keep the newest 20).
 2. For each item: implement, keep `python -m pytest -q` green, add a test when behavior changes, render the dashboard and screenshot if UI changed.
 3. Strategy changes for Claude-owned bots need no approval (owner, Dec 20) but must stay in the bot's charter (`config/charters.json`), keep bots distinct (`python -m arena.overlap`), be backtested (2014-2019 build, 2020+ check, see `arena-backtest`) and respect `_limits` and the weekly cadence in `config/strategies.json`.
 4. Never edit season rules, cash, fees, margin, taxes, scoring, the benchmark, safety guards, or anything owner-only (see CLAUDE.md).
