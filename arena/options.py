@@ -107,6 +107,34 @@ def settle_expired(acct, under: dict, today: date, when: str) -> list:
     return done
 
 
+def align_with_held(targets: dict, acct, prices: dict, today: date, o: dict) -> dict:
+    """Make the strategy's option choice fit THIS account. The strategy's history picks an option at each roll; an
+    account that starts between rolls must not buy that old pick (its strike was set from an old price). So, between
+    rolls: an account already holding an option keeps it (freeze_held_options then leaves it alone), and an account
+    holding none buys a fresh one on the same underlying at today's price, as on a roll day."""
+    if targets.get("_roll", True):
+        return targets
+    picks = [k for k in targets if is_option(k)]
+    if not picks:
+        return targets
+    held = [k for k in acct.positions() if is_option(k)]
+    out = {k: v for k, v in targets.items() if not is_option(k)}
+    if held:
+        for k in held:
+            out[k] = 0.0   # weight is set to its current value by freeze_held_options
+        return out
+    for k in picks:
+        u, _, kind, _ = parse(k)
+        S = prices.get(u)
+        if not S:
+            return targets
+        fresh = make_symbol(u, expiry_on_or_after(today + timedelta(days=o.get("dte", 45))), kind,
+                            round_strike(S * (1 + o.get("otm", 0.1)), S))
+        out[fresh] = targets[k]
+    out["_roll"] = True
+    return out
+
+
 def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
     """Between rolls, leave option positions alone: no topping up decaying options, no trimming winners."""
     roll = targets.pop("_roll", True)

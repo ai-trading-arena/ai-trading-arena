@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Bug fix (options): accounts without an option buy a fresh one at today's price (options.align_with_held) in the live tick and the backtest. The practice Moonshot bought the history's Dec 9 pick (strike 39% above today's price). Fixed backtest at 50% premium: $1M 3.8% in-sample (0.6% since 2020), wiped 11% (6% since 2020), median $36K. The practice-run position stays as bought (practice resets Jan 4).
 - 2026-12-21: Moonshot premium_frac 0.6 to 0.5 (fixes the wipe-out jump from the morning's margin-headroom change). $1M hits 3.8% to 3.5% in-sample, 0.6% unchanged since 2020; wiped below $10K 34% to 15% in-sample, 18% to 9% since 2020; median $18K to $32K.
 - 2026-12-21: Cautious max_weight 0.6 per fund (first practice day held 195% in XLV, against its diversified, modest-margin charter). Worst quarter $70K to $82K; goal odds 8.5% to 6.5% in-sample, 19.5% to 11.8% since 2020.
 - Engine prototype, seasons, live tick runner (rehearsal), dashboard v1, skills, safety guard.

@@ -162,6 +162,7 @@ def tick(now: datetime | None = None) -> dict:
                 opt_tgt = _strategy_targets(panel, p)
                 v20 = {k: float(v) for k, v in panel.vol().iloc[-1].items() if v == v}
                 opt.settle_expired(acct, quotes, now.date(), ts)
+                opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), p.get("options", {}))
                 held = {k for k in acct.positions() if opt.is_option(k)}
                 op_px = opt.price_options({k for k in opt_tgt if opt.is_option(k)} | held, quotes, v20, now.date())
                 q_here = {**quotes, **op_px}

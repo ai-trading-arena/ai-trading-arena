@@ -223,3 +223,15 @@ def test_league_overlap_flags_near_copies():
 def test_readback_uses_plain_names():
     from arena.recipe import plain_names
     assert plain_names("40% DIS, 10% BTC-USD") == "40% Disney (DIS), 10% Bitcoin (BTC-USD)"
+
+
+def test_new_account_buys_a_fresh_option_not_the_old_pick():
+    from datetime import date
+    from arena.broker import Account
+    from arena.options import align_with_held, parse
+    o = {"otm": 0.15, "dte": 30}
+    old = {"SPY": 0.4, "NUGT 2027-01-08 C 146": 0.5, "_roll": False}       # picked weeks ago when NUGT was ~127
+    t = align_with_held(old, Account(100_000), {"NUGT": 105.0}, date(2026, 12, 21), o)
+    opt = [k for k in t if " " in k]
+    u, exp, kind, k = parse(opt[0])
+    assert u == "NUGT" and 118 <= k <= 124 and exp >= date(2027, 1, 20) and t["_roll"] is True and t[opt[0]] == 0.5

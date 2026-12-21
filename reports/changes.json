@@ -94,5 +94,11 @@
     "bot": "moonshot",
     "what": "Puts 50% of its money into call options instead of 60%.",
     "why": "This morning's margin-headroom change made it wipe out (fall below $10,000) in about a third of past windows. With 50% in options: chance of $1 million 3.8% to 3.5% (2014-2019) and unchanged 0.6% since 2020, wipe-outs 34% to 15% (2014-2019) and 18% to 9% since 2020, typical result $18,103 to $31,558."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "moonshot",
+    "what": "Fix: an account that doesn't hold an option yet now buys a fresh one at today's price (15% above it), instead of the option its strategy picked weeks earlier.",
+    "why": "On its first practice day it bought a call 39% above NUGT's price (picked on Dec 9 when NUGT was near $127), not 15%. The same flaw was in the backtest. Fixed backtest, 2014-2019: chance of $1 million 3.8%, wiped out 11% (was 15%), typical result $36,085."
   }
 ]

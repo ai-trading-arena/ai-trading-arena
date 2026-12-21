@@ -70,6 +70,8 @@ class Sim:
                 today = date.fromisoformat(self.day[i])
                 v20 = {k: float(v) for k, v in self.vol.iloc[i - 1].items() if v == v}
                 opt.settle_expired(acct, op, today, self.day[i] + "T09:30:00")
+                if p.get("options"):
+                    tgt = opt.align_with_held(tgt, acct, op, today, p["options"])
                 op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
             if goal and p.get("lock_in"):
                 tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p, acct.equity(op))
