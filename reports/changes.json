@@ -76,5 +76,11 @@
     "bot": "aggressive",
     "what": "Tested waiting in 3x funds between dips, fewer and bigger slots, and earlier entries. Kept its current rules.",
     "why": "None reached $250,000 in any 2014-2019 window. See research/08-aggressive-goal-reach.md."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "steady",
+    "what": "Tested a crash guard (skip leaders that just fell hard) and sizing with real correlations. Kept its current rules.",
+    "why": "Each helped one past period and hurt the other. See research/05-steady-regime.md."
   }
 ]

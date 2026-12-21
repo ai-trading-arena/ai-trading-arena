@@ -26,7 +26,12 @@ def features(panel: Panel, p: dict) -> dict:
     regime = (c["QQQ"] > qqq_sma) & (c["SPY"] > spy_200 * 0.97)
     pool = [s for s in p.get("risk_on_pool", []) if s in c.columns]
     breadth = (c[pool] > sma[pool]).mean(axis=1) if pool else None
-    return {"mom": mom, "above": c > sma, "vol": vol, "regime": regime, "vix": c.get("^VIX"), "breadth": breadth}
+    out = {"mom": mom, "above": c > sma, "vol": vol, "regime": regime, "vix": c.get("^VIX"), "breadth": breadth}
+    if p.get("skip_drop"):
+        out["short"] = c / c.shift(p.get("skip_days", 10)) - 1
+    if p.get("true_cov"):
+        out["rets"] = np.log(c).diff()
+    return out
 
 
 def targets_at(f: dict, i: int, p: dict) -> dict:
@@ -38,6 +43,10 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     pool = p["risk_on_pool"] if risk_on else p["risk_off_pool"]
     cands = [s for s in pool if s in mom.index and np.isfinite(mom[s]) and np.isfinite(vol.get(s, np.nan))
              and (s == "BIL" or (mom[s] > 0 and bool(above[s])))]
+    if p.get("skip_drop") and "short" in f:
+        # Crash guard: skip a leader that just fell hard (momentum leaders tend to crash fastest).
+        sh = f["short"].iloc[i]
+        cands = [s for s in cands if s == "BIL" or not (np.isfinite(sh.get(s, np.nan)) and sh[s] < -p["skip_drop"])]
     if not cands:
         return {}
     ranked = sorted(cands, key=lambda s: -mom[s])
@@ -48,6 +57,11 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     iv = np.array([1 / max(vol[s], 0.05) for s in picks])
     w = iv / iv.sum()
     port_vol = float(np.dot(w, [vol[s] for s in picks]))  # assumes correlation 1: conservative
+    if p.get("true_cov") and "rets" in f and i >= 60 and len(picks) > 1:
+        win = f["rets"].iloc[i - 59:i + 1][picks].dropna()
+        if len(win) >= 40:
+            cov = win.cov().values * 252
+            port_vol = float(np.sqrt(w @ cov @ w))   # real correlations: diversified picks may carry more size
     max_gross = p["max_gross"] if risk_on else min(1.0, p["max_gross"])
     gross = min(max_gross, p["vol_target"] / max(port_vol, 1e-6))
     vix = f["vix"]

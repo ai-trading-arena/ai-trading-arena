@@ -12,8 +12,8 @@
   },
   "steady": {
     "updated": "2026-12-21",
-    "thoughts": "Tested market-regime filters tonight (fear index cuts, market breadth, tighter and looser stops). None raised its chance of reaching $125,000, so its rules stay as they are.",
-    "testing_next": "Dec 26: momentum crash protection (cut size after the momentum style itself drops hard) and fear-index term structure once that data is added."
+    "thoughts": "Tested market-regime filters, a crash guard and smarter position sizing. None raised its chance of reaching $125,000 in both past periods, so its rules stay as they are. It looks close to its best.",
+    "testing_next": "Weekly Friday tuning within its limits. Next research aims at fewer bad stretches rather than more goal hits."
   },
   "cautious": {
     "updated": "2026-12-21",

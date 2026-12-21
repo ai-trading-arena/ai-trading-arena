@@ -23,3 +23,16 @@ The engine now has optional knobs (`breadth_min`, `vix_level`, `vix_scale`) whos
 ## Next ideas
 - VIX term structure (needs VIX3M history, not in the data yet).
 - Momentum crash protection: scale down after the momentum factor itself falls sharply.
+
+## Crash protection and sizing (Dec 21, later)
+
+| Variant | In: goal hit | In: made money | Out: goal hit | Out: made money | Out: lost 10%+ |
+|---|---|---|---|---|---|
+| Current | 4.6% | 54% | 10.7% | 64% | 12% |
+| Skip a leader down 8%+ in 10 days | 3.8% | 54% | 11.2% | 64% | 12% |
+| Skip a leader down 12%+ in 10 days | 4.6% | 54% | 10.7% | 64% | 13% |
+| Skip a leader down 8%+ in 5 days | 4.6% | 53% | 10.1% | 63% | 12% |
+| Size with real correlations | 4.6% | 57% | 10.1% | 60% | 13% |
+| Real correlations plus 12% skip | 4.6% | 57% | 9.8% | 60% | 13% |
+
+No change: each idea helped one period and hurt the other. Optional settings `skip_drop`, `skip_days` and `true_cov` stay off. Steady's rules look close to their best for this engine; next work should aim at consistency (fewer bad windows) rather than more goal hits.
