@@ -1,0 +1,295 @@
+{
+ "updated": "2026-12-21T22:24:32+00:00",
+ "events": [
+  {
+   "date": "2021-01-27",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-03-17",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-04-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-06-16",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-07-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-09-22",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-11-03",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2021-12-15",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-01-26",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-03-16",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-05-04",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-06-15",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-07-27",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-09-21",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-11-02",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2022-12-14",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-02-01",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-03-22",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-05-03",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-06-14",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-07-26",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-09-20",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-11-01",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2023-12-13",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-01-31",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-03-20",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-05-01",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-06-12",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-07-31",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-09-18",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-11-07",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2024-12-18",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-01-29",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-03-19",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-05-07",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-06-18",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-07-30",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-08-22",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-09-17",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-10-29",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2025-12-10",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-01-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-03-18",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-04-29",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-06-17",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-07-29",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-09-16",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-10-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2026-12-09",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-01-27",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-03-17",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-04-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-06-09",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-07-28",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-09-15",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-10-27",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  },
+  {
+   "date": "2027-11-17",
+   "kind": "fed",
+   "label": "Fed rate decision"
+  }
+ ],
+ "problems": [
+  "cpi ics: HTTPError",
+  "cpi table: HTTPError",
+  "cpi: nothing parsed, kept the old dates"
+ ]
+}
