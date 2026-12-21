@@ -73,6 +73,11 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
             f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
             f'<span class="v {"" if abs(c["return_pct"]) < 0.0005 else "up" if c["return_pct"] > 0 else "dn"}">{signed(c["return_pct"])}</span></div>' for i, c in enumerate(ranked))
         best, worst = ranked[0], ranked[-1]
+        # Bot of the week (Dec 21): the winner of the last finished week, if there is one.
+        wk = (summary.get("weeks") or {}).get(off["id"]) or []
+        byid = {c["id"]: c for c in off["competitors"]}
+        botw = (f' Bot of the week: {e(byid[wk[-1]["winner"]]["name"])} {signed(wk[-1]["changes"][wk[-1]["winner"]])}.'
+                if wk and wk[-1]["winner"] in byid else "")
         plays = []
         for c in started:
             try:
@@ -85,7 +90,7 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         good = max(plays, default=None)
         bad = min(plays, default=None)
         extra = (f'<div class="two"><div class="b"><b>🏆 Leader</b><p>{e(best["name"])} {"is up" if best["return_pct"] >= 0.0005 else "leads at"} {signed(best["return_pct"])} after tax. '
-                 f'Last place: {e(worst["name"])} at {signed(worst["return_pct"])}.</p></div>'
+                 f'Last place: {e(worst["name"])} at {signed(worst["return_pct"])}.{botw}</p></div>'
                  f'<div class="b"><b>🎯 Play of the week</b><p>' +
                  (f'Best: {e(good[1])} made ${good[0]:,.0f} on {e(good[2][:40])}. Worst: {e(bad[1])} lost ${-bad[0]:,.0f} on {e(bad[2][:40])}.' if good and bad and bad[0] < 0
                   else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
@@ -99,6 +104,11 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         if live_p:
             medals = ["🥇", "🥈", "🥉"]
             rows = "".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}&nbsp;&nbsp;' for i, c in enumerate(live_p[:3]))
+            lw = (summary.get("weeks") or {}).get(lg["id"]) or []
+            pbyid = {c["id"]: c for c in players}
+            if lw and lw[-1]["winner"] in pbyid:
+                rows += f'· Player of the week: {e(pbyid[lw[-1]["winner"]]["name"])} {signed(lw[-1]["changes"][lw[-1]["winner"]])}'
+
             extra += f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{rows}</p></div>'
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '

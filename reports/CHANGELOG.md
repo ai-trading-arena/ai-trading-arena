@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: New: Player of the week on The League tab, and the Saturday family card names the bot and the League player of the week.
 - 2026-12-21: New: "Bot of the week" on the Leaderboard: each finished week's winner (never the S&P 500 yardstick) with everyone's week as bars.
 - 2026-12-21: Bot value charts mark Fed decision (and, once available, inflation report) days, and show exact dollars on the axis when a bot has barely moved (every label read "$100K").
 - 2026-12-21: New: stress test on every bot profile: "What if the S&P 500 fell 10% tomorrow?" estimated from each holding's one-year beta, with options fully repriced.
