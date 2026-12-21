@@ -20,11 +20,11 @@ import time as _time
 from datetime import datetime, time
 
 from . import calendar as cal
-from . import config, season as seasons, site, store
+from . import config, season as seasons, site, step, store
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_panel, live_quotes
-from .strategies import apply_exits, apply_lock_in, band_for, latest_targets, park_proceeds
+from .strategies import band_for, latest_targets
 
 DECISION_TIME = time(9, 45)
 
@@ -186,36 +186,28 @@ def tick(now: datetime | None = None) -> dict:
                 op_px = opt.price_options({k for k in opt_tgt if opt.is_option(k)} | held, quotes, v20, now.date())
                 q_here = {**quotes, **op_px}
                 t_here = {**tradable, **(op_px if regular else {})}
-            acct.mark(q_here, ts)
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
             blind = _blind(acct, quotes)
             if blind and not ended:
                 report["warnings"].append(f"{comp.get('name', cid)} held off trading: no live price for {', '.join(blind[:4])}")
-            if not ended and not blind:
-                stops = acct.check_stops(t_here, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
-                                         skip=(p["park_in"],) if p.get("park_in") else ())
-                park_proceeds(acct, stops, p, t_here, ts, meta)
-                acct.enforce_margin({**q_here, **t_here}, ts, meta)
+            if ended or blind:
+                acct.mark(q_here, ts)
+            else:
+                step.guard(acct, q_here, t_here, ts, meta, p, margin_px={**q_here, **t_here})
                 tgt = None
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(panel, p)
-                    locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p, acct.equity())
-                    acct.s["locked_in"] = locked is not tgt
-                    tgt = apply_exits(locked, acct.s, p, today)
                     gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in t_here)
                     if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
                         report["warnings"].append(f"{comp.get('name', cid)} waited: no live price for {gap:.0%} of its plan")
                         tgt = None
-                if tgt is not None and regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
-                    if "_roll" in tgt:
-                        from .options import freeze_held_options
-                        tgt = freeze_held_options(tgt, acct, q_here)
-                    acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
+                if tgt is not None:
                     # A changed strategy (a family member's new monthly recipe, a new Claude's Pick) gets one full rebalance.
                     sig = json.dumps(p, sort_keys=True)
                     band = band_for(p, today, acct.s.get("last_decision")) if acct.s.get("params_sig", sig) == sig else 0.01
                     acct.s["params_sig"] = sig
-                    acct.rebalance(tgt, t_here, ts, band, meta)
+                    tgt = step.decide(acct, tgt, t_here, q_here, ts, today, p, comp.get("goal"), meta, band)
+                    acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
                     acct.s["last_decision"] = today
                     eq = acct.equity()
                     mv = acct.market_value()

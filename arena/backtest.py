@@ -20,10 +20,10 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from . import config, taxes
+from . import config, step, taxes
 from .broker import Account
 from .data import Panel, load_panel
-from .strategies import apply_exits, apply_lock_in, band_for, park_proceeds, target_series
+from .strategies import band_for, target_series
 
 WINDOW = 63
 WARMUP = 210
@@ -73,21 +73,11 @@ class Sim:
                 if p.get("options"):
                     tgt = opt.align_with_held(tgt, acct, op, today, p["options"])
                 op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
-            if goal and p.get("lock_in"):
-                tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p, acct.equity(op))
-            syms = set(tgt) | set(acct.positions())
+            syms = set(tgt) | set(acct.positions()) | {"BIL"}   # BIL: where a goal lock-in parks the money
             m = self.meta(i - 1, syms)
-            acct.mark(op, when_open)
-            stops = acct.check_stops(op, p.get("trailing_stop", 1.0), when_open, m, p.get("stop_basis", "trailing"),
-                                     skip=(p["park_in"],) if p.get("park_in") else ())
-            park_proceeds(acct, stops, p, op, when_open, m)
-            acct.enforce_margin(op, when_open, m)
-            tgt = apply_exits(tgt, acct.s, p, self.day[i])
-            if "_roll" in tgt:
-                from .options import freeze_held_options
-                tgt = freeze_held_options(tgt, acct, op)
+            step.guard(acct, op, op, when_open, m, p)
             prev = self.day[i - 1] if i > start else None
-            acct.rebalance(tgt, op, when_open, band_for(p, self.day[i], prev), m)
+            step.decide(acct, tgt, op, op, when_open, self.day[i], p, goal, m, band_for(p, self.day[i], prev))
             # April 15: pay last year's tax bill out of the account.
             d = date.fromisoformat(self.day[i])
             if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:

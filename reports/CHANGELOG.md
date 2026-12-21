@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Live tick and backtest now share one trading step (arena/step.py), so they can't drift apart again. It removed one difference: the backtest checked the goal lock-in before the morning's prices and stops. Backtest effect: Moonshot $1M hits 2.0% to 2.2%, Steady goal hits 8.0% to 8.4% (since 2020: 10.7% to 11.2%); other bots unchanged.
 - 2026-12-21: Ledger replay check: every account is rebuilt from its trade ledger and compared with its saved state (all match today); part of the weekly health check.
 - 2026-12-21: Performance review: ticks took 129 s, mostly Crystal Ball walking every Kalshi series for 2 minutes. It now fetches every open market closing within its 7-day window in one paged sweep (45 s cap), falling back to the old scan. Size budgets added to the tests; the health check flags updates slower than 90 s.
 - 2026-12-21: Heartbeat fix: a job can run 6 hours at most, so today's heartbeat (started late, 10:01 AM ET) stopped at 3:47 PM and the last updates of the day, including the close, never ran. It now hands off to a fresh heartbeat run when the close is still ahead.
