@@ -68,7 +68,9 @@ def main(out_dir: str = "out/ui") -> int:
                     if season:
                         page.click('[data-tab="board"]')
                         page.wait_for_timeout(300)
-                        page.select_option("#season", season)
+                        btn = page.locator("#season-switch button", has_text="Practice run")
+                        if btn.count():
+                            btn.first.click()
                         page.wait_for_timeout(600)
                     for tab in TABS:
                         page.click(f'[data-tab="{tab}"]')

@@ -59,6 +59,11 @@ small 12-13px). Hero numbers are the only large type. No all-caps labels, no let
 
 ## Layout
 
+- **Which race am I looking at?** Never a dropdown of internal names. Each tab opens on the race that matters now, with
+  a two-button switch (name plus dates) only while there is a real choice, and one plain sentence saying what it is.
+  A finished practice run disappears once the real race starts. Words like "rehearsal", "official" and "live" are
+  code labels, not visitor words. (Owner feedback, Dec 21: "if I have to ask you to explain, rethink it.")
+
 - Content is left-aligned; lines stay under about 75 characters.
 - Panels are for grouping, not decoration. Don't wrap every block in an identical card; let hierarchy show through size
   and spacing.

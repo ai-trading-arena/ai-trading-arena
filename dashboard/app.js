@@ -69,6 +69,36 @@ async function getJSON(path) {
   return r.json();
 }
 
+
+// ---------------------------------------------------------------- which race am I looking at?
+// Plain names, dates on the button, one sentence of context. No menu: a finished practice run disappears once the
+// real race starts, and with only one race left the switch hides itself.
+const raceShort = s => s.mode === "rehearsal" ? (s.id.startsWith("family") ? "League practice" : "Practice run")
+  : s.mode === "family" ? "The League" : s.mode === "combined" ? s.name : (s.name.split(":")[0] || s.name);
+const nyDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+const raceDates = s => `${nyDate(s.start)} to ${nyDate(s.end)}`;
+function raceAbout(s) {
+  const start = nyDate(s.start);
+  if (s.mode === "rehearsal") return s.status === "finished"
+    ? "The practice run is over. These were warm-up results; the real race started fresh."
+    : "A two-week warm-up on real prices, so problems get fixed before the real race. Scores are thrown away and everyone restarts at $100,000 on " + nyDate(new Date(s.end).getTime() + 6e4) + ".";
+  if (s.status === "upcoming") return `The real race. Everyone starts with $100,000 of pretend money on ${start} and races until ${nyDate(s.end)}.`;
+  if (s.status === "live") return `The real race, ${raceDates(s)}. Every bot started with $100,000 of pretend money.`;
+  return `Final results of the race that ran ${raceDates(s)}.`;
+}
+function visibleRaces(seasons) {
+  const realStarted = seasons.some(s => s.mode !== "rehearsal" && s.status !== "upcoming");
+  return seasons.filter(s => !(s.mode === "rehearsal" && s.status === "finished" && realStarted));
+}
+function raceSwitch(races, current, onPick) {
+  const wrap = el("div", { class: "race-switch" });
+  if (races.length > 1) wrap.append(el("div", { class: "seg", role: "group", "aria-label": "Which race" },
+    races.map(s => el("button", { type: "button", "aria-pressed": String(s.id === current.id), onclick: () => onPick(s.id) },
+      el("b", {}, raceShort(s)), el("span", { class: "rs-dates" }, raceDates(s))))));
+  wrap.append(el("p", { class: "rs-about" }, races.length > 1 ? "" : [el("b", {}, raceShort(current)), ` (${raceDates(current)}). `], raceAbout(current)));
+  return wrap;
+}
+
 // ---------------------------------------------------------------- boot
 async function boot() {
   try {
@@ -77,12 +107,11 @@ async function boot() {
     document.getElementById("cards").replaceChildren(el("p", { class: "empty" }, "No data yet. The first trading tick will create it."));
     return;
   }
-  const seasons = state.summary.seasons.filter(s => s.mode !== "family");   // family seasons live on the Family tab
+  // The League's seasons (and its practice run) live on The League tab, not here.
+  const seasons = visibleRaces(state.summary.seasons.filter(s => s.mode !== "family" && !s.id.startsWith("family")));
+  state.races = seasons;
   const pick = seasons.find(s => s.status === "live" && s.mode === "official") || seasons.find(s => s.status === "live")
     || seasons.find(s => s.status === "upcoming" && s.mode === "official") || seasons[seasons.length - 1];
-  const sel = document.getElementById("season");
-  sel.replaceChildren(...seasons.map(s => el("option", { value: s.id, selected: s.id === pick.id }, `${s.name}: ${s.status === "finished" ? "final results" : s.status}`)));
-  sel.onchange = () => selectSeason(sel.value);
   document.querySelectorAll("[data-basis]").forEach(b => b.onclick = () => {
     state.basis = b.dataset.basis;
     document.querySelectorAll("[data-basis]").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -160,6 +189,7 @@ function tabHints() {
 
 async function selectSeason(id) {
   state.season = state.summary.seasons.find(s => s.id === id);
+  document.getElementById("season-switch").replaceChildren(raceSwitch(state.races || [state.season], state.season, selectSeason));
   document.getElementById("detail").hidden = true;
   renderMeta();
   renderRecap();
@@ -185,13 +215,12 @@ function renderMeta() {
   const start = new Date(s.start), end = new Date(s.end), now = new Date();
   const total = Math.round((end - start) / 864e5), done = Math.max(0, Math.min(total, Math.round((now - start) / 864e5)));
   const bits = [
-    el("span", {}, el("strong", {}, ({ rehearsal: "Practice run", family: "The League", combined: "Bots and family together" })[s.mode] || "Official season"), " · ", fmtDate(start), " to ", fmtDate(end)),
     el("span", {}, s.status === "upcoming" ? (d => d <= 1 ? "Starts tomorrow" : `Starts in ${d} days`)(Math.ceil((start - now) / 864e5)) : s.status === "live" ? `Day ${done} of ${total}` : "Finished"),
     el("span", {}, "Starting cash ", usd(s.starting_cash)),
   ];
   document.getElementById("season-meta").replaceChildren(...bits);
   const banner = document.getElementById("banner");
-  banner.hidden = s.mode !== "rehearsal";
+  banner.hidden = true;   // the race switch explains the practice run now
   banner.textContent = "Practice run: the bots are trading at live prices to shake out bugs. Everything resets to $100,000 at the opening bell on Jan 4.";
 }
 
@@ -721,7 +750,7 @@ async function renderPredictions() {
 // ---------------------------------------------------------------- family league (public, nicknames only)
 async function renderFamily() {
   const box = document.getElementById("family");
-  const fams = state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family")));
+  const fams = visibleRaces(state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family"))));
   const live = fams.find(s => s.id === state.familySeason) || fams.find(s => s.status === "live") || fams.find(s => s.id === "family-league") || fams[0];
   if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The League appears here once it has players.")); return; }
   const players = live.competitors.filter(c => !c.benchmark);
@@ -735,16 +764,15 @@ async function renderFamily() {
   const ranked = [...players].sort((a, b) => b.after_tax - a.after_tax);
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
-  const pick = el("div", { class: "fam-pick" }, fams.length > 1 ? el("select", { "aria-label": "League season", onchange: e => { state.familySeason = e.target.value; renderFamily(); } },
-    fams.map(s => el("option", { value: s.id, selected: s.id === live.id }, `${s.name}: ${s.status}`))) : null);
-  box.replaceChildren(
+  const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
+  box.replaceChildren(pick,
     el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
         el("p", {}, lead ? [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`] : "Everyone starts with $100,000 of pretend money on Jan 4.")),
       el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
         el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts Jan 4"}`),
         el("p", {}, `🤖 Best AI bot: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts Jan 4"}`))),
-    pick, raceBox,
+    raceBox,
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
       el("div", { class: "value" }, usd(c.after_tax)),
@@ -1023,12 +1051,13 @@ function renderHeadline() {
   const line = r && (r.markdown.match(/^Headline:\s*(.+)$/m) || [])[1];
   let text = line, tag = line ? "Today" : "Coming up";
   if (!text) {
-    const now = new Date(), live = state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined");
+    const now = new Date(), live = state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined" && !s.id.startsWith("family") && s.mode !== "family")
+      || state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined");
     const next = state.summary.seasons.filter(s => s.status === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start))[0];
     const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
     if (live) tag = "Live now";
-    text = live ? `${live.name} is on. Tap any lane in the race to see what that bot is doing and why.`
-      : next ? `Next up: ${next.name} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
+    text = live ? `The ${raceShort(live).toLowerCase().replace(/^the /, "")} is on. Tap any lane in the race to see what that bot is doing and why.`
+      : next ? `Next up: ${raceShort(next)} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
   }
   box.replaceChildren(el("span", { class: "hl-tag" }, tag), el("span", {}, text));
 }
