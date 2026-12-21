@@ -80,3 +80,10 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
   the engine switches on that date and makes one full rebalance. Claude never changes a family portfolio on its own.
 - Any number of players.
 - Kids never need a GitHub, Alpaca or Claude account: entries come in by text to the owner.
+
+## Mix lab (private page)
+
+"Mix lab" is a private claude.ai page the owner shares with the family. Pick funds and percentages (or a preset), see how $100,000 of practice money would have done since 2014 next to the S&P 500, year by year, then ask Claude questions about the mix in plain English. Claude is told it is a kids' learning game: it explains, never gives real-money advice and never asks for personal details. Nothing typed is saved; each person uses their own Claude account.
+
+- Page source: `tools/mixlab/index.html`. Its price file is built with `python scripts/mixlab_prices.py OUT_DIR` and published beside the page; refresh it about once a month.
+- It is separate from the public site: the public site never talks to Claude.

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mix lab</title>
+<meta name="claude:search" content="A practice investing lab for The League: pick a mix of funds and stocks, see how $100,000 of pretend money would have grown since 2014 next to the S&P 500, then ask Claude plain-English questions about the mix. A big growth chart, year-by-year bars and a chat box, like a kid-friendly portfolio backtester. Learning only, with no real money.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eeea);--mute:light-dark(#5c5c5c,#b5aca6);--line:light-dark(#e3e0dd,#3a302b);--red:#ff4a1c;--panel:light-dark(#f6f4f2,#1d1613);--spx:light-dark(#111,#f3eeea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,6vw,52px)}h2{font-size:clamp(28px,4vw,40px);margin-bottom:8px}
+p{margin:.4em 0;max-width:70ch}.mute{color:var(--mute)}.small{font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:20px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.mix{background:var(--panel);padding:18px;border-radius:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 72px 22px 44px;gap:6px;align-items:center;margin-bottom:8px}
+select,input,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+select,input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 10px;width:100%}
+textarea{resize:vertical;min-height:72px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.x{padding:0;background:none;border:0;color:var(--mute);font-size:22px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{font-size:15px;border-radius:999px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.acts label{display:flex;gap:6px;align-items:center}.acts select{width:auto}
+.chart{position:relative}
+svg{display:block;width:100%;height:clamp(240px,38vw,420px)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:14px;border-top:2px solid var(--ink);padding-top:12px}
+.big{font-size:clamp(26px,3vw,36px)}.big.r{color:var(--red)}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:14px;height:4px;vertical-align:middle;margin-right:6px}
+.years{display:grid;gap:6px;margin-top:12px}
+.yr{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.half{position:relative;height:22px;border-left:1px solid var(--line)}
+.half b{position:absolute;top:3px;height:16px;border-radius:3px}
+.half span{position:absolute;top:1px;font-size:13px;white-space:nowrap}
+.ask{background:#c42f0e;color:#fff}
+.ask .card{background:var(--bg);color:var(--ink);border-radius:14px;padding:18px;max-width:860px}
+.ask p{color:#fff}.ask .card p{color:var(--ink)}
+.msg{margin:12px 0;padding:12px 14px;border-radius:12px;white-space:pre-wrap}
+.msg.me{background:var(--panel);font-weight:600}
+.msg.ai{border-left:4px solid var(--red);padding-left:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Mix lab</h1>
+<p class="mute">Build a mix, see how $100,000 of practice money would have done since 2014, then ask Claude about it. Learning only: no real money, nothing you type is saved.</p>
+<div class="top">
+<section class="mix" aria-labelledby="mixh">
+<h2 id="mixh" style="font-size:26px">Your mix</h2>
+<div class="chips" id="presets" aria-label="Start from an idea"></div>
+<div id="rows"></div>
+<p class="small mute" id="total"></p>
+<div class="acts">
+<button type="button" id="add">Add a pick</button>
+<label for="mode">Rebalance <select id="mode"><option value="4">monthly</option><option value="1">weekly</option><option value="0">never</option></select></label>
+</div>
+</section>
+<section class="chart" aria-labelledby="ch">
+<h2 id="ch">Loading prices…</h2>
+<div class="key"><span><i style="background:var(--red)"></i>Your mix</span><span><i style="background:var(--spx)"></i>S&amp;P 500</span><span><i style="border-top:2px dashed var(--mute);height:0"></i>$100,000 start</span></div>
+<svg id="svg" role="img" aria-label="Growth of $100,000"></svg>
+<div class="figs" id="figs"></div>
+</section>
+</div>
+</div></header>
+
+<section class="band" aria-labelledby="yh" style="border-top:1px solid var(--line)"><div class="wrap">
+<h2 id="yh">Year by year</h2>
+<p class="mute small">Each year's gain or loss. Left column: your mix. Right column: the S&amp;P 500.</p>
+<div class="years" id="years"></div>
+</div></section>
+
+<section class="band ask" aria-labelledby="ah"><div class="wrap">
+<h2 id="ah">Ask Claude about your mix</h2>
+<p>Claude sees your mix and its numbers above. Ask anything: why a year went badly, what a fund is, how risky it is.</p>
+<div class="card">
+<div class="chips" id="starters"></div>
+<div id="thread" aria-live="polite"></div>
+<form id="f">
+<label for="q" class="sr">Your question</label>
+<textarea id="q" maxlength="400" placeholder="Why did my mix drop so much in 2022?"></textarea>
+<div class="acts"><button class="go" id="send">Ask Claude</button><button type="button" id="clear">Start over</button><span class="small mute" id="st"></span></div>
+</form>
+<p class="small mute" id="note">Claude explains and teaches; it won't tell anyone what to buy with real money. Answers can be wrong, so check with a grown-up.</p>
+</div>
+</div></section>
+
+<footer class="band small mute"><div class="wrap">Weekly closing prices from the AI Trading Arena, 2014 to December 2026. Before taxes and trading costs. Past results don't promise future ones.</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = v => "$" + Math.round(v).toLocaleString("en-US");
+const pct = v => (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
+const PRESETS = [
+  ["Just the S&P 500", [["SPY", 100]]],
+  ["Tech fan", [["QQQ", 50], ["NVDA", 20], ["AAPL", 15], ["MSFT", 15]]],
+  ["Shiny metals", [["GLD", 40], ["SLV", 30], ["PPLT", 30]]],
+  ["Fun brands", [["DIS", 25], ["NKE", 25], ["MCD", 25], ["SONY", 25]]],
+  ["Slow and steady", [["SPY", 60], ["TLT", 25], ["GLD", 15]]],
+  ["Rocket ride", [["TQQQ", 50], ["BTC-USD", 30], ["TSLA", 20]]]
+];
+const STARTERS = ["Why did my mix have its worst year?", "Which pick is the riskiest, and why?", "How is my mix different from the S&P 500?", "What does rebalancing do?"];
+let P = null, R = null, chat = [], busy = false, ctrl = null;
+let S = { rows: [["SPY", 60], ["QQQ", 25], ["GLD", 15]], mode: "4" };
+try { const s = JSON.parse(localStorage.getItem("mixlab") || "null"); if (s && Array.isArray(s.rows)) S = s; } catch (e) {}
+const save = () => { try { localStorage.setItem("mixlab", JSON.stringify(S)); } catch (e) {} };
+const name = x => (P && P.names[x] ? P.names[x][0] : x);
+
+function weights() {
+  const w = {};
+  for (const [s, v] of S.rows) if (P && P.series[s] && +v > 0) w[s] = (w[s] || 0) + +v;
+  const t = Object.values(w).reduce((a, b) => a + b, 0);
+  if (!t) return null;
+  for (const k in w) w[k] /= t;
+  return w;
+}
+
+function simulate(w) {
+  const syms = Object.keys(w), every = +S.mode, n = P.dates.length;
+  let s0 = 0;
+  while (s0 < n && ![...syms, "SPY"].every(x => P.series[x][s0] != null)) s0++;
+  if (s0 >= n - 14) return null;
+  const mix = [100000], spx = [100000];
+  let hold = Object.fromEntries(syms.map(x => [x, w[x] * 100000 / P.series[x][s0]])), last = s0;
+  for (let k = s0 + 1; k < n; k++) {
+    if (syms.some(x => P.series[x][k] == null)) { mix.push(mix[mix.length - 1]); spx.push(spx[spx.length - 1]); continue; }
+    const v = syms.reduce((t, x) => t + hold[x] * P.series[x][k], 0);
+    mix.push(v); spx.push(100000 * P.series.SPY[k] / P.series.SPY[s0]);
+    if (every && k - last >= every) { hold = Object.fromEntries(syms.map(x => [x, w[x] * v / P.series[x][k]])); last = k; }
+  }
+  const dates = P.dates.slice(s0);
+  const dd = a => { let pk = a[0], m = 0, at = 0; a.forEach((v, i) => { pk = Math.max(pk, v); if (v / pk - 1 < m) { m = v / pk - 1; at = i; } }); return { drop: m, when: dates[at] }; };
+  const yrs = {};
+  dates.forEach((d, i) => { const y = d.slice(0, 4); if (!yrs[y]) yrs[y] = { a: i, b: i }; yrs[y].b = i; });
+  const ylist = Object.entries(yrs).map(([y, r]) => {
+    const a0 = r.a ? r.a - 1 : 0;
+    return { y, mix: mix[r.b] / mix[a0] - 1, spx: spx[r.b] / spx[a0] - 1, part: r.a === 0 || y === dates[dates.length - 1].slice(0, 4) };
+  });
+  const years = (dates.length - 1) / 52.18;
+  return { dates, mix, spx, years, ddMix: dd(mix), ddSpx: dd(spx), ylist,
+    cagr: (mix[mix.length - 1] / 1e5) ** (1 / years) - 1, cagrSpx: (spx[spx.length - 1] / 1e5) ** (1 / years) - 1 };
+}
+
+function drawRows() {
+  const opts = P ? Object.keys(P.series).filter(x => x !== "BIL").sort((a, b) => name(a).localeCompare(name(b))) : [];
+  $("rows").innerHTML = S.rows.map(([s, v], i) => `<div class="row">
+    <label class="sr" for="s${i}">Pick ${i + 1}</label>
+    <select id="s${i}" data-i="${i}">${opts.map(x => `<option value="${esc(x)}"${x === s ? " selected" : ""}>${esc(name(x))}</option>`).join("")}</select>
+    <label class="sr" for="w${i}">Percent for pick ${i + 1}</label>
+    <input id="w${i}" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" step="5" value="${esc(v)}">
+    <span aria-hidden="true">%</span>
+    ${S.rows.length > 1 ? `<button type="button" class="x" data-del="${i}" aria-label="Remove pick ${i + 1}">×</button>` : "<span></span>"}
+  </div>`).join("");
+  const t = S.rows.reduce((a, r) => a + (+r[1] || 0), 0);
+  $("total").textContent = `Total ${t}%` + (t === 100 ? "" : ", scaled to 100%");
+  $("add").disabled = S.rows.length >= 8;
+  $("mode").value = S.mode;
+  $("presets").innerHTML = PRESETS.map(([n, r], i) => `<button type="button" data-p="${i}" aria-pressed="${JSON.stringify(r) === JSON.stringify(S.rows)}">${esc(n)}</button>`).join("");
+}
+
+function update() {
+  save(); drawRows();
+  const w = weights();
+  R = w ? simulate(w) : null;
+  if (chat.length) { chat = []; $("thread").innerHTML = ""; $("st").textContent = "Mix changed, so the chat started fresh."; }
+  if (!R) { $("ch").textContent = "Pick at least one fund with a percent above 0"; $("figs").innerHTML = ""; $("years").innerHTML = ""; draw(); return; }
+  const end = R.mix[R.mix.length - 1], endS = R.spx[R.spx.length - 1];
+  $("ch").textContent = end > endS ? `Your mix beat the S&P 500: ${usd(end)} vs ${usd(endS)}` : `The S&P 500 won: ${usd(endS)} vs your ${usd(end)}`;
+  const since = new Date(R.dates[0] + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const up = R.ylist.filter(y => !y.part && y.mix > 0).length, full = R.ylist.filter(y => !y.part).length;
+  $("figs").innerHTML = [
+    [usd(end), `$100,000 became, since ${since}`, true],
+    [pct(R.cagr), `a year on average (S&P 500 ${pct(R.cagrSpx)})`],
+    [pct(R.ddMix.drop), `worst drop from a high (S&P 500 ${pct(R.ddSpx.drop)})`],
+    [`${up} of ${full}`, "full years that went up"]
+  ].map(([b, l, r]) => `<div><div class="big${r ? " r" : ""}">${esc(b)}</div><div class="small mute">${esc(l)}</div></div>`).join("");
+  const m = Math.max(0.05, ...R.ylist.flatMap(y => [Math.abs(y.mix), Math.abs(y.spx)]));
+  const bar = (v, col) => { const wd = Math.abs(v) / m * 48; return `<div class="half"><b style="background:${col};width:${wd}%;${v >= 0 ? "left:50%" : `left:${50 - wd}%`}"></b><span style="${v >= 0 ? `left:calc(${50 + wd}% + 4px)` : `right:calc(${50 + wd}% + 4px)`}">${esc(pct(v))}</span></div>`; };
+  $("years").innerHTML = R.ylist.map(y => `<div class="yr"><span>${esc(y.y)}${y.part ? "*" : ""}</span>${bar(y.mix, "var(--red)")}${bar(y.spx, "var(--spx)")}</div>`).join("") +
+    `<p class="small mute">* Part of a year.</p>`;
+  draw();
+}
+
+function draw() {
+  const svg = $("svg"), W = svg.clientWidth, H = svg.clientHeight;
+  if (!R || !W) { svg.innerHTML = ""; return; }
+  const all = [...R.mix, ...R.spx], lo = Math.log(Math.min(...all) * 0.95), hi = Math.log(Math.max(...all) * 1.05), n = R.mix.length;
+  const L = 8, T = 10, Bt = 26, Rt = 8;
+  const x = i => L + i / (n - 1) * (W - L - Rt), y = v => T + (hi - Math.log(v)) / (hi - lo) * (H - T - Bt);
+  const path = a => a.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
+  const step = Math.max(1, Math.ceil(n / 52 / Math.max(2, Math.floor(W / 70))));
+  const ticks = [];
+  R.dates.forEach((d, i) => { if (d.slice(5, 10) <= "01-07" && (+d.slice(0, 4)) % step === 0) ticks.push([i, d.slice(0, 4)]); });
+  svg.innerHTML = `<line x1="${L}" x2="${W - Rt}" y1="${y(1e5)}" y2="${y(1e5)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+    <path d="${path(R.mix)}L${x(n - 1)} ${H - Bt}L${x(0)} ${H - Bt}Z" fill="var(--red)" opacity=".18"/>
+    <path d="${path(R.mix)}" fill="none" stroke="var(--red)" stroke-width="3"/>
+    <path d="${path(R.spx)}" fill="none" stroke="var(--spx)" stroke-width="1.6"/>
+    ${ticks.map(([i, t]) => `<text x="${x(i)}" y="${H - 6}" font-size="13" fill="var(--mute)" text-anchor="middle">${esc(t)}</text>`).join("")}`;
+}
+
+function context() {
+  const w = weights();
+  const mix = Object.entries(w).map(([s, v]) => `- ${Math.round(v * 100)}% ${name(s)} (${s}): ${P.names[s] ? P.names[s][1] : ""}`).join("\n");
+  const yrs = R.ylist.map(y => `${y.y}${y.part ? " (part year)" : ""}: mix ${pct(y.mix)}, S&P 500 ${pct(y.spx)}`).join("\n");
+  const mode = { "4": "rebalanced back to the target percents every month", "1": "rebalanced every week", "0": "bought once and never rebalanced" }[S.mode];
+  return `You are a friendly teacher inside "Mix lab", a learning page for a family investing game called The League. Everyone uses pretend practice money; nothing is real. The person asking may be a kid or a teenager.
+
+Rules:
+- Explain in plain words a 12-year-old can follow. Short paragraphs, under 170 words unless asked for more. No tables, no markdown headings.
+- Use the numbers below; don't invent other figures. If you mention real-world events (like 2020's pandemic crash or 2022's interest-rate jump), keep it to well-known facts.
+- This is learning, not advice. Never tell anyone to buy, sell or invest real money, and say so gently if asked. You may compare ideas inside the game and explain tradeoffs like risk versus reward.
+- Never ask for or repeat names, ages, schools, locations or other personal details.
+- Stay on investing, this mix and how markets work. If asked something unrelated or unsafe, kindly steer back.
+
+The mix (${mode}):
+${mix}
+
+Results since ${R.dates[0]} (weekly prices, before taxes and costs), starting with $100,000:
+- Mix ended at ${usd(R.mix[R.mix.length - 1])}; S&P 500 ended at ${usd(R.spx[R.spx.length - 1])}.
+- Average per year: mix ${pct(R.cagr)}, S&P 500 ${pct(R.cagrSpx)}.
+- Worst drop from a high: mix ${pct(R.ddMix.drop)} (bottom around ${R.ddMix.when}); S&P 500 ${pct(R.ddSpx.drop)}.
+Year by year:
+${yrs}`;
+}
+
+function addMsg(cls, text) { const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text; $("thread").append(d); return d; }
+
+async function ask(q) {
+  q = q.trim().slice(0, 400);
+  if (!q || busy || !R) return;
+  const sample = await window.claude?.use?.("sample");
+  if (!sample) { $("st").textContent = "Asking Claude isn't available in this view."; return; }
+  busy = true; $("send").disabled = true; $("q").value = ""; $("st").textContent = "";
+  const msgs = chat.length ? [...chat, { role: "user", content: q }] : [{ role: "user", content: context() + "\n\nQuestion: " + q }];
+  addMsg("me", q);
+  const out = addMsg("ai", "Thinking…");
+  ctrl = new AbortController();
+  try {
+    const r = await sample(msgs, { cache: false, signal: ctrl.signal, onText: ({ text }) => { out.textContent = text; } });
+    out.textContent = r.text;
+    chat = [...msgs, { role: "assistant", content: r.text }];
+    if (chat.length > 20) chat = [chat[0], chat[1], ...chat.slice(-16)];
+  } catch (e) {
+    out.remove();
+    $("st").textContent = e && e.code === "rate_limited" ? "Claude is busy. Try again in a minute." : e && e.code === "not_granted" ? "Asking Claude needs permission; it was turned down." : e && e.name === "AbortError" ? "" : "Something went wrong. Try again.";
+  } finally { busy = false; $("send").disabled = false; ctrl = null; }
+}
+
+$("rows").addEventListener("change", e => { const i = e.target.dataset.i; if (i == null) return; S.rows[i][e.target.tagName === "SELECT" ? 0 : 1] = e.target.tagName === "SELECT" ? e.target.value : Math.max(0, Math.min(100, +e.target.value || 0)); update(); });
+$("rows").addEventListener("click", e => { const d = e.target.dataset.del; if (d != null) { S.rows.splice(+d, 1); update(); } });
+$("presets").addEventListener("click", e => { const p = e.target.dataset.p; if (p != null) { S.rows = PRESETS[p][1].map(r => [...r]); update(); } });
+$("add").addEventListener("click", () => { if (S.rows.length < 8) { S.rows.push(["GLD", 10]); update(); } });
+$("mode").addEventListener("change", e => { S.mode = e.target.value; update(); });
+$("starters").innerHTML = STARTERS.map((s, i) => `<button type="button" data-s="${i}">${esc(s)}</button>`).join("");
+$("starters").addEventListener("click", e => { const s = e.target.dataset.s; if (s != null) ask(STARTERS[s]); });
+$("f").addEventListener("submit", e => { e.preventDefault(); ask($("q").value); });
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask($("q").value); } });
+$("clear").addEventListener("click", () => { ctrl?.abort(); chat = []; $("thread").innerHTML = ""; $("st").textContent = ""; });
+const ro = new ResizeObserver(draw); ro.observe($("svg"));
+
+window.claude?.hot?.snapshot?.(() => ({ rows: S.rows, mode: S.mode }));
+const boot = d => { if (d && Array.isArray(d.rows)) S = { rows: d.rows, mode: d.mode || "4" }; };
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+
+fetch("prices.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+  P = j;
+  S.rows = S.rows.filter(r => P.series[r[0]]); if (!S.rows.length) S.rows = [["SPY", 100]];
+  update();
+}).catch(() => { $("ch").textContent = "Couldn't load the price history. Reload the page to try again."; });
+(async () => { const s = await window.claude?.use?.("sample"); if (!s) { $("note").textContent = "Asking Claude isn't available in this view; the chart and numbers still work."; $("send").disabled = true; } })();
+}
+</script>
+</body>
+</html>
