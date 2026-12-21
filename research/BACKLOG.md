@@ -54,3 +54,5 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 8. [ ] **Opening-day watch, Jan 4:** schedule a check at 9:55 AM ET that every bot and League player made its first trade, and fix fast if not.
 9. [ ] **Entries-close reminder:** a short family-chat text and League tab banner for Dec 30 ("entries close Jan 2").
 10. [ ] **Price-feed fallback test:** simulate Alpaca being down and confirm ticks fall back to Yahoo with a visible warning.
+11. [ ] **Architecture review:** after two days of fast building, review module boundaries (live, site, strategies, options, predict), duplicated logic (season pickers, percent formatting), config sprawl, workflow overlap (tick, heartbeat, pages, nightly), and failure modes (data branch conflicts, missing secrets, partial ticks). Update docs/ARCHITECTURE.md and list fixes here.
+12. [ ] **Performance review:** measure tick time per bot, site build time, summary.json and per-bot file sizes, recipe_prices.json load on a phone, dashboard first paint and tab switches on a slow phone profile, backtest and nightly run times, and data-branch growth; set budgets and add checks to CI where cheap.
