@@ -1,60 +1,303 @@
 {
   "_doc": "Plain-English names and one-line explanations for every symbol, shown on the dashboard so visitors learn what each holding is.",
-  "SPY": ["S&P 500 fund", "The 500 biggest US companies in one fund."],
-  "QQQ": ["Nasdaq-100 fund", "100 of the biggest tech-heavy companies (Apple, Microsoft, Nvidia...)."],
-  "IWM": ["Small-company fund", "2,000 smaller US companies. Bumpier than the S&P 500."],
-  "DIA": ["Dow Jones fund", "30 famous blue-chip US companies."],
-  "TLT": ["Long-term Treasury bonds", "20+ year US government bonds. Often rise when stocks fall, and fall when rates rise."],
-  "GLD": ["Gold", "Tracks the price of gold. A classic safe haven."],
-  "SLV": ["Silver", "Tracks the price of silver. Wilder than gold."],
-  "PPLT": ["Platinum", "Tracks the price of platinum, used in car parts and jewelry."],
-  "PALL": ["Palladium", "Tracks the price of palladium, a rare metal used in car exhaust parts."],
-  "SIL": ["Silver miners", "Companies that dig up silver. Usually swing more than silver itself."],
-  "GDXJ": ["Junior gold miners", "Smaller gold-mining companies. Wilder than gold."],
-  "USO": ["Oil", "Tracks crude oil futures."],
-  "XLE": ["Energy companies", "Oil and gas producers like Exxon and Chevron."],
-  "XLF": ["Banks and finance", "Banks, insurers and payment companies."],
-  "XLK": ["Technology companies", "Big US tech: software, chips, hardware."],
-  "XLV": ["Healthcare companies", "Drug makers, hospitals and insurers. Tends to hold up in rough markets."],
-  "XLI": ["Industrial companies", "Airlines, railroads, machinery and defense."],
-  "XLY": ["Shopping and leisure companies", "Retailers, carmakers, restaurants: things people buy when times are good."],
-  "XLU": ["Utilities", "Power and water companies. Steady and slow."],
-  "SMH": ["Chip makers", "Semiconductor companies like Nvidia, TSMC and Broadcom."],
-  "XBI": ["Biotech companies", "Small biotech companies. Big swings on drug news."],
-  "ARKK": ["Innovation fund", "A fund of fast-growing, risky tech companies."],
-  "BIL": ["T-bills (cash)", "Short-term US government IOUs. Basically cash that earns interest."],
-  "TQQQ": ["3x Nasdaq-100", "Moves about 3 times the daily move of the Nasdaq-100, up or down."],
-  "UPRO": ["3x S&P 500", "Moves about 3 times the daily move of the S&P 500."],
-  "SOXL": ["3x chip makers", "Moves about 3 times the daily move of semiconductor stocks."],
-  "TECL": ["3x technology", "Moves about 3 times the daily move of big tech."],
-  "TNA": ["3x small companies", "Moves about 3 times the daily move of small US companies."],
-  "FAS": ["3x banks", "Moves about 3 times the daily move of financial stocks."],
-  "LABU": ["3x biotech", "Moves about 3 times the daily move of biotech stocks."],
-  "ERX": ["2x energy", "Moves about 2 times the daily move of energy stocks."],
-  "UDOW": ["3x Dow Jones", "Moves about 3 times the daily move of the Dow."],
-  "TMF": ["3x long-term bonds", "Moves about 3 times the daily move of long-term Treasury bonds."],
-  "NUGT": ["2x gold miners", "Moves about 2 times the daily move of gold-mining companies."],
-  "AGQ": ["2x silver", "Moves about 2 times the daily move of silver."],
-  "YINN": ["3x China", "Moves about 3 times the daily move of big Chinese companies."],
-  "SQQQ": ["3x against Nasdaq-100", "Goes UP about 3 times as much as the Nasdaq-100 goes DOWN. A bet on falling tech."],
-  "SPXU": ["3x against S&P 500", "Goes UP about 3 times as much as the S&P 500 goes DOWN."],
-  "SOXS": ["3x against chip makers", "Goes UP about 3 times as much as chip stocks go DOWN."],
-  "NVDA": ["Nvidia", "Makes the chips that power AI."],
-  "TSLA": ["Tesla", "Electric cars, batteries and robots."],
-  "AMD": ["AMD", "Computer and AI chips."],
-  "META": ["Meta", "Facebook, Instagram and WhatsApp."],
-  "AMZN": ["Amazon", "Online shopping and cloud computing."],
-  "AAPL": ["Apple", "iPhone, Mac and services."],
-  "MSFT": ["Microsoft", "Windows, Office, Azure cloud and AI."],
-  "GOOGL": ["Alphabet (Google)", "Search, YouTube, Android and cloud."],
-  "NFLX": ["Netflix", "Streaming movies and shows."],
-  "AVGO": ["Broadcom", "Chips and software for networks and AI."],
-  "MU": ["Micron", "Memory chips."],
-  "PLTR": ["Palantir", "Data and AI software for governments and companies."],
-  "COIN": ["Coinbase", "A cryptocurrency exchange. Moves with crypto prices."],
-  "MSTR": ["Strategy (MicroStrategy)", "A software company that holds a huge pile of Bitcoin."],
-  "SMCI": ["Super Micro Computer", "Builds servers for AI data centers."],
-  "BTC-USD": ["Bitcoin", "The biggest cryptocurrency. Trades 24/7 and swings hard."],
-  "ETH-USD": ["Ethereum", "The second-biggest cryptocurrency."],
-  "SOL-USD": ["Solana", "A fast-moving, very volatile cryptocurrency."]
+  "SPY": [
+    "S&P 500 fund",
+    "The 500 biggest US companies in one fund."
+  ],
+  "QQQ": [
+    "Nasdaq-100 fund",
+    "100 of the biggest tech-heavy companies (Apple, Microsoft, Nvidia...)."
+  ],
+  "IWM": [
+    "Small-company fund",
+    "2,000 smaller US companies. Bumpier than the S&P 500."
+  ],
+  "DIA": [
+    "Dow Jones fund",
+    "30 famous blue-chip US companies."
+  ],
+  "TLT": [
+    "Long-term Treasury bonds",
+    "20+ year US government bonds. Often rise when stocks fall, and fall when rates rise."
+  ],
+  "GLD": [
+    "Gold",
+    "Tracks the price of gold. A classic safe haven."
+  ],
+  "SLV": [
+    "Silver",
+    "Tracks the price of silver. Wilder than gold."
+  ],
+  "PPLT": [
+    "Platinum",
+    "Tracks the price of platinum, used in car parts and jewelry."
+  ],
+  "PALL": [
+    "Palladium",
+    "Tracks the price of palladium, a rare metal used in car exhaust parts."
+  ],
+  "SIL": [
+    "Silver miners",
+    "Companies that dig up silver. Usually swing more than silver itself."
+  ],
+  "GDXJ": [
+    "Junior gold miners",
+    "Smaller gold-mining companies. Wilder than gold."
+  ],
+  "USO": [
+    "Oil",
+    "Tracks crude oil futures."
+  ],
+  "XLE": [
+    "Energy companies",
+    "Oil and gas producers like Exxon and Chevron."
+  ],
+  "XLF": [
+    "Banks and finance",
+    "Banks, insurers and payment companies."
+  ],
+  "XLK": [
+    "Technology companies",
+    "Big US tech: software, chips, hardware."
+  ],
+  "XLV": [
+    "Healthcare companies",
+    "Drug makers, hospitals and insurers. Tends to hold up in rough markets."
+  ],
+  "XLI": [
+    "Industrial companies",
+    "Airlines, railroads, machinery and defense."
+  ],
+  "XLY": [
+    "Shopping and leisure companies",
+    "Retailers, carmakers, restaurants: things people buy when times are good."
+  ],
+  "XLU": [
+    "Utilities",
+    "Power and water companies. Steady and slow."
+  ],
+  "SMH": [
+    "Chip makers",
+    "Semiconductor companies like Nvidia, TSMC and Broadcom."
+  ],
+  "XBI": [
+    "Biotech companies",
+    "Small biotech companies. Big swings on drug news."
+  ],
+  "ARKK": [
+    "Innovation fund",
+    "A fund of fast-growing, risky tech companies."
+  ],
+  "BIL": [
+    "T-bills (cash)",
+    "Short-term US government IOUs. Basically cash that earns interest."
+  ],
+  "TQQQ": [
+    "3x Nasdaq-100",
+    "Moves about 3 times the daily move of the Nasdaq-100, up or down."
+  ],
+  "UPRO": [
+    "3x S&P 500",
+    "Moves about 3 times the daily move of the S&P 500."
+  ],
+  "SOXL": [
+    "3x chip makers",
+    "Moves about 3 times the daily move of semiconductor stocks."
+  ],
+  "TECL": [
+    "3x technology",
+    "Moves about 3 times the daily move of big tech."
+  ],
+  "TNA": [
+    "3x small companies",
+    "Moves about 3 times the daily move of small US companies."
+  ],
+  "FAS": [
+    "3x banks",
+    "Moves about 3 times the daily move of financial stocks."
+  ],
+  "LABU": [
+    "3x biotech",
+    "Moves about 3 times the daily move of biotech stocks."
+  ],
+  "ERX": [
+    "2x energy",
+    "Moves about 2 times the daily move of energy stocks."
+  ],
+  "UDOW": [
+    "3x Dow Jones",
+    "Moves about 3 times the daily move of the Dow."
+  ],
+  "TMF": [
+    "3x long-term bonds",
+    "Moves about 3 times the daily move of long-term Treasury bonds."
+  ],
+  "NUGT": [
+    "2x gold miners",
+    "Moves about 2 times the daily move of gold-mining companies."
+  ],
+  "AGQ": [
+    "2x silver",
+    "Moves about 2 times the daily move of silver."
+  ],
+  "YINN": [
+    "3x China",
+    "Moves about 3 times the daily move of big Chinese companies."
+  ],
+  "SQQQ": [
+    "3x against Nasdaq-100",
+    "Goes UP about 3 times as much as the Nasdaq-100 goes DOWN. A bet on falling tech."
+  ],
+  "SPXU": [
+    "3x against S&P 500",
+    "Goes UP about 3 times as much as the S&P 500 goes DOWN."
+  ],
+  "SOXS": [
+    "3x against chip makers",
+    "Goes UP about 3 times as much as chip stocks go DOWN."
+  ],
+  "NVDA": [
+    "Nvidia",
+    "Makes the chips that power AI."
+  ],
+  "TSLA": [
+    "Tesla",
+    "Electric cars, batteries and robots."
+  ],
+  "AMD": [
+    "AMD",
+    "Computer and AI chips."
+  ],
+  "META": [
+    "Meta",
+    "Facebook, Instagram and WhatsApp."
+  ],
+  "AMZN": [
+    "Amazon",
+    "Online shopping and cloud computing."
+  ],
+  "AAPL": [
+    "Apple",
+    "iPhone, Mac and services."
+  ],
+  "MSFT": [
+    "Microsoft",
+    "Windows, Office, Azure cloud and AI."
+  ],
+  "GOOGL": [
+    "Alphabet (Google)",
+    "Search, YouTube, Android and cloud."
+  ],
+  "NFLX": [
+    "Netflix",
+    "Streaming movies and shows."
+  ],
+  "AVGO": [
+    "Broadcom",
+    "Chips and software for networks and AI."
+  ],
+  "MU": [
+    "Micron",
+    "Memory chips."
+  ],
+  "PLTR": [
+    "Palantir",
+    "Data and AI software for governments and companies."
+  ],
+  "COIN": [
+    "Coinbase",
+    "A cryptocurrency exchange. Moves with crypto prices."
+  ],
+  "MSTR": [
+    "Strategy (MicroStrategy)",
+    "A software company that holds a huge pile of Bitcoin."
+  ],
+  "SMCI": [
+    "Super Micro Computer",
+    "Builds servers for AI data centers."
+  ],
+  "BTC-USD": [
+    "Bitcoin",
+    "The biggest cryptocurrency. Trades 24/7 and swings hard."
+  ],
+  "ETH-USD": [
+    "Ethereum",
+    "The second-biggest cryptocurrency."
+  ],
+  "SOL-USD": [
+    "Solana",
+    "A fast-moving, very volatile cryptocurrency."
+  ],
+  "DIS": [
+    "Disney",
+    "Movies, Marvel, Star Wars, theme parks and Disney+."
+  ],
+  "NKE": [
+    "Nike",
+    "The world's biggest sneaker and sportswear brand."
+  ],
+  "RBLX": [
+    "Roblox",
+    "The online game platform where players build and share games."
+  ],
+  "MCD": [
+    "McDonald's",
+    "The world's biggest burger chain."
+  ],
+  "SBUX": [
+    "Starbucks",
+    "The coffee chain on almost every corner."
+  ],
+  "SPOT": [
+    "Spotify",
+    "The music and podcast streaming app."
+  ],
+  "CMG": [
+    "Chipotle",
+    "Burrito and bowl restaurants."
+  ],
+  "SONY": [
+    "Sony",
+    "PlayStation, movies, music and cameras."
+  ],
+  "EA": [
+    "Electronic Arts",
+    "Video games like EA Sports FC, Madden and The Sims."
+  ],
+  "TTWO": [
+    "Take-Two",
+    "Video games like Grand Theft Auto and NBA 2K."
+  ],
+  "MAT": [
+    "Mattel",
+    "Barbie, Hot Wheels and UNO."
+  ],
+  "KO": [
+    "Coca-Cola",
+    "The world's biggest soda company."
+  ],
+  "CROX": [
+    "Crocs",
+    "The foam clog shoe company."
+  ],
+  "ESPO": [
+    "Video game fund",
+    "Video game and esports companies in one fund, including Nintendo, Sony and Roblox."
+  ],
+  "UFO": [
+    "Space fund",
+    "Companies that build rockets and satellites or earn money from space."
+  ],
+  "ARKX": [
+    "Space exploration fund",
+    "An actively picked fund of space and aerospace companies."
+  ],
+  "BOTZ": [
+    "Robots and AI fund",
+    "Companies making robots, automation and artificial intelligence."
+  ],
+  "AIQ": [
+    "Artificial intelligence fund",
+    "Big tech and chip companies that lead in AI."
+  ]
 }
