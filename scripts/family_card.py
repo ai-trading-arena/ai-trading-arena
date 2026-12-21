@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 LEARN = [
@@ -95,6 +95,12 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
                  (f'Best: {e(good[1])} made ${good[0]:,.0f} on {e(good[2][:40])}. Worst: {e(bad[1])} lost ${-bad[0]:,.0f} on {e(bad[2][:40])}.' if good and bad and bad[0] < 0
                   else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
                  f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
+        # Coming up this week (Dec 21): the next Fed decision or inflation report within 7 days.
+        ev = next((x for x in summary.get("events") or [] if x["date"] <= (now + timedelta(days=7)).date().isoformat()), None)
+        if ev:
+            d = datetime.fromisoformat(ev["date"])
+            extra += (f'<div class="b"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
+                      f'{"Interest-rate news can swing every bot." if ev["kind"] == "fed" else "Inflation news can move stocks and bonds."}</p></div>')
         caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {signed(best['return_pct'])}. Pretend money, real prices."
     # The League: top players by nickname (public, nicknames only; the private-words guard checks the card).
     lg = next((s for s in seasons if s["id"] == "family-league"), None)
