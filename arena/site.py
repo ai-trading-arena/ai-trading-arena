@@ -276,6 +276,8 @@ def build(tick_report: dict | None = None) -> dict:
                 store.write_site(f"{s['id']}/{cid}.json", detail)
         entry = {"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
                  "end": s["end"], "status": status, "starting_cash": s["starting_cash"], "competitors": comps}
+        if (s.get("rules") or {}).get("entries_close"):
+            entry["entries_close"] = s["rules"]["entries_close"]
         if status == "finished":
             entry["awards"] = awards(s, comps)
         out["seasons"].append(entry)

@@ -433,3 +433,5 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .tryit table tr.me td { font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 600px) { .try-row { grid-template-columns: minmax(0, 1fr) 64px auto; } .try-row .link { grid-column: 1 / -1; justify-self: start; } }
+
+.panel.entries { border: 2px solid var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 8%, var(--surface-1)); }

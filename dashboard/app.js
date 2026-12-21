@@ -852,6 +852,18 @@ function tryRecipePanel() {
 }
 
 // ---------------------------------------------------------------- family league (public, nicknames only)
+// "Entries close" reminder (backlog, Dec 21): shown on The League tab until the official League's deadline passes.
+function entriesBanner() {
+  const lg = state.summary.seasons.find(s => s.entries_close && s.mode === "family");
+  if (!lg) return null;
+  const close = new Date(lg.entries_close + "T23:59:59-05:00"), now = Date.now();
+  if (now > close.getTime() || now > new Date(lg.start).getTime()) return null;
+  const days = Math.ceil((close.getTime() - now) / 864e5);
+  const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
+  return el("section", { class: "panel entries", role: "note" },
+    el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
+    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and send it in to start with everyone on ${nyDate(lg.start)}.`));
+}
 async function renderFamily() {
   const box = document.getElementById("family");
   const fams = visibleRaces(state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family"))));
@@ -872,7 +884,7 @@ async function renderFamily() {
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
-  box.replaceChildren(pick,
+  box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
     el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
         el("p", {}, lead ? [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`] : "Everyone starts with $100,000 of pretend money on Jan 4.")),
