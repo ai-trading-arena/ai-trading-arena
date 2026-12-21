@@ -344,6 +344,9 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
     slots, gross = p.get("slots", 3), p.get("max_gross", 1.6)
     held: dict[str, int] = {}
     out = []
+    hot = p.get("idle_risk_on")
+    idle_trend = (panel.close[[hot]].rolling(p.get("idle_trend_sma", 200), min_periods=p.get("idle_trend_sma", 200)).mean()
+                  if hot and hot in panel.close.columns else None)
     for i in range(len(panel.dates)):
         r, cl, tr, sh = rsi.iloc[i], c.iloc[i], trend.iloc[i], short.iloc[i]
         for s in list(held):
@@ -360,8 +363,14 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
         if cap and used > cap:
             t = {s: w * cap / used for s, w in t.items()}
         spare = 0.99 - sum(t.values())
-        if spare > 0.01 and p.get("idle"):
-            t[p["idle"]] = t.get(p["idle"], 0) + spare
+        idle = p.get("idle")
+        hot = p.get("idle_risk_on")   # e.g. a 3x fund, held while waiting only when its own trend is up
+        if hot and hot in panel.close.columns:
+            hs = idle_trend[hot].iloc[i]
+            if np.isfinite(hs) and panel.close[hot].iloc[i] > hs:
+                idle = hot
+        if spare > 0.01 and idle:
+            t[idle] = t.get(idle, 0) + spare * p.get("idle_scale", 1.0)
         out.append(t)
     return out
 
