@@ -78,6 +78,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         "positions": positions, "n_trades": len(store.read_jsonl(season["id"], cid, "trades")),
         "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
         "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
+        "stress": stress(acct),
     }
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
@@ -86,6 +87,56 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
               "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
     return summary, detail
+
+
+_BETA: dict = {}
+
+
+def _beta(sym: str) -> tuple[float, float] | None:
+    """(beta to the S&P 500, yearly volatility) from the last year of daily closes; cached per build."""
+    if sym in _BETA:
+        return _BETA[sym]
+    import numpy as np
+    import pandas as pd
+    out = None
+    try:
+        f, spy = (config.HISTORY_DIR / f"{x.replace('^', '_')}.csv" for x in (sym, "SPY"))
+        a = pd.read_csv(f, index_col=0, parse_dates=True)["Close"].pct_change()
+        b = pd.read_csv(spy, index_col=0, parse_dates=True)["Close"].pct_change()
+        j = pd.concat([a, b], axis=1, join="inner").dropna().iloc[-252:]
+        if len(j) > 60:
+            out = (float(np.cov(j.iloc[:, 0], j.iloc[:, 1])[0, 1] / j.iloc[:, 1].var()), float(j.iloc[:, 0].std() * 252 ** 0.5))
+    except (OSError, KeyError, ValueError):
+        out = None
+    _BETA[sym] = out
+    return out
+
+
+def stress(acct, market_move: float = -0.10) -> dict | None:
+    """What a sudden S&P 500 move would do to this account today (new, Dec 21): each holding moves by its one-year
+    beta times the market move; options are repriced (Black-Scholes) at the underlying's moved price. An estimate
+    for learning, not a forecast."""
+    from datetime import date
+    from . import options as opt
+    eq = acct.equity()
+    if eq <= 0:
+        return None
+    change = 0.0
+    for sym, q in acct.positions().items():
+        px = acct.s["last_prices"].get(sym, 0)
+        if opt.is_option(sym):
+            u, exp, kind, K = opt.parse(sym)
+            S, b = acct.s["last_prices"].get(u, 0), _beta(u)
+            if not S or not b:
+                continue
+            T, sig = max(0, (exp - date.today()).days) / 365, opt.implied_vol(b[1], None)
+            S2 = S * max(0.01, 1 + b[0] * market_move)   # full repricing: an option can't lose more than it's worth
+            change += max(-q * px, q * (opt.bs_price(S2, K, T, sig, kind) - opt.bs_price(S, K, T, sig, kind)))
+        else:
+            b = _beta(sym)
+            if b:
+                change += q * px * max(-1.0, b[0] * market_move)
+    return {"move": market_move, "dollars": round(change, 2), "pct": round(change / eq, 4)}
 
 
 def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dict, dict]:

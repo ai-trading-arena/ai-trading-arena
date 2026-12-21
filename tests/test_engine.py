@@ -89,3 +89,18 @@ def test_state_schema_version():
     assert Account(state=old).to_dict()["schema"] == SCHEMA
     with pytest.raises(ValueError):
         Account(state={**old, "schema": SCHEMA + 1})
+
+
+def test_stress_estimate():
+    """An all-S&P 500 account moves with the market; cash doesn't; an option can't lose more than it's worth."""
+    from arena import site
+    from arena.broker import Account
+    a = Account(100_000)
+    a.s["lots"]["SPY"] = [{"qty": 100.0, "cost": 500.0, "date": "2026-12-01"}]
+    a.s["cash"] = 50_000.0
+    a.s["last_prices"]["SPY"] = 500.0
+    r = site.stress(a)
+    assert abs(r["dollars"] + 5000) < 1 and abs(r["pct"] + 0.05) < 0.001
+    a.s["lots"]["SPY 2027-12-17 C 900"] = [{"qty": 1000.0, "cost": 1.0, "date": "2026-12-01"}]
+    a.s["last_prices"]["SPY 2027-12-17 C 900"] = 0.5
+    assert site.stress(a)["dollars"] >= -5000 - 500 - 1

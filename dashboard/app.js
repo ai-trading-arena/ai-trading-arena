@@ -1092,6 +1092,13 @@ async function renderBots() {
       el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
       el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))),
     el("div", { class: "hero-odds" }, oddsBar(c)));
+  // Stress test (new, Dec 21): an estimate from each holding's one-year beta, options repriced.
+  const st_ = c.stress, sp = st_ ? Math.abs(st_.pct) : 0;
+  const stressBox = st_ ? el("section", { class: "panel stress" }, el("h3", {}, "🧪 What if the S&P 500 fell 10% tomorrow?"),
+    el("p", {}, sp < 0.01 ? `${c.name} would barely move: it's sitting mostly in cash or T-bills.`
+      : [`${c.name} would ${st_.pct < 0 ? "lose" : "gain"} about `, el("b", { class: st_.pct < 0 ? "down" : "up" }, `${Math.round(sp * 100)}% (${usd(Math.abs(st_.dollars))})`),
+        sp > 0.15 ? ", more than the market itself, because of borrowed money, 3x funds or options." : sp < 0.07 ? ", less than the market, because some of its money is in safer things." : ", about as much as the market."]),
+    el("p", { class: "muted small" }, "An estimate from how each holding moved with the S&P 500 over the last year. Real crashes can be worse.")) : null;
   const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
     ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
     Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("h4", {}, "Current settings") : null,
@@ -1145,7 +1152,7 @@ async function renderBots() {
   const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
     el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
-    el("div", {}, chartBox, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, learn, changes, movesBox)));
+    el("div", {}, chartBox, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, ...[stressBox].filter(Boolean), learn, changes, movesBox)));
 }
 // One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
 // stock or fund it is based on, with today's price, the strike and the break-even marked.
