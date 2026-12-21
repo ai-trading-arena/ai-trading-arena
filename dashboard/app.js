@@ -978,7 +978,14 @@ async function renderRivals() {
 }
 
 // ---------------------------------------------------------------- plain-English reasons
-const symName = s => { const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+// Option symbols look like "NVDA 2026-01-16 C 150": show them as "NVDA call option, $150 strike, expires Jan 16".
+const optName = s => {
+  const m = /^(\S+) (\d{4})-(\d{2})-(\d{2}) ([CP]) ([\d.]+)$/.exec(s);
+  if (!m) return null;
+  return `${m[1]} ${m[5] === "C" ? "call" : "put"} option, $${m[6]} strike, expires ${MONTHS[+m[3] - 1]} ${+m[4]}`;
+};
+const symName = s => { const o = optName(s); if (o) return o; const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
 function why(x) {
   const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
   const stop = r.match(/trailing stop (\d+)%/);

@@ -167,7 +167,7 @@ def tick(now: datetime | None = None) -> dict:
                 q_here = {**quotes, **op_px}
                 t_here = {**tradable, **(op_px if regular else {})}
             acct.mark(q_here, ts)
-            meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])))
+            meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
             if not ended:
                 stops = acct.check_stops(t_here, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
                                          skip=(p["park_in"],) if p.get("park_in") else ())

@@ -132,7 +132,8 @@
         "PLTR",
         "COIN",
         "MSTR"
-      ]
+      ],
+      "max_margin_use": 0.85
     },
     "_doc": "Options convexity (Dec 21): 60% of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Priced with Black-Scholes from realized volatility plus spreads and option fees."
   },

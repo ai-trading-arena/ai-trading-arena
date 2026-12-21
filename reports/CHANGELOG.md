@@ -7,5 +7,6 @@
 - New competitors: Whale Watcher, Crystal Ball, Claude's Pick (join Season 1 win or lose).
 - 2026-12-21: Cautious moved to its own risk-parity engine (overlap with Steady 79% to 21%); goal odds since 2020 28% to about 20%, made money more often. Steady keeps momentum. See research/09-cautious-risk-parity.md.
 - 2026-12-21: Aggressive moved to its own swing-trading engine (overlap with Moonshot 23% of days to 0%; made money in 67% of windows vs 53%). See research/03-aggressive-swing.md.
+- 2026-12-21: Code review fix: Moonshot keeps margin headroom (options plus margin use at most 85%); forced-sale days 31 to 10 in two years, $1M hits 1.5% to 3.8% in 2014-2019 (0.6% since 2020 unchanged). Live slippage data now covers Aggressive's pool. Option holdings get readable names on the dashboard.
 - 2026-12-21: Steady regime filters tested (VIX, breadth, stops): no change kept; optional knobs added with defaults that keep current behavior. See research/05-steady-regime.md.
 - 2026-12-21: Moonshot gets an options engine (60% in 15% OTM 30-day calls on its momentum leader). First backtest hits of $1M: 1.5% of windows 2014-2019. Broker fix: options now count as holdings in rebalancing.

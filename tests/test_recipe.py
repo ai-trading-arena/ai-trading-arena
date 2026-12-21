@@ -187,3 +187,14 @@ def test_options_bought_once_held_and_rolled():
     assert buys and max(buys.values()) == 1          # each option bought once, never topped up daily
     assert len(buys) >= 2                             # rolled into a new option before expiry
     assert min(c[1] for c in curve) > 0
+
+
+def test_moonshot_leaves_margin_headroom():
+    from arena.broker import margin_reqs
+    from arena.data import load_panel
+    from arena.strategies import target_series
+    p = config.strategies()["moonshot"]
+    cap = p["options"]["max_margin_use"]
+    for t in target_series(load_panel(), p)[-300:]:
+        used = sum(w * margin_reqs(k)[0] for k, w in t.items() if not k.startswith("_"))
+        assert used <= cap + 1e-6

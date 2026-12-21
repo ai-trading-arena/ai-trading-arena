@@ -369,6 +369,7 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
 def options_targets(panel: Panel, p: dict) -> list[dict]:
     from datetime import timedelta
     from . import options as opt
+    from .broker import margin_reqs
     o = p["options"]
     base = target_series(panel, {k: v for k, v in p.items() if k != "type"})
     out, cur = [], None
@@ -387,6 +388,14 @@ def options_targets(panel: Panel, p: dict) -> list[dict]:
                 cur = None
         pf = o.get("premium_frac", 0.25) if cur else 0.0
         t = {k: v * (1 - pf) for k, v in t.items()}
+        # Options are paid in full, so leave margin headroom for the rest; otherwise the account sits at the
+        # maintenance line and small dips force margin-call sales (found in review, Dec 21).
+        cap = o.get("max_margin_use")
+        if cap:
+            used = sum(w * margin_reqs(k)[0] for k, w in t.items())
+            if pf + used > cap and used > 0:
+                f = max(0.0, cap - pf) / used
+                t = {k: v * f for k, v in t.items()}
         if cur:
             t[cur] = pf
         t["_roll"] = roll

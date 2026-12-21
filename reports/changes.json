@@ -64,5 +64,11 @@
     "bot": "steady",
     "what": "Tested market-regime filters (fear index cuts, market breadth, different stops). Kept its current rules.",
     "why": "None raised its chance of reaching $125,000 in past windows; the fear-index cuts trimmed bad windows by about one point but cost goal hits. See research/05-steady-regime.md."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "moonshot",
+    "what": "Keeps room below the borrowing limit: its regular holdings shrink so options plus borrowing use at most 85% of what the account may borrow against.",
+    "why": "A review found it sat right at the margin line, so small dips forced sales on about 31 days in two years. With the room: forced-sale days fell to 10, and past windows that reached $1 million rose from 1.5% to 3.8% (2014-2019; 0.6% since 2020, unchanged). It loses half its money a bit more often, the price of a bold goal."
   }
 ]
