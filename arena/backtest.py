@@ -18,6 +18,7 @@ import time
 from datetime import date
 
 import numpy as np
+import pandas as pd
 
 from . import config, taxes
 from .broker import Account
@@ -196,7 +197,11 @@ def main(argv: list[str]) -> None:
             if not pb.DATA.exists():
                 print(f"{pf['name']:<22} skipped: no prediction-market history in data/kalshi yet")
                 continue
-            days = pb.load()
+            try:
+                days = pb.load()
+            except pd.errors.EmptyDataError:
+                print(f"{pf['name']:<22} skipped: the prediction-market history file came down empty (retry next night)")
+                continue
             w_all = pb.windows(days, pf["goal"], cash)
             out["portfolios"][key] = {"name": pf["name"], "goal": pf["goal"], "params": params, "windows_all": w_all,
                                       "windows_since_2020": {k: v for k, v in w_all.items() if k != "windows"},
