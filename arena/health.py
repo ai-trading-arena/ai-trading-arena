@@ -3,7 +3,7 @@
     STORE_DIR=../store python -m arena.health [days]
 
 Prints JSON: ticks seen vs expected during market hours, market days with no tick, slowest tick, price sources,
-trades, and the most common warnings. The nightly session writes it to the Control room on Fridays.
+trades, the most common warnings, and any account that no longer matches its trade ledger. The nightly session writes it to the Control room on Fridays.
 """
 from __future__ import annotations
 
@@ -53,6 +53,11 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         out["verdict"] += f"; Alpaca was down for {backup} updates"
     if slow_n:
         out["verdict"] += f"; {slow_n} updates took over {SLOW_SECONDS} s"
+    from . import replay
+    out["ledger_mismatches"] = sorted(replay.check())
+    if out["ledger_mismatches"]:
+        out["verdict"] = out["verdict"].replace("Healthy", "Needs a look", 1) + \
+            f"; {len(out['ledger_mismatches'])} accounts don't match their trade ledgers (python -m arena.replay)"
     return out
 
 

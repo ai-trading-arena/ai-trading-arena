@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Ledger replay check: every account is rebuilt from its trade ledger and compared with its saved state (all match today); part of the weekly health check.
 - 2026-12-21: Performance review: ticks took 129 s, mostly Crystal Ball walking every Kalshi series for 2 minutes. It now fetches every open market closing within its 7-day window in one paged sweep (45 s cap), falling back to the old scan. Size budgets added to the tests; the health check flags updates slower than 90 s.
 - 2026-12-21: Heartbeat fix: a job can run 6 hours at most, so today's heartbeat (started late, 10:01 AM ET) stopped at 3:47 PM and the last updates of the day, including the close, never ran. It now hands off to a fresh heartbeat run when the close is still ahead.
 - 2026-12-21: Architecture review (docs/ARCHITECTURE.md section 12). Shipped: a run log line per tick on the data branch, `python -m arena.health` weekly summary, and a Weekly health section in the Control room (nightly session posts it on Fridays). Open fixes queued in the backlog.
