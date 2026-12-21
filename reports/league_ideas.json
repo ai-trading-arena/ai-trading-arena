@@ -1,4 +1,14 @@
 {
   "_doc": "Claude's ideas for each League player's next monthly change, keyed by the player's code (p01...), never by name. Suggestions only: a player's portfolio changes only when they send a change. Written in the last week of each month (skill arena-analyst).",
-  "players": {}
+  "players": {
+    "p01": {
+      "updated": "2026-12-21",
+      "for_change": "2027-02-01",
+      "ideas": [
+        "Your Nasdaq-100 fund already owns Nvidia, Microsoft and Broadcom, so with your 25% on top, roughly a third of your money rides on those three companies. Great when chips and AI are hot, painful if they cool off together.",
+        "Rebalancing every 3 months instead of every month kept the same 73% win rate in past years, made fewer trades (lower fees and taxes), and softened the worst 3-month stretch from $76,966 to $79,588.",
+        "Bitcoin is your wild card: in past years it added about $1,200 to a typical stretch, but a version without it (that 10% in the S&P 500 instead) had a gentler worst case ($80,208 vs $76,966). Keep it if you like the thrill."
+      ]
+    }
+  }
 }
