@@ -136,13 +136,34 @@ async function boot() {
   if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);
+  route();
+  addEventListener("hashchange", route);
 }
 
+// Shareable links (new, Dec 21): #bots, #league, #predictions, #learn, #about, or a bot's id (#moonshot) open that
+// view directly, so a link in the family chat lands in the right place.
+const HASH_OF = { board: "", family: "league" }, TAB_OF = { league: "family", bots: "bots", predictions: "predictions", learn: "learn", about: "about" };
+function setHash(name) {
+  const h = name in HASH_OF ? HASH_OF[name] : name;
+  if (("#" + h) === location.hash || (!h && !location.hash)) return;
+  try { history.replaceState(null, "", h ? "#" + h : location.pathname + location.search); } catch (e) {}
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) return;
+  const bot = state.season && state.season.competitors.find(c => c.id === h && !c.benchmark);
+  state.routing = true;
+  if (bot) { state.botPick = bot.id; showTab("bots"); }
+  else if (TAB_OF[h]) showTab(TAB_OF[h]);
+  state.routing = false;
+  if (bot) setHash(bot.id);
+}
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === name); b.tabIndex = b.dataset.tab === name ? 0 : -1; });
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
   const btn = document.querySelector(`.tabs button[data-tab="${name}"]`);
   if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  if (!state.routing) setHash(name === "bots" ? state.botPick || "bots" : name);
   if (name === "bots") { renderBots(); renderOdds(); }
   if (name === "predictions") renderPredictions();
   if (name === "learn") renderLearn();
@@ -1050,7 +1071,7 @@ async function renderBots() {
   const bots = s.competitors;
   state.botPick = state.botPick && bots.some(c => c.id === state.botPick) ? state.botPick : bots[0].id;
   document.getElementById("bot-pick").replaceChildren(...bots.map(c => el("button", { class: "pill" + (c.id === state.botPick ? " on" : ""), role: "tab",
-    "aria-selected": c.id === state.botPick, onclick: () => { state.botPick = c.id; renderBots(); } }, avatar(c), c.name.replace(" (buy & hold)", ""))));
+    "aria-selected": c.id === state.botPick, onclick: () => { state.botPick = c.id; setHash(c.id); renderBots(); } }, avatar(c), c.name.replace(" (buy & hold)", ""))));
   const c = bots.find(x => x.id === state.botPick), info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {}, notes = info.notes || {};
   const key_ = s.id + "/" + c.id;
   if (c.started && !state.details[key_]) {
@@ -1063,7 +1084,9 @@ async function renderBots() {
   const hero = el("div", { class: "bot-hero" },
     el("div", { class: "bot-av" }, p.avatar || ""),
     el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || ""),
-      el("div", { class: "chips" }, ch.family ? el("span", { class: "chip" }, ch.family) : null, c.goal ? el("span", { class: "chip" }, "Goal " + usdK(c.goal)) : el("span", { class: "chip" }, "Goal: beat the S&P 500"))),
+      el("div", { class: "chips" }, ch.family ? el("span", { class: "chip" }, ch.family) : null, c.goal ? el("span", { class: "chip" }, "Goal " + usdK(c.goal)) : el("span", { class: "chip" }, "Goal: beat the S&P 500"),
+        el("button", { type: "button", class: "chip linkbtn", onclick: async e => { const b = e.currentTarget, url = location.origin + location.pathname + "#" + c.id;
+          try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; } catch { b.textContent = url; } setTimeout(() => { b.textContent = "Copy link"; }, 2500); } }, "Copy link"))),
     el("div", { class: "bot-stats" },
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
       el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),

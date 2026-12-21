@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: New: shareable links. #league, #predictions, #learn, #about or a bot's name (#moonshot, #whale...) open that view directly, the address follows the tab you are on, and bot profiles have a "Copy link" button.
 - 2026-12-21: New: Crystal Ball track record on the Predictions tab: bets settled, win rate, net result, and how often it won compared with the crowd's odds when it bought (won/lost now counts every settled bet, not just the last 12).
 - 2026-12-21: New: "Today's quiz" on the Learn tab: three questions a day from the live race and the bots' rules (same for everyone that day), with explanations, a score and a streak kept in the visitor's browser.
 - 2026-12-21: Moonshot live options: new picks now snap to a contract that really trades (nearest listed strike and expiry) and are valued at the real bid/ask midpoint from Alpaca's option data, falling back to the pricing model when there is no sane quote. The options card says which. Backtests still use the model (no historical chains).
