@@ -20,6 +20,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/fetch_history.py
       - name: Event calendar (Fed decisions, inflation reports)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}   # bls.gov needs a contact; owner approved reusing this one (Dec 21)
         run: python scripts/fetch_events.py || echo "::warning::event calendar fetch failed; keeping the old dates"
       - name: Whale bot data, plus the last few days of SEC insider filings
         env:

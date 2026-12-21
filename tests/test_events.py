@@ -52,3 +52,20 @@ def test_site_lists_upcoming_events(tmp_path, monkeypatch):
         {"date": d(90), "kind": "cpi", "label": "far"}]}))
     monkeypatch.setattr(config, "ROOT", tmp_path)
     assert [e["label"] for e in site._events()] == ["Fed rate decision"]
+
+
+def test_contact_only_sent_to_bls(monkeypatch):
+    """The SEC contact goes to bls.gov (owner-approved) and nowhere else."""
+    import fetch_events as fe
+    import requests
+    seen = {}
+
+    class R:
+        text = ""
+        def raise_for_status(self):
+            pass
+    monkeypatch.setenv("SEC_CONTACT", "contact@example.org")
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: seen.__setitem__(url, headers["User-Agent"]) or R())
+    fe._get(fe.BLS_ICS)
+    fe._get(fe.FED)
+    assert "contact@example.org" in seen[fe.BLS_ICS] and "contact@example.org" not in seen[fe.FED]

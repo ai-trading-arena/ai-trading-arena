@@ -34,7 +34,12 @@ PROBE = os.environ.get("PROBE", "") == "true"
 
 def _get(url: str) -> str:
     import requests
-    r = requests.get(check_url(url), headers=UA, timeout=30)
+    headers = dict(UA)
+    contact = os.environ.get("SEC_CONTACT", "").strip()
+    if contact and "bls.gov" in url:
+        # bls.gov refuses automated requests without a contact; the owner allowed reusing the SEC contact (Dec 21).
+        headers["User-Agent"] = f"ai-trading-arena calendar {contact}"
+    r = requests.get(check_url(url), headers=headers, timeout=30)
     r.raise_for_status()
     return r.text
 

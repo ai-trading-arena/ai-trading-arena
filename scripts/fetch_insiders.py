@@ -9,7 +9,7 @@ files for a few hundred stocks would bloat every clone:
 
 Source: SEC "Insider Transactions Data Sets" (quarterly, Form 3/4/5, since 2006).
 SEC rules for automated access: a User-Agent with a contact address, at most 10 requests a second.
-The contact comes from the SEC_CONTACT secret (sent only to the SEC, never written to a file or log)
+The contact comes from the SEC_CONTACT secret (sent only to the SEC and, for the event calendar, bls.gov; never written to a file or log)
 and is never printed.
 
 Only filings are used, dated by FILING_DATE (when the public could see them), so the backtest

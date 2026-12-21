@@ -73,7 +73,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] Fed and CPI markers on bot value charts; exact-dollar axis for small ranges.
 - [x] "Try your own recipe" compares with the bots' own backtests.
 - [x] "Fed days are bumpier" lesson from the site's own data, plus a quiz question.
-- [ ] **CPI dates:** bls.gov refuses automated requests without a contact header. Owner to decide whether the nightly job may send the SEC_CONTACT secret to bls.gov too (as for SEC filings).
+- [x] **CPI dates:** owner approved (Dec 21) sending the SEC_CONTACT secret to bls.gov in the nightly calendar step only.
 - [ ] **Fed-day research:** do Steady or Cautious do better cutting risk into Fed decision days? Backtest 2021+ (49 decisions) before changing anything.
 - [x] **Streak insights:** done Dec 21. "Moonshot has lost 4 days in a row" cards from the daily curves.
 - [ ] **Season 1 launch:** an opening-bell banner on Jan 4 morning with the first trades as they land.
