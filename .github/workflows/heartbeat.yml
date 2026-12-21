@@ -1,0 +1,39 @@
+name: Market-day heartbeat
+# GitHub often skips frequent scheduled runs. This job only has to start once per market day: it then stays up and
+# starts the trading tick every 15 minutes itself, until after the close. Several start times are listed in case some
+# are skipped; only one heartbeat runs at a time, and a late start simply covers the rest of the day.
+# It starts other workflows only (actions: write); it reads no secrets and touches no code or data.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 13 * * 1-5"
+    - cron: "37 13 * * 1-5"
+    - cron: "17 14 * * 1-5"
+    - cron: "47 15 * * 1-5"
+    - cron: "27 17 * * 1-5"
+    - cron: "7 19 * * 1-5"
+permissions:
+  actions: write
+concurrency:
+  group: market-heartbeat
+  cancel-in-progress: false
+jobs:
+  beat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Start a tick every 15 minutes until after the close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Stop at 21:50 UTC (4:50 PM EST / 5:50 PM EDT) or after about 5h45m, whichever comes first.
+          deadline=$(( $(date -u +%s) + 345*60 ))
+          close=$(date -u -d "21:50" +%s)
+          [ "$close" -lt "$deadline" ] && deadline=$close
+          while [ "$(date -u +%s)" -lt "$deadline" ]; do
+            gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=main \
+              && echo "$(date -u +%H:%M) tick started" || echo "$(date -u +%H:%M) could not start a tick"
+            sleep 900
+          done
+          echo "Done for the day."

@@ -132,6 +132,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | Workflow | When | Typical run |
 |---|---|---|
 | `tick.yml` | Every 15 min, 9:00 to 16:15 ET weekdays; hourly pre/post market; every 4 h weekends (crypto) | ~40 s |
+| `heartbeat.yml` | Starts once each weekday morning (six backup start times), then starts `tick.yml` every 15 min until after the close. GitHub skips many frequent scheduled runs, so this is the main market-day clock; tick's own schedule is the backup | up to ~6 h, mostly sleeping |
 | `nightly.yml` | 9:30 PM ET: daily bars, option chains, earnings/FOMC calendars, then backtests | ~5 min |
 | `pages.yml` | Whenever dashboard code changes on main | ~1 min |
 | `insiders.yml` | Quarterly, or on demand: SEC insider purchases + prices, published as the `insider-data` release | ~10 min |
