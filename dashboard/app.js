@@ -769,7 +769,8 @@ async function renderFamily() {
     const k = live.id + "/" + c.id;
     if (!state.details[k]) { try { state.details[k] = await getJSON(`data/${c.detail || k + ".json"}`); } catch { state.details[k] = { curve: [], trades: [] }; } }
   }
-  const ranked = [...players].sort((a, b) => b.after_tax - a.after_tax);
+  // Rank only players who have traded; anyone still waiting for their first trade goes last, unnumbered.
+  const ranked = [...players.filter(c => c.started).sort((a, b) => b.after_tax - a.after_tax), ...players.filter(c => !c.started)];
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
@@ -784,8 +785,9 @@ async function renderFamily() {
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
-        bench && bench.started ? el("span", { class: "muted" }, ` · ${c.after_tax >= bench.after_tax ? "beating" : "behind"} the S&P 500`) : null),
+      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
+        bench && bench.started ? el("span", { class: "muted" }, ` · ${c.after_tax >= bench.after_tax ? "beating" : "behind"} the S&P 500`) : null)
+        : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)"),
       c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
       el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
         c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
