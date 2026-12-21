@@ -78,7 +78,13 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
         # them all), so over a day it sees about what the backtest sees in one full-market pass (Dec 21).
         if not ended and st_["decide_after_hour_et"] <= now.hour < st_.get("scan_until_hour_et", 16):
             before = len(acct.s["trades"])
-            mk = kalshi.markets(kalshi.series_in(r["allowed_categories"]), budget_s=st_.get("scan_seconds", 120))
+            series = kalshi.series_in(r["allowed_categories"])
+            try:   # one sweep of markets closing in the window; the old series-by-series scan is the fallback
+                mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"], st_.get("sweep_seconds", 45))
+            except Exception:
+                mk = []
+            if not mk:
+                mk = kalshi.markets(series, budget_s=st_.get("scan_seconds", 120))
             decide(acct, mk, now, comp.get("goal") or 1e12, ts, r)
             first_today = acct.s.get("last_decision") != today
             acct.s["last_decision"] = today

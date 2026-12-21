@@ -96,6 +96,29 @@ def markets(series: dict[str, str], status: str = "open", limit_pages: int = 20,
     return out
 
 
+def closing_soon(series: dict[str, str], min_hours: float, max_days: float, budget_s: float = 45,
+                 limit_pages: int = 40) -> list[dict]:
+    """Every open market closing in the bot's window, in one paged sweep (Dec 21 performance review: walking
+    thousands of series one by one took the whole 2-minute budget on every tick). Combo (multi-leg) markets are
+    left out; categories come from the series map. Raises on an API error so the caller can fall back."""
+    now = time.time()
+    params = {"status": "open", "limit": 1000, "mve_filter": "exclude",
+              "min_close_ts": int(now + min_hours * 3600), "max_close_ts": int(now + max_days * 86400)}
+    out, cursor = [], None
+    for _ in range(limit_pages):
+        if time.time() - now > budget_s:
+            break
+        j = _get("/markets", {**params, **({"cursor": cursor} if cursor else {})})
+        for m in j.get("markets", []):
+            st = m.get("series_ticker") or m.get("event_ticker", "").split("-")[0]
+            if st in series:
+                out.append(normalize({**m, "series_ticker": st}, series[st]))
+        cursor = j.get("cursor")
+        if not cursor:
+            break
+    return out
+
+
 def by_ticker(tickers: list[str]) -> dict[str, dict]:
     """Current quote and status for specific markets (for marking and settling held positions)."""
     out = {}

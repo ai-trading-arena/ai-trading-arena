@@ -100,3 +100,32 @@ def test_backtest_load_survives_an_empty_history_file(tmp_path, monkeypatch):
         g.write("\n")
     monkeypatch.setattr(pb, "DATA", f)
     assert pb.load() == {}
+
+
+def test_scan_falls_back_when_sweep_fails(tmp_path, monkeypatch):
+    """If the one-sweep market scan errors or finds nothing, the tick falls back to the series-by-series scan."""
+    import sys
+    from datetime import datetime
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import dry_run
+    from arena import kalshi
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    calls = []
+
+    def boom(*a, **k):
+        calls.append("sweep")
+        raise ConnectionError("down")
+    orig = dry_run.run
+
+    def run_with_broken_sweep(store, times):
+        # dry_run installs its stubs, then we break the sweep before the tick runs again
+        orig(store, times=times[:1])
+        monkeypatch.setattr(kalshi, "closing_soon", boom)
+        from arena import calendar as cal, live
+        return live.tick(times[1].replace(tzinfo=cal.ET))
+    rep = run_with_broken_sweep(str(tmp_path), [datetime(2026, 12, 21, 9, 0), datetime(2026, 12, 21, 10, 5)])
+    assert calls == ["sweep"] and not [w for w in rep["warnings"] if "Crystal Ball" in w]
+    import json
+    crystal = json.loads((tmp_path / "seasons" / "rehearsal" / "state" / "crystal.json").read_text())
+    assert crystal["trades"], "fallback scan found no bets"

@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from . import calendar as cal, store
 
 EXPECTED_PER_DAY = 26   # every 15 minutes, 9:30 AM to 4 PM ET
+SLOW_SECONDS = 90       # tick budget (performance review, Dec 21); the tick workflow's hard limit is 8 minutes
 
 
 def summary(days: int = 7, now: datetime | None = None) -> dict:
@@ -40,7 +41,9 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         "slowest": {"t": slow["t"], "seconds": slow.get("seconds")} if slow else None,
         "top_warnings": [{"text": w, "count": n} for w, n in warn.most_common(5)],
     }
-    ok = out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])
+    slow_n = sum(1 for r in runs if (r.get("seconds") or 0) > SLOW_SECONDS)
+    out["slow_ticks"] = slow_n
+    ok = (out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])) and slow_n <= len(runs) * 0.1
     backup = out["sources"].get("yahoo (backup)", 0)
     out["verdict"] = ("Healthy" if ok and not backup else "Needs a look") + (
         f": {len(market)} of {expected} market-hour updates ran" if expected else ": no market days in this window")
@@ -48,6 +51,8 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         out["verdict"] += f"; no updates at all on {', '.join(out['missed_days'])}"
     if backup:
         out["verdict"] += f"; Alpaca was down for {backup} updates"
+    if slow_n:
+        out["verdict"] += f"; {slow_n} updates took over {SLOW_SECONDS} s"
     return out
 
 

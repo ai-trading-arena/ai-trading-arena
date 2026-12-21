@@ -47,6 +47,7 @@ def run(store: str, days: int = 2, times: list | None = None) -> list[dict]:
                                     "volume_24h": 9_000_000, "close_time": close}, "World"))
     kalshi.series_in = lambda cats: {"KXHIGHCHI": "Climate and Weather"}
     kalshi.markets = lambda series, status="open", limit_pages=20, budget_s=None: sample
+    kalshi.closing_soon = lambda series, min_hours, max_days, budget_s=45, limit_pages=40: sample
     kalshi.by_ticker = lambda t: {}
     if times:
         return [live.tick(t.replace(tzinfo=cal.ET) if t.tzinfo is None else t) for t in times]

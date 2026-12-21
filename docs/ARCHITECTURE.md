@@ -210,9 +210,25 @@ main branch                     data branch (bot-written)
 - **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.
 
 ### 5.3 Performance
-- **Dashboard:** loads one `summary.json` (<50 KB) first, then lazy-loads each competitor's detail. Curves are pre-downsampled: 15-minute points for the last 5 days, daily before that. No framework; static files on GitHub's CDN.
-- **Tick:** <60 s, with cached pip dependencies and one batched quote request for all symbols.
-- **Backtests:** signals are vectorized with pandas, and only order execution loops. If research needs more, windows run in parallel processes.
+Measured Dec 21 (performance review), with budgets the tests or the weekly health check enforce:
+
+| What | Measured | Budget | Enforced by |
+|---|---|---|---|
+| Tick, whole step in Actions | 129 s (Crystal Ball's 2-minute market scan was most of it) | under 90 s | weekly health check flags slow updates |
+| Tick without network (dry run) | about 25 s: 13 s loading price history, 9 s strategy targets | | |
+| Whole tick workflow | about 3 min (pip 10 s, checkouts 3 s, deploy 7 s) | 8 min hard limit | workflow timeout |
+| `summary.json` | 55 KB (14 KB gzipped) | 150 KB | tests/test_budgets.py |
+| Per-bot detail files | 1 to 5 KB | 400 KB | tests/test_budgets.py |
+| `recipe_prices.json` | 312 KB (111 KB gzipped), loaded only when "Try it" is opened | 600 KB | tests/test_budgets.py |
+| `app.js` / `style.css` | 108 KB / 35 KB, no framework | 160 KB / 60 KB | tests/test_budgets.py |
+| Nightly workflow | 11 to 13 min | | |
+| Data branch growth | about 15 to 30 MB a season | | |
+
+- **Fix shipped:** Crystal Ball now asks Kalshi once for every open market closing in its 7-day window (about 45 s at most) instead of walking thousands of topic series one by one for 2 minutes; the old scan stays as the fallback.
+- **Tried and dropped:** aligning each price file to the calendar before merging saved only 2 s of the 13 s load and changed some column types, so it was reverted.
+- **Next if needed:** cache the merged price panel as one file in the nightly job (most of the 13 s is reading about 960 CSV files).
+- **Dashboard:** loads `summary.json` first, then each competitor's detail on demand. Static files on GitHub's CDN.
+- **Backtests:** windows run in parallel processes (about 4x faster on 4 cores).
 
 ## 6. Realism model
 | Item | Model |

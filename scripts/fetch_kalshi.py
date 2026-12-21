@@ -87,7 +87,13 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     r = rules()
     series = kalshi.series_in(r["allowed_categories"])
-    print(f"{len(series)} kid-friendly series")
+    print(f"{len(series)} series")
+    if PROBE:   # the live tick's one-sweep scan (Dec 21): how many markets, how fast
+        st_ = r["strategy"]
+        t1 = time.time()
+        soon = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"], 45)
+        print(f"closing_soon: {len(soon)} markets in {time.time() - t1:.1f}s; "
+              f"{sum(1 for m in soon if (m['volume_24h'] or 0) >= st_['min_volume_24h'])} with enough volume")
     rows, seen_markets, per_cat, stopped_early = [], 0, {}, False
     since_ts = datetime.fromisoformat(SINCE).replace(tzinfo=timezone.utc)
     fails: dict = {}
