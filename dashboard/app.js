@@ -733,7 +733,7 @@ async function renderPredictions() {
   const c = s.competitors.find(x => x.strategy === "crystal");
   const lesson = el("div", { class: "panel prose" }, el("h3", {}, "How to read a prediction market"),
     el("p", {}, "Each question has a Yes and a No. A contract pays $1 if its side happens and $0 if not, so its price is the crowd's guess at the odds: 62¢ means the crowd thinks 62%. Crystal Ball buys the cheaper side of near coin flips, staking just enough that a win moves it toward $500,000."),
-    el("p", { class: "muted small" }, "Kid-friendly topics only: weather, the economy, science, companies, entertainment, transportation. No sports or politics."));
+    el("p", { class: "muted small" }, "Every topic is open, but Crystal Ball never bets on violence, crime or death."));
   if (!c) { box.replaceChildren(lesson); return; }
   const key_ = s.id + "/" + c.id;
   if (c.started && !state.details[key_]) { try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { trades: [] }; } }

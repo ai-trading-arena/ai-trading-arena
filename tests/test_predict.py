@@ -18,13 +18,15 @@ def test_kalshi_fee_rounds_up_to_the_cent():
 
 
 def test_kid_friendly_filter():
+    # Owner, Dec 21: every topic is allowed, but never violence, crime or death.
     r = predict.rules()
     assert predict.kid_friendly(mk("A", .4, .45), r)
-    assert not predict.kid_friendly(mk("B", .4, .45, cat="Sports"), r)
-    assert not predict.kid_friendly(mk("C", .4, .45, cat="Politics"), r)
-    assert not predict.kid_friendly(mk("D", .4, .45, cat="Economics", title="Will the Senate pass the budget?"), r)
+    assert predict.kid_friendly(mk("B", .4, .45, cat="Sports", title="Will the home team win?"), r)
+    assert predict.kid_friendly(mk("C", .4, .45, cat="Politics", title="Will the Senate pass the budget?"), r)
     assert predict.kid_friendly(mk("E", .4, .45, title="Will it be warm in Miami? Heat warning?"), r)
-    assert not predict.kid_friendly(mk("F", .4, .45, cat="Entertainment", title="Will the trade wars end?"), r)
+    assert not predict.kid_friendly(mk("F", .4, .45, cat="World", title="Will the trade wars end?"), r)
+    assert not predict.kid_friendly(mk("G", .4, .45, cat="World", title="Will anyone be arrested at the parade?"), r)
+    assert not predict.kid_friendly(mk("H", .4, .45, cat="World", title="How many people killed in the storm?"), r)
 
 
 def test_buy_settle_and_after_tax():
@@ -44,7 +46,7 @@ def test_buy_settle_and_after_tax():
 def test_bold_play_sizes_toward_goal_and_respects_liquidity():
     a = predict.EventAccount(100_000)
     markets = [mk("A", .47, .49, vol=1_000_000), mk("B", .50, .52, vol=20_000), mk("C", .10, .12),   # C: not a coin flip
-               mk("D", .45, .47, cat="Sports", vol=9_000_000), mk("E", .45, .47, hours=400)]           # D blocked, E too far
+               mk("D", .45, .47, cat="World", title="Will the suspect be indicted?", vol=9_000_000), mk("E", .45, .47, hours=400)]           # D blocked, E too far
     fills = predict.decide(a, markets, NOW, 500_000, "t")
     names = [f["sym"].split(":")[0] for f in fills]
     assert names[0] == "A" and "C" not in names and "D" not in names and "E" not in names

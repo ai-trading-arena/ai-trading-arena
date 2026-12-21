@@ -43,8 +43,8 @@ def run(store: str, days: int = 2, times: list | None = None) -> list[dict]:
     sample = [kalshi.normalize({"ticker": f"KXHIGHCHI-T{t}", "title": f"Will Chicago's high be above {t}F tomorrow?", "yes_bid": b,
                                "yes_ask": b + 2, "volume_24h": 80000, "close_time": close, "status": "open"}, "Climate and Weather")
               for t, b in ((30, 47), (35, 20))]
-    sample.append(kalshi.normalize({"ticker": "KXGAME", "title": "Will the home team win?", "yes_bid": 48, "yes_ask": 50,
-                                    "volume_24h": 9_000_000, "close_time": close}, "Sports"))
+    sample.append(kalshi.normalize({"ticker": "KXARREST", "title": "Will anyone be arrested at the parade?", "yes_bid": 48, "yes_ask": 50,
+                                    "volume_24h": 9_000_000, "close_time": close}, "World"))
     kalshi.series_in = lambda cats: {"KXHIGHCHI": "Climate and Weather"}
     kalshi.markets = lambda series, status="open", limit_pages=20, budget_s=None: sample
     kalshi.by_ticker = lambda t: {}

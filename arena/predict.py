@@ -29,7 +29,7 @@ def fee(contracts: float, price: float, rate: float = 0.07) -> float:
 
 def kid_friendly(m: dict, r: dict | None = None) -> bool:
     r = r or rules()
-    if m.get("category") not in r["allowed_categories"]:
+    if r["allowed_categories"] != "all" and m.get("category") not in r["allowed_categories"]:
         return False
     text = f"{m.get('title', '')} {m.get('subtitle', '')}".lower()
     # Whole words (plus plurals and past tense), so "war" blocks "wars" but not "warm" or "warning".

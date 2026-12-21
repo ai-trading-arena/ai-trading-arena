@@ -65,6 +65,10 @@ def normalize(m: dict, category: str | None) -> dict:
 def series_in(categories: list[str]) -> dict[str, str]:
     """series ticker -> category, for the allowed (kid-friendly) categories."""
     out = {}
+    if categories == "all":   # every topic (the title filter still skips violence, crime and death)
+        for s in _get("/series").get("series", []) or []:
+            out[s["ticker"]] = s.get("category") or "Other"
+        return out
     for cat in categories:
         for s in _get("/series", {"category": cat}).get("series", []) or []:
             if s.get("category", cat) == cat:

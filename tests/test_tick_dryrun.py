@@ -19,6 +19,6 @@ def test_dress_rehearsal_every_bot_trades(tmp_path, monkeypatch):
             assert st["trades"], f"{sid}/{cid} never traded"
     crystal = json.loads((tmp_path / "seasons" / "rehearsal" / "state" / "crystal.json").read_text())
     assert [t["reason"] for t in crystal["trades"]][:2] == ["bold play", "settled: won"]
-    assert not any("home team" in t.get("title", "") for t in crystal["trades"])     # sports market skipped
+    assert not any("arrested" in t.get("title", "") for t in crystal["trades"])     # crime market skipped (owner rule)
     summary = json.loads((tmp_path / "site" / "summary.json").read_text())
     assert summary["seasons"] and summary["market"] and summary["bots"]

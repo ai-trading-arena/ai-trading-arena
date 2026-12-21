@@ -106,5 +106,11 @@
     "bot": "crystal",
     "what": "Looks for new bets on every update from 10 AM to 4 PM, instead of once a day.",
     "why": "Each look covers only a slice of Kalshi's 6,700 market series, so one look a day found just 1 bet while its backtest sees every market each day. Looking all day brings live trading in line with what was tested. First backtest on real Kalshi prices (Aug to Dec 2026, 6 windows): made money in all 6, typical result $109,603, never reached $500,000. Thin evidence: only 4 months of prices are available."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "crystal",
+    "what": "Bets on every topic, including sports and politics, but never on violence, crime or death.",
+    "why": "Owner's decision: open more markets so it finds more bets; keep violence, crime and death out because kids follow the site."
   }
 ]
