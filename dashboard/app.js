@@ -915,8 +915,8 @@ async function renderBots() {
       : el("p", { class: "muted" }, "Fills in day by day once it starts trading."));
   // options
   const opts = pos.filter(x => / /.test(x.sym));
-  const optBox = c.id === "moonshot" ? el("section", { class: "panel" }, el("h3", {}, "Options"),
-    opts.length ? holdTable(opts) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
+  const optBox = c.id === "moonshot" ? el("section", { class: "panel" }, el("h3", {}, "Options, explained"),
+    opts.length ? opts.map(optionCard) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
     el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
   // changes
   const changes = el("section", { class: "panel" }, el("h3", {}, "What changed and why"),
@@ -931,6 +931,42 @@ async function renderBots() {
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
     el("div", {}, chartBox, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, learn, changes, movesBox)));
 }
+// One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
+// stock or fund it is based on, with today's price, the strike and the break-even marked.
+function optionCard(x) {
+  const m = /^(\S+) (\d{4}-\d{2}-\d{2}) ([CP]) ([\d.]+)$/.exec(x.sym);
+  if (!m) return holdTable([x]);
+  const [, u, expS, kind, kS] = m, K = +kS, S = x.under || 0, qty = x.qty, cost = x.cost || x.value - (x.unrealized || 0);
+  const isCall = kind === "C", nm = (symInfo(u) || [u])[0];
+  const exp = new Date(expS + "T16:00:00-05:00"), expTxt = nyDate(exp);
+  const be = isCall ? K + cost / qty : K - cost / qty;
+  const payoff = P => Math.max(0, isCall ? P - K : K - P) * qty;
+  const pctTo = v => S ? `${Math.abs((v / S - 1) * 100).toFixed(0)}%` : "?";
+  const contracts = Math.round(qty / 100);
+  const words = el("p", {},
+    `Moonshot owns ${contracts.toLocaleString()} ${isCall ? "call" : "put"} option contracts on ${nm} (${u}). Each one is the right to ${isCall ? "buy" : "sell"} 100 shares at $${K} until ${expTxt}. `,
+    S ? `${u} is at ${usd(S, 2)} now, so it has to ${isCall ? "rise" : "fall"} ${pctTo(K)} by ${expTxt} just to be worth anything at the end, and ${pctTo(be)} for Moonshot to get its money back. ` : "",
+    `It paid ${usd(cost)} and the options are worth ${usd(x.value)} today. If ${u} ends ${isCall ? "at or below" : "at or above"} $${K}, they expire worth $0.`);
+  const lo = Math.min(S || K, K) * 0.7, hi = Math.max(K, be, S || K) * 1.25, W = 560, H = 200, pl = 56, pr = 12, pt = 12, pb = 30;
+  const maxY = Math.max(payoff(hi), cost) * 1.05;
+  const X = P => pl + (P - lo) / (hi - lo) * (W - pl - pr), Y = v => pt + (1 - v / maxY) * (H - pt - pb);
+  const pts = [lo, K, hi].map(P => `${X(P).toFixed(1)},${Y(payoff(P)).toFixed(1)}`).join(" ");
+  const vline = (P, label, cls) => P >= lo && P <= hi ? [svg("line", { x1: X(P), x2: X(P), y1: pt, y2: H - pb, class: "pay-mark " + cls }),
+    svg("text", { x: X(P) + 4, y: pt + 12 + (cls === "be" ? 14 : cls === "today" ? 28 : 0), class: "pay-label" }, label)] : [];
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "payoff", role: "img",
+      "aria-label": `Value at expiry: $0 up to ${u} at $${K}, then rising. Break-even ${usd(be, 2)}. Today ${usd(S, 2)}.` },
+    svg("line", { x1: pl, x2: W - pr, y1: Y(cost), y2: Y(cost), class: "pay-cost" }),
+    svg("text", { x: W - pr, y: Y(cost) - 4, "text-anchor": "end", class: "pay-label" }, `paid ${usdK(cost)}`),
+    svg("polyline", { points: pts, class: "pay-line" }),
+    ...vline(K, `strike $${K}`, "k"), ...vline(be, `break-even ${usd(be, 0)}`, "be"), ...vline(S, `today ${usd(S, 0)}`, "today"),
+    svg("text", { x: pl - 6, y: Y(0), "text-anchor": "end", class: "pay-axis" }, "$0"),
+    svg("text", { x: pl - 6, y: Y(maxY / 1.05) + 4, "text-anchor": "end", class: "pay-axis" }, usdK(maxY / 1.05)),
+    svg("text", { x: X(lo), y: H - 8, class: "pay-axis" }, usd(lo, 0)),
+    svg("text", { x: W - pr, y: H - 8, "text-anchor": "end", class: "pay-axis" }, `${usd(hi, 0)} = price of ${u} on ${expTxt}`));
+  return el("div", { class: "optcard" }, words, chart,
+    el("p", { class: "muted small" }, "The line shows what the options would be worth on the last day for each possible price. Below the strike they are worth nothing; above it, every extra dollar counts ", contracts.toLocaleString(), " × 100 times."));
+}
+
 const LEARN_BY_BOT = {
   moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
   aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],

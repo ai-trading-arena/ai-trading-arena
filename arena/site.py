@@ -64,7 +64,9 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         cost = sum(l["qty"] * l["cost"] for l in lots)
         positions.append({"sym": sym, "qty": round(q, 4), "price": round(acct.s["last_prices"].get(sym, 0), 4),
                           "value": round(mv.get(sym, 0), 2), "weight": round(mv.get(sym, 0) / eq, 4) if eq else 0,
-                          "unrealized": round(mv.get(sym, 0) - cost, 2)})
+                          "unrealized": round(mv.get(sym, 0) - cost, 2), "cost": round(cost, 2)})
+        if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
+            positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
     positions.sort(key=lambda p: -p["value"])
     goal = comp.get("goal")
     summary = {
