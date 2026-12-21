@@ -16,6 +16,8 @@ jobs:
       - run: python -m pytest -q
       - name: Known vulnerabilities in dependencies (CVE scan)
         run: pip-audit -r requirements.txt -r requirements-dev.txt
+      - name: Python security lint (bandit)
+        run: bandit -q -r arena scripts -ll
       # Real names, schools and towns from the PRIVATE_WORDS secret must never appear in
       # files or recent commit messages. Fork pull requests get no secrets, so it skips there.
       - name: Private-words guard
