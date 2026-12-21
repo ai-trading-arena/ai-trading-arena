@@ -1,9 +1,50 @@
 [
-  {"date": "2026-12-20", "bot": "cautious", "what": "Takes more risk: volatility target 18% to 27%, max leverage 1.2x to 1.7x.", "why": "Research sprint: roughly triples its chance of reaching $110,000 in past windows, with no blow-ups."},
-  {"date": "2026-12-20", "bot": "steady", "what": "Takes more risk: volatility target 30% to 45%, max leverage 1.5x to 2.0x.", "why": "Research sprint: goal-hit rate since 2020 went from 2% to 11% in testing."},
-  {"date": "2026-12-20", "bot": "aggressive", "what": "Tighter safety net: trailing stop 18% to 10.8%.", "why": "Research sprint: made money more often in 2014 to 2019 testing, and cost nothing after 2020."},
-  {"date": "2026-12-20", "bot": "all", "what": "Banks its goal: once reached, the goal amount moves to T-bills and only the extra keeps trading.", "why": "Owner's rule: don't stop at the goal, protect it and keep playing."},
-  {"date": "2026-12-20", "bot": "whale", "what": "Created: monthly picks of stocks where 3+ insiders bought $1M+ within 30 days.", "why": "Owner's idea. 3+ insiders tested best on 2014 to 2019 and held up after 2020."},
-  {"date": "2026-12-20", "bot": "crystal", "what": "Created: bold-play bets on kid-friendly prediction markets.", "why": "Owner's idea: can $100,000 become $500,000 on yes-or-no questions?"},
-  {"date": "2026-12-20", "bot": "claude", "what": "Created: first pick is 30% S&P 500, 15% tech, 15% healthcare, 15% utilities, 25% T-bills.", "why": "Market down 6% in three months and a Fed rate hike: defensive, but still in the game."}
+  {
+    "date": "2026-12-20",
+    "bot": "cautious",
+    "what": "Takes more risk: volatility target 18% to 27%, max leverage 1.2x to 1.7x.",
+    "why": "Research sprint: roughly triples its chance of reaching $110,000 in past windows, with no blow-ups."
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "steady",
+    "what": "Takes more risk: volatility target 30% to 45%, max leverage 1.5x to 2.0x.",
+    "why": "Research sprint: goal-hit rate since 2020 went from 2% to 11% in testing."
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "aggressive",
+    "what": "Tighter safety net: trailing stop 18% to 10.8%.",
+    "why": "Research sprint: made money more often in 2014 to 2019 testing, and cost nothing after 2020."
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "all",
+    "what": "Banks its goal: once reached, the goal amount moves to T-bills and only the extra keeps trading.",
+    "why": "Owner's rule: don't stop at the goal, protect it and keep playing."
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "whale",
+    "what": "Created: monthly picks of stocks where 3+ insiders bought $1M+ within 30 days.",
+    "why": "Owner's idea. 3+ insiders tested best on 2014 to 2019 and held up after 2020."
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "crystal",
+    "what": "Created: bold-play bets on kid-friendly prediction markets.",
+    "why": "Owner's idea: can $100,000 become $500,000 on yes-or-no questions?"
+  },
+  {
+    "date": "2026-12-20",
+    "bot": "claude",
+    "what": "Created: first pick is 30% S&P 500, 15% tech, 15% healthcare, 15% utilities, 25% T-bills.",
+    "why": "Market down 6% in three months and a Fed rate hike: defensive, but still in the game."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "cautious",
+    "what": "New engine: risk parity across stocks, bonds, gold and steady sectors, holding only what's above its trend line, at up to 1.95x leverage.",
+    "why": "It was running the same engine as Steady (79% the same holdings). The new one is truly different, makes money more often (67% vs 59% of past windows) and still reaches $110,000 in about 1 in 6 windows since 2020."
+  }
 ]

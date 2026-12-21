@@ -25,6 +25,6 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] "How this was built" page on the dashboard.
 - [ ] Dashboard: per-competitor equity chart in the detail panel; drawdown chart; trade markers on the curve.
 - [ ] Health: alert on the dashboard when ticks are missed (>45 min gap during market hours).
-- [ ] Data branch monthly squash job (keep ledgers whole).
+- [x] Data branch monthly squash job: not needed (measured Dec 21: ~15 to 30 MB a season, shallow checkouts) and blocked by branch protection.
 - [ ] Parallelize backtest windows with multiprocessing when research needs it.
 - [ ] Event calendars: FOMC/CPI static file, earnings dates nightly.

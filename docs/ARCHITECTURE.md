@@ -204,7 +204,7 @@ main branch                     data branch (bot-written)
   docs/                           site/  summary.json + per-competitor JSON (what Pages serves)
 ```
 
-- **Size:** a season with 4 competitors produces about 5 MB of ledgers, and market data adds ~25 MB per year. The data branch is squashed monthly (ledgers are append-only files, so nothing is lost) to keep clones fast.
+- **Size:** a season with 4 competitors produces about 5 MB of ledgers, and market data adds ~25 MB per year. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
 - **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.
 
 ### 5.3 Performance

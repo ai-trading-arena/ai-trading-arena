@@ -11,7 +11,7 @@ different engines.
 | Night | Bot | Topic |
 |---|---|---|
 | Dec 21 | Cautious | 09 Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal. New engine. First because Steady and Cautious overlap 79% (research/overlap-2026-12-21.md). |
-| Dec 22 | Steady | 04 Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing. New engine. |
+| Dec 22 | Steady | 05 Regime detection and exits for Steady's momentum engine (a broad time-series trend test never reached $125,000, see research/09). Keep it distinct from Cautious. |
 | Dec 23 | Aggressive | 03 Swing trading on leveraged ETFs: buy sharp pullbacks in uptrends (RSI(2), IBS, Connors), hold days not weeks. New engine (also separates it from Moonshot). |
 | Dec 24 | Moonshot | 01 Options convexity: options in the backtest Sim (Black-Scholes model in arena/options.py), rolling OTM calls on momentum leaders; moneyness, DTE, roll grid. |
 | Dec 25 | Moonshot | 02 Bold-play sizing with options: how much premium to risk vs distance to goal and days left. |
@@ -26,7 +26,7 @@ different engines.
 
 ## Checklist (tick as done)
 
-- [ ] 09 Cautious: Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal
+- [x] 09 Cautious (done Dec 21, research/09-cautious-risk-parity.md): Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal
 - [ ] 04 Steady: Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing
 - [ ] 03 Aggressive: Swing trading on leveraged ETFs
 - [ ] 01 Moonshot: Options convexity

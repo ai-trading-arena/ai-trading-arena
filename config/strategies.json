@@ -131,42 +131,28 @@
     "lock_in_buffer": 1.01
   },
   "cautious": {
-    "risk_on_pool": [
-      "QQQ",
+    "type": "multi_asset",
+    "signal": "sma",
+    "assets": [
       "SPY",
-      "SMH",
-      "XLK",
-      "XLE",
-      "XLF",
-      "XLI",
-      "XLV",
-      "GLD",
-      "TQQQ",
-      "UPRO"
-    ],
-    "risk_off_pool": [
-      "GLD",
+      "QQQ",
+      "IWM",
       "TLT",
-      "BIL"
-    ],
-    "top_n": 4,
-    "mom_windows": [
-      21,
-      63,
-      126
-    ],
-    "mom_weights": [
-      0.5,
-      0.3,
-      0.2
+      "GLD",
+      "XLV",
+      "XLU"
     ],
     "trend_sma": 150,
-    "vol_target": 0.27,
-    "max_gross": 1.7,
-    "trailing_stop": 0.08,
+    "refresh": "weekly",
+    "vol_window": 60,
+    "vol_target": 0.45,
+    "max_gross": 1.95,
     "rebalance_band": 0.05,
+    "trailing_stop": 1.0,
     "lock_in": true,
-    "lock_in_buffer": 1.01
+    "lock_in_buffer": 1.01,
+    "cash_to_bil": true,
+    "_doc": "Risk parity (Dec 21): every asset above its 150-day trend line, sized so each adds equal risk, scaled up to the leverage limit; T-bills otherwise."
   },
   "sp500": {
     "type": "buy_hold",
@@ -232,5 +218,44 @@
       1.2
     ],
     "max_weight_change_per_week": 0.25
+  },
+  "cautious_momentum_v1": {
+    "risk_on_pool": [
+      "QQQ",
+      "SPY",
+      "SMH",
+      "XLK",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLV",
+      "GLD",
+      "TQQQ",
+      "UPRO"
+    ],
+    "risk_off_pool": [
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 4,
+    "mom_windows": [
+      21,
+      63,
+      126
+    ],
+    "mom_weights": [
+      0.5,
+      0.3,
+      0.2
+    ],
+    "trend_sma": 150,
+    "vol_target": 0.27,
+    "max_gross": 1.7,
+    "trailing_stop": 0.08,
+    "rebalance_band": 0.05,
+    "lock_in": true,
+    "lock_in_buffer": 1.01,
+    "_doc": "Retired Dec 21: Cautious's old momentum engine (79% overlap with Steady). Kept for the record."
   }
 }

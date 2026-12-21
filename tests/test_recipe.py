@@ -139,3 +139,19 @@ def test_purchase_stop_parks_in_spy_until_next_rebalance():
     assert "AAPL" not in jan and abs(jan["SPY"] - 1.0) < 1e-9
     feb = apply_exits(dict(p["holdings"]), a.s, p, "2027-02-01")
     assert feb == p["holdings"]                       # back to the recipe at the monthly rebalance
+
+
+def test_multi_asset_engine_holds_only_uptrends_and_respects_leverage():
+    import numpy as np
+    import pandas as pd
+    from arena.data import Panel
+    from arena.strategies import multi_asset_targets
+    idx = pd.bdate_range("2024-01-01", periods=260)
+    up = np.linspace(100, 160, 260) * (1 + 0.01 * np.sin(np.arange(260)))
+    down = np.linspace(100, 60, 260) * (1 + 0.01 * np.cos(np.arange(260)))
+    close = pd.DataFrame({"SPY": up, "TLT": down, "BIL": np.full(260, 100.0)}, index=idx)
+    panel = Panel(open=close, high=close, low=close, close=close, volume=close * 0 + 1e6)
+    t = multi_asset_targets(panel, {"signal": "sma", "assets": ["SPY", "TLT"], "trend_sma": 150, "vol_target": 0.45, "max_gross": 1.95})
+    last = t[-1]
+    assert "TLT" not in last and last["SPY"] <= 1.95 + 1e-9
+    assert sum(v for k, v in last.items() if k != "BIL") <= 1.95 + 1e-9
