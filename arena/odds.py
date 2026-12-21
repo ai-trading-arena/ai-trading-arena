@@ -28,13 +28,20 @@ def trading_days_left(s: dict, now: datetime) -> int:
     return int(max(5, min(63, days)))
 
 
+def odds_season(now: datetime) -> dict:
+    """The bots' official season that is live now, or else the next one (the last one once all have ended)."""
+    official = [x for x in seasons.all_seasons() if x.get("mode") == "official"]
+    ahead = [x for x in official if x["end_dt"] >= now]
+    return min(ahead, key=lambda x: x["start_dt"]) if ahead else max(official, key=lambda x: x["end_dt"])
+
+
 def main() -> None:
     warnings.filterwarnings("ignore")
     t0 = time.time()
     now = datetime.now(cal.ET)
-    s = next(x for x in seasons.all_seasons() if x.get("mode") == "official")
-    live = [x for x in seasons.all_seasons() if x["start_dt"] <= now <= x["end_dt"] and seasons.is_public(x)]
-    s = live[0] if live else s
+    # Goal odds are about the bots' official season (live, or the next one): never the practice run or The League,
+    # whose players have no bot strategy (this picked the League practice run on Dec 21 and published no odds).
+    s = odds_season(now)
     left = trading_days_left(s, now)
     strat = config.strategies()
     panel, panel_ins = load_panel(), None

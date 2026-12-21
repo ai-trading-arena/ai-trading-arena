@@ -69,3 +69,11 @@ def test_parallel_backtest_windows_match_serial(monkeypatch):
     monkeypatch.setenv("ARENA_WORKERS", "1")
     c = windows(sim, 125000, 1e5, step=10)
     assert a["n"] > 0 and json.dumps(b, sort_keys=True) == json.dumps(c, sort_keys=True)
+
+
+def test_goal_odds_use_the_bots_official_season():
+    from datetime import datetime
+    from arena import calendar as cal
+    from arena.odds import odds_season
+    for when in (datetime(2026, 12, 21, 12, 0), datetime(2027, 1, 10, 12, 0)):     # during the practice runs, mid-season
+        assert odds_season(when.replace(tzinfo=cal.ET))["id"] == "season-1"
