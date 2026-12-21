@@ -335,6 +335,7 @@ def _rsi(c, n: int):
 
 
 def swing_targets(panel: Panel, p: dict) -> list[dict]:
+    from .broker import margin_reqs
     pool = [s for s in p["pool"] if s in panel.close.columns]
     c = panel.close[pool]
     rsi = _rsi(c, p.get("rsi_n", 2))
@@ -354,6 +355,10 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
         for s in sorted(cands, key=lambda s: r[s])[: max(0, slots - len(held))]:
             held[s] = i
         t = {s: gross / slots for s in held}
+        cap = p.get("max_margin_use")   # headroom below the margin line, so small dips don't force sales
+        used = sum(w * margin_reqs(s)[0] for s, w in t.items())
+        if cap and used > cap:
+            t = {s: w * cap / used for s, w in t.items()}
         spare = 0.99 - sum(t.values())
         if spare > 0.01 and p.get("idle"):
             t[p["idle"]] = t.get(p["idle"], 0) + spare

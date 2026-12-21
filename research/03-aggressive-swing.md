@@ -18,3 +18,6 @@ Overlap after the change: Moonshot 0%, Steady 8% (above 50% on 8% of days), Caut
 
 Verdict: adopt. Clearly distinct and better at making money; still no path to $250,000 in 3 months. Next (Dec 27):
 leveraged-ETF decay rules and deadline-aware sizing.
+
+## Review check (Dec 21, later)
+Margin headroom tested (`max_margin_use` 0.95, 0.90, 0.85): no change in goal hits or made-money rate, slightly lower medians. Forced margin sales happened on only 3 days in two years, so the knob stays off.
