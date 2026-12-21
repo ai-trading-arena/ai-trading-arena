@@ -37,6 +37,17 @@ def _px(m: dict, name: str) -> float | None:
     return None if v in (None, "") else float(v) / 100
 
 
+def _count(m: dict, name: str) -> float | None:
+    """Contract counts arrive as integers (volume) or fixed-point strings (volume_fp)."""
+    for k in (name, f"{name}_fp"):
+        if m.get(k) not in (None, ""):
+            try:
+                return float(m[k])
+            except (TypeError, ValueError):
+                pass
+    return None
+
+
 def _dt(s: str | None) -> datetime | None:
     return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
 
@@ -47,7 +58,7 @@ def normalize(m: dict, category: str | None) -> dict:
     return {"ticker": m["ticker"], "event_ticker": m.get("event_ticker"), "series": m.get("series_ticker"),
             "title": f"{title} ({sub})" if sub and sub not in title else title, "subtitle": sub,
             "category": category or m.get("category"), "yes_bid": _px(m, "yes_bid"), "yes_ask": _px(m, "yes_ask"),
-            "volume_24h": m.get("volume_24h") or 0, "close_time": m.get("close_time"), "close_dt": _dt(m.get("close_time")),
+            "volume_24h": _count(m, "volume_24h") or 0, "volume": _count(m, "volume"), "close_time": m.get("close_time"), "close_dt": _dt(m.get("close_time")),
             "status": m.get("status"), "result": (m.get("result") or "").lower() or None}
 
 
