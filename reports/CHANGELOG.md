@@ -6,3 +6,4 @@
 - Owner's rule: bots bank their goal in T-bills and keep trading the extra instead of stopping.
 - New competitors: Whale Watcher, Crystal Ball, Claude's Pick (join Season 1 win or lose).
 - 2026-12-21: Cautious moved to its own risk-parity engine (overlap with Steady 79% to 21%); goal odds since 2020 28% to about 20%, made money more often. Steady keeps momentum. See research/09-cautious-risk-parity.md.
+- 2026-12-21: Aggressive moved to its own swing-trading engine (overlap with Moonshot 23% of days to 0%; made money in 67% of windows vs 53%). See research/03-aggressive-swing.md.

@@ -46,5 +46,11 @@
     "bot": "cautious",
     "what": "New engine: risk parity across stocks, bonds, gold and steady sectors, holding only what's above its trend line, at up to 1.95x leverage.",
     "why": "It was running the same engine as Steady (79% the same holdings). The new one is truly different, makes money more often (67% vs 59% of past windows) and still reaches $110,000 in about 1 in 6 windows since 2020."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "aggressive",
+    "what": "New engine: swing trading. Buys 3x index funds after a sharp 2-day drop while their long trend is up, sells on the bounce or after 10 days, and waits in the Nasdaq-100 in between.",
+    "why": "It shared Moonshot's momentum engine (same holdings on about a quarter of days). The new engine never overlaps Moonshot and made money more often in testing (67% vs 53% of past windows)."
   }
 ]

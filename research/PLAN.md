@@ -28,7 +28,7 @@ different engines.
 
 - [x] 09 Cautious (done Dec 21, research/09-cautious-risk-parity.md): Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal
 - [ ] 04 Steady: Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing
-- [ ] 03 Aggressive: Swing trading on leveraged ETFs
+- [x] 03 Aggressive: Swing trading on leveraged ETFs (done Dec 21, research/03-aggressive-swing.md)
 - [ ] 01 Moonshot: Options convexity
 - [ ] 02 Moonshot: Bold-play sizing with options
 - [ ] 05 Steady: Regime detection for the trend engine

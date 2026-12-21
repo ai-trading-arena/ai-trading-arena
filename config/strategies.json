@@ -39,49 +39,30 @@
     "lock_in_buffer": 1.01
   },
   "aggressive": {
-    "risk_on_pool": [
+    "type": "swing",
+    "pool": [
       "TQQQ",
+      "UPRO",
       "SOXL",
       "TECL",
-      "UPRO",
       "TNA",
       "FAS",
-      "NVDA",
-      "TSLA",
-      "AMD",
-      "META",
-      "AVGO",
-      "MU",
-      "PLTR",
-      "COIN",
-      "MSTR",
-      "BTC-USD",
-      "ETH-USD"
+      "UDOW"
     ],
-    "risk_off_pool": [
-      "SQQQ",
-      "GLD",
-      "TLT",
-      "BIL"
-    ],
-    "top_n": 2,
-    "mom_windows": [
-      10,
-      21,
-      63
-    ],
-    "mom_weights": [
-      0.4,
-      0.4,
-      0.2
-    ],
-    "trend_sma": 100,
-    "vol_target": 0.75,
+    "rsi_n": 2,
+    "entry_rsi": 5,
+    "exit_rsi": 70,
+    "exit_sma": 5,
+    "trend_sma": 200,
+    "slots": 3,
+    "max_hold": 10,
+    "idle": "QQQ",
     "max_gross": 1.6,
-    "trailing_stop": 0.108,
-    "rebalance_band": 0.08,
+    "rebalance_band": 0.05,
+    "trailing_stop": 1.0,
     "lock_in": true,
-    "lock_in_buffer": 1.01
+    "lock_in_buffer": 1.01,
+    "_doc": "Swing trading (Dec 21): buy 3x index funds after a sharp 2-day drop while they're above their 200-day trend; sell on the bounce or after 10 days. Waits in the Nasdaq-100."
   },
   "moonshot": {
     "risk_on_pool": [
@@ -257,5 +238,51 @@
     "lock_in": true,
     "lock_in_buffer": 1.01,
     "_doc": "Retired Dec 21: Cautious's old momentum engine (79% overlap with Steady). Kept for the record."
+  },
+  "aggressive_momentum_v1": {
+    "risk_on_pool": [
+      "TQQQ",
+      "SOXL",
+      "TECL",
+      "UPRO",
+      "TNA",
+      "FAS",
+      "NVDA",
+      "TSLA",
+      "AMD",
+      "META",
+      "AVGO",
+      "MU",
+      "PLTR",
+      "COIN",
+      "MSTR",
+      "BTC-USD",
+      "ETH-USD"
+    ],
+    "risk_off_pool": [
+      "SQQQ",
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 2,
+    "mom_windows": [
+      10,
+      21,
+      63
+    ],
+    "mom_weights": [
+      0.4,
+      0.4,
+      0.2
+    ],
+    "trend_sma": 100,
+    "vol_target": 0.75,
+    "max_gross": 1.6,
+    "trailing_stop": 0.108,
+    "rebalance_band": 0.08,
+    "lock_in": true,
+    "lock_in_buffer": 1.01,
+    "_doc": "Retired Dec 21: Aggressive's old momentum engine (overlapped Moonshot on 23% of days). Kept for the record."
   }
 }

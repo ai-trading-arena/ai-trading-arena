@@ -71,6 +71,8 @@ def target_series(panel: Panel, p: dict) -> list[dict]:
         return insider_targets(panel, p)
     if p.get("type") == "multi_asset":
         return multi_asset_targets(panel, p)
+    if p.get("type") == "swing":
+        return swing_targets(panel, p)
     if p.get("type") in ("buy_hold", "recipe"):
         return [dict(p["holdings"]) for _ in range(len(panel.dates))]
     f = features(panel, p)
@@ -310,4 +312,42 @@ def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
             if spare > 0.01 and p.get("cash_to_bil", True):
                 cur["BIL"] = cur.get("BIL", 0) + spare
         out.append(dict(cur))
+    return out
+
+
+# ---------------------------------------------------------------- swing trading (Aggressive)
+# Buy sharp pullbacks in leveraged index funds that are still in long uptrends, hold for days, sell into the bounce.
+# Entry: the fund is above its long trend line and its 2-day RSI is deeply oversold. Exit: RSI recovers, the price
+# closes back above its short average, or the holding period runs out. Several slots, equal weight, leverage capped.
+def _rsi(c, n: int):
+    d = c.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    return 100 - 100 / (1 + up / dn.replace(0, np.nan))
+
+
+def swing_targets(panel: Panel, p: dict) -> list[dict]:
+    pool = [s for s in p["pool"] if s in panel.close.columns]
+    c = panel.close[pool]
+    rsi = _rsi(c, p.get("rsi_n", 2))
+    trend = c.rolling(p.get("trend_sma", 200), min_periods=p.get("trend_sma", 200)).mean()
+    short = c.rolling(p.get("exit_sma", 5)).mean()
+    slots, gross = p.get("slots", 3), p.get("max_gross", 1.6)
+    held: dict[str, int] = {}
+    out = []
+    for i in range(len(panel.dates)):
+        r, cl, tr, sh = rsi.iloc[i], c.iloc[i], trend.iloc[i], short.iloc[i]
+        for s in list(held):
+            if (r.get(s, 50) > p.get("exit_rsi", 70) or cl.get(s, 0) > sh.get(s, np.inf)
+                    or i - held[s] >= p.get("max_hold", 10)):
+                held.pop(s)
+        cands = [s for s in pool if s not in held and np.isfinite(tr.get(s, np.nan)) and cl[s] > tr[s]
+                 and r.get(s, 50) < p.get("entry_rsi", 10)]
+        for s in sorted(cands, key=lambda s: r[s])[: max(0, slots - len(held))]:
+            held[s] = i
+        t = {s: gross / slots for s in held}
+        spare = 0.99 - sum(t.values())
+        if spare > 0.01 and p.get("idle"):
+            t[p["idle"]] = t.get(p["idle"], 0) + spare
+        out.append(t)
     return out

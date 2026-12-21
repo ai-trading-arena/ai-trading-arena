@@ -155,3 +155,19 @@ def test_multi_asset_engine_holds_only_uptrends_and_respects_leverage():
     last = t[-1]
     assert "TLT" not in last and last["SPY"] <= 1.95 + 1e-9
     assert sum(v for k, v in last.items() if k != "BIL") <= 1.95 + 1e-9
+
+
+def test_swing_engine_buys_oversold_uptrend_and_sells_on_bounce():
+    import numpy as np
+    import pandas as pd
+    from arena.data import Panel
+    from arena.strategies import swing_targets
+    idx = pd.bdate_range("2023-01-02", periods=260)
+    px = np.linspace(50, 100, 260)
+    px[250:252] = px[249] * np.array([0.93, 0.86])      # sharp 2-day drop in an uptrend
+    px[252:] = px[249] * 1.02                             # bounce
+    close = pd.DataFrame({"TQQQ": px, "QQQ": np.full(260, 400.0)}, index=idx)
+    panel = Panel(open=close, high=close, low=close, close=close, volume=close * 0 + 1e6)
+    t = swing_targets(panel, {"pool": ["TQQQ"], "entry_rsi": 10, "exit_rsi": 70, "exit_sma": 5, "trend_sma": 200, "slots": 1, "max_hold": 10, "idle": "QQQ", "max_gross": 1.0})
+    assert "TQQQ" not in t[249] and "TQQQ" in t[251]      # buys after the drop
+    assert "TQQQ" not in t[253] and t[253].get("QQQ")     # sold on the bounce, back to waiting in QQQ

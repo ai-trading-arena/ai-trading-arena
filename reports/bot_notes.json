@@ -6,9 +6,9 @@
     "testing_next": "Dec 24 to 25: options on the strongest stocks, and how much to bet as the deadline gets closer. Dec 29: a crypto sleeve."
   },
   "aggressive": {
-    "updated": "2026-12-20",
-    "thoughts": "Makes money a bit more often since its safety net got tighter, but $250,000 is out of reach for its current momentum approach.",
-    "testing_next": "Dec 21: a brand-new swing-trading engine that buys sharp dips in leveraged funds and holds for days. Dec 27: rules for when holding triple-speed funds is worth it."
+    "updated": "2026-12-21",
+    "thoughts": "Now its own bot: a dip-buying swing trader instead of a momentum chaser. It makes money more often and its typical result improved, but no version we tested reached $250,000 in 3 months. Triple-speed funds can't compound that fast without luck.",
+    "testing_next": "Dec 27: when holding triple-speed funds longer pays off, and bolder sizing as the deadline gets close."
   },
   "steady": {
     "updated": "2026-12-21",
