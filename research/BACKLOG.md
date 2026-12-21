@@ -19,13 +19,23 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
       (7) a real per-bot value chart (area, with buy and sell markers) on the profile; (8) typography and colour
       with more personality (a display face for numbers, a confident accent), dark mode checked.
 
-- [ ] Options in the backtest Sim and live tick: options sleeve (alloc, pool, DTE, moneyness, roll on DTE/delta), expiry settlement, live pricing from Yahoo option chains (bid/ask). Tests for fees, expiry and margin.
-- [ ] Control Room: private claude.ai page with a db: proposals list with approve/reject checkboxes, release notes. Reviewer writes proposals to it; builder reads approvals.
-- [ ] Family card: weekly 1080x1350 PNG rendered in Actions (Playwright) from an HTML template, published at `family/latest.png`; monthly work variant; iOS Shortcut setup guide in `docs/FAMILY_CARD.md`.
-- [ ] "How this was built" page on the dashboard.
-- [ ] Dashboard: per-competitor equity chart in the detail panel; drawdown chart; trade markers on the curve.
+- [x] Options in the backtest Sim and live tick (Dec 21): model-priced calls, rolls, expiry settlement, margin headroom, fresh-option fix.
+- [x] Family card (Dec 21): weekly PNG in Actions, published for the iPhone Shortcut; practice-run box before Season 1.
+- [x] Per-bot value chart with buy and sell markers on bot profiles.
 - [x] Dec 21: allocation donut on bot profiles, Moonshot options explainer with payoff picture, phone sideways-scroll fix on the Bots tab (website check now fails on any sideways scroll).
-- [x] Health: alert on the dashboard when ticks are missed (>45 min gap during market hours). Fixed Dec 21: it now measures the last trading tick (not the last page rebuild) and judges live seasons by the clock.
+- [x] Health: late-updates alert measures the last trading tick and judges live seasons by the clock (Dec 21).
 - [x] Data branch monthly squash job: not needed (measured Dec 21: ~15 to 30 MB a season, shallow checkouts) and blocked by branch protection.
 - [x] Parallelize backtest windows with multiprocessing (Dec 21): about 4x faster on 4 cores, identical results; ARENA_WORKERS=1 for the plain loop.
-- [ ] Event calendars: FOMC/CPI static file, earnings dates nightly.
+
+## Open, most important first (updated Dec 21)
+
+1. [ ] **Opening-day dress rehearsal for Jan 4.** Simulate the switch with a fake clock: practice runs end Jan 3 with final results, Season 1 and The League open at 9:30 AM Jan 4 with fresh $100,000 accounts, every bot (and every League player) makes its first trade after 9:45, the dashboard switches races by itself, and the family card flips from "Meet the bots" to "Week 1". Fix anything that breaks.
+2. [ ] **Crystal Ball on real history.** Once the kalshi-data release has rows: run its backtest, publish its odds, and test looking for bets on every tick instead of once a day (adopt only if the backtest supports it).
+3. [ ] **Live option prices for Moonshot.** Price options from real option-chain quotes (bid and ask) in the tick when available, falling back to the model; record which was used.
+4. [ ] **Event calendar.** Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.
+5. [ ] **Control Room.** Private claude.ai page with proposals and approve or reject buttons; the reviewer writes proposals, the builder reads approvals.
+6. [ ] **"How this was built" page** on the dashboard: the story, the safety rules, the stack, the timeline.
+7. [ ] **Drawdown chart** on bot profiles (how far below its best it has fallen).
+8. [ ] **Monthly work variant** of the family card.
+9. [ ] **Accessibility check in CI** (automated contrast, labels and keyboard checks on every tab).
+10. [ ] **Rivals: compare backtest odds** with the friend's arena when its backtest file is published.
