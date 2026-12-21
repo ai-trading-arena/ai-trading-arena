@@ -749,17 +749,22 @@ function whyGroup(g) {
 }
 // Bot of the week (new, Dec 21): who won each finished week, newest first, with everyone's week as small bars.
 function renderWeeks() {
-  const box = document.getElementById("weeks"), rows = ((state.summary.weeks || {})[state.season.id] || []).slice().reverse();
-  box.hidden = !rows.length;
-  if (!rows.length) return;
-  const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
-  const nm = id => byId[id] ? `${avatarText(byId[id])} ${byId[id].name.replace(" (buy & hold)", "")}` : id;
+  const box = document.getElementById("weeks"), panel = weeksPanel(state.season, "🏆 Bot of the week");
+  box.hidden = !panel;
+  if (panel) box.replaceChildren(...panel.childNodes);
+}
+function weeksPanel(season, title) {
+  const rows = ((state.summary.weeks || {})[season.id] || []).slice().reverse();
+  if (!rows.length) return null;
+  const box = el("section", { class: "panel" });
+  const byId = Object.fromEntries(season.competitors.map(c => [c.id, c]));
+  const nm = id => byId[id] ? `${avatarText(byId[id])} ${byId[id].name.replace(" (buy & hold)", "")}`.trim() : id;
   const wins = {};
   for (const r of rows) wins[r.winner] = (wins[r.winner] || 0) + 1;
   const ranked = Object.entries(wins).sort((a, b) => b[1] - a[1]);
   const most = ranked[0] && ranked[0][1] > 1 && !(ranked[1] && ranked[1][1] === ranked[0][1]) ? ranked[0] : null;
-  box.replaceChildren(el("h2", {}, "🏆 Bot of the week"),
-    ...(rows.length > 1 && most ? [el("p", { class: "muted small" }, `Most weekly wins: ${nm(most[0])} (${most[1]} of ${rows.length}).`)] : []),
+  box.replaceChildren(el("h2", {}, title),
+    ...(most ? [el("p", { class: "muted small" }, `Most weekly wins: ${nm(most[0])} (${most[1]} of ${rows.length}).`)] : []),
     el("ol", { class: "weeks" }, rows.map(r => {
       const sorted = Object.entries(r.changes).sort((a, b) => b[1] - a[1]), top = Math.max(0.001, ...sorted.map(([, v]) => Math.abs(v)));
       return el("li", {}, el("div", { class: "wk-head" }, el("span", { class: "muted small" }, `Week of ${fmtDate(r.week + "T12:00:00")}`),
@@ -769,6 +774,7 @@ function renderWeeks() {
             el("span", { class: "wbar" + (v < 0 ? " neg" : "") }, el("span", { style: `width:${Math.round(Math.abs(v) / top * 100)}%` })),
             el("span", { class: "small " + (v >= 0 ? "up" : "down") }, pct(v)))))));
     })));
+  return box;
 }
 function renderMoves() {
   const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
@@ -957,6 +963,7 @@ async function renderFamily() {
         el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts Jan 4"}`),
         el("p", {}, `🤖 Best AI bot: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts Jan 4"}`))),
     raceBox,
+    ...[weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
       el("div", { class: "value" }, usd(c.after_tax)),
