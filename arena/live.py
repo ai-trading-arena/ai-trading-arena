@@ -101,6 +101,15 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     return {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades)}
 
 
+def _insider_data_ok() -> bool:
+    from .strategies import insider_purchases
+    try:
+        insider_purchases()
+        return True
+    except FileNotFoundError:
+        return False
+
+
 def _blind(acct: Account, quotes: dict, share: float = 0.25) -> list[str]:
     """Held symbols (an option's underlying) with no live quote, when they are over `share` of the account's value.
     Trading then would use stale or model prices for much of the book, so the bot holds still for this update
@@ -225,7 +234,11 @@ def tick(now: datetime | None = None) -> dict:
                 tgt = None
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(panel, p)
-                    gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in t_here)
+                    if p.get("type") == "insider" and not _insider_data_ok():
+                        # The insider-data download failed: its fallback (all SPY) would sell every whale pick.
+                        report["warnings"].append(f"{comp.get('name', cid)} waited: insider data didn't download")
+                        tgt = None
+                    gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in t_here) if tgt is not None else 0
                     if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
                         report["warnings"].append(f"{comp.get('name', cid)} waited: no live price for {gap:.0%} of its plan")
                         tgt = None

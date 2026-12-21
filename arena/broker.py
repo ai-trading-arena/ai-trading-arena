@@ -305,8 +305,11 @@ class Account:
             if self.equity(prices) >= req * 1.1 or not self.positions():
                 break
             for sym, q in list(self.positions().items()):
+                px = prices.get(sym) or self.s["last_prices"].get(sym)
+                if not px:
+                    continue   # no price at all: can't sell it; the other holdings cover the call
                 m = (meta or {}).get(sym, {})
-                fills.append(self.trade(sym, -q * 0.15, prices[sym], when, "margin call", m.get("adv"), m.get("vol"),
+                fills.append(self.trade(sym, -q * 0.15, px, when, "margin call", m.get("adv"), m.get("vol"),
                                         forced=True))
         return [f for f in fills if f]
 
@@ -361,9 +364,9 @@ class Account:
                 continue
             if abs(diff) * eq < 50:
                 continue
-            p = prices.get(sym) or self.s["last_prices"].get(sym)
+            p = prices.get(sym)
             if not p:
-                continue
+                continue   # no live price: leave it as it is (a halted or bought-out stock is not sold at a stale price)
             m = meta.get(sym, {})
             if diff < 0:
                 qty = -self.qty(sym) if tw == 0 else diff * eq / p

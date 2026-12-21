@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Fresh code review fixes: a holding with no live price is no longer "exited" at yesterday's price in a rebalance, and a margin call no longer crashes the tick on one (both left alone instead); Whale Watcher waits instead of selling every pick into SPY when the insider-data download fails; the dashboard showed every sell as a buy (ledger sides are uppercase), now fixed in the explanations, moves feed and chart markers. Backtest results unchanged.
 - 2026-12-21: Learn tab: "Inflation report days" card (since 2025 the S&P 500 moved 0.87% on CPI days vs 0.73% on others; marked as an early read, 23 reports).
 - 2026-12-21: Family card shows a "Coming up" box when a Fed decision or inflation report is within a week; About tab timeline updated with the evening's features.
 - 2026-12-21: Review fix: a bot now sits out an update only when holdings without a live price are over 25% of its value. Before, one small holding that lost its quote for good (a stock bought out or halted) would have frozen the bot, stops included, for the rest of the season.

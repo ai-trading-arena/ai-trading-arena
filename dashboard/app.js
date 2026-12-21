@@ -1312,6 +1312,8 @@ function compareChart(series, start) {
   return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`)),
     el("b", {}, ` ${lead.name} is ahead.`)));
 }
+// Ledger rows say "BUY"/"SELL" (stocks, options) or "buy"/"settle" (prediction bets), always with a positive qty.
+const isBuy = t => String(t.side || "").toLowerCase() === "buy";
 function valueChart(curve, trades, start, goal) {
   const W = 640, H = 220, m = { l: 64, r: 10, t: 10, b: 22 };
   const pts = curve.map(p => [Date.parse(p[0]), p[2]]);
@@ -1337,7 +1339,7 @@ function valueChart(curve, trades, start, goal) {
   for (const t of trades.slice(0, 120)) {
     const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
     const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);
-    const buy = t.side === "buy" || t.qty > 0, x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
+    const buy = isBuy(t), x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
     root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${why(t)}`)));
   }
   return root;
@@ -1474,7 +1476,7 @@ const optName = s => {
 };
 const symName = s => { const o = optName(s); if (o) return o; const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
 function why(x) {
-  const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
+  const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
   const pstop = r.match(/stop (\d+)% below purchase/);

@@ -93,3 +93,30 @@ def test_small_unquoted_holding_does_not_freeze_the_bot():
     assert live._blind(a, {}) == ["GONE", "SPY"]            # nothing priced: sit out
     a.s["lots"]["GONE"][0]["qty"] = 1000.0
     assert live._blind(a, {"SPY": 501.0}) == ["GONE"]       # GONE is about 36%: sit out
+
+
+def test_unpriced_holding_is_not_sold_or_crashing():
+    """A held stock with no live price is left alone by a rebalance, and a margin call skips it instead of crashing."""
+    from arena.broker import Account
+    a = Account(100_000)
+    a.s["lots"] = {"SPY": [{"qty": 150.0, "cost": 500.0, "date": "2026-12-01"}],
+                   "GONE": [{"qty": 100.0, "cost": 50.0, "date": "2026-12-01"}]}
+    a.s["cash"] = 25_000.0
+    a.s["last_prices"] = {"SPY": 500.0, "GONE": 50.0}
+    a.rebalance({"SPY": 0.9}, {"SPY": 500.0}, "2026-12-22T10:00:00-05:00", 0.05)
+    assert a.qty("GONE") == 100.0                                   # not "exited" at yesterday's price
+    a.s["cash"] = -60_000.0                                         # deep in margin: forces a margin call
+    a.enforce_margin({"SPY": 400.0}, "2026-12-22T11:00:00-05:00")   # no KeyError for GONE
+
+
+def test_whale_waits_when_insider_data_missing(tmp_path, monkeypatch):
+    """A failed insider-data download must not liquidate Whale Watcher into its SPY fallback."""
+    import dry_run
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)])
+    from arena import calendar as cal, live
+    monkeypatch.setattr(live, "_insider_data_ok", lambda: False)
+    rep = live.tick(datetime(2026, 12, 21, 10, 5, tzinfo=cal.ET))
+    assert any("Whale" in w and "insider data" in w for w in rep["warnings"])
+    st = json.loads((tmp_path / "seasons" / "rehearsal" / "state" / "whale.json").read_text())
+    assert not st["trades"] and not st.get("last_decision")
