@@ -888,7 +888,8 @@ async function renderBots() {
     el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
   const chartBox = el("section", { class: "panel" }, el("h3", {}, "Value over time"),
     (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
-    el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."));
+    el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."),
+    (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null);
   const pk = state.summary.claude_pick;
   const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
   // holdings now
@@ -979,6 +980,34 @@ const LEARN_BY_BOT = {
   claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
+// Worst drop: how far the bot fell below its own best value so far (what traders call drawdown), as a sentence
+// and a small chart that hangs below zero.
+function drawdownBox(curve, start) {
+  let peak = start, peakT = curve[0][0], worst = 0, worstT = null, worstPeak = start;
+  const dd = curve.map(p => {
+    const v = p[2];
+    if (v > peak) { peak = v; peakT = p[0]; }
+    const x = peak > 0 ? v / peak - 1 : 0;
+    if (x < worst) { worst = x; worstT = p[0]; worstPeak = peak; }
+    return [Date.parse(p[0]), x];
+  });
+  const now = dd[dd.length - 1][1];
+  const words = worst > -0.0005 ? "No drop yet: it has only gone up from its best so far."
+    : `Worst drop so far: ${(-worst * 100).toFixed(1)}% below its best of ${usd(worstPeak)} (${nyDate(worstT)}). ` +
+      (now > -0.0005 ? "It's back at its best now." : `Now ${(-now * 100).toFixed(1)}% below its best.`);
+  const W = 640, H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.01);
+  const xs = dd.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
+  const X = t => l + (t - x0) / (x1 - x0 || 1) * (W - l - r), Y = v => 4 + (v / lo) * (H - 12);
+  const line = dd.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "ddchart", role: "img", "aria-label": words },
+    svg("path", { d: line + `L${X(x1).toFixed(1)} 4L${X(x0).toFixed(1)} 4Z`, class: "dd-area" }),
+    svg("path", { d: line, class: "dd-line" }),
+    svg("line", { x1: l, x2: W - r, y1: 4, y2: 4, class: "dd-zero" }),
+    svg("text", { x: l - 6, y: 8, "text-anchor": "end", class: "pay-axis" }, "best"),
+    svg("text", { x: l - 6, y: H - 4, "text-anchor": "end", class: "pay-axis" }, `${(lo * 100).toFixed(0)}%`));
+  return el("div", { class: "ddbox" }, el("h4", {}, "Worst drop"), el("p", { class: "small" }, words), chart);
+}
+
 function valueChart(curve, trades, start, goal) {
   const W = 640, H = 220, m = { l: 52, r: 10, t: 10, b: 22 };
   const pts = curve.map(p => [Date.parse(p[0]), p[2]]);

@@ -35,7 +35,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 4. [ ] **Event calendar.** Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.
 5. [x] **Control Room.** Done Dec 21: private page "Control room" with Approve and Reject buttons and notes; the reviewer and builder skills read and write it. Private claude.ai page with proposals and approve or reject buttons; the reviewer writes proposals, the builder reads approvals.
 6. [x] **"How this was built" page** Already on the About tab; refreshed Dec 21 (current bot engines, day-two timeline, updated lessons). on the dashboard: the story, the safety rules, the stack, the timeline.
-7. [ ] **Drawdown chart** on bot profiles (how far below its best it has fallen).
+7. [x] **Drawdown chart** on bot profiles (how far below its best it has fallen). Done Dec 21: "Worst drop" sentence and chart under each bot's value chart.
 8. [ ] **Monthly work variant** of the family card.
 9. [ ] **Accessibility check in CI** (automated contrast, labels and keyboard checks on every tab).
 10. [ ] **Rivals: compare backtest odds** with the friend's arena when its backtest file is published.
