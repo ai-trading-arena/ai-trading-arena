@@ -198,3 +198,23 @@ def test_moonshot_leaves_margin_headroom():
     for t in target_series(load_panel(), p)[-300:]:
         used = sum(w * margin_reqs(k)[0] for k, w in t.items() if not k.startswith("_"))
         assert used <= cap + 1e-6
+
+
+def test_recipe_verdict_names_the_tradeoff():
+    from arena.recipe import verdict
+    rows = {"recipe": {"median": 110000, "p10": 82000, "p90": 135000},
+            "S&P 500": {"median": 103000, "p10": 95000}, "Nasdaq": {"median": 104000, "p10": 93000},
+            "Gold": {"median": 102000, "p10": 94000}}
+    v = verdict(rows)
+    assert "beat all three" in v and "bad quarter" in v
+    rows["recipe"].update(median=101000, p10=96000)
+    v = verdict(rows)
+    assert "simply owning Nasdaq did better" in v and "gentler" not in v
+
+
+def test_league_overlap_flags_near_copies():
+    from arena.recipe import similar_players
+    roster = {"A": {"QQQ": 0.5, "SPY": 0.5}, "B": {"GLD": 1.0}}
+    hits = similar_players({"QQQ": 0.6, "SPY": 0.3, "BIL": 0.1}, roster)
+    assert hits == [("A", 0.8)]
+    assert similar_players({"BTC-USD": 1.0}, roster) == []

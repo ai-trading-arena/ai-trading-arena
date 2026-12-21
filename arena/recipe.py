@@ -2,10 +2,12 @@
 
     python -m arena.recipe <strategy_key>            # a recipe already in config/strategies.json
     python -m arena.recipe --json '{"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}}'
+    python -m arena.recipe --json '<recipe>' --roster '{"Wizard of Odds": {"QQQ": 0.4, ...}, ...}'
+        (--roster also lists the existing League players whose recipes overlap the new one)
 
 Prints the plain-English readback to send back for approval, any problems,
 and how the same recipe did in every 63-trading-day window since 2014
-(after tax), next to the S&P 500. Nothing is saved.
+(after tax), next to simply owning the S&P 500, the Nasdaq-100 or gold. Nothing is saved.
 """
 from __future__ import annotations
 
@@ -33,19 +35,64 @@ def report(p: dict) -> dict:
     # Only count windows once every holding had a price (young stocks and coins start later).
     since = max(panel.close[s].first_valid_index() for s in p["holdings"]).strftime("%Y-%m-%d")
     rows = {}
-    for name, params in (("recipe", p), ("S&P 500", config.strategies()["sp500"])):
+    for name, params in (("recipe", p),) + COMPARE:
         w = windows(Sim(panel, params), None, cash, since=since)
         rows[name] = {k: w[k] for k in ("n", "profit", "median", "p10", "p90", "worst", "best", "lose_half")}
     out["backtest"] = rows
     out["since"] = since
+    out["verdict"] = verdict(rows)
     return out
+
+
+def _hold(sym: str) -> dict:
+    return {"type": "buy_hold", "holdings": {sym: 0.995}, "trailing_stop": 1.0, "rebalance_band": 1.0}
+
+
+# Simple things anyone could do instead, so a player sees whether the clever mix beat them.
+COMPARE = (("S&P 500", _hold("SPY")), ("Nasdaq", _hold("QQQ")), ("Gold", _hold("GLD")))
+
+
+def verdict(rows: dict) -> str:
+    """One kid-friendly sentence: did the recipe beat the simple choices in a typical three months?"""
+    me = rows["recipe"]["median"]
+    others = {k: v["median"] for k, v in rows.items() if k != "recipe"}
+    beat = [k for k, v in others.items() if me > v]
+    lost = [k for k, v in others.items() if me <= v]
+    best = max(others, key=others.get)
+    if not lost:
+        line = f"In a typical three months it beat all three simple choices ({', '.join(others)})."
+    elif not beat:
+        line = (f"In a typical three months, simply owning {best} did better "
+                f"(${others[best]:,.0f} vs ${me:,.0f}). It can still win a lucky quarter: its good case is ${rows['recipe']['p90']:,.0f}.")
+    else:
+        line = f"In a typical three months it beat {', '.join(beat)} but not {', '.join(lost)}."
+    # The other half of the story: how bad a bad quarter gets compared with just owning the S&P 500.
+    bad, spx = rows["recipe"]["p10"], rows["S&P 500"]["p10"]
+    if bad < spx - 1000:
+        line += f" The price: in a bad quarter (1 in 10) it fell to ${bad:,.0f}, vs ${spx:,.0f} for the S&P 500."
+    elif bad > spx + 1000:
+        line += f" And its bad quarters were gentler than the S&P 500's (${bad:,.0f} vs ${spx:,.0f})."
+    return line
+
+
+def similar_players(holdings: dict, roster: dict, limit: float = 0.3) -> list[tuple[str, float]]:
+    """Existing League players whose recipes share at least `limit` of the new one (same measure as the bots'
+    overlap check: the sum of the smaller weight in each holding). Returned most similar first."""
+    from .overlap import overlap
+    hits = [(name, round(overlap(holdings, h), 2)) for name, h in roster.items()]
+    return sorted([x for x in hits if x[1] >= limit], key=lambda x: -x[1])
 
 
 def main(argv: list[str]) -> None:
     if not argv:
         print(__doc__)
         return
+    roster = json.loads(argv[argv.index("--roster") + 1]) if "--roster" in argv else None
     p = json.loads(argv[1]) if argv[0] == "--json" else config.strategies()[argv[0]]
+    if roster is not None:
+        sim = similar_players(p.get("holdings", {}), roster)
+        print("\n".join(f"SIMILAR: {n} overlaps {o:.0%}" + (" (nearly the same portfolio)" if o >= 0.5 else "") for n, o in sim)
+              or "SIMILAR: no existing player overlaps 30% or more. A distinct entry.")
     r = report(p)
     if r["readback"]:
         print("READBACK:", r["readback"])
@@ -56,9 +103,11 @@ def main(argv: list[str]) -> None:
     if r.get("since"):
         print(f"Windows from {r['since']} on (first date every holding had a price):")
     for name, w in (r.get("backtest") or {}).items():
-        print(f"{name:<8} made money in {w['profit']:.0%} of {w['n']} three-month windows | "
+        print(f"{name:<9} made money in {w['profit']:.0%} of {w['n']} three-month windows | "
               f"typical ${w['median']:,.0f} | bad case (1 in 10) ${w['p10']:,.0f} | "
               f"good case (1 in 10) ${w['p90']:,.0f} | worst ${w['worst']:,.0f} | best ${w['best']:,.0f}")
+    if r.get("verdict"):
+        print("COMPARED:", r["verdict"])
 
 
 if __name__ == "__main__":
