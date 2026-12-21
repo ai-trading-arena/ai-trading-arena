@@ -35,9 +35,10 @@ def _row(df, i) -> dict:
 
 
 class Sim:
-    def __init__(self, panel: Panel, params: dict):
+    def __init__(self, panel: Panel, params: dict, rules: dict | None = None):
         self.p = panel
         self.params = params
+        self.rules = rules   # the season's rules (None: no restrictions), enforced in step.decide
         self.targets = target_series(panel, params)
         self.adv = panel.adv()
         self.vol = panel.vol()
@@ -77,7 +78,7 @@ class Sim:
             m = self.meta(i - 1, syms)
             step.guard(acct, op, op, when_open, m, p)
             prev = self.day[i - 1] if i > start else None
-            step.decide(acct, tgt, op, op, when_open, self.day[i], p, goal, m, band_for(p, self.day[i], prev))
+            step.decide(acct, tgt, op, op, when_open, self.day[i], p, goal, m, band_for(p, self.day[i], prev), self.rules)
             # April 15: pay last year's tax bill out of the account.
             d = date.fromisoformat(self.day[i])
             if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:
@@ -233,7 +234,7 @@ def main(argv: list[str]) -> None:
             continue
         if params.get("type") == "insider":
             panel_ins = panel_ins or load_panel(insiders=True)
-        sim = Sim(panel_ins if params.get("type") == "insider" else panel, params)
+        sim = Sim(panel_ins if params.get("type") == "insider" else panel, params, season.get("rules"))
         w_all = windows(sim, pf["goal"], cash)
         w_recent = windows(sim, pf["goal"], cash, since="2020-01-01")
         fr = full_run(sim, cash)

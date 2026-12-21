@@ -59,7 +59,7 @@ def main() -> None:
             panel_ins = panel_ins or load_panel(insiders=True)
         need = goal / value
         # Same rules as live, including banking the goal, scaled to what it still needs.
-        w = windows(Sim(panel_ins if p.get("type") == "insider" else panel, p), 100_000 * need, 100_000, step=5, length=left)["windows"]
+        w = windows(Sim(panel_ins if p.get("type") == "insider" else panel, p, s.get("rules")), 100_000 * need, 100_000, step=5, length=left)["windows"]
         mult = np.array([x["after_tax"] / 100_000 for x in w])
         out["bots"][cid] = {"p": round(float(np.mean(mult >= need)), 4), "need": round(need - 1, 4), "value": round(value, 2), "n": len(w)}
         print(f"{cid}: {out['bots'][cid]['p']:.1%} chance to grow {need - 1:+.1%} in {left} trading days")
