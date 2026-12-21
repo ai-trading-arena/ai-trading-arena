@@ -218,3 +218,8 @@ def test_league_overlap_flags_near_copies():
     hits = similar_players({"QQQ": 0.6, "SPY": 0.3, "BIL": 0.1}, roster)
     assert hits == [("A", 0.8)]
     assert similar_players({"BTC-USD": 1.0}, roster) == []
+
+
+def test_readback_uses_plain_names():
+    from arena.recipe import plain_names
+    assert plain_names("40% DIS, 10% BTC-USD") == "40% Disney (DIS), 10% Bitcoin (BTC-USD)"

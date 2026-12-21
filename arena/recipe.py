@@ -25,7 +25,7 @@ def report(p: dict) -> dict:
     out = {"readback": "", "problems": check_recipe(p, uni)}
     if out["problems"]:
         return out
-    out["readback"] = describe_recipe(p)
+    out["readback"] = plain_names(describe_recipe(p))
     panel = load_panel()
     no_hist = [s for s in p["holdings"] if s not in panel.close.columns]
     if no_hist:
@@ -42,6 +42,18 @@ def report(p: dict) -> dict:
     out["since"] = since
     out["verdict"] = verdict(rows)
     return out
+
+
+def plain_names(text: str) -> str:
+    """'40% DIS' reads as '40% Disney (DIS)': kids know the name, not the ticker."""
+    import re
+    f = config.CONFIG_DIR / "symbol_info.json"
+    info = json.loads(f.read_text()) if f.exists() else {}
+    def name(m):
+        sym = m.group(0)
+        i = info.get(sym)
+        return f"{i[0]} ({sym})" if i and i[0] != sym else sym
+    return re.sub(r"(?<![\w(])[A-Z][A-Z0-9]{0,5}(?:-USD)?(?![\w)])", name, text)
 
 
 def _hold(sym: str) -> dict:
