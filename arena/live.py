@@ -100,6 +100,14 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     return {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades)}
 
 
+def _blind(acct: Account, quotes: dict) -> list[str]:
+    """Held symbols (an option's underlying) with no live quote. Trading on them would use stale or model prices,
+    so the bot holds still for this update (price-feed outage test, Dec 21)."""
+    from .options import is_option, parse
+    need = {parse(k)[0] if is_option(k) else k for k in acct.positions()}
+    return sorted(x for x in need if x not in quotes)
+
+
 def tick(now: datetime | None = None) -> dict:
     t0 = _time.time()
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
@@ -134,6 +142,10 @@ def tick(now: datetime | None = None) -> dict:
     syms = sorted(x for x in syms if " " not in x)
     quotes, src = live_quotes(syms)
     report["quote_source"] = src
+    if src == "yahoo (backup)":
+        report["warnings"].append("Alpaca prices failed, so this update used Yahoo's (about 15 minutes behind) as a backup")
+    if not quotes:
+        report["warnings"].append("no prices from any source, so nobody traded this update")
     missing = [x for x in syms if x not in quotes]
     if missing:
         report["warnings"].append(f"no quote for {', '.join(missing[:8])}{'...' if len(missing) > 8 else ''}")
@@ -175,16 +187,25 @@ def tick(now: datetime | None = None) -> dict:
                 t_here = {**tradable, **(op_px if regular else {})}
             acct.mark(q_here, ts)
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
-            if not ended:
+            blind = _blind(acct, quotes)
+            if blind and not ended:
+                report["warnings"].append(f"{comp.get('name', cid)} held off trading: no live price for {', '.join(blind[:4])}")
+            if not ended and not blind:
                 stops = acct.check_stops(t_here, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
                                          skip=(p["park_in"],) if p.get("park_in") else ())
                 park_proceeds(acct, stops, p, t_here, ts, meta)
                 acct.enforce_margin({**q_here, **t_here}, ts, meta)
+                tgt = None
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(panel, p)
                     locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p, acct.equity())
                     acct.s["locked_in"] = locked is not tgt
                     tgt = apply_exits(locked, acct.s, p, today)
+                    gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in t_here)
+                    if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
+                        report["warnings"].append(f"{comp.get('name', cid)} waited: no live price for {gap:.0%} of its plan")
+                        tgt = None
+                if tgt is not None and regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     if "_roll" in tgt:
                         from .options import freeze_held_options
                         tgt = freeze_held_options(tgt, acct, q_here)

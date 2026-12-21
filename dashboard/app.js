@@ -540,7 +540,7 @@ function markdown(src) {
 function renderHealth() {
   const t = state.summary.tick || {};
   const bits = [`Prices updated ${fmtDT(t.time || state.summary.generated)}`];
-  if (t.quote_source) bits.push(`prices from ${t.quote_source === "alpaca" ? "Alpaca (real-time)" : t.quote_source === "yahoo" ? "Yahoo" : t.quote_source}`);
+  if (t.quote_source) bits.push(`prices from ${({ alpaca: "Alpaca (real-time)", "alpaca+yahoo": "Alpaca, a few from Yahoo", yahoo: "Yahoo", "yahoo (backup)": "Yahoo (backup, Alpaca was down)" })[t.quote_source] || t.quote_source}`);
   if (t.session) bits.push(`market ${t.session}`);
   // "No active season" is normal between seasons, so it is not shown as a warning.
   const warn = (t.warnings || []).filter(w => w !== "no active season");

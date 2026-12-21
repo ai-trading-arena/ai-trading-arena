@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Price-feed outage fix (found by a new outage test): with no live prices, Moonshot sold its option and T-bills at stale and model prices. Now any bot missing a live price for something it holds sits out that update, the day's decision waits for the next update when over 25% of its plan has no price, symbols Alpaca misses are filled from Yahoo, and an Alpaca outage shows "Yahoo (backup)" with a warning.
 - 2026-12-21: Mix lab (Control room P-20261221-4, option B): private claude.ai page where family members build a mix, see practice-money results since 2014 against the S&P 500, and ask Claude about it. Source in tools/mixlab/; nothing typed is saved and no names are stored.
 - 2026-12-21: Owner decision: Crystal Ball allowed_categories "all"; blocked title words now violence, crime and death only (sports, politics, gambling words removed).
 - 2026-12-21: Crystal Ball scans for bets on every tick 10 AM to 4 PM ET (scan_until_hour_et 16), not once a day: live now matches the backtest's full-market daily view. First backtest on real Kalshi history (2026-08-15 to 2026-12-21, 14,578 markets, 6 windows): profit in 6 of 6, median $109,603, goal hit 0%. Kalshi serves daily prices only for recent markets, so the evidence is thin.

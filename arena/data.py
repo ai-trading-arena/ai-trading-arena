@@ -67,14 +67,30 @@ def _alpaca_headers() -> dict | None:
 
 
 def live_quotes(symbols: list[str]) -> tuple[dict, str]:
-    """Latest tradeable price per symbol (mid of bid/ask when available). Returns (prices, source)."""
+    """Latest tradeable price per symbol (mid of bid/ask when available). Returns (prices, source).
+
+    Alpaca first; any symbol it misses is filled from Yahoo. If Alpaca fails outright the source reads
+    "yahoo (backup)" so the tick can show a warning. If both fail, the prices are empty and the tick trades
+    nothing rather than crash."""
     hdr = _alpaca_headers()
+    out, src = {}, "yahoo"
     if hdr:
         try:
-            return _alpaca_quotes(symbols, hdr), "alpaca"
+            out, src = _alpaca_quotes(symbols, hdr), "alpaca"
         except Exception as e:  # fall back rather than miss a tick
-            print("alpaca quote error:", e)
-    return _yahoo_quotes(symbols), "yahoo"
+            print("alpaca quote error:", type(e).__name__)
+            src = "yahoo (backup)"
+    missing = [s for s in symbols if s not in out]
+    if missing:
+        try:
+            got = _yahoo_quotes(missing)
+        except Exception as e:
+            print("yahoo quote error:", type(e).__name__)
+            got = {}
+        out.update({k: v for k, v in got.items() if v and v > 0})
+        if src == "alpaca" and got:
+            src = "alpaca+yahoo"
+    return out, src
 
 
 def _alpaca_quotes(symbols, hdr) -> dict:
