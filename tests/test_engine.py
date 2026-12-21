@@ -104,3 +104,13 @@ def test_stress_estimate():
     a.s["lots"]["SPY 2027-12-17 C 900"] = [{"qty": 1000.0, "cost": 1.0, "date": "2026-12-01"}]
     a.s["last_prices"]["SPY 2027-12-17 C 900"] = 0.5
     assert site.stress(a)["dollars"] >= -5000 - 500 - 1
+
+
+def test_streak(tmp_path, monkeypatch):
+    """Current run of up or down days, ignoring flat days."""
+    import json
+    monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    from arena import site, store
+    vals = [100000, 101000, 100000, 99000, 99000, 98000]
+    store.append("s", "b", "equity", [{"t": f"2027-01-0{i + 4}T15:00:00-05:00", "after_tax": v} for i, v in enumerate(vals)])
+    assert site._streak("s", "b") == {"dir": "down", "days": 3}

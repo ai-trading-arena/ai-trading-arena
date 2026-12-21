@@ -707,6 +707,10 @@ function renderInsights() {
     if (today.length > 1) add("🧊", "Worst today", `${name(today[today.length - 1])} ${pct(today[today.length - 1].day_change)}`, today[today.length - 1]);
     const mk = (state.summary.market || []).filter(m => holders[m.sym]).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
     if (mk) add(mk.change >= 0 ? "📈" : "📉", "Market move that matters", `${mk.name} ${pct(mk.change)} last session, held by ${holders[mk.sym].map(c => c.name.replace(" (buy & hold)", "")).join(", ")}`);
+    // Streaks (new, Dec 21): the longest current run of up or down days, 3 or more.
+    const run = bots.filter(c => c.streak && c.streak.days >= 3 && !c.benchmark).sort((a, b) => b.streak.days - a.streak.days)[0];
+    if (run) add(run.streak.dir === "up" ? "📈" : "🥶", run.streak.dir === "up" ? "Hot streak" : "Cold streak",
+      `${name(run)} has ${run.streak.dir === "up" ? "gained" : "lost"} value ${run.streak.days} days in a row`, run);
     const near = bots.filter(c => c.goal && c.progress != null).sort((a, b) => b.progress - a.progress)[0];
     if (near) add("🏁", "Closest to its goal", `${name(near)}: ${Math.round(near.progress * 100)}% of the way to ${usdK(near.goal)}`, near);
   } else {

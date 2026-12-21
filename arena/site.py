@@ -83,6 +83,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
+    summary["streak"] = _streak(season["id"], cid)
     detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
               "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
@@ -137,6 +138,25 @@ def stress(acct, market_move: float = -0.10) -> dict | None:
             if b:
                 change += q * px * max(-1.0, b[0] * market_move)
     return {"move": market_move, "dollars": round(change, 2), "pct": round(change / eq, 4)}
+
+
+def _streak(season_id: str, cid: str) -> dict | None:
+    """Current run of up or down days in after-tax value (new, Dec 21), from each day's last ledger point."""
+    days = {}
+    for p in store.read_jsonl(season_id, cid, "equity"):
+        days[p["t"][:10]] = p.get("after_tax", p.get("equity"))
+    v = [days[d] for d in sorted(days)]
+    if len(v) < 3:
+        return None
+    ch = [b - a for a, b in zip(v, v[1:]) if abs(b - a) > 0.005 * a]   # ignore flat days (cash, weekends for crypto)
+    if not ch:
+        return None
+    up, n = ch[-1] > 0, 0
+    for x in reversed(ch):
+        if (x > 0) != up:
+            break
+        n += 1
+    return {"dir": "up" if up else "down", "days": n}
 
 
 def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dict, dict]:
