@@ -41,6 +41,8 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         "slowest": {"t": slow["t"], "seconds": slow.get("seconds")} if slow else None,
         "top_warnings": [{"text": w, "count": n} for w, n in warn.most_common(5)],
     }
+    gaps = sorted(o["model_gap_median"] for r in runs for o in (r.get("options") or {}).values() if o.get("model_gap_median") is not None)
+    out["option_model_gap"] = round(gaps[len(gaps) // 2], 3) if gaps else None   # real option price / model price - 1
     slow_n = sum(1 for r in runs if (r.get("seconds") or 0) > SLOW_SECONDS)
     out["slow_ticks"] = slow_n
     ok = (out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])) and slow_n <= len(runs) * 0.1

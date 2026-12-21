@@ -192,9 +192,18 @@ def tick(now: datetime | None = None) -> dict:
                 keys = {k for k in opt_tgt if opt.is_option(k)} | held
                 op_px = opt.price_options(keys, quotes, v20, now.date())
                 real = opt.market_prices(chain, keys)
+                # Model check: how far the backtest's pricing model is from real quotes, on every listed contract
+                # near the pick (the health log keeps it, to calibrate the backtest later).
+                otm = p.get("options", {}).get("otm", 0.15)
+                near = sorted((k for k in chain if k not in keys and quotes.get(opt.parse(k)[0])),
+                              key=lambda k: abs(opt.parse(k)[3] / quotes[opt.parse(k)[0]] - 1 - otm))[:40]
+                ref = opt.market_prices(chain, near)
+                mod = opt.price_options(ref, quotes, v20, now.date())
+                gaps = sorted(ref[k] / mod[k] - 1 for k in ref if mod.get(k, 0) > 0.05)
                 op_px.update(real)
                 acct.s["option_prices"] = {k: "market" if k in real else "model" for k in sorted(keys)}
-                report.setdefault("options", {})[f"{s['id']}/{cid}"] = {"listed": len(chain), "market_priced": len(real), "model_priced": len(keys) - len(real)}
+                report.setdefault("options", {})[f"{s['id']}/{cid}"] = {"listed": len(chain), "market_priced": len(real), "model_priced": len(keys) - len(real),
+                                                                     "model_gap_median": round(gaps[len(gaps) // 2], 3) if gaps else None, "model_gap_n": len(gaps)}
                 q_here = {**quotes, **op_px}
                 t_here = {**tradable, **(op_px if regular else {})}
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
@@ -241,7 +250,7 @@ def tick(now: datetime | None = None) -> dict:
     site.build(report)
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
-                   "warnings": report["warnings"]})
+                   "warnings": report["warnings"], **({"options": report["options"]} if report.get("options") else {})})
     return report
 
 
