@@ -37,5 +37,5 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 6. [x] **"How this was built" page** Already on the About tab; refreshed Dec 21 (current bot engines, day-two timeline, updated lessons). on the dashboard: the story, the safety rules, the stack, the timeline.
 7. [x] **Drawdown chart** on bot profiles (how far below its best it has fallen). Done Dec 21: "Worst drop" sentence and chart under each bot's value chart.
 8. [ ] **Monthly work variant** of the family card.
-9. [ ] **Accessibility check in CI** (automated contrast, labels and keyboard checks on every tab).
+9. [x] **Accessibility check in CI**. Done Dec 21: names for controls, labels, image and chart text, heading order, page language and tab order on every tab (scripts/ui_smoke.py). Contrast is still checked by hand in docs/DESIGN.md.
 10. [ ] **Rivals: compare backtest odds** with the friend's arena when its backtest file is published.

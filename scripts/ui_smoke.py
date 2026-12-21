@@ -22,6 +22,37 @@ sys.path.insert(0, str(ROOT / "scripts"))
 TABS = ["board", "bots", "family", "predictions", "learn", "about"]
 
 
+# Lightweight accessibility checks on the visible tab (no extra dependency): names for controls, labels for inputs,
+# text for images and charts, no skipped heading levels, a page language, and no hijacked tab order.
+A11Y = """(sel) => {
+  const root = document.querySelector(sel), out = [];
+  const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden';
+  const nameOf = e => (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim()
+    || (e.getAttribute('aria-labelledby') || '').split(' ').map(i => document.getElementById(i)?.textContent || '').join('').trim();
+  if (!document.documentElement.lang) out.push('page has no lang attribute');
+  for (const e of root.querySelectorAll('button, a[href], [role=button], [role=tab]'))
+    if (vis(e) && !nameOf(e)) out.push(`${e.tagName.toLowerCase()} without a readable name: ${e.outerHTML.slice(0, 80)}`);
+  for (const e of root.querySelectorAll('input:not([type=hidden]), select, textarea'))
+    if (vis(e) && !(e.labels && e.labels.length) && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby'))
+      out.push(`unlabeled ${e.tagName.toLowerCase()}: ${e.outerHTML.slice(0, 80)}`);
+  for (const e of root.querySelectorAll('img')) if (!e.hasAttribute('alt')) out.push(`image without alt: ${e.outerHTML.slice(0, 80)}`);
+  for (const e of root.querySelectorAll('svg')) {
+    const big = e.getBoundingClientRect().width > 60;
+    if (vis(e) && big && !e.getAttribute('aria-label') && e.getAttribute('aria-hidden') !== 'true' && !e.closest('[aria-hidden=true],[role=img][aria-label]'))
+      out.push(`chart without a text description: ${(e.getAttribute('class') || 'svg')}`);
+  }
+  let last = 1;
+  for (const h of root.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+    if (!vis(h)) continue;
+    const n = +h.tagName[1];
+    if (n > last + 1) out.push(`heading jumps from h${last} to h${n}: ${h.textContent.trim().slice(0, 40)}`);
+    last = n;
+  }
+  for (const e of root.querySelectorAll('[tabindex]')) if (+e.getAttribute('tabindex') > 0) out.push(`positive tabindex: ${e.outerHTML.slice(0, 60)}`);
+  return [...new Set(out)].slice(0, 10);
+}"""
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -77,6 +108,8 @@ def main(out_dir: str = "out/ui") -> int:
                         page.wait_for_timeout(700)
                         text = page.inner_text(f"#tab-{tab}")
                         bad = re.search(r"\b(undefined|NaN|null)\b", text)
+                        for issue in page.evaluate(A11Y, f"#tab-{tab}"):
+                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: accessibility: {issue}")
                         wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
                         if wide > 2:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: page scrolls sideways by {wide}px")
