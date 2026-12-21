@@ -90,6 +90,18 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
                   else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
                  f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
         caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {best['return_pct'] * 100:+.1f}%. Pretend money, real prices."
+    # The League: top players by nickname (public, nicknames only; the private-words guard checks the card).
+    lg = next((s for s in seasons if s["id"] == "family-league"), None)
+    if lg:
+        players = [c for c in lg["competitors"] if not c.get("benchmark")]
+        live_p = sorted([c for c in players if c.get("started")], key=lambda c: -c["after_tax"])
+        if live_p:
+            medals = ["🥇", "🥈", "🥉"]
+            rows = "".join(f'{medals[i]} {e(c["name"])} {c["return_pct"] * 100:+.1f}%&nbsp;&nbsp;' for i, c in enumerate(live_p[:3]))
+            extra += f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{rows}</p></div>'
+        elif players:
+            extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
+                      f'{e(", ".join(c["name"] for c in players[:6]))}. Entries close Jan 2.</p></div>')
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
             + (f'<div class="hl">{e(headline)}</div>' if headline else "") +

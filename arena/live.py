@@ -33,7 +33,7 @@ def _strategy_targets(panel, params: dict) -> dict:
     if params.get("type") == "claude_pick":
         from . import claude_pick
         return claude_pick.targets(params)
-    if params.get("type") in ("buy_hold", "recipe", "insider"):
+    if params.get("type") in ("buy_hold", "recipe", "insider", "multi_asset"):
         return target_series(panel, params)[-1]
     return targets_at(features(panel, params), len(panel.dates) - 1, params)
 
@@ -118,7 +118,7 @@ def tick(now: datetime | None = None) -> dict:
     for s in active:
         for cid, comp in seasons.competitors(s).items():
             p = seasons.strategy_params(comp)
-            syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {}))
+            syms |= set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("holdings", {})) | set(p.get("assets", []))
             if p.get("type") in ("insider", "claude_pick"):
                 syms |= set(_strategy_targets(panel, p))   # this month's whale picks need live quotes too
             st = store.load_state(s["id"], cid)
@@ -156,7 +156,7 @@ def tick(now: datetime | None = None) -> dict:
                 continue
             p = seasons.strategy_params(comp)
             acct.mark(quotes, ts)
-            meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])))
+            meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])))
             if not ended:
                 stops = acct.check_stops(tradable, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
                                          skip=(p["park_in"],) if p.get("park_in") else ())

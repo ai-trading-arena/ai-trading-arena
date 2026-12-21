@@ -69,6 +69,8 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
 def target_series(panel: Panel, p: dict) -> list[dict]:
     if p.get("type") == "insider":
         return insider_targets(panel, p)
+    if p.get("type") == "multi_asset":
+        return multi_asset_targets(panel, p)
     if p.get("type") in ("buy_hold", "recipe"):
         return [dict(p["holdings"]) for _ in range(len(panel.dates))]
     f = features(panel, p)
@@ -263,5 +265,49 @@ def insider_targets(panel: Panel, p: dict) -> list[dict]:
             spare = 1.0 - sum(cur.values())
             if spare > 1e-6 and p.get("fallback"):
                 cur[p["fallback"]] = cur.get(p["fallback"], 0) + spare * 0.99
+        out.append(dict(cur))
+    return out
+
+
+# ---------------------------------------------------------------- multi-asset engines (Cautious, Steady)
+# Two different engines that share plumbing but not ideas:
+#   signal "sma":    risk parity. Hold every asset trading above its long trend line, sized so each adds the
+#                    same risk (inverse volatility), then scale the whole book to a volatility target. (Cautious)
+#   signal "tsmom":  time-series momentum (trend following). Hold every asset whose own blended 3/6/12-month
+#                    return is positive, across stocks, sectors, bonds, gold and commodities. (Steady)
+# Targets refresh weekly or monthly; spare money goes to T-bills (BIL).
+def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
+    assets = [a for a in p["assets"] if a in panel.close.columns]
+    c = panel.close[assets]
+    rets = np.log(c).diff()
+    if p["signal"] == "sma":
+        ok = c > c.rolling(p.get("trend_sma", 200), min_periods=p.get("trend_sma", 200)).mean()
+    else:
+        look = p.get("lookbacks", [63, 126, 252])
+        mom = sum(c / c.shift(n) - 1 for n in look) / len(look)
+        ok = mom > 0
+    out, cur, period = [], {}, None
+    how = p.get("refresh", "weekly")
+    vw = p.get("vol_window", 60)
+    for i, day in enumerate(panel.dates):
+        key = day.isocalendar()[:2] if how == "weekly" else (day.year, day.month)
+        if key != period:
+            period = key
+            cur = {}
+            if i >= vw:
+                sel = [a for a in assets if bool(ok.iloc[i].get(a, False)) and a != "BIL"]
+                window = rets.iloc[i - vw + 1:i + 1][sel].dropna(axis=1, how="any")
+                sel = list(window.columns)
+                if sel:
+                    vol = window.std() * np.sqrt(252)
+                    iv = 1 / vol.clip(lower=0.02)
+                    w = iv / iv.sum()
+                    cov = window.cov() * 252
+                    port = float(np.sqrt(w.values @ cov.values @ w.values))
+                    scale = min(p["max_gross"], p["vol_target"] / max(port, 1e-6))
+                    cur = {a: float(w[a] * scale) for a in sel if w[a] * scale > 0.005}
+            spare = 0.99 - sum(cur.values())
+            if spare > 0.01 and p.get("cash_to_bil", True):
+                cur["BIL"] = cur.get("BIL", 0) + spare
         out.append(dict(cur))
     return out
