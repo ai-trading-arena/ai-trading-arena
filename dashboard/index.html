@@ -109,9 +109,12 @@
         <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and once a day rebalances to what its strategy wants. Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
         <h3>The competitors</h3>
         <ul>
-          <li><strong>Moonshot, Aggressive, Steady, Cautious:</strong> momentum bots with very different appetites for risk, each chasing its own goal.</li>
-          <li><strong>Whale Watcher</strong> (joins Jan 4): buys stocks where company insiders are making big purchases, using public SEC filings.</li>
-          <li><strong>Crystal Ball</strong> (joins Jan 4): trades kid-friendly prediction markets (weather, economy, science) with pretend money.</li>
+          <li><strong>Moonshot:</strong> puts half its money into call options on the hottest stock or fund. Options can multiply in value or expire worthless; it's the only bot with a real (tiny) shot at $1 million.</li>
+          <li><strong>Aggressive:</strong> swing trades 3x funds, buying sharp dips while the long trend is still up and selling on the bounce days later.</li>
+          <li><strong>Steady:</strong> rides whatever is climbing fastest among stock and sector funds, with a little extra push from borrowed money.</li>
+          <li><strong>Cautious:</strong> spreads its risk evenly across stocks, bonds, gold and steady sectors, never more than 60% in one fund, and tucks its goal away safely once it gets there.</li>
+          <li><strong>Whale Watcher</strong>: buys stocks where company insiders are making big purchases, using public SEC filings.</li>
+          <li><strong>Crystal Ball</strong>: trades kid-friendly prediction markets (weather, economy, science) with pretend money.</li>
           <li><strong>Claude's Pick:</strong> no fixed rules. Each night Claude reads the market and chooses the portfolio itself, and explains why. Plain code then makes the trades.</li>
           <li><strong>S&amp;P 500:</strong> the yardstick. Buys the index fund once and holds.</li>
         </ul>
@@ -153,6 +156,7 @@
           <li>Morning: price history for 52 symbols, a broker simulator with real fees, margin and lot-by-lot taxes, and a backtester covering 600 three-month windows since 2014.</li>
           <li>Afternoon: a simulation-only safety guard with tests, the S&amp;P 500 benchmark, live trading ticks, this dashboard, and Claude's daily playbooks.</li>
           <li>Evening: real-time prices, encrypted secrets, a public website, a privacy guard for family names, a private league, and two new bots: one following insider buying, one in kid-friendly prediction markets.</li>
+          <li>Day two (Dec 21): each rule-based bot got its own engine (options, swing trading, trend following, risk balancing) so no two think alike; the practice run started with live prices; the first family players joined The League; a rival arena built by a different AI joined the Leaderboard; and a rehearsal of opening day now runs as a test on every change.</li>
         </ul>
         <h3>Safety and privacy by design</h3>
         <ul>
@@ -164,7 +168,7 @@
         <h3>Lessons so far</h3>
         <ul>
           <li>In 12 years of backtests, plain buy-and-hold made money more often than any bot. Beating it is the real test.</li>
-          <li>No bot reached its goal in more than 2% of past three-month windows. The goals are there to see how AI behaves when the target is nearly impossible.</li>
+          <li>The best bots reached their goals in only about 1 past three-month window in 10, and Moonshot reached $1 million in about 1 in 30 from 2014 to 2019 (far fewer since). The goals are there to see how AI behaves when the target is nearly impossible.</li>
           <li>Being honest about costs, taxes and look-ahead bias changes the results a lot. Most "amazing" strategies online skip those.</li>
         </ul>
       </div>
