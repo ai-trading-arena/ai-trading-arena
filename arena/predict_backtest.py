@@ -21,7 +21,15 @@ WINDOW_DAYS = 91
 
 
 def load() -> dict:
-    df = pd.read_csv(DATA)
+    """Market days keyed by date. Empty (no crash) when the history file is missing or came down empty."""
+    if not DATA.exists() or DATA.stat().st_size < 64:
+        return {}
+    try:
+        df = pd.read_csv(DATA)
+    except pd.errors.EmptyDataError:
+        return {}
+    if df.empty:
+        return {}
     df["close_dt"] = pd.to_datetime(df["close_time"], utc=True)
     df = df.dropna(subset=["yes_bid", "yes_ask"])
     days = {}

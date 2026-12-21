@@ -202,6 +202,9 @@ def main(argv: list[str]) -> None:
             except pd.errors.EmptyDataError:
                 print(f"{pf['name']:<22} skipped: the prediction-market history file came down empty (retry next night)")
                 continue
+            if not days:
+                print(f"{pf['name']:<22} skipped: the prediction-market history file has no rows yet (retry next night)")
+                continue
             w_all = pb.windows(days, pf["goal"], cash)
             out["portfolios"][key] = {"name": pf["name"], "goal": pf["goal"], "params": params, "windows_all": w_all,
                                       "windows_since_2020": {k: v for k, v in w_all.items() if k != "windows"},

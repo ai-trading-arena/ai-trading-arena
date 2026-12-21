@@ -88,3 +88,13 @@ def test_backtest_runs_on_daily_history(tmp_path, monkeypatch):
     assert w["n"] >= 1 and all(x["trades"] > 0 for x in w["windows"])
     fr = pb.full_run(days, 500_000)
     assert "cagr" in fr and fr["final"] >= 0
+
+
+def test_backtest_load_survives_an_empty_history_file(tmp_path, monkeypatch):
+    import gzip
+    from arena import predict_backtest as pb
+    f = tmp_path / "kalshi_daily.csv.gz"
+    with gzip.open(f, "wt") as g:
+        g.write("\n")
+    monkeypatch.setattr(pb, "DATA", f)
+    assert pb.load() == {}
