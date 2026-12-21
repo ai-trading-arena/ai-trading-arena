@@ -27,6 +27,8 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] Data branch monthly squash job: not needed (measured Dec 21: ~15 to 30 MB a season, shallow checkouts) and blocked by branch protection.
 - [x] Parallelize backtest windows with multiprocessing (Dec 21): about 4x faster on 4 cores, identical results; ARENA_WORKERS=1 for the plain loop.
 
+- [x] Owner-approved Dec 21 (Control room): end-of-season awards; "Try your own recipe" on The League tab.
+
 ## Open, most important first (updated Dec 21)
 
 1. [x] **Opening-day dress rehearsal for Jan 4.** Done Dec 21: passes (tests/test_opening_day.py runs it on every change); fixed the Season 1 headline, the League description and the card's flat-week wording. Simulate the switch with a fake clock: practice runs end Jan 3 with final results, Season 1 and The League open at 9:30 AM Jan 4 with fresh $100,000 accounts, every bot (and every League player) makes its first trade after 9:45, the dashboard switches races by itself, and the family card flips from "Meet the bots" to "Week 1". Fix anything that breaks.

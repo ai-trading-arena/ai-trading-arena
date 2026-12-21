@@ -188,6 +188,27 @@ def _combined_views(built: list[dict]) -> list[dict]:
     return views
 
 
+def recipe_prices() -> dict:
+    """Weekly closes since 2014 for every symbol in the universe, for the "try your own recipe" page (owner-approved,
+    Dec 21). Friday closes, 4 significant figures, nulls before a symbol existed. Deterministic, so it only changes in
+    the data branch when the nightly price history does."""
+    import pandas as pd
+    closes = {}
+    for sym in config.universe():
+        f = config.HISTORY_DIR / f"{sym.replace('^', '_')}.csv"
+        if f.exists():
+            c = pd.read_csv(f, index_col=0, parse_dates=True)["Close"].dropna()
+            closes[sym] = c[~c.index.duplicated()]
+    if "SPY" not in closes:
+        return {}
+    weeks = closes["SPY"].resample("W-FRI").last().dropna().index
+    out = {"dates": [d.strftime("%Y-%m-%d") for d in weeks], "series": {}}
+    for sym, c in closes.items():
+        w = c.resample("W-FRI").last().reindex(weeks)
+        out["series"][sym] = [None if v != v else float(f"{v:.4g}") for v in w.tolist()]
+    return out
+
+
 def awards(season: dict, comps: list[dict]) -> list[dict]:
     """End-of-season awards (owner-approved, Dec 21): the stories a podium misses. One winner each, from the ledgers."""
     players = [c for c in comps if c.get("started") and not c.get("benchmark") and not c.get("pending")]
@@ -259,6 +280,9 @@ def build(tick_report: dict | None = None) -> dict:
             entry["awards"] = awards(s, comps)
         out["seasons"].append(entry)
     out["seasons"] += _combined_views(out["seasons"])
+    rp = recipe_prices()
+    if rp:
+        store.write_site("recipe_prices.json", rp)
     out["report"] = _latest_report()
     out["market"] = _market()
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])

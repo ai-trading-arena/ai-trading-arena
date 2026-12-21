@@ -754,6 +754,103 @@ async function renderPredictions() {
     lesson].filter(Boolean));
 }
 
+// ---------------------------------------------------------------- try your own recipe (owner-approved, Dec 21)
+// A quick, in-browser guide: how a mix of funds did in every 13-week stretch since 2014, from weekly closes, before
+// taxes and trading costs, next to simply owning the S&P 500, the Nasdaq-100 or gold. Nothing is saved or sent.
+const TRY = { rows: [["DIS", 50], ["RBLX", 30], ["ESPO", 20]], mode: "hold", result: null, prices: null };
+function tryStats(ends) {
+  const a = [...ends].sort((x, y) => x - y), q = f => a[Math.min(a.length - 1, Math.floor(f * (a.length - 1)))];
+  return { n: a.length, profit: a.filter(v => v > 100000).length / a.length, median: q(0.5), p10: q(0.1), p90: q(0.9), worst: a[0], best: a[a.length - 1] };
+}
+function trySimulate(weights, mode, P) {
+  const syms = Object.keys(weights), n = P.dates.length, L = 13, out = { recipe: [], "S&P 500": [], "Nasdaq-100": [], Gold: [] };
+  let first = null;
+  for (let s0 = 0; s0 + L < n; s0++) {
+    const ok = sym => { const sr = P.series[sym]; if (!sr) return false; for (let k = s0; k <= s0 + L; k++) if (sr[k] == null) return false; return true; };
+    if (!syms.every(ok) || !["SPY", "QQQ", "GLD"].every(ok)) continue;
+    if (first == null) first = P.dates[s0];
+    let v = 1;
+    if (mode === "hold") v = syms.reduce((t, x) => t + weights[x] * P.series[x][s0 + L] / P.series[x][s0], 0);
+    else {
+      const every = mode === "weekly" ? 1 : 4;
+      for (let k = s0; k < s0 + L; k += every) {
+        const end = Math.min(k + every, s0 + L);
+        v *= syms.reduce((t, x) => t + weights[x] * P.series[x][end] / P.series[x][k], 0);
+      }
+    }
+    out.recipe.push(v * 100000);
+    for (const [label, x] of [["S&P 500", "SPY"], ["Nasdaq-100", "QQQ"], ["Gold", "GLD"]]) out[label].push(100000 * P.series[x][s0 + L] / P.series[x][s0]);
+  }
+  if (!out.recipe.length) return null;
+  const st = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, tryStats(v)]));
+  return { since: first, stats: st };
+}
+function tryVerdict(st) {
+  const me = st.recipe.median, others = Object.entries(st).filter(([k]) => k !== "recipe");
+  const beat = others.filter(([, v]) => me > v.median).map(([k]) => k), lost = others.filter(([, v]) => me <= v.median).map(([k]) => k);
+  const best = others.sort((a, b) => b[1].median - a[1].median)[0];
+  let line = !lost.length ? "In a typical 3 months your mix beat all three simple choices."
+    : !beat.length ? `In a typical 3 months, simply owning ${best[0]} did better (${usd(best[1].median)} vs ${usd(me)}). Your mix's good case was ${usd(st.recipe.p90)}, though.`
+    : `In a typical 3 months your mix beat ${beat.join(" and ")} but not ${lost.join(" and ")}.`;
+  const bad = st.recipe.p10, spx = st["S&P 500"].p10;
+  if (bad < spx - 1000) line += ` The price: in a bad quarter (1 in 10) it fell to ${usd(bad)}, vs ${usd(spx)} for the S&P 500.`;
+  else if (bad > spx + 1000) line += ` And its bad quarters were gentler than the S&P 500's (${usd(bad)} vs ${usd(spx)}).`;
+  return line;
+}
+function tryRecipePanel() {
+  const syms = Object.keys(state.summary.classes || state.summary.symbols || {}).filter(x => x !== "BIL" && (state.summary.symbols || {})[x])
+    .sort((a, b) => ((state.summary.symbols[a] || [a])[0]).localeCompare((state.summary.symbols[b] || [b])[0]));
+  const box = el("section", { class: "panel tryit", id: "try" });
+  const draw = () => {
+    const total = TRY.rows.reduce((t, r) => t + (+r[1] || 0), 0);
+    const rows = TRY.rows.map(([sym, w], i) => el("div", { class: "try-row" },
+      el("label", { class: "sr-only", for: `try-sym-${i}` }, `Fund ${i + 1}`),
+      el("select", { id: `try-sym-${i}`, onchange: e => { TRY.rows[i][0] = e.target.value; } },
+        syms.map(x => el("option", { value: x, selected: x === sym }, `${(state.summary.symbols[x] || [x])[0]} (${x})`))),
+      el("label", { class: "sr-only", for: `try-w-${i}` }, `Percent for fund ${i + 1}`),
+      el("input", { id: `try-w-${i}`, type: "number", min: "0", max: "100", step: "5", inputmode: "numeric", value: String(w),
+        oninput: e => { TRY.rows[i][1] = e.target.value; const t = TRY.rows.reduce((a, r) => a + (+r[1] || 0), 0); box.querySelector(".try-total").textContent = `Total: ${t}%` + (t === 100 ? "" : " (it will be scaled to 100%)"); } }),
+      el("span", { "aria-hidden": "true" }, "%"),
+      TRY.rows.length > 1 ? el("button", { type: "button", class: "link", "aria-label": `Remove fund ${i + 1}`, onclick: () => { TRY.rows.splice(i, 1); draw(); } }, "Remove") : null));
+    const res = TRY.result;
+    const fmtRow = (label, v, cls) => el("tr", { class: cls || "" }, el("td", {}, label), el("td", {}, Math.round(v.profit * 100) + "%"),
+      el("td", {}, usd(v.median)), el("td", {}, usd(v.p10)), el("td", {}, usd(v.p90)));
+    box.replaceChildren(
+      el("h3", {}, "Try your own recipe"),
+      el("p", { class: "muted" }, "Pick funds and percentages and see how the mix did in every 3-month stretch since 2014, next to simply owning the S&P 500, the Nasdaq-100 or gold. A quick guide before taxes and trading costs; to join The League, send your idea in."),
+      el("div", { class: "try-rows" }, rows),
+      el("p", { class: "muted small try-total" }, `Total: ${total}%` + (total === 100 ? "" : " (it will be scaled to 100%)")),
+      el("div", { class: "try-actions" },
+        TRY.rows.length < 8 ? el("button", { type: "button", class: "btn-ghost", onclick: () => { TRY.rows.push(["SPY", 10]); draw(); } }, "Add a fund") : null,
+        el("label", { for: "try-mode" }, "Rebalance ",
+          el("select", { id: "try-mode", onchange: e => { TRY.mode = e.target.value; } },
+            [["hold", "never (buy and hold)"], ["monthly", "every month"], ["weekly", "every week"]].map(([v, t]) => el("option", { value: v, selected: v === TRY.mode }, t)))),
+        el("button", { type: "button", class: "btn", onclick: run }, "Try it")),
+      el("div", { class: "try-out", "aria-live": "polite" },
+        res && res.error ? el("p", {}, res.error) : null,
+        res && res.stats ? [
+          el("p", { class: "try-verdict" }, tryVerdict(res.stats)),
+          el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["", "Made money", "Typical", "Bad case (1 in 10)", "Good case (1 in 10)"].map(h => el("th", {}, h)))),
+            el("tbody", {}, fmtRow("Your mix", res.stats.recipe, "me"), fmtRow("S&P 500", res.stats["S&P 500"]), fmtRow("Nasdaq-100", res.stats["Nasdaq-100"]), fmtRow("Gold", res.stats.Gold)))),
+          el("p", { class: "muted small" }, `${res.stats.recipe.n} three-month stretches from ${new Date(res.since + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} on (the first date every fund in your mix had a price). Worst ${usd(res.stats.recipe.worst)}, best ${usd(res.stats.recipe.best)}. Starting money: $100,000.`)] : null));
+  };
+  async function run() {
+    const w = {};
+    for (const [sym, pctv] of TRY.rows) w[sym] = (w[sym] || 0) + Math.max(0, +pctv || 0);
+    const tot = Object.values(w).reduce((a, b) => a + b, 0);
+    if (!tot) { TRY.result = { error: "Give at least one fund a percentage above 0." }; return draw(); }
+    for (const k in w) if (!w[k]) delete w[k]; else w[k] /= tot;
+    try {
+      if (!TRY.prices) { box.querySelector(".try-out").textContent = "Loading price history…"; TRY.prices = await getJSON("data/recipe_prices.json"); }
+      const r = trySimulate(w, TRY.mode, TRY.prices);
+      TRY.result = r || { error: "There isn't enough price history for that mix yet." };
+    } catch { TRY.result = { error: "Couldn't load the price history. Try again in a minute." }; }
+    draw();
+  }
+  draw();
+  return box;
+}
+
 // ---------------------------------------------------------------- family league (public, nicknames only)
 async function renderFamily() {
   const box = document.getElementById("family");
@@ -796,6 +893,7 @@ async function renderFamily() {
           : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
       (c.positions || []).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.slice(0, 6).map(p => `${(symInfo(p.sym) || [p.sym])[0]} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
       sparkline(c)))),
+    tryRecipePanel(),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
