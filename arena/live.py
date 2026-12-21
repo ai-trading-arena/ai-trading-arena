@@ -247,7 +247,7 @@ def tick(now: datetime | None = None) -> dict:
                     sig = json.dumps(p, sort_keys=True)
                     band = band_for(p, today, acct.s.get("last_decision")) if acct.s.get("params_sig", sig) == sig else 0.01
                     acct.s["params_sig"] = sig
-                    tgt = step.decide(acct, tgt, t_here, q_here, ts, today, p, comp.get("goal"), meta, band)
+                    tgt = step.decide(acct, tgt, t_here, q_here, ts, today, p, comp.get("goal"), meta, band, s.get("rules"))
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
                     acct.s["last_decision"] = today
                     eq = acct.equity()
