@@ -1,3 +1,12 @@
 {"time":"2026-12-21T10:02:09-05:00","side":"buy","sym":"KXHIGHMIA-26DEC21-B76.5:no","qty":287,"price":0.38,"fees":4.74,"reason":"bold play","title":"Will the maximum temperature be 76-77\u00b0 on Dec 21, 2026? (76\u00b0 to 77\u00b0)"}
 {"time":"2026-12-21T13:08:47-05:00","side":"buy","sym":"KXSNOWCHRISTMAS-25DEC26-CLE:yes","qty":421,"price":0.45,"fees":7.3,"reason":"bold play","title":"Will it snow in Cleveland on Christmas?"}
 {"time":"2026-12-21T15:02:37-05:00","side":"buy","sym":"KXAAAGASD-26DEC22-3.3500:yes","qty":4432,"price":0.48,"fees":77.44,"reason":"bold play","title":"Will average **gas prices** be above $3.3500? (Above 3.3500)"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC21NEKC-KC11:yes","qty":53459,"price":0.51,"fees":935.16,"reason":"bold play","title":"Kansas City wins by over 10.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC21NEKC-KC10:no","qty":24061,"price":0.47,"fees":419.56,"reason":"bold play","title":"Kansas City wins by over 9.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC24HOUPHI-HOU7:no","qty":3532,"price":0.48,"fees":61.72,"reason":"bold play","title":"Houston wins by over 6.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC21NEKC-KC8:no","qty":2402,"price":0.43,"fees":41.22,"reason":"bold play","title":"Kansas City wins by over 7.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC21NEKC-KC14:yes","qty":2306,"price":0.45,"fees":39.96,"reason":"bold play","title":"Kansas City wins by over 13.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC21NEKC-KC15:yes","qty":2117,"price":0.4,"fees":35.57,"reason":"bold play","title":"Kansas City wins by over 14.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC25GBCHI-CHI4:no","qty":2108,"price":0.51,"fees":36.88,"reason":"bold play","title":"Chicago wins by over 3.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC24HOUPHI-HOU8:yes","qty":1529,"price":0.48,"fees":26.72,"reason":"bold play","title":"Houston wins by over 7.5 points?"}
+{"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC25BUFDEN-BUF4:yes","qty":1354,"price":0.47,"fees":23.61,"reason":"bold play","title":"Buffalo wins by over 3.5 points?"}
