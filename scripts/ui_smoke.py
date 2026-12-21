@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import http.server
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -58,15 +59,23 @@ def main(out_dir: str = "out/ui") -> int:
                 page.on("console", lambda m, errs=errs: errs.append(m.text) if m.type == "error" else None)
                 page.goto(url)
                 page.wait_for_timeout(900)
-                page.select_option("#season", "rehearsal")
-                page.wait_for_timeout(600)
-                for tab in TABS:
-                    page.click(f'[data-tab="{tab}"]')
-                    page.wait_for_timeout(700)
-                    text = page.inner_text(f"#tab-{tab}")
-                    if len(text.strip()) < 80 or "undefined" in text or "NaN" in text or "\nnull" in text:
-                        problems.append(f"{name}/{scheme}/{tab}: looks empty or broken ({len(text)} chars)")
-                    page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
+                # The default season first (what visitors see; bots may not have started), then the practice run.
+                for season in (None, "rehearsal"):
+                    if season:
+                        page.click('[data-tab="board"]')
+                        page.wait_for_timeout(300)
+                        page.select_option("#season", season)
+                        page.wait_for_timeout(600)
+                    for tab in TABS:
+                        page.click(f'[data-tab="{tab}"]')
+                        page.wait_for_timeout(700)
+                        text = page.inner_text(f"#tab-{tab}")
+                        bad = re.search(r"\b(undefined|NaN|null)\b", text)
+                        if len(text.strip()) < 80 or bad:
+                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: looks empty or broken"
+                                            + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
+                        if season:
+                            page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
         b.close()

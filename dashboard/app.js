@@ -709,13 +709,13 @@ async function renderPredictions() {
       el("div", { class: "pmeta small" }, el("span", {}, `Crystal Ball holds ${q.side === "yes" ? "Yes" : "No"}: ${q.qty.toLocaleString()} contracts`), el("span", {}, `Worth ${usd(q.value)} · pays ${usd(q.qty)} if right`),
         hrs != null ? el("span", { class: "muted" }, hrs < 24 ? `closes in ${Math.round(hrs)} h` : `closes in ${Math.round(hrs / 24)} days`) : null)); };
   const settled = ((state.details[key_] || {}).trades || []).filter(t => t.side === "settle").slice(0, 12);
-  box.replaceChildren(
+  box.replaceChildren(...[
     el("div", { class: "panel" }, el("h2", {}, "🔮 Crystal Ball's predictions"), el("div", { class: "bot-stats" },
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))), el("div", {}, el("small", {}, "Open bets"), el("b", {}, pos.length)),
       el("div", {}, el("small", {}, "Won / lost"), el("b", {}, `${settled.filter(t => t.price > 0).length} / ${settled.filter(t => t.price === 0).length}`))), oddsBar(c)),
     pos.length ? el("div", { class: "pgrid" }, pos.map(card)) : el("div", { class: "panel" }, el("p", { class: "muted" }, c.started ? "No open bets right now." : "First bets after 10 AM ET on the first trading day.")),
     settled.length ? el("div", { class: "panel" }, el("h3", {}, "Recently settled"), el("ul", { class: "why" }, settled.map(t => el("li", {}, el("b", {}, t.price > 0 ? "✅ Won: " : "❌ Lost: "), t.sym, el("span", { class: t.gain >= 0 ? "up" : "down" }, ` ${usd(t.gain)}`))))) : null,
-    lesson);
+    lesson].filter(Boolean));
 }
 
 // ---------------------------------------------------------------- family league (public, nicknames only)
