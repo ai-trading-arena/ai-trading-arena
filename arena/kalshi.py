@@ -10,16 +10,14 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 
-import requests
-
 from .predict import rules
-from .safety import check_url
+from .safety import check_url, safe_get
 
 
 def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
     url = check_url(rules()["api_base"] + path)
     for k in range(tries):
-        r = requests.get(url, params=params or {}, timeout=30, headers={"Accept": "application/json"})
+        r = safe_get(url, params=params or {}, timeout=30, headers={"Accept": "application/json"})
         if r.status_code == 429:
             time.sleep(2 * (k + 1))
             continue

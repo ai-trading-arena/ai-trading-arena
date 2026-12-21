@@ -12,7 +12,7 @@ that three ways:
 from __future__ import annotations
 
 import sys
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 ALLOWED_HOSTS = {
     "data.alpaca.markets",          # market data only (quotes, bars)
@@ -55,6 +55,48 @@ def check_url(url: str) -> str:
     if host not in ALLOWED_HOSTS:
         raise SafetyViolation(f"host not on the market-data allowlist: {host}")
     return url
+
+
+MAX_REDIRECTS = 3
+# Headers that must never follow a redirect to a different host: Alpaca market-data keys, and the
+# User-Agent (it can carry the data contact the SEC and BLS ask for).
+_PRIVATE_HEADERS = ("APCA-API-KEY-ID", "APCA-API-SECRET-KEY", "Authorization", "Cookie")
+_GENERIC_UA = "ai-trading-arena/1.0"
+
+
+def safe_get(url: str, session=None, **kwargs):
+    """requests GET that checks every URL, the first and each redirect, against the allowlist above.
+
+    requests follows redirects on its own and carries custom headers along, so a redirect could take
+    an API key or contact to a host nobody checked. Here redirects are followed by hand, at most
+    MAX_REDIRECTS hops, each one through check_url; when a hop changes host, the key headers are
+    dropped and the User-Agent is replaced with a generic one. Pass `session` to reuse a
+    requests.Session (its headers count too). Other keyword arguments go to requests as given;
+    query params are sent with the first request only (a Location already carries its own query).
+    """
+    import requests
+
+    getter = session.get if session is not None else requests.get
+    kwargs.pop("allow_redirects", None)
+    first_host = urlparse(check_url(url)).netloc.lower()
+    headers = dict(kwargs.pop("headers", None) or {})
+    for hop in range(MAX_REDIRECTS + 1):
+        r = getter(url, headers=headers, allow_redirects=False, **kwargs)
+        loc = r.headers.get("Location") if 300 <= r.status_code < 400 else None
+        if not loc:
+            return r
+        r.close()
+        if hop == MAX_REDIRECTS:
+            raise SafetyViolation(f"too many redirects (more than {MAX_REDIRECTS}) from {urlparse(url).netloc}")
+        url = check_url(urljoin(url, loc))
+        kwargs.pop("params", None)
+        if urlparse(url).netloc.lower() != first_host:
+            lower = {h.lower() for h in _PRIVATE_HEADERS}
+            headers = {k: v for k, v in headers.items() if k.lower() not in lower and k.lower() != "user-agent"}
+            for h in _PRIVATE_HEADERS:
+                headers[h] = None          # None also removes a header a Session would add
+            headers["User-Agent"] = _GENERIC_UA
+    raise SafetyViolation("redirect loop")  # unreachable
 
 
 def check_no_trading_modules() -> None:

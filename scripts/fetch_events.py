@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from arena.safety import check_url  # noqa: E402
+from arena.safety import safe_get  # noqa: E402
 
 OUT = ROOT / "data" / "events.json"
 FED = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
@@ -33,13 +33,12 @@ PROBE = os.environ.get("PROBE", "") == "true"
 
 
 def _get(url: str) -> str:
-    import requests
     headers = dict(UA)
     contact = os.environ.get("SEC_CONTACT", "").strip()
     if contact and "bls.gov" in url:
         # bls.gov refuses automated requests without a contact; the owner allowed reusing the SEC contact (Dec 21).
         headers["User-Agent"] = f"ai-trading-arena calendar {contact}"
-    r = requests.get(check_url(url), headers=headers, timeout=30)
+    r = safe_get(url, headers=headers, timeout=30)
     r.raise_for_status()
     return r.text
 

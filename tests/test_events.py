@@ -61,11 +61,11 @@ def test_contact_only_sent_to_bls(monkeypatch):
     seen = {}
 
     class R:
-        text = ""
+        text, status_code, headers = "", 200, {}
         def raise_for_status(self):
             pass
     monkeypatch.setenv("SEC_CONTACT", "contact@example.org")
-    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: seen.__setitem__(url, headers["User-Agent"]) or R())
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout, **kw: seen.__setitem__(url, headers["User-Agent"]) or R())
     fe._get(fe.BLS_ICS)
     fe._get(fe.FED)
     assert "contact@example.org" in seen[fe.BLS_ICS] and "contact@example.org" not in seen[fe.FED]

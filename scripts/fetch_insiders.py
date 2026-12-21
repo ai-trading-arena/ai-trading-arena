@@ -31,7 +31,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from arena.safety import check_url  # noqa: E402  (refuses anything but the read-only data hosts)
+from arena.safety import safe_get  # noqa: E402  (refuses anything but the read-only data hosts)
 
 OUT = ROOT / "out"
 URLS = [  # SEC has moved these files before; try each pattern, record what answered in SUMMARY.md
@@ -78,7 +78,7 @@ TRIED: dict[str, list[int]] = {}
 def quarter(s: requests.Session, y: int, q: int) -> pd.DataFrame | None:
     r = None
     for pattern in URLS:
-        r = s.get(check_url(pattern.format(y=y, q=q)), timeout=120)
+        r = safe_get(pattern.format(y=y, q=q), session=s, timeout=120)
         time.sleep(0.2)
         TRIED.setdefault(f"{y}q{q}", []).append(r.status_code)
         if r.status_code == 200:
@@ -177,7 +177,7 @@ def recent(s: requests.Session, days: int) -> pd.DataFrame:
         d = date.today() - timedelta(days=k)
         if d.weekday() >= 5:
             continue
-        r = s.get(check_url(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, ymd=d.strftime("%Y%m%d"))), timeout=60)
+        r = safe_get(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, ymd=d.strftime("%Y%m%d")), session=s, timeout=60)
         time.sleep(0.12)
         if r.status_code != 200:
             continue
@@ -188,7 +188,7 @@ def recent(s: requests.Session, days: int) -> pd.DataFrame:
                 seen.add(parts[-1])
                 paths.append(parts[-1])
         for path in paths:
-            f = s.get(check_url(ARCHIVE.format(path=path)), timeout=60)
+            f = safe_get(ARCHIVE.format(path=path), session=s, timeout=60)
             time.sleep(0.12)   # SEC asks for at most 10 requests a second
             if f.status_code == 200:
                 row = parse_form4(f.text, d.isoformat())
