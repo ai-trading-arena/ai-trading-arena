@@ -20,7 +20,7 @@ description: Write the AI Trading Arena daily report after the US market close f
 4. Commit and push. The next tick publishes the report to the dashboard.
 
 ## Privacy
-- The The League shows on the public League tab under nicknames only. Reports may mention players by nickname,
+- The League shows on the public League tab under nicknames only. Reports may mention players by nickname,
   never by real name, and never anything that hints at who they are (age, school, town, relationship).
 - All public numbers use the generic tax setting; never refer to the owner's real tax situation.
 
