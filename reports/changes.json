@@ -82,5 +82,11 @@
     "bot": "steady",
     "what": "Tested a crash guard (skip leaders that just fell hard) and sizing with real correlations. Kept its current rules.",
     "why": "Each helped one past period and hurt the other. See research/05-steady-regime.md."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "cautious",
+    "what": "No single fund can be more than 60% of its money; the rest waits in T-bills.",
+    "why": "On its first practice day it put 195% (borrowed money included) into one health-care fund, because only one of its funds was trending up. That breaks its charter (diversified, modest margin). Backtest: worst quarter $70,178 to $82,012; goal odds 8.5% to 6.5% (2014-2019) and 19.5% to 11.8% (since 2020)."
   }
 ]

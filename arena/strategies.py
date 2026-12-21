@@ -329,7 +329,8 @@ def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
                     cov = window.cov() * 252
                     port = float(np.sqrt(w.values @ cov.values @ w.values))
                     scale = min(p["max_gross"], p["vol_target"] / max(port, 1e-6))
-                    cur = {a: float(w[a] * scale) for a in sel if w[a] * scale > 0.005}
+                    cap = p.get("max_weight")   # no single fund above this share; the rest waits in T-bills
+                    cur = {a: float(min(w[a] * scale, cap) if cap else w[a] * scale) for a in sel if w[a] * scale > 0.005}
             spare = 0.99 - sum(cur.values())
             if spare > 0.01 and p.get("cash_to_bil", True):
                 cur["BIL"] = cur.get("BIL", 0) + spare

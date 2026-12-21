@@ -376,3 +376,28 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .race-switch .rs-dates { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .rs-about { margin: 8px 0 0; font-size: 14px; color: var(--text-secondary); max-width: 70ch; }
 .rs-about b { color: var(--text-primary); }
+/* Rivals: a head-to-head showdown. Team sides differ by position, name, and pattern (stripes), not color alone. */
+.vs { background: linear-gradient(135deg, var(--hero), #12386b); color: #f2f6ff; border-radius: 18px; padding: 16px 18px 14px; margin: 10px 0 14px; }
+.vs-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.vs-team { display: grid; gap: 1px; } .vs-team.r { text-align: right; }
+.vs-team small { opacity: .75; font-size: 12px; } .vs-team b { font-size: clamp(20px, 4vw, 28px); line-height: 1.1; }
+.vs-team span { font-size: clamp(22px, 5vw, 34px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.vs .up { color: #7ff0b0; } .vs .down { color: #ff9b9b; }
+.vs-mid { display: grid; justify-items: center; gap: 4px; } .vs-mid small { opacity: .75; font-size: 11px; }
+.vs-badge { font-weight: 900; font-size: 18px; letter-spacing: .04em; background: #ffd34d; color: #1b1b1b; border-radius: 999px; padding: 6px 10px; }
+.vs-call { margin: 10px 0 0; font-size: 15px; } .vs-call b { color: #ffd34d; }
+.rope { position: relative; display: flex; height: 14px; border-radius: 999px; overflow: visible; margin: 12px 0 2px; }
+.rope span { height: 100%; transition: width 400ms var(--ease-out); }
+.rope-l { background: var(--series-1); border-radius: 999px 0 0 999px; }
+.rope-r { border-radius: 0 999px 999px 0; background: repeating-linear-gradient(135deg, var(--series-2) 0 6px, color-mix(in srgb, var(--series-2) 70%, #000) 6px 9px); }
+.knot { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); background: #fff; border: 3px solid #1b1b1b;
+  box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: left 400ms var(--ease-out); }
+.rope.small { height: 8px; margin: 0; } .rope.small .knot { width: 14px; height: 14px; border-width: 2px; }
+.matchups { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap: 6px; }
+.mu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: center;
+  background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.mu-side { display: grid; gap: 1px; min-width: 0; } .mu-side.b { text-align: right; }
+.mu-side b { font-size: 14px; overflow-wrap: anywhere; } .mu-side span { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.mu-side.win b { color: var(--text-primary); } .mu-side:not(.win) b { font-weight: 600; }
+@media (max-width: 600px) { .mu { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 8px; padding: 9px 10px; } }
+@media (prefers-reduced-motion: reduce) { .rope span, .knot { transition: none; } }

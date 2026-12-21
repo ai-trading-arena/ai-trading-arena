@@ -159,7 +159,8 @@
     "lock_in": true,
     "lock_in_buffer": 1.01,
     "cash_to_bil": true,
-    "_doc": "Risk parity (Dec 21): every asset above its 150-day trend line, sized so each adds equal risk, scaled up to the leverage limit; T-bills otherwise."
+    "_doc": "Risk parity (Dec 21): every asset above its 150-day trend line, sized so each adds equal risk, scaled up to the leverage limit; T-bills otherwise.",
+    "max_weight": 0.6
   },
   "sp500": {
     "type": "buy_hold",
@@ -224,7 +225,11 @@
       1.0,
       1.2
     ],
-    "max_weight_change_per_week": 0.25
+    "max_weight_change_per_week": 0.25,
+    "max_weight": [
+      0.2,
+      1.0
+    ]
   },
   "cautious_momentum_v1": {
     "risk_on_pool": [
