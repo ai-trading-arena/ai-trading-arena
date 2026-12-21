@@ -122,18 +122,45 @@ def after_tax_value(acct: Account) -> tuple[float, dict]:
     return acct.equity() - t["total"], t
 
 
+_SIM: Sim | None = None   # the Sim shared with worker processes (inherited by fork, never pickled)
+
+
+def _one_window(args: tuple) -> dict:
+    i, length, cash, goal = args
+    sim = _SIM
+    acct, curve = sim.run(i, i + length - 1, cash, goal=goal)
+    eq = np.array([c[1] for c in curve])
+    at, t = after_tax_value(acct)
+    return {"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),
+            "min_equity": round(float(eq.min()), 2), "max_dd": round(drawdown(eq), 4),
+            "trades": len(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2),
+            "tax": t["total"]}
+
+
+def _workers(n_jobs: int) -> int:
+    """Parallel only where it pays: many windows, more than one core, and fork available (Linux, macOS).
+    ARENA_WORKERS=1 forces the plain one-core loop."""
+    import multiprocessing as mp
+    import os
+    want = int(os.environ.get("ARENA_WORKERS", os.cpu_count() or 1))
+    if want <= 1 or n_jobs < 40 or "fork" not in mp.get_all_start_methods():
+        return 1
+    return min(want, 8)
+
+
 def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None, length: int = WINDOW) -> dict:
+    global _SIM
     n = len(sim.day)
     starts = [i for i in range(max(WARMUP, 1), n - length, step) if not since or sim.day[i] >= since]
-    res = []
-    for i in starts:
-        acct, curve = sim.run(i, i + length - 1, cash, goal=goal)
-        eq = np.array([c[1] for c in curve])
-        at, t = after_tax_value(acct)
-        res.append({"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),
-                    "min_equity": round(float(eq.min()), 2), "max_dd": round(drawdown(eq), 4),
-                    "trades": len(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2),
-                    "tax": t["total"]})
+    jobs = [(i, length, cash, goal) for i in starts]
+    _SIM = sim
+    w = _workers(len(jobs))
+    if w > 1:
+        import multiprocessing as mp
+        with mp.get_context("fork").Pool(w) as pool:
+            res = pool.map(_one_window, jobs, chunksize=max(1, len(jobs) // (w * 4)))   # map keeps the order
+    else:
+        res = [_one_window(j) for j in jobs]
     at = np.array([r["after_tax"] for r in res])
     mult = at / cash
     return {

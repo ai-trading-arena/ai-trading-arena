@@ -54,3 +54,18 @@ def test_margin_call_forces_sales():
     a.rebalance({"SPY": 1.9}, {"SPY": 500.0}, "2027-01-04T10:00:00", band=0.0)
     fills = a.enforce_margin({"SPY": 300.0}, "2027-01-05T10:00:00")
     assert fills and all(f["reason"] == "margin call" for f in fills)
+
+
+def test_parallel_backtest_windows_match_serial(monkeypatch):
+    import json
+    from arena import config
+    from arena.backtest import Sim, windows
+    from arena.data import load_panel
+    sim = Sim(load_panel(), config.strategies()["steady"])
+    monkeypatch.setenv("ARENA_WORKERS", "1")
+    a = windows(sim, 125000, 1e5, step=40)
+    monkeypatch.setenv("ARENA_WORKERS", "4")
+    b = windows(sim, 125000, 1e5, step=10)
+    monkeypatch.setenv("ARENA_WORKERS", "1")
+    c = windows(sim, 125000, 1e5, step=10)
+    assert a["n"] > 0 and json.dumps(b, sort_keys=True) == json.dumps(c, sort_keys=True)
