@@ -53,4 +53,4 @@ jobs:
           git add data/history data/backtest
           if [ -f data/events.json ]; then git add data/events.json; fi
           git diff --cached --quiet || git commit -m "Nightly price history and backtest"
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          ok=0; for i in 1 2 3; do git pull --rebase -q && git push -q && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
