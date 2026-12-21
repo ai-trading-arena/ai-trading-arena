@@ -50,3 +50,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 4. [ ] **Crystal Ball follow-up:** check that it now fills toward 12 bets during the day; research bigger stakes near the deadline when far from the goal.
 5. [ ] **Rivals: compare backtest odds** (#10 above) once the friend's arena publishes its backtest file.
 6. [ ] **Moonshot practice position:** the practice account still holds the stale NUGT $146 call bought before the fix; it expires Jan 8, after practice ends, so leave it, and confirm Season 1 buys a fresh option on Jan 4 (the opening-day test already checks this).
+7. [ ] **Ask Claude about my mix (option B approved):** private claude.ai page shared with the family; pick a mix, see the results, ask Claude questions in plain English. Learning only, never real-money advice; store no names.
+8. [ ] **Opening-day watch, Jan 4:** schedule a check at 9:55 AM ET that every bot and League player made its first trade, and fix fast if not.
+9. [ ] **Entries-close reminder:** a short family-chat text and League tab banner for Dec 30 ("entries close Jan 2").
+10. [ ] **Price-feed fallback test:** simulate Alpaca being down and confirm ticks fall back to Yahoo with a visible warning.
