@@ -94,15 +94,16 @@ async function boot() {
   renderReport();
   renderHeadline();
   renderGlossary();
-  renderMarket();
   tabHints();
+  tabsA11y();
+  renderIntro();
   if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);
 }
 
 function showTab(name) {
-  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll(".tabs button").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === name); b.tabIndex = b.dataset.tab === name ? 0 : -1; });
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
   const btn = document.querySelector(`.tabs button[data-tab="${name}"]`);
   if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
@@ -110,6 +111,37 @@ function showTab(name) {
   if (name === "predictions") renderPredictions();
   if (name === "learn") renderLearn();
   if (name === "family") renderFamily();
+}
+
+// Keyboard and screen readers: real tabs (arrow keys move between them) and labelled panels.
+function tabsA11y() {
+  const btns = [...document.querySelectorAll(".tabs button")];
+  btns.forEach((b, i) => {
+    b.id = "tabbtn-" + b.dataset.tab;
+    b.setAttribute("aria-controls", "tab-" + b.dataset.tab);
+    b.tabIndex = b.getAttribute("aria-selected") === "true" ? 0 : -1;
+    const panel = document.getElementById("tab-" + b.dataset.tab);
+    if (panel) { panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", b.id); }
+    b.addEventListener("keydown", e => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); const n = btns[(i + k + btns.length) % btns.length]; n.focus(); showTab(n.dataset.tab); }
+      if (e.key === "Home" || e.key === "End") { e.preventDefault(); const n = e.key === "Home" ? btns[0] : btns[btns.length - 1]; n.focus(); showTab(n.dataset.tab); }
+    });
+  });
+}
+
+// First visit: a three-step intro, dismissible, remembered on this device only.
+function renderIntro() {
+  const box = document.getElementById("intro");
+  let seen = false;
+  try { seen = localStorage.getItem("arena-intro-seen") === "1"; } catch { /* private mode: show it */ }
+  if (seen) return;
+  box.hidden = false;
+  box.replaceChildren(el("button", { class: "q-close", "aria-label": "Close the intro", onclick: () => { box.hidden = true; try { localStorage.setItem("arena-intro-seen", "1"); } catch { /* ignore */ } } }, "✕"),
+    el("h2", {}, "New here? The arena in 10 seconds"),
+    el("ol", {}, el("li", {}, el("b", {}, "Pretend money, real prices. "), "Every bot gets $100,000 of fake money and trades real stocks, funds, crypto and prediction markets, with real costs and taxes."),
+      el("li", {}, el("b", {}, "AI bots chase wild goals. "), "Some aim for $1 million in 3 months. Watch the race to see who gets close and who crashes."),
+      el("li", {}, el("b", {}, "The bar to beat: the S&P 500. "), "Simply owning the market. Most pros can't beat it. Can AI? Tap any bot to see its strategy and every trade, explained.")));
 }
 
 // Phone: fade the edges of the tab bar and show arrows when more tabs are off screen.
@@ -132,6 +164,7 @@ async function selectSeason(id) {
   renderMeta();
   renderRecap();
   renderHero();
+  renderInsights();
   renderRace();
   renderCards();
   renderMoves();
@@ -298,7 +331,10 @@ function lineChart(box, series, opts) {
   // Direct labels at line ends, nudged apart to avoid collisions.
   const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  for (const e of ends) root.append(svg("text", { x: W - m.r + 6, y: e.y + 4, "font-size": 11, fill: "var(--text-primary)" }, e.s.name.replace(" (buy & hold)", "")));
+  const bottom = H - m.b;
+  const shown = ends.filter(e => e.y <= bottom), hidden = ends.length - shown.length;
+  for (const e of shown) root.append(svg("text", { x: W - m.r + 6, y: e.y + 4, "font-size": 11, fill: "var(--text-primary)" }, e.s.name.replace(" (buy & hold)", "")));
+  if (hidden) root.append(svg("text", { x: W - m.r + 6, y: bottom + 4, "font-size": 11, fill: "var(--text-secondary)" }, `+${hidden} more (hover)`));
   // Crosshair + tooltip.
   const cross = svg("line", { y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-width": 1, visibility: "hidden" });
   const dots = series.map(s => svg("circle", { r: 4, fill: colorOf(s.c), stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }));
@@ -589,18 +625,68 @@ function renderHero() {
       bench ? el("p", { class: "muted small" }, `S&P 500: ${pct(bench.return_pct)} after tax`) : null));
 }
 const avatarText = c => (persona(c) || {}).avatar || "";
-function renderMarket() {
-  const m = state.summary.market || [];
-  document.getElementById("market").replaceChildren(...m.map(x => el("div", { class: "tick" }, el("small", {}, x.name),
-    el("b", {}, x.sym === "^VIX" ? x.close.toFixed(1) : x.sym === "BTC-USD" ? usd(x.close) : usd(x.close, 2)),
-    el("span", { class: x.sym === "^VIX" ? "muted" : x.change >= 0 ? "up" : "down" }, (x.change >= 0 ? "▲ " : "▼ ") + pct(x.change)))),
-    m.length ? el("div", { class: "tick note" }, el("small", {}, "Last close"), el("span", { class: "muted small" }, "What the bots react to")) : null);
+// Insight cards: interesting facts about the bots and what they hold (not a generic price ticker).
+function renderMarket() { renderInsights(); }
+function renderInsights() {
+  const box = document.getElementById("market"), s = state.season;
+  const bots = s.competitors.filter(c => !c.pending);
+  const live = bots.filter(c => c.started && !c.benchmark && (c.positions || []).length);
+  const name = c => `${avatarText(c)} ${c.name.replace(" (buy & hold)", "")}`;
+  const cards = [];
+  const add = (ic, label, text, c) => cards.push(el(c ? "button" : "div", { class: "insight", ...(c ? { onclick: () => openQuick(c), "aria-label": `${label}: ${text}` } : {}) },
+    el("small", {}, ic + " " + label), el("span", {}, text)));
+  if (live.length) {
+    const holders = {};
+    for (const c of live) for (const p of c.positions) if (p.weight > 0.02 && p.sym !== "BIL") (holders[p.sym] = holders[p.sym] || []).push(c);
+    const pop = Object.entries(holders).sort((a, b) => b[1].length - a[1].length)[0];
+    if (pop && pop[1].length > 1) add("🤝", "Most popular holding", `${symName(pop[0])}, owned by ${pop[1].length} bots`);
+    const big = live.flatMap(c => c.positions.filter(p => p.sym !== "BIL").map(p => [c, p])).sort((a, b) => b[1].weight - a[1].weight)[0];
+    if (big) add("🎯", "Biggest single bet", `${name(big[0])}: ${Math.round(big[1].weight * 100)}% in ${symName(big[1].sym)}`, big[0]);
+    const safe = live.map(c => [c, (c.cash || 0) / (c.equity || 1) + c.positions.filter(p => p.sym === "BIL").reduce((a, p) => a + p.weight, 0)]).sort((a, b) => b[1] - a[1])[0];
+    if (safe && safe[1] > 0.3) add("🛟", "Playing it safest", `${name(safe[0])}: ${Math.round(Math.min(1, safe[1]) * 100)}% in cash and T-bills`, safe[0]);
+    const today = bots.filter(c => c.day_change != null && !c.benchmark).sort((a, b) => b.day_change - a.day_change);
+    if (today.length) add("🔥", "Best today", `${name(today[0])} ${pct(today[0].day_change)}`, today[0]);
+    if (today.length > 1) add("🧊", "Worst today", `${name(today[today.length - 1])} ${pct(today[today.length - 1].day_change)}`, today[today.length - 1]);
+    const mk = (state.summary.market || []).filter(m => holders[m.sym]).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+    if (mk) add(mk.change >= 0 ? "📈" : "📉", "Market move that matters", `${mk.name} ${pct(mk.change)} last session, held by ${holders[mk.sym].map(c => c.name.replace(" (buy & hold)", "")).join(", ")}`);
+    const near = bots.filter(c => c.goal && c.progress != null).sort((a, b) => b.progress - a.progress)[0];
+    if (near) add("🏁", "Closest to its goal", `${name(near)}: ${Math.round(near.progress * 100)}% of the way to ${usdK(near.goal)}`, near);
+  } else {
+    const best = bots.filter(c => goalOdds(c)).sort((a, b) => goalOdds(b).p - goalOdds(a).p)[0];
+    if (best) add("🎲", "Best odds to hit its goal", `${name(best)}: ${Math.round(goalOdds(best).p * 100)}% from history`, best);
+    const wild = bots.filter(c => c.goal).sort((a, b) => b.goal - a.goal)[0];
+    if (wild) add("🚀", "Wildest goal", `${name(wild)} wants to turn $100K into ${usdK(wild.goal)} in 3 months`, wild);
+    const pk = state.summary.claude_pick, cl = bots.find(c => c.strategy === "claude");
+    if (pk && cl) add("🧠", "Claude's latest call", pk.reasoning.split(". ")[0] + ".", cl);
+    const sp = (state.summary.market || []).find(m => m.sym === "SPY");
+    if (sp) add("📈", "The yardstick last session", `S&P 500 ${pct(sp.change)}, the number every bot has to beat`);
+    const lg = state.summary.seasons.find(x => x.id === "family-league");
+    if (lg) add("👨‍👩‍👧", "The League", `${lg.competitors.filter(c => !c.benchmark).length} players signed up so far`);
+  }
+  box.setAttribute("aria-label", "Insights about the bots");
+  box.replaceChildren(...cards.slice(0, 6));
+}
+
+function groupMoves(list) {
+  const out = [];
+  for (const t of list) {
+    const last = out[out.length - 1];
+    if (last && last.bot === t.bot && last.time.slice(0, 16) === t.time.slice(0, 16) && last.reason === t.reason && ["entry", "rebalance", "exit"].includes(t.reason)) {
+      last.syms.push(t.sym);
+    } else out.push({ ...t, syms: [t.sym] });
+  }
+  return out;
+}
+function whyGroup(g) {
+  if (g.syms.length < 2) return why(g);
+  const names = g.syms.map(symName).join(", ");
+  return g.reason === "entry" ? `Bought ${names}: its strategy picked them.` : g.reason === "exit" ? `Sold ${names}: they dropped out of its picks.` : `Rebalanced ${names} back to its target mix.`;
 }
 function renderMoves() {
-  const rows = ((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
+  const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
   const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
   document.getElementById("moves").replaceChildren(rows.length ? el("ul", { class: "feed" }, rows.map(x => { const c = byId[x.bot] || { id: x.bot, name: x.bot };
-    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, why(x))); }))
+    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, whyGroup(x))); }))
     : el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
 }
 
@@ -888,6 +974,7 @@ async function renderRivals() {
 }
 
 // ---------------------------------------------------------------- plain-English reasons
+const symName = s => { const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
 function why(x) {
   const r = (x.reason || "").toLowerCase(), buy = x.side === "buy" || x.qty > 0;
   const stop = r.match(/trailing stop (\d+)%/);
@@ -899,9 +986,10 @@ function why(x) {
   if (r === "bold play") return `Bet ${usd(x.qty * x.price)} at ${Math.round(x.price * 100)}¢ a contract on "${x.sym}". A win pays $1 per contract and moves it toward its goal.`;
   if (r === "settled: won") return `Won "${x.sym}": paid $1 per contract.`;
   if (r === "settled: lost") return `Lost "${x.sym}": those contracts paid nothing.`;
-  if (r === "entry") return `Bought ${x.sym}: its strategy picked it.`;
-  if (r === "exit") return `Sold ${x.sym}: it dropped out of the bot's picks.`;
-  if (r === "rebalance") return buy ? `Added ${x.sym} to get back to its target mix.` : `Trimmed ${x.sym} to get back to its target mix.`;
+  const nm = symName(x.sym);
+  if (r === "entry") return `Bought ${nm}: its strategy picked it.`;
+  if (r === "exit") return `Sold ${nm}: it dropped out of the bot's picks.`;
+  if (r === "rebalance") return buy ? `Added ${nm} to get back to its target mix.` : `Trimmed ${nm} to get back to its target mix.`;
   if (r === "margin call") return `Forced sale of ${x.sym}: it borrowed too much and the account dropped (a margin call).`;
   if (r === "account wiped out") return "Account wiped out: everything was sold.";
   if (r.startsWith("expired worthless")) return `${x.sym} expired worth nothing.`;

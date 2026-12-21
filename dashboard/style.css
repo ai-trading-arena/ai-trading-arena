@@ -328,3 +328,20 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .fam-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; position: relative; }
 .fam-top { display: flex; gap: 8px; align-items: baseline; } .fam-top h3 { margin: 0; } .fam-card .value { font-size: 24px; font-weight: 800; margin: 6px 0 0; }
 .fam-pick select { font: inherit; margin: 0 0 10px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+
+/* review fixes + accessibility */
+.card .name { padding-right: 26px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+button:focus:not(:focus-visible) { outline: none; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+.intro { max-width: 1100px; margin: 0 auto 12px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; position: relative; }
+.intro h2 { margin: 0 0 8px; font-size: 18px; } .intro ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.intro .q-close { position: absolute; top: 10px; right: 10px; }
+.meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; max-width: 1100px; margin: 0 auto 10px; }
+@media (max-width: 600px) { .top .notice { display: none; } #banner { display: none; } .meta-row .season-pick select { max-width: 100%; } }
+.insight { flex: 1 0 200px; max-width: 320px; text-align: left; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; display: grid; gap: 3px; font: inherit; color: inherit; }
+button.insight { cursor: pointer; } button.insight:hover { border-color: var(--text-secondary); }
+.insight small { color: var(--text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; } .insight span { font-size: 14px; line-height: 1.35; }
+@media (max-width: 600px) { .insight { flex: 0 0 78%; } }
+.intro h2 { padding-right: 44px; }
+@media (min-width: 601px) { .market { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); overflow: visible; } .insight { max-width: none; } }

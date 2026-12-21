@@ -1,0 +1,59 @@
+"""Dress rehearsal: run real trading ticks with every bot against a throwaway store, with no network.
+
+Quotes come from the last daily close in data/history; prediction markets are a small sample (including a
+sports market the kid-friendly filter must skip). Used by tests/test_tick_dryrun.py and scripts/ui_smoke.py.
+
+    python scripts/dry_run.py <store_dir>
+"""
+from __future__ import annotations
+
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+SAMPLE_LEAGUE = ('{"competitors":{"p01":{"name":"Test Pilot","goal":null,"params":{"type":"recipe","holdings":'
+                 '{"QQQ":0.5,"SPY":0.5},"rebalance":"monthly","trailing_stop":0.15,"stop_basis":"purchase","park_in":"SPY"}}}}')
+
+
+def run(store: str, days: int = 2) -> list[dict]:
+    os.environ["STORE_DIR"] = store
+    os.environ.setdefault("FAMILY_LEAGUE", SAMPLE_LEAGUE)
+    import pandas as pd
+    from arena import calendar as cal, data, kalshi, live
+
+    def quotes(syms):
+        out = {}
+        for s in syms:
+            for d in (data.config.HISTORY_DIR, data.INSIDER_DIR / "prices"):
+                f = d / f"{s.replace('^', '_')}.csv"
+                if f.exists():
+                    out[s] = float(pd.read_csv(f)["Close"].dropna().iloc[-1])
+                    break
+        return out, "dry-run"
+
+    live.live_quotes = quotes
+    start = datetime(2026, 12, 21, 10, 0, tzinfo=cal.ET)
+    close = (start + timedelta(days=1)).astimezone(timezone.utc).replace(hour=20).isoformat().replace("+00:00", "Z")
+    sample = [kalshi.normalize({"ticker": f"KXHIGHCHI-T{t}", "title": f"Will Chicago's high be above {t}F tomorrow?", "yes_bid": b,
+                               "yes_ask": b + 2, "volume_24h": 80000, "close_time": close, "status": "open"}, "Climate and Weather")
+              for t, b in ((30, 47), (35, 20))]
+    sample.append(kalshi.normalize({"ticker": "KXGAME", "title": "Will the home team win?", "yes_bid": 48, "yes_ask": 50,
+                                    "volume_24h": 9_000_000, "close_time": close}, "Sports"))
+    kalshi.series_in = lambda cats: {"KXHIGHCHI": "Climate and Weather"}
+    kalshi.markets = lambda series, status="open", limit_pages=20: sample
+    kalshi.by_ticker = lambda t: {}
+    reports = [live.tick(start)]
+    kalshi.by_ticker = lambda t: {x: kalshi.normalize({"ticker": x, "title": "", "status": "settled", "result": "yes"}, None) for x in t}
+    for k in range(1, days):
+        reports.append(live.tick(start + timedelta(days=k)))
+    return reports
+
+
+if __name__ == "__main__":
+    import tempfile
+    for r in run(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="arena-dry-")):
+        print(r["time"], "warnings:", r["warnings"])

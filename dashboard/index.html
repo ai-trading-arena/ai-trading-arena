@@ -30,16 +30,13 @@
         <p class="notice">Pretend money. Not investment advice. Don't copy these trades with real money.</p>
       </div>
     </div>
-    <label class="season-pick">Season
-      <select id="season"></select>
-    </label>
   </header>
 
   <div id="headline" class="headline" aria-live="polite"></div>
   <div id="alert" class="banner alert" role="status" hidden></div>
   <div id="banner" class="banner" hidden></div>
 
-  <div class="tabs-wrap"><button class="tab-arrow left" data-dir="left" aria-label="More tabs to the left">‹</button><nav class="tabs" role="tablist">
+  <div class="tabs-wrap"><button class="tab-arrow left" data-dir="left" aria-label="More tabs to the left">‹</button><nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" data-tab="board" aria-selected="true">Leaderboard</button>
     <button role="tab" data-tab="bots">Bots</button>
     <button role="tab" data-tab="family">The League</button>
@@ -50,10 +47,12 @@
 
   <main>
     <section id="tab-board" class="tab">
-      <div id="season-meta" class="season-meta"></div>
+      <section id="intro" class="intro" hidden></section>
+      <div class="meta-row"><div id="season-meta" class="season-meta"></div>
+        <label class="season-pick">Season <select id="season"></select></label></div>
       <section id="recap" class="panel recap" hidden></section>
       <section id="hero" class="hero"></section>
-      <section id="market" class="market" aria-label="Markets at the last close"></section>
+      <section id="market" class="market" aria-label="Insights about the bots"></section>
       <section id="race" class="panel race"></section>
       <div id="cards" class="cards"></div>
 

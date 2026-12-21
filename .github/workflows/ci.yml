@@ -18,6 +18,14 @@ jobs:
         run: pip-audit -r requirements.txt -r requirements-dev.txt
       - name: Python security lint (bandit)
         run: bandit -q -r arena scripts -ll
+      - name: Website check (every tab, phone and desktop, light and dark)
+        run: |
+          python -m playwright install --with-deps chromium
+          python scripts/ui_smoke.py out/ui
+      - name: Keep website screenshots when the check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: ui-screenshots, path: out/ui, retention-days: 7 }
       # Real names, schools and towns from the PRIVATE_WORDS secret must never appear in
       # files or recent commit messages. Fork pull requests get no secrets, so it skips there.
       - name: Private-words guard
