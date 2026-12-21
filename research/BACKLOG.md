@@ -29,7 +29,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 
 ## Open, most important first (updated Dec 21)
 
-1. [ ] **Opening-day dress rehearsal for Jan 4.** Simulate the switch with a fake clock: practice runs end Jan 3 with final results, Season 1 and The League open at 9:30 AM Jan 4 with fresh $100,000 accounts, every bot (and every League player) makes its first trade after 9:45, the dashboard switches races by itself, and the family card flips from "Meet the bots" to "Week 1". Fix anything that breaks.
+1. [x] **Opening-day dress rehearsal for Jan 4.** Done Dec 21: passes (tests/test_opening_day.py runs it on every change); fixed the Season 1 headline, the League description and the card's flat-week wording. Simulate the switch with a fake clock: practice runs end Jan 3 with final results, Season 1 and The League open at 9:30 AM Jan 4 with fresh $100,000 accounts, every bot (and every League player) makes its first trade after 9:45, the dashboard switches races by itself, and the family card flips from "Meet the bots" to "Week 1". Fix anything that breaks.
 2. [ ] **Crystal Ball on real history.** Once the kalshi-data release has rows: run its backtest, publish its odds, and test looking for bets on every tick instead of once a day (adopt only if the backtest supports it).
 3. [ ] **Live option prices for Moonshot.** Price options from real option-chain quotes (bid and ask) in the tick when available, falling back to the model; record which was used.
 4. [ ] **Event calendar.** Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.

@@ -1,0 +1,34 @@
+"""Opening day, Jan 4 2027, rehearsed with a fake clock: practice runs end with final results, Season 1 and The
+League open with fresh accounts, everyone trades after 9:45 (Crystal Ball after 10:00), and Moonshot buys a fresh
+option 15% above the day's price (not an old pick)."""
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+
+def _first(path: Path) -> dict:
+    line = path.read_text().splitlines()[0]
+    return json.loads(line)
+
+
+def test_opening_day_switchover(tmp_path, monkeypatch):
+    import dry_run
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 31, 10, 0), datetime(2027, 1, 3, 23, 59, 30),
+                                      datetime(2027, 1, 4, 9, 35), datetime(2027, 1, 4, 9, 50), datetime(2027, 1, 4, 10, 5)])
+    from arena import options, season
+    st = lambda sid, cid: json.loads((tmp_path / "seasons" / sid / "state" / f"{cid}.json").read_text())
+    for sid in ("rehearsal", "family-practice"):
+        for cid in season.competitors(season.load(sid)):
+            assert st(sid, cid).get("final"), f"{sid}/{cid} has no final result"
+    for sid in ("season-1", "family-league"):
+        for cid in season.competitors(season.load(sid)):
+            first = _first(tmp_path / "seasons" / sid / "ledger" / cid / "trades.jsonl")["time"]
+            assert first >= ("2027-01-04T10:00" if cid == "crystal" else "2027-01-04T09:45"), (sid, cid, first)
+    moon = st("season-1", "moonshot")
+    opt = next(k for k in moon["lots"] if " " in k)
+    u, exp, kind, k = options.parse(opt)
+    assert abs(k / moon["last_prices"][u] - 1.15) < 0.05 and str(exp) >= "2027-02-01"

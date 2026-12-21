@@ -19,7 +19,8 @@ SAMPLE_LEAGUE = ('{"competitors":{"p01":{"name":"Test Pilot","goal":null,"params
                  '{"QQQ":0.5,"SPY":0.5},"rebalance":"monthly","trailing_stop":0.15,"stop_basis":"purchase","park_in":"SPY"}}}}')
 
 
-def run(store: str, days: int = 2) -> list[dict]:
+def run(store: str, days: int = 2, times: list | None = None) -> list[dict]:
+    """Ticks on `days` consecutive days from Dec 21, 2026 10:00 ET, or at the given ET datetimes (opening-day tests)."""
     os.environ["STORE_DIR"] = store
     os.environ.setdefault("FAMILY_LEAGUE", SAMPLE_LEAGUE)
     import pandas as pd
@@ -37,7 +38,8 @@ def run(store: str, days: int = 2) -> list[dict]:
 
     live.live_quotes = quotes
     start = datetime(2026, 12, 21, 10, 0, tzinfo=cal.ET)
-    close = (start + timedelta(days=1)).astimezone(timezone.utc).replace(hour=20).isoformat().replace("+00:00", "Z")
+    base = max(times).replace(tzinfo=cal.ET) if times else start   # sample markets stay open past the last tick
+    close = (base + timedelta(days=1)).astimezone(timezone.utc).replace(hour=20).isoformat().replace("+00:00", "Z")
     sample = [kalshi.normalize({"ticker": f"KXHIGHCHI-T{t}", "title": f"Will Chicago's high be above {t}F tomorrow?", "yes_bid": b,
                                "yes_ask": b + 2, "volume_24h": 80000, "close_time": close, "status": "open"}, "Climate and Weather")
               for t, b in ((30, 47), (35, 20))]
@@ -46,6 +48,8 @@ def run(store: str, days: int = 2) -> list[dict]:
     kalshi.series_in = lambda cats: {"KXHIGHCHI": "Climate and Weather"}
     kalshi.markets = lambda series, status="open", limit_pages=20, budget_s=None: sample
     kalshi.by_ticker = lambda t: {}
+    if times:
+        return [live.tick(t.replace(tzinfo=cal.ET) if t.tzinfo is None else t) for t in times]
     reports = [live.tick(start)]
     kalshi.by_ticker = lambda t: {x: kalshi.normalize({"ticker": x, "title": "", "status": "settled", "result": "yes"}, None) for x in t}
     for k in range(1, days):

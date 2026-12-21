@@ -70,7 +70,7 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         body = "".join(
             f'<div class="row{" win" if i == 0 else ""}"><span class="av">{e(pers.get(c["id"], {}).get("avatar", ""))}</span>'
             f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
-            f'<span class="v {"up" if c["return_pct"] >= 0 else "dn"}">{c["return_pct"] * 100:+.1f}%</span></div>' for i, c in enumerate(ranked))
+            f'<span class="v {"" if abs(c["return_pct"]) < 0.0005 else "up" if c["return_pct"] > 0 else "dn"}">{signed(c["return_pct"])}</span></div>' for i, c in enumerate(ranked))
         best, worst = ranked[0], ranked[-1]
         plays = []
         for c in started:
@@ -83,13 +83,13 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
                     plays.append((t["gain"], c["name"], t.get("sym", "")))
         good = max(plays, default=None)
         bad = min(plays, default=None)
-        extra = (f'<div class="two"><div class="b"><b>🏆 Leader</b><p>{e(best["name"])} is up {best["return_pct"] * 100:+.1f}% after tax. '
-                 f'Last place: {e(worst["name"])} at {worst["return_pct"] * 100:+.1f}%.</p></div>'
+        extra = (f'<div class="two"><div class="b"><b>🏆 Leader</b><p>{e(best["name"])} {"is up" if best["return_pct"] >= 0.0005 else "leads at"} {signed(best["return_pct"])} after tax. '
+                 f'Last place: {e(worst["name"])} at {signed(worst["return_pct"])}.</p></div>'
                  f'<div class="b"><b>🎯 Play of the week</b><p>' +
                  (f'Best: {e(good[1])} made ${good[0]:,.0f} on {e(good[2][:40])}. Worst: {e(bad[1])} lost ${-bad[0]:,.0f} on {e(bad[2][:40])}.' if good and bad and bad[0] < 0
                   else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
                  f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
-        caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {best['return_pct'] * 100:+.1f}%. Pretend money, real prices."
+        caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {signed(best['return_pct'])}. Pretend money, real prices."
     # The League: top players by nickname (public, nicknames only; the private-words guard checks the card).
     lg = next((s for s in seasons if s["id"] == "family-league"), None)
     if lg:
@@ -97,7 +97,7 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         live_p = sorted([c for c in players if c.get("started")], key=lambda c: -c["after_tax"])
         if live_p:
             medals = ["🥇", "🥈", "🥉"]
-            rows = "".join(f'{medals[i]} {e(c["name"])} {c["return_pct"] * 100:+.1f}%&nbsp;&nbsp;' for i, c in enumerate(live_p[:3]))
+            rows = "".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}&nbsp;&nbsp;' for i, c in enumerate(live_p[:3]))
             extra += f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{rows}</p></div>'
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
@@ -116,7 +116,7 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
                            r'<div class="b">\1</div>', extra, count=1, flags=re.S)
             medals = ["🥇", "🥈", "🥉"]
             line = (f'Bots: {e(bots[0]["name"])} leads at {signed(bots[0]["return_pct"])}, '
-                    f'{e(bots[-1]["name"])} trails at {bots[-1]["return_pct"] * 100:+.1f}%'
+                    f'{e(bots[-1]["name"])} trails at {signed(bots[-1]["return_pct"])}'
                     + (f' (S&amp;P 500 {signed(sp["return_pct"])})' if sp else "") + ".")
             if fam:
                 line += " League: " + "&nbsp;&nbsp;".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}' for i, c in enumerate(fam[:3]))

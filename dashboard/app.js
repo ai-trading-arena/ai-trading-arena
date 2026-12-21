@@ -85,7 +85,8 @@ function raceAbout(s) {
     ? "The practice run is over. These were warm-up results; the real race started fresh."
     : "A two-week warm-up on real prices, so problems get fixed before the real race. Scores are thrown away and everyone restarts at $100,000 on " + nyDate(new Date(s.end).getTime() + 6e4) + ".";
   if (raceStatus(s) === "upcoming") return `The real race. Everyone starts with $100,000 of pretend money on ${start} and races until ${nyDate(s.end)}.`;
-  if (raceStatus(s) === "live") return `The real race, ${raceDates(s)}. Every bot started with $100,000 of pretend money.`;
+  const who = s.mode === "family" ? "player" : "bot";
+  if (raceStatus(s) === "live") return `The real race, ${raceDates(s)}. Every ${who} started with $100,000 of pretend money.`;
   return `Final results of the race that ran ${raceDates(s)}.`;
 }
 function visibleRaces(seasons) {
@@ -1165,7 +1166,7 @@ function renderHeadline() {
     const next = state.summary.seasons.filter(s => s.status === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start))[0];
     const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
     if (live) tag = "Live now";
-    text = live ? `The ${raceShort(live).toLowerCase().replace(/^the /, "")} is on. Tap any lane in the race to see what that bot is doing and why.`
+    text = live ? `${live.mode === "rehearsal" ? "The " + raceShort(live).toLowerCase() : raceShort(live)} is on. Tap any lane in the race to see what that bot is doing and why.`
       : next ? `Next up: ${raceShort(next)} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
   }
   box.replaceChildren(el("span", { class: "hl-tag" }, tag), el("span", {}, text));
