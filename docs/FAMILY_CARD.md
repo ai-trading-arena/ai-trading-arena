@@ -24,3 +24,10 @@ On Saturday at 10 AM you get a notification. Tap it, check the card, and tap **S
 ## Try it now
 
 Open the card address above in Safari to see this week's card. In the Shortcut, tap the play button to run it once.
+
+## Monthly work card
+
+On the first Saturday of each month the same workflow also makes a month-in-review card for sharing at work:
+the bots only (never The League or anything family), how many beat the S&P 500 after costs, one example of what
+Claude changed, and how the arena works. It is published at `.../data/work/latest.png` with a caption in
+`.../data/work/latest.txt`, and runs through the same private-words check as the family card.

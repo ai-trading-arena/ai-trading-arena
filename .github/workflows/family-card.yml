@@ -28,10 +28,16 @@ jobs:
         run: |
           python -m arena.site
           python scripts/family_card.py store/site store/site/family
+          # First Saturday of the month: also the month-in-review card for sharing at work (bots only, no League).
+          if [ "$(date -u +%d)" -le 7 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python scripts/family_card.py store/site store/site/work --work
+          fi
       - name: Private-words guard
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
-        run: python -m arena.privacy store/site/family
+        run: |
+          python -m arena.privacy store/site/family
+          if [ -d store/site/work ]; then python -m arena.privacy store/site/work; fi
       - name: Save and publish
         env: { GH_TOKEN: "${{ github.token }}" }
         working-directory: store
@@ -39,6 +45,7 @@ jobs:
           git config user.name "arena-bot"
           git config user.email "arena-bot@users.noreply.github.com"
           git add site/family
+          if [ -d site/work ]; then git add site/work; fi
           git diff --cached --quiet || git commit -qm "family card $(date -u +%F)"
           for i in 1 2 3; do git pull -q --rebase origin data && git push -q origin HEAD:data && break; sleep 5; done
           gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main

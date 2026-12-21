@@ -1,6 +1,7 @@
 """Weekly family card: a 1080 x 1350 PNG for the family group chat, plus a caption.
 
     python scripts/family_card.py <site_dir> <out_dir>     # site_dir holds summary.json from arena/site.py
+    python scripts/family_card.py <site_dir> <out_dir> --work    # monthly card for sharing at work: bots only
 
 Writes <out_dir>/latest.html, latest.png, latest.txt and an archived copy per week. Before Season 1
 starts it makes a "Meet the bots" preview; after that, "Week N in the Arena". Rendering uses
@@ -134,6 +135,55 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
     return page, caption, stamp
 
 
+def build_work(summary: dict, url: str) -> tuple[str, str, str]:
+    """Monthly card for sharing at work: the bots only (never The League or anything family), the month in review."""
+    seasons, pers, e = summary["seasons"], summary.get("personalities", {}), html.escape
+    now = datetime.now(timezone.utc)
+    off = next(s for s in seasons if s["mode"] == "official")
+    practice = not any(c.get("started") for c in off["competitors"])
+    race = next((s for s in seasons if s["id"] == "rehearsal"), off) if practice else off
+    started = [c for c in race["competitors"] if c.get("started")]
+    month = now.strftime("%B")
+    tag = f"AI Trading Arena: {'practice run' if practice else race['name']}"
+    title = f"{month} in review"
+    if not started:
+        return "", "", now.strftime("%Y-%m")
+    ranked = sorted(started, key=lambda c: -c["after_tax"])
+    body = "".join(
+        f'<div class="row{" win" if i == 0 else ""}"><span class="av">{e(pers.get(c["id"], {}).get("avatar", ""))}</span>'
+        f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
+        f'<span class="v {"" if abs(c["return_pct"]) < 0.0005 else "up" if c["return_pct"] > 0 else "dn"}">{signed(c["return_pct"])}</span></div>' for i, c in enumerate(ranked))
+    bench = next((c for c in started if c.get("benchmark")), None)
+    bots = [c for c in started if not c.get("benchmark")]
+    beat = sum(1 for c in bots if bench and c["after_tax"] > bench["after_tax"])
+    score = (f"{beat} of {len(bots)} AI bots {'is' if beat == 1 else 'are'} beating the S&amp;P 500 after taxes and trading costs"
+             + (f" (S&amp;P 500 {signed(bench['return_pct'])})." if bench else "."))
+    since = now.replace(day=1).strftime("%Y-%m-%d")
+    changes = [(cid, c) for cid, b in (summary.get("bots") or {}).items() for c in b.get("changes", []) if c.get("date", "") >= since]
+    names = {c["id"]: c["name"] for c in race["competitors"]}
+    if changes:
+        newest = max(c.get("date", "") for _, c in changes)
+        cid, last = min(((i, c) for i, c in changes if c.get("date") == newest), key=lambda x: len(x[1]["what"]))
+        first = last["what"].split(". ")[0].rstrip(".")
+        first = first + "." if len(first) <= 120 else first[:117].rsplit(" ", 1)[0] + "…"
+        changed = (f"Claude changed {len(changes)} thing{'s' if len(changes) != 1 else ''} in the bots this month, each backtested first. "
+                   f"For example, {e(names.get(cid, cid))}: {e(first)}")
+    else:
+        changed = "No strategy changes this month."
+    extra = (f'<div class="b"><b>📊 Scorecard</b><p>{score} Leader: {e(ranked[0]["name"])} at {signed(ranked[0]["return_pct"])}.</p></div>'
+             f'<div class="b"><b>🔧 What the AI changed</b><p>{changed}</p></div>'
+             f'<div class="b"><b>🧱 How it works</b><p>Plain code trades fictional $100,000 accounts every 15 minutes at real prices, with real fees, '
+             f'margin and taxes. Claude researches, backtests and tunes the strategies each night, and never places a trade. '
+             f'The site\'s About tab explains how it was built.</p></div>')
+    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
+            f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
+            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}'
+            f'<div class="f">Live scoreboard<span>{e(url)}</span>Simulated money. No real trades. Not investment advice.</div></div></body></html>')
+    caption = (f"{month} in the AI Trading Arena: {beat} of {len(bots)} AI bots {'is' if beat == 1 else 'are'} beating the S&P 500 after costs. "
+               f"Simulated money, real prices. {url}")
+    return page, caption, now.strftime("%Y-%m")
+
+
 def signed(v: float) -> str:
     t = f"{v * 100:+.1f}%"
     return "0.0%" if t in ("+0.0%", "-0.0%") else t
@@ -155,7 +205,11 @@ def render(html_path: Path, png_path: Path) -> None:
 def main(site_dir: str, out_dir: str, url: str = "ai-trading-arena.github.io/ai-trading-arena") -> None:
     site, out = Path(site_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    page, caption, stamp = build(json.loads((site / "summary.json").read_text()), site, url)
+    summary = json.loads((site / "summary.json").read_text())
+    page, caption, stamp = build_work(summary, url) if "--work" in sys.argv else build(summary, site, url)
+    if not page:
+        print("nothing to show yet")
+        return
     (out / "latest.html").write_text(page)
     (out / "latest.txt").write_text(caption + "\n")
     if "--html-only" in sys.argv:
