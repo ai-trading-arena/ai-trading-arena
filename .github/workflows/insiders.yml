@@ -34,6 +34,7 @@ jobs:
           scripts/get_insider_data.sh
           python scripts/fetch_insiders.py --recent "$RECENT_DAYS"
           gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
+          if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY"; fi
       - name: Fetch insider filings and prices
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:

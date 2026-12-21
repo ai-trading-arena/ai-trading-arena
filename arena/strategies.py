@@ -222,6 +222,7 @@ def insider_purchases():
         if not files:
             raise FileNotFoundError("whale data missing: download the insider-data release into data/insiders/")
         df = pd.concat(pd.read_csv(f, dtype={"owner": str}) for f in files).drop_duplicates()
+        df = df[~df["ticker"].isin({"NONE", "NA", "N-A", "NULL", "TBD", "PRIVATE"})]   # no listed stock
         df["filed"] = pd.to_datetime(df["filed"])
         _PURCHASES = df.sort_values("filed").reset_index(drop=True)
     return _PURCHASES

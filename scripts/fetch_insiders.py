@@ -44,6 +44,7 @@ ARCHIVE = "https://www.sec.gov/Archives/{path}"
 FIRST_YEAR = 2013               # one year of warm-up before the 2014 backtest start
 WHALE_CLUSTER_USD = 1_000_000   # a stock qualifies once 2+ insiders bought $1M+ within 30 days
 CLUSTER_DAYS = 30
+NOT_TICKERS = {"NONE", "NA", "N-A", "NULL", "TBD", "PRIVATE"}   # filings for companies with no listed stock
 
 
 def session() -> requests.Session:
@@ -98,7 +99,8 @@ def quarter(s: requests.Session, y: int, q: int) -> pd.DataFrame | None:
     df["value"] = df["ACCESSION_NUMBER"].map(val)
     df["filed"] = _date(df["FILING_DATE"]).dt.strftime("%Y-%m-%d")
     df["ticker"] = df["ISSUERTRADINGSYMBOL"].str.upper().str.strip().str.replace(".", "-", regex=False)
-    df = df[df["ticker"].str.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", na=False) & (df["value"] > 0) & df["filed"].notna()]
+    df = df[df["ticker"].str.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", na=False) & ~df["ticker"].isin(NOT_TICKERS)
+            & (df["value"] > 0) & df["filed"].notna()]
     return df.rename(columns={"RPTOWNERCIK": "owner", "RPTOWNER_RELATIONSHIP": "role"})[
         ["filed", "ticker", "owner", "role", "value"]]
 
@@ -161,7 +163,7 @@ def parse_form4(text: str, filed: str) -> dict | None:
         except (TypeError, ValueError):
             continue
     ticker = (_x(xml, "issuerTradingSymbol") or "").upper().replace(".", "-")
-    if total <= 0 or not re.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", ticker):
+    if total <= 0 or not re.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", ticker) or ticker in NOT_TICKERS:
         return None
     roles = [r for r, t in (("Director", "isDirector"), ("Officer", "isOfficer"), ("TenPercentOwner", "isTenPercentOwner"))
              if (_x(xml, t) or "").lower() in ("1", "true")]
@@ -202,9 +204,19 @@ def main_recent(days: int) -> None:
     new = recent(session(), days)
     old_f = ROOT / "data" / "insiders" / "recent.csv.gz"
     old = pd.read_csv(old_f, dtype={"owner": str}) if old_f.exists() else new.iloc[0:0]
-    allr = pd.concat([old, new]).drop_duplicates().sort_values(["filed", "ticker"])
+    allr = pd.concat([old, new]).drop_duplicates()
+    allr = allr[~allr["ticker"].isin(NOT_TICKERS)].sort_values(["filed", "ticker"])
     allr.to_csv(OUT / "recent.csv.gz", index=False)
     print(f"recent purchases: {len(allr):,} rows, {allr['filed'].min()} to {allr['filed'].max()}")
+    # New whale stocks need price history too, or the bot can't size or buy them.
+    prices_dir = ROOT / "data" / "insiders" / "prices"
+    if prices_dir.exists():
+        need = [t for t in whales(allr) if not (prices_dir / f"{t}.csv").exists()]
+        got = prices(need, prices_dir) if need else []
+        if got:
+            with tarfile.open(OUT / "prices.tar.gz", "w:gz") as tar:
+                tar.add(prices_dir, arcname="prices")
+        print(f"new whale stocks: {len(need)}, prices fetched: {len(got)}")
 
 
 def main() -> None:

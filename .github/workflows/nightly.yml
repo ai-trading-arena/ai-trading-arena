@@ -29,6 +29,7 @@ jobs:
           if [ -n "$SEC_CONTACT" ] && [ -f data/insiders/purchases.csv.gz ]; then
             python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz
             gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
+            if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY"; fi
           fi
       # Public results use the generic tax setting in config/arena.json (owner's
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.
