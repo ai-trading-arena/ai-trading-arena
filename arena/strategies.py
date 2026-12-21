@@ -31,7 +31,20 @@ def features(panel: Panel, p: dict) -> dict:
         out["short"] = c / c.shift(p.get("skip_days", 10)) - 1
     if p.get("true_cov"):
         out["rets"] = np.log(c).diff()
+    if p.get("fed_day_scale"):
+        out["fed"] = _fed_eve(c.index)
     return out
+
+
+def _fed_eve(index) -> pd.Series:
+    """True on the trading day before a Fed rate decision and on the day itself (research knob, Dec 21; dates
+    from data/events.json, which starts in 2021)."""
+    import json
+    from . import config
+    f = config.ROOT / "data" / "events.json"
+    days = {e["date"] for e in json.loads(f.read_text()).get("events", []) if e["kind"] == "fed"} if f.exists() else set()
+    s = pd.Series(index.strftime("%Y-%m-%d").isin(days), index=index)
+    return s | s.shift(-1, fill_value=False)
 
 
 def targets_at(f: dict, i: int, p: dict) -> dict:
@@ -67,6 +80,8 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     vix = f["vix"]
     if vix is not None and np.isfinite(vix.iloc[i]) and vix.iloc[i] > p.get("vix_level", 35):
         gross *= p.get("vix_scale", 0.6)  # fear regime: cut size (defaults keep the original rule)
+    if p.get("fed_day_scale") and "fed" in f and bool(f["fed"].iloc[i]):
+        gross *= p["fed_day_scale"]       # research knob: smaller book into a Fed decision (off by default)
     return {s: float(wi * gross) for s, wi in zip(picks, w)}
 
 

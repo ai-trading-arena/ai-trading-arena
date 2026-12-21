@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Research: shrinking Steady around Fed decisions doesn't help (best variant +$147 typical, same goal odds; harder cuts lower the odds). No change; optional fed_day_scale setting added, off. See research/10-fed-days.md.
 - 2026-12-21: Owner decision: the nightly calendar step sends the SEC contact to bls.gov (and only there) so inflation report dates load.
 - 2026-12-21: Every tick now records how far real option quotes (near Moonshot's usual 15%-above strike) are from the backtest's pricing model; the weekly health check reports the median gap, to calibrate Moonshot's backtest.
 - 2026-12-21: New: head-to-head on bot profiles. "Compare with" any other bot (or the S&P 500) draws both as % change on one chart and says who is ahead.
