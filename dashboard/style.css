@@ -417,3 +417,7 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .ddchart { width: 100%; height: auto; display: block; margin-top: 4px; }
 .dd-area { fill: var(--down); opacity: .18; } .dd-line { fill: none; stroke: var(--down); stroke-width: 2; }
 .dd-zero { stroke: var(--text-secondary); stroke-dasharray: 4 4; }
+/* End-of-season awards under the final podium */
+.awards ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.awards li { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.aw-emoji { font-size: 22px; line-height: 1; }

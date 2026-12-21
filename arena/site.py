@@ -188,6 +188,48 @@ def _combined_views(built: list[dict]) -> list[dict]:
     return views
 
 
+def awards(season: dict, comps: list[dict]) -> list[dict]:
+    """End-of-season awards (owner-approved, Dec 21): the stories a podium misses. One winner each, from the ledgers."""
+    players = [c for c in comps if c.get("started") and not c.get("benchmark") and not c.get("pending")]
+    if not players:
+        return []
+    bench = next((c for c in comps if c.get("benchmark") and c.get("started")), None)
+    gains, comeback = [], []
+    for c in players:
+        st = store.load_state(season["id"], c["id"]) or {}
+        for r in st.get("realized", []):                                   # stocks, funds, options, crypto
+            gains.append((r.get("gain", 0.0), c["name"], r.get("sym", "")))
+        for t in st.get("trades", []):                                     # prediction bets settle with a gain
+            if t.get("gain") is not None and str(t.get("side", "")).lower() == "settle":
+                gains.append((t["gain"], c["name"], (t.get("title") or t.get("sym", ""))[:60]))
+        curve = [p.get("after_tax", p.get("equity", 0)) for p in store.read_jsonl(season["id"], c["id"], "equity")]
+        if len(curve) > 2:
+            low = min(curve)
+            i = curve.index(low)
+            if 0 < i < len(curve) - 1 and low > 0:
+                comeback.append((curve[-1] / low - 1, c["name"], low))
+    out = []
+    if gains:
+        g, who, what = max(gains)
+        if g > 0:
+            out.append({"emoji": "🎯", "award": "Best single trade", "name": who, "detail": f"made ${g:,.0f} on {what}"})
+        g, who, what = min(gains)
+        if g < 0:
+            out.append({"emoji": "🍀", "award": "Unluckiest bet", "name": who, "detail": f"lost ${-g:,.0f} on {what}"})
+    if comeback:
+        up, who, low = max(comeback)
+        if up > 0.02:
+            out.append({"emoji": "🔄", "award": "Biggest comeback", "name": who, "detail": f"climbed {up:.0%} from its low of ${low:,.0f}"})
+    calm = min(players, key=lambda c: (c.get("n_trades", 0), -c["after_tax"]))
+    out.append({"emoji": "🧘", "award": "Most patient", "name": calm["name"], "detail": f"only {calm.get('n_trades', 0)} trade{'' if calm.get('n_trades', 0) == 1 else 's'} all season"})
+    if bench:
+        near = min(players, key=lambda c: abs(c["after_tax"] - bench["after_tax"]))
+        out.append({"emoji": "📈", "award": "Closest to the S&P 500", "name": near["name"],
+                    "detail": "finished level with it" if abs(near["after_tax"] - bench["after_tax"]) < 1 else
+                    f"finished ${abs(near['after_tax'] - bench['after_tax']):,.0f} {'ahead of' if near['after_tax'] >= bench['after_tax'] else 'behind'} it"})
+    return out
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     if tick_report:
@@ -211,9 +253,11 @@ def build(tick_report: dict | None = None) -> dict:
             comps.append(summary)
             if detail:
                 store.write_site(f"{s['id']}/{cid}.json", detail)
-        out["seasons"].append({"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
-                               "end": s["end"], "status": status, "starting_cash": s["starting_cash"],
-                               "competitors": comps})
+        entry = {"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
+                 "end": s["end"], "status": status, "starting_cash": s["starting_cash"], "competitors": comps}
+        if status == "finished":
+            entry["awards"] = awards(s, comps)
+        out["seasons"].append(entry)
     out["seasons"] += _combined_views(out["seasons"])
     out["report"] = _latest_report()
     out["market"] = _market()

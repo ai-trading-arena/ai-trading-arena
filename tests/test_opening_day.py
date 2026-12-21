@@ -32,3 +32,20 @@ def test_opening_day_switchover(tmp_path, monkeypatch):
     opt = next(k for k in moon["lots"] if " " in k)
     u, exp, kind, k = options.parse(opt)
     assert abs(k / moon["last_prices"][u] - 1.15) < 0.05 and str(exp) >= "2027-02-01"
+    # Jan 5: the practice run is finished, so its final results carry awards.
+    from arena import calendar as cal, site
+
+    class Jan5(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            t = datetime(2027, 1, 5, 10, 0, tzinfo=cal.ET)
+            return t if tz is None else t.astimezone(tz)
+    monkeypatch.setattr(site, "datetime", Jan5)
+    site.build(None)
+    summary = json.loads((tmp_path / "site" / "summary.json").read_text())
+    practice = next(x for x in summary["seasons"] if x["id"] == "rehearsal")
+    names = {a["award"] for a in practice["awards"]}
+    assert practice["status"] == "finished" and {"Most patient", "Closest to the S&P 500"} <= names
+    assert all(a["name"] and a["detail"] for a in practice["awards"])
+    s1 = next(x for x in summary["seasons"] if x["id"] == "season-1")
+    assert s1["status"] == "live" and "awards" not in s1

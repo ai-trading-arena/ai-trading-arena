@@ -102,6 +102,10 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
                       f'{e(", ".join(c["name"] for c in players[:6]))}. Entries close Jan 2.</p></div>')
+    # Season over: the awards (bots and League players each get their own).
+    if off.get("status") == "finished" and off.get("awards"):
+        extra += '<div class="b"><b>🏅 Season awards</b><p>' + "&nbsp;&nbsp;".join(
+            f'{e(a["emoji"])} {e(a["award"])}: {e(a["name"])}' for a in off["awards"][:5]) + "</p></div>"
     # Before the real season: a week of practice results makes the preview card more fun (scores reset on opening day).
     reh = next((s for s in seasons if s["id"] == "rehearsal"), None)
     fp = next((s for s in seasons if s["id"] == "family-practice"), None)

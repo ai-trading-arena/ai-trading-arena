@@ -1259,12 +1259,16 @@ function renderRecap() {
   const bench = ranked.find(c => c.benchmark);
   const medals = ["🥇", "🥈", "🥉"];
   box.hidden = false;
+  const awardsBox = (s.awards || []).length ? el("div", { class: "awards" }, el("h3", {}, "Awards"),
+    el("ul", {}, s.awards.map(a => el("li", {}, el("span", { class: "aw-emoji", "aria-hidden": "true" }, a.emoji),
+      el("div", {}, el("b", {}, a.award + ": " + a.name), el("div", { class: "muted small" }, a.detail)))))) : null;
   box.replaceChildren(el("h2", {}, `Final results: ${s.name}`),
     el("p", { class: "muted" }, `Final bell ${fmtDate(new Date(s.end))}. Scored on value after tax.`),
     el("ol", { class: "podium" }, ranked.map((c, i) => el("li", {}, el("span", { class: "medal" }, medals[i] || `#${i + 1}`), key(c), el("b", {}, c.name),
       el("span", {}, ` ${usd(c.after_tax)} (${pct(c.return_pct)})`),
       c.goal ? el("span", { class: "muted" }, c.after_tax >= c.goal ? " · reached its goal" : ` · goal ${usdK(c.goal)} missed`) : null,
-      bench && !c.benchmark ? el("span", { class: "muted" }, c.after_tax >= bench.after_tax ? " · beat the S&P 500" : " · lost to the S&P 500") : null))));
+      bench && !c.benchmark ? el("span", { class: "muted" }, c.after_tax >= bench.after_tax ? " · beat the S&P 500" : " · lost to the S&P 500") : null))),
+    awardsBox);
 }
 
 window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(drawCurve, 150); });
