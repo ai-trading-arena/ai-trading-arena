@@ -26,9 +26,9 @@
     "testing_next": "Dec 30: give CEO and CFO buys more weight, require buying after a drop, and hold for 2 to 3 months."
   },
   "crystal": {
-    "updated": "2026-12-20",
-    "thoughts": "Built for drama: a few lucky coin flips could reach $500,000, but the math says it's more likely to go broke. Its history is still downloading.",
-    "testing_next": "Dec 31: read its backtest and tune which markets it trusts and how much it bets."
+    "updated": "2026-12-21",
+    "thoughts": "First test on real Kalshi prices: it made money in all 6 past 3-month windows (typical $109,603) but never got near $500,000. Only 4 months of prices exist, so that's a small sample.",
+    "testing_next": "Now that it looks for bets all day, watch whether it fills up toward 12 bets and whether bigger stakes near the deadline help."
   },
   "claude": {
     "updated": "2026-12-20",

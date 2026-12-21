@@ -48,7 +48,7 @@ def _meta(panel, syms) -> dict:
 
 
 def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
-    """Crystal Ball: settle finished markets, mark open ones, and once a day place new bold-play bets."""
+    """Crystal Ball: settle finished markets, mark open ones, and between 10 AM and 4 PM ET look for new bold-play bets."""
     from . import kalshi
     from .predict import EventAccount, decide, rules
     acct = EventAccount(state=st) if st else EventAccount(s["starting_cash"])
@@ -73,13 +73,19 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
                 prices[key] = m["yes_bid"] if side == "yes" else 1 - m["yes_ask"]   # what it could sell for now
         acct.mark(prices)
         r = rules()
-        if not ended and now.hour >= r["strategy"]["decide_after_hour_et"] and acct.s.get("last_decision") != today:
-            mk = kalshi.markets(kalshi.series_in(r["allowed_categories"]), budget_s=r["strategy"].get("scan_seconds", 120))
+        st_ = r["strategy"]
+        # Keep looking through the day: each tick scans another random slice of the markets (2 minutes can't cover
+        # them all), so over a day it sees about what the backtest sees in one full-market pass (Dec 21).
+        if not ended and st_["decide_after_hour_et"] <= now.hour < st_.get("scan_until_hour_et", 16):
+            before = len(acct.s["trades"])
+            mk = kalshi.markets(kalshi.series_in(r["allowed_categories"]), budget_s=st_.get("scan_seconds", 120))
             decide(acct, mk, now, comp.get("goal") or 1e12, ts, r)
+            first_today = acct.s.get("last_decision") != today
             acct.s["last_decision"] = today
-            eq = acct.equity()
-            store.append(s["id"], cid, "holdings", [{"d": today, "w": {p["title"][:40]: round(acct.value_of(k, p) / eq, 4)
-                                                                        for k, p in acct.s["positions"].items() if eq}}])
+            if first_today or len(acct.s["trades"]) > before:
+                eq = acct.equity()
+                store.append(s["id"], cid, "holdings", [{"d": today, "w": {p["title"][:40]: round(acct.value_of(k, p) / eq, 4)
+                                                                            for k, p in acct.s["positions"].items() if eq}}])
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
     at, tax = acct.after_tax()

@@ -100,5 +100,11 @@
     "bot": "moonshot",
     "what": "Fix: an account that doesn't hold an option yet now buys a fresh one at today's price (15% above it), instead of the option its strategy picked weeks earlier.",
     "why": "On its first practice day it bought a call 39% above NUGT's price (picked on Dec 9 when NUGT was near $127), not 15%. The same flaw was in the backtest. Fixed backtest, 2014-2019: chance of $1 million 3.8%, wiped out 11% (was 15%), typical result $36,085."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "crystal",
+    "what": "Looks for new bets on every update from 10 AM to 4 PM, instead of once a day.",
+    "why": "Each look covers only a slice of Kalshi's 6,700 market series, so one look a day found just 1 bet while its backtest sees every market each day. Looking all day brings live trading in line with what was tested. First backtest on real Kalshi prices (Aug to Dec 2026, 6 windows): made money in all 6, typical result $109,603, never reached $500,000. Thin evidence: only 4 months of prices are available."
   }
 ]
