@@ -23,6 +23,8 @@ ALLOWED_HOSTS = {
     "www.sec.gov",                  # public insider filings (SEC Form 4 data sets), read-only
     "api.elections.kalshi.com",     # Kalshi public market data and settled results (history), read-only;
                                     # its /portfolio (orders, balances) paths are refused below
+    "www.federalreserve.gov",       # Fed meeting calendar (public page), read-only
+    "www.bls.gov",                  # inflation report (CPI) release schedule (public page), read-only
 }
 
 # Hosts and paths that can place orders or move money at real or paper brokers.

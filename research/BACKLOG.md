@@ -34,7 +34,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 1. [x] **Opening-day dress rehearsal for Jan 4.** Done Dec 21: passes (tests/test_opening_day.py runs it on every change); fixed the Season 1 headline, the League description and the card's flat-week wording. Simulate the switch with a fake clock: practice runs end Jan 3 with final results, Season 1 and The League open at 9:30 AM Jan 4 with fresh $100,000 accounts, every bot (and every League player) makes its first trade after 9:45, the dashboard switches races by itself, and the family card flips from "Meet the bots" to "Week 1". Fix anything that breaks.
 2. [ ] **Crystal Ball on real history.** Once the kalshi-data release has rows: run its backtest, publish its odds, and test looking for bets on every tick instead of once a day (adopt only if the backtest supports it).
 3. [ ] **Live option prices for Moonshot.** Price options from real option-chain quotes (bid and ask) in the tick when available, falling back to the model; record which was used.
-4. [ ] **Event calendar.** Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.
+4. [x] **Event calendar.** Built Dec 21: scripts/fetch_events.py in the nightly job, data/events.json, a "Coming up" card on the Leaderboard. Chart markers and strategy use still open. Fetch Fed meeting and CPI dates in the nightly job (federalreserve.gov and bls.gov are reachable from Actions, not from Claude's sandbox) into `data/events.json`; show "Fed day" markers on charts; let strategies read it.
 5. [x] **Control Room.** Done Dec 21: private page "Control room" with Approve and Reject buttons and notes; the reviewer and builder skills read and write it. Private claude.ai page with proposals and approve or reject buttons; the reviewer writes proposals, the builder reads approvals.
 6. [x] **"How this was built" page** Already on the About tab; refreshed Dec 21 (current bot engines, day-two timeline, updated lessons). on the dashboard: the story, the safety rules, the stack, the timeline.
 7. [x] **Drawdown chart** on bot profiles (how far below its best it has fallen). Done Dec 21: "Worst drop" sentence and chart under each bot's value chart.
@@ -46,7 +46,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 
 1. [x] **"Ask Claude about my mix"**: done Dec 21 as option B, see item 7.
 2. [ ] **Real option prices for Moonshot** (#3 above): fetch option-chain bid and ask in the tick; test it with a probe workflow run on GitHub (Yahoo is reachable there, not from Claude's sandbox), like the Kalshi probe.
-3. [ ] **Event calendar** (#4 above): nightly fetch of Fed meeting and CPI dates, tested the same way with a probe run.
+3. [x] **Event calendar** (#4 above): nightly fetch of Fed meeting and CPI dates, tested the same way with a probe run.
 4. [ ] **Crystal Ball follow-up:** check that it now fills toward 12 bets during the day; research bigger stakes near the deadline when far from the goal.
 5. [ ] **Rivals: compare backtest odds** (#10 above) once the friend's arena publishes its backtest file.
 6. [ ] **Moonshot practice position:** the practice account still holds the stale NUGT $146 call bought before the fix; it expires Jan 8, after practice ends, so leave it, and confirm Season 1 buys a fresh option on Jan 4 (the opening-day test already checks this).

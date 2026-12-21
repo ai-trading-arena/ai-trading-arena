@@ -699,6 +699,13 @@ function renderInsights() {
     const lg = state.summary.seasons.find(x => x.id === "family-league");
     if (lg) add("👨‍👩‍👧", "The League", `${lg.competitors.filter(c => !c.benchmark).length} players signed up so far`);
   }
+  // Event calendar (backlog, Dec 21): the next Fed decision or inflation report within two weeks moves markets.
+  const ev = (state.summary.events || [])[0];
+  if (ev) {
+    const d = new Date(ev.date + "T12:00:00"), days = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+    if (days >= 0 && days <= 14) cards.unshift(el("div", { class: "insight" }, el("small", {}, ev.kind === "fed" ? "🏛️ Coming up" : "🧾 Coming up"),
+      el("span", {}, `${ev.label}, ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${days === 0 ? " (today)" : days === 1 ? " (tomorrow)" : ` (in ${days} days)`}. ${ev.kind === "fed" ? "Interest-rate news can swing every bot." : "Inflation news can move stocks and bonds."}`)));
+  }
   box.setAttribute("aria-label", "Insights about the bots");
   box.replaceChildren(...cards.slice(0, 6));
 }
