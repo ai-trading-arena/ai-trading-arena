@@ -77,18 +77,20 @@ const raceShort = s => s.mode === "rehearsal" ? (s.id.startsWith("family") ? "Le
   : s.mode === "family" ? "The League" : s.mode === "combined" ? s.name : (s.name.split(":")[0] || s.name);
 const nyDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 const raceDates = s => `${nyDate(s.start)} to ${nyDate(s.end)}`;
+// Status from the visitor's clock, not the (possibly hours-old) data.
+const raceStatus = s => { const n = Date.now(); return n < new Date(s.start) ? "upcoming" : n > new Date(s.end) ? "finished" : "live"; };
 function raceAbout(s) {
   const start = nyDate(s.start);
-  if (s.mode === "rehearsal") return s.status === "finished"
+  if (s.mode === "rehearsal") return raceStatus(s) === "finished"
     ? "The practice run is over. These were warm-up results; the real race started fresh."
     : "A two-week warm-up on real prices, so problems get fixed before the real race. Scores are thrown away and everyone restarts at $100,000 on " + nyDate(new Date(s.end).getTime() + 6e4) + ".";
-  if (s.status === "upcoming") return `The real race. Everyone starts with $100,000 of pretend money on ${start} and races until ${nyDate(s.end)}.`;
-  if (s.status === "live") return `The real race, ${raceDates(s)}. Every bot started with $100,000 of pretend money.`;
+  if (raceStatus(s) === "upcoming") return `The real race. Everyone starts with $100,000 of pretend money on ${start} and races until ${nyDate(s.end)}.`;
+  if (raceStatus(s) === "live") return `The real race, ${raceDates(s)}. Every bot started with $100,000 of pretend money.`;
   return `Final results of the race that ran ${raceDates(s)}.`;
 }
 function visibleRaces(seasons) {
-  const realStarted = seasons.some(s => s.mode !== "rehearsal" && s.status !== "upcoming");
-  return seasons.filter(s => !(s.mode === "rehearsal" && s.status === "finished" && realStarted));
+  const realStarted = seasons.some(s => s.mode !== "rehearsal" && raceStatus(s) !== "upcoming");
+  return seasons.filter(s => !(s.mode === "rehearsal" && raceStatus(s) === "finished" && realStarted));
 }
 function raceSwitch(races, current, onPick) {
   const wrap = el("div", { class: "race-switch" });
@@ -110,8 +112,12 @@ async function boot() {
   // The League's seasons (and its practice run) live on The League tab, not here.
   const seasons = visibleRaces(state.summary.seasons.filter(s => s.mode !== "family" && !s.id.startsWith("family")));
   state.races = seasons;
-  const pick = seasons.find(s => s.status === "live" && s.mode === "official") || seasons.find(s => s.status === "live")
-    || seasons.find(s => s.status === "upcoming" && s.mode === "official") || seasons[seasons.length - 1];
+  // Open on what's happening now, judged by the visitor's clock (the data may be hours old):
+  // the race under way, else the next one to start, else the most recent results.
+  const now = Date.now(), t = x => new Date(x).getTime();
+  const pick = seasons.filter(s => t(s.start) <= now && now <= t(s.end)).sort((a, b) => (b.mode === "official") - (a.mode === "official"))[0]
+    || seasons.filter(s => t(s.start) > now).sort((a, b) => t(a.start) - t(b.start))[0]
+    || [...seasons].sort((a, b) => t(b.end) - t(a.end))[0];
   document.querySelectorAll("[data-basis]").forEach(b => b.onclick = () => {
     state.basis = b.dataset.basis;
     document.querySelectorAll("[data-basis]").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -751,7 +757,9 @@ async function renderPredictions() {
 async function renderFamily() {
   const box = document.getElementById("family");
   const fams = visibleRaces(state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family"))));
-  const live = fams.find(s => s.id === state.familySeason) || fams.find(s => s.status === "live") || fams.find(s => s.id === "family-league") || fams[0];
+  const nowF = Date.now(), tF = x => new Date(x).getTime();
+  const live = fams.find(s => s.id === state.familySeason) || fams.find(s => tF(s.start) <= nowF && nowF <= tF(s.end))
+    || fams.filter(s => tF(s.start) > nowF).sort((a, b) => tF(a.start) - tF(b.start))[0] || fams[0];
   if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The League appears here once it has players.")); return; }
   const players = live.competitors.filter(c => !c.benchmark);
   const bench = live.competitors.find(c => c.benchmark);
