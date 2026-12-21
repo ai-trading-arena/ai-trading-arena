@@ -41,3 +41,12 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 8. [x] **Monthly work variant** of the family card. Done Dec 21: `family_card.py --work`, first Saturday of each month, published at data/work/latest.png.
 9. [x] **Accessibility check in CI**. Done Dec 21: names for controls, labels, image and chart text, heading order, page language and tab order on every tab (scripts/ui_smoke.py). Contrast is still checked by hand in docs/DESIGN.md.
 10. [ ] **Rivals: compare backtest odds** with the friend's arena when its backtest file is published.
+
+## Next session (queued Dec 21, after the usage reset)
+
+1. [ ] **"Ask Claude about my mix"**: build option A or B of Control room proposal P-20261221-4, once the owner picks.
+2. [ ] **Real option prices for Moonshot** (#3 above): fetch option-chain bid and ask in the tick; test it with a probe workflow run on GitHub (Yahoo is reachable there, not from Claude's sandbox), like the Kalshi probe.
+3. [ ] **Event calendar** (#4 above): nightly fetch of Fed meeting and CPI dates, tested the same way with a probe run.
+4. [ ] **Crystal Ball follow-up:** check that it now fills toward 12 bets during the day; research bigger stakes near the deadline when far from the goal.
+5. [ ] **Rivals: compare backtest odds** (#10 above) once the friend's arena publishes its backtest file.
+6. [ ] **Moonshot practice position:** the practice account still holds the stale NUGT $146 call bought before the fix; it expires Jan 8, after practice ends, so leave it, and confirm Season 1 buys a fresh option on Jan 4 (the opening-day test already checks this).
