@@ -81,7 +81,7 @@ async function boot() {
   const pick = seasons.find(s => s.status === "live" && s.mode === "official") || seasons.find(s => s.status === "live")
     || seasons.find(s => s.status === "upcoming" && s.mode === "official") || seasons[seasons.length - 1];
   const sel = document.getElementById("season");
-  sel.replaceChildren(...seasons.map(s => el("option", { value: s.id, selected: s.id === pick.id }, `${s.name} (${s.status === "finished" ? "final results" : s.status})`)));
+  sel.replaceChildren(...seasons.map(s => el("option", { value: s.id, selected: s.id === pick.id }, `${s.name}: ${s.status === "finished" ? "final results" : s.status}`)));
   sel.onchange = () => selectSeason(sel.value);
   document.querySelectorAll("[data-basis]").forEach(b => b.onclick = () => {
     state.basis = b.dataset.basis;
@@ -138,7 +138,7 @@ function renderIntro() {
   if (seen) return;
   box.hidden = false;
   box.replaceChildren(el("button", { class: "q-close", "aria-label": "Close the intro", onclick: () => { box.hidden = true; try { localStorage.setItem("arena-intro-seen", "1"); } catch { /* ignore */ } } }, "✕"),
-    el("h2", {}, "New here? The arena in 10 seconds"),
+    el("h2", { class: "intro-h" }, "New here? The arena in 10 seconds"),
     el("ol", {}, el("li", {}, el("b", {}, "Pretend money, real prices. "), "Every bot gets $100,000 of fake money and trades real stocks, funds, crypto and prediction markets, with real costs and taxes."),
       el("li", {}, el("b", {}, "AI bots chase wild goals. "), "Some aim for $1 million in 3 months. Watch the race to see who gets close and who crashes."),
       el("li", {}, el("b", {}, "The bar to beat: the S&P 500. "), "Simply owning the market. Most pros can't beat it. Can AI? Tap any bot to see its strategy and every trade, explained.")));
@@ -620,7 +620,7 @@ function renderHero() {
   const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
   box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, "Leader"),
       el("div", { class: "hero-num" }, `${avatarText(lead)} ${usd(lead.after_tax)}`),
-      el("p", {}, el("b", {}, lead.name), ` ${pct(lead.return_pct)} after tax`, lead.day_change != null ? el("span", { class: lead.day_change >= 0 ? "up" : "down" }, ` · ${pct(lead.day_change)} today`) : null)),
+      el("p", {}, el("b", {}, lead.name), ` ${pct(lead.return_pct)} after tax`, lead.day_change != null ? [" · ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null)),
     el("div", { class: "hero-side" }, el("small", {}, "Bots beating the S&P 500"), el("b", { class: "hero-mid" }, `${beat} of ${ranked.filter(c => !c.benchmark).length}`),
       bench ? el("p", { class: "muted small" }, `S&P 500: ${pct(bench.return_pct)} after tax`) : null));
 }
@@ -714,7 +714,7 @@ async function renderPredictions() {
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))), el("div", {}, el("small", {}, "Open bets"), el("b", {}, pos.length)),
       el("div", {}, el("small", {}, "Won / lost"), el("b", {}, `${settled.filter(t => t.price > 0).length} / ${settled.filter(t => t.price === 0).length}`))), oddsBar(c)),
     pos.length ? el("div", { class: "pgrid" }, pos.map(card)) : el("div", { class: "panel" }, el("p", { class: "muted" }, c.started ? "No open bets right now." : "First bets after 10 AM ET on the first trading day.")),
-    settled.length ? el("div", { class: "panel" }, el("h3", {}, "Recently settled"), el("ul", { class: "why" }, settled.map(t => el("li", {}, el("b", {}, t.price > 0 ? "✅ Won: " : "❌ Lost: "), t.sym, el("span", { class: t.gain >= 0 ? "up" : "down" }, ` ${usd(t.gain)}`))))) : null,
+    settled.length ? el("div", { class: "panel" }, el("h3", {}, "Recently settled"), el("ul", { class: "why" }, settled.map(t => el("li", {}, el("b", {}, t.price > 0 ? "✅ Won: " : "❌ Lost: "), t.sym, " ", el("span", { class: t.gain >= 0 ? "up" : "down" }, usd(t.gain)))))) : null,
     lesson].filter(Boolean));
 }
 
@@ -736,7 +736,7 @@ async function renderFamily() {
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
   const pick = el("div", { class: "fam-pick" }, fams.length > 1 ? el("select", { "aria-label": "League season", onchange: e => { state.familySeason = e.target.value; renderFamily(); } },
-    fams.map(s => el("option", { value: s.id, selected: s.id === live.id }, `${s.name} (${s.status})`))) : null);
+    fams.map(s => el("option", { value: s.id, selected: s.id === live.id }, `${s.name}: ${s.status}`))) : null);
   box.replaceChildren(
     el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
@@ -943,8 +943,17 @@ function predTable(rows) {
 // ---------------------------------------------------------------- rivals (other arenas, e.g. a friend's Gemini-built one)
 async function renderRivals() {
   const box = document.getElementById("rivals"), rivals = state.summary.rivals || [];
-  const mine = state.summary.seasons.find(s => s.mode === "official");
-  const team = (label, s) => (s ? s.competitors : []).filter(c => !c.pending).map(c => ({ ...c, team: label }));
+  // Compare the official season once it has started; until then, the practice run.
+  const pickSeason = seasons => {
+    const off = seasons.find(s => s.mode === "official"), reh = seasons.find(s => s.mode === "rehearsal" && s.id === "rehearsal");
+    return off && off.competitors.some(c => c.started) ? off : reh || off || seasons[0];
+  };
+  const mine = pickSeason(state.summary.seasons);
+  // A rival's scoreboard is someone else's data: keep only plain fields, numbers as numbers, short names.
+  const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  const team = (label, s) => (s && Array.isArray(s.competitors) ? s.competitors : []).filter(c => c && !c.pending).slice(0, 30)
+    .map(c => ({ name: String(c.name || c.id || "?").slice(0, 40), after_tax: num(c.after_tax, 100000), return_pct: num(c.return_pct, 0),
+                 benchmark: !!c.benchmark, team: label }));
   if (!rivals.length) {
     box.replaceChildren(el("h2", {}, "Rivals"), el("p", {}, "Other arenas built from this code by a different AI can race here, bot against bot. Once a friend's arena is running, add its scoreboard address to config/rivals.json (or ask Claude to) and it shows up here."));
     return;
@@ -954,8 +963,8 @@ async function renderRivals() {
   for (const r of rivals) {
     try {
       const sum = await getJSON(r.scoreboard_url.replace(/\/$/, "") + "/data/summary.json");
-      const off = sum.seasons.find(s => s.mode === "official") || sum.seasons[0];
-      teams.push({ label: r.name, comps: team(r.name, off), updated: sum.generated });
+      if (!sum || !Array.isArray(sum.seasons) || !sum.seasons.length) throw new Error("no seasons");
+      teams.push({ label: r.name, comps: team(r.name, pickSeason(sum.seasons)), updated: sum.generated });
     } catch { teams.push({ label: r.name, comps: [], error: true }); }
   }
   const all = teams.flatMap(t => t.comps.filter(c => !c.benchmark)).sort((a, b) => b.after_tax - a.after_tax);
@@ -969,7 +978,7 @@ async function renderRivals() {
         kv("Beating the S&P 500", bench ? `${bots.filter(c => c.after_tax > bench.after_tax).length} of ${bots.length}` : "-")));
   };
   box.replaceChildren(el("h2", {}, "Rivals: Claude vs the world"),
-    el("p", { class: "muted" }, "Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots."),
+    el("p", { class: "muted" }, `Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots. Showing: ${mine && mine.mode === "official" ? "Season 1" : "the practice run (Season 1 starts Jan 4)"}.`),
     el("div", { class: "teams" }, ...teams.map(card)),
     el("h3", {}, "Every bot, one leaderboard"),
     el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["#", "Bot", "Team", "Value after tax", "Change"].map(h => el("th", {}, h)))),
@@ -1012,15 +1021,16 @@ function why(x) {
 function renderHeadline() {
   const box = document.getElementById("headline"), r = state.summary.report;
   const line = r && (r.markdown.match(/^Headline:\s*(.+)$/m) || [])[1];
-  let text = line;
+  let text = line, tag = line ? "Today" : "Coming up";
   if (!text) {
     const now = new Date(), live = state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined");
     const next = state.summary.seasons.filter(s => s.status === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start))[0];
     const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
+    if (live) tag = "Live now";
     text = live ? `${live.name} is on. Tap any lane in the race to see what that bot is doing and why.`
       : next ? `Next up: ${next.name} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
   }
-  box.replaceChildren(el("span", { class: "hl-tag" }, line ? "Today" : "Coming up"), el("span", {}, text));
+  box.replaceChildren(el("span", { class: "hl-tag" }, tag), el("span", {}, text));
 }
 
 // ---------------------------------------------------------------- learn it in 10 seconds

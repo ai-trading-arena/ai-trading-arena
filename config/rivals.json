@@ -1,4 +1,9 @@
 {
   "_doc": "Other arenas built from this code by a different AI (for example a friend's Gemini-built fork). The Rivals tab loads each one's public scoreboard. Add {\"name\": \"Gemini\", \"scoreboard_url\": \"https://<their-org>.github.io/<repo>/\"}.",
-  "rivals": []
+  "rivals": [
+    {
+      "name": "Gemini",
+      "scoreboard_url": "https://security-dude.github.io/ai-trading-arena/"
+    }
+  ]
 }

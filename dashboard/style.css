@@ -2,7 +2,6 @@
   color-scheme: light;
   --up: #0a7a3a;
   --down: #c62828;
-  --accent: #1f5eff;
   --hero: #0b1f3a;
   --bg: #f6f6f4;
   --surface-1: #ffffff;
@@ -25,6 +24,7 @@
   --good: #0a7f2e;
   --bad: #c8302f;
   --accent: #257de0;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .viz-root {
@@ -286,7 +286,7 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .hero { max-width: 1100px; margin: 0 auto 12px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0; border-radius: 18px; overflow: hidden;
   background: linear-gradient(135deg, var(--hero), #12386b); color: #f2f6ff; }
 .hero > div { padding: 18px 22px; } .hero-side { background: rgba(255,255,255,.06); border-left: 1px solid rgba(255,255,255,.1); }
-.hero small { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; opacity: .75; font-weight: 700; }
+.hero small { font-size: 12px; opacity: .75; font-weight: 700; }
 .hero-num { font-size: clamp(34px, 6vw, 52px); font-weight: 800; line-height: 1.05; margin: 4px 0 6px; }
 .hero-mid { display: block; font-size: 30px; font-weight: 800; margin: 4px 0; } .hero p { margin: 0; opacity: .9; } .hero .muted { color: #c9d6ee; }
 .hero .up { color: #7ff0b0; } .hero .down { color: #ff9b9b; } .hero .obar { background: rgba(255,255,255,.15); } .hero .obar span { background: #ffd34d; }
@@ -341,8 +341,30 @@ button:focus:not(:focus-visible) { outline: none; }
 @media (max-width: 600px) { .top .notice { display: none; } #banner { display: none; } .meta-row .season-pick select { max-width: 100%; } }
 .insight { flex: 1 0 200px; max-width: 320px; text-align: left; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; display: grid; gap: 3px; font: inherit; color: inherit; }
 button.insight { cursor: pointer; } button.insight:hover { border-color: var(--text-secondary); }
-.insight small { color: var(--text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; } .insight span { font-size: 14px; line-height: 1.35; }
+.insight small { color: var(--text-secondary); font-size: 12px; font-weight: 700; } .insight span { font-size: 14px; line-height: 1.35; }
 @media (max-width: 600px) { .insight { flex: 0 0 78%; } }
 .intro h2 { padding-right: 44px; }
 @media (min-width: 601px) { .market { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); overflow: visible; } .insight { max-width: none; } }
 .ideas { margin: 8px 0; } .ideas summary { cursor: pointer; font-weight: 700; font-size: 13px; min-height: 32px; display: flex; align-items: center; } .ideas ul { padding-left: 18px; margin: 4px 0; font-size: 14px; }
+
+/* ---- Polish pass (docs/DESIGN.md, Dec 21) ---- */
+/* Gains and losses never rely on color alone: an arrow leads every colored number. */
+.up:not(:empty)::before { content: "\25B2\00a0"; content: "\25B2\00a0" / ""; font-size: .8em; }
+.down:not(:empty)::before { content: "\25BC\00a0"; content: "\25BC\00a0" / ""; font-size: .8em; }
+/* Headings break evenly; short paragraphs avoid a lonely last word. */
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+/* Taps respond at once (no double-tap zoom delay) and feel pressed. */
+button, .card, .lane, summary, a { touch-action: manipulation; }
+button, .card, .lane { transition: transform 120ms var(--ease-out); }
+button:active, .card:active, .lane:active { transform: scale(0.97); }
+.tabs button:active, .seg button:active { transform: none; }   /* tapped constantly: instant, no motion */
+/* The quick view opens from slightly smaller, quickly, and never scrolls the page behind it. */
+dialog.quick { overscroll-behavior: contain; }
+dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
+@keyframes quick-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.quick[open] { animation: none; }
+  button:active, .card:active, .lane:active { transform: none; }
+}
+.intro-h { text-wrap: pretty; }   /* sits beside the close button: balancing split it badly */
