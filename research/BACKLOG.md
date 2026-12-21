@@ -86,7 +86,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 Fixed Dec 21: stale-price exits and margin-call crash on unquoted holdings; Whale Watcher sold everything when insider data failed to download; dashboard showed every sell as a buy; one small unquoted holding froze a bot; push retries that failed still reported success (tick, nightly, family card).
 
 Before Jan 4 (most valuable first):
-1. [ ] **Run ticks from a `live` branch that only passing CI moves forward** (architecture risk 1: pushes go straight to the code ticks run). Owner decision: it changes how releases reach the bots.
+1. [x] **Run ticks from a `live` branch that only passing CI moves forward** (done Dec 21, owner approved) (architecture risk 1: pushes go straight to the code ticks run). Owner decision: it changes how releases reach the bots.
 2. [ ] **Season-freeze test:** fail if money, fee, margin, tax or scoring config changes while a season is live, unless an owner-approved flag is set. Enforce season rules (allow_options, max_gross) in code, not only labels.
 3. [ ] **One tuning rule:** arena-analyst, ARCHITECTURE section 11 and CLAUDE.md disagree on weekly limits and who approves structural changes. Owner to confirm; then make all three say the same and enforce the 25%-a-week limit in a test.
 4. [ ] **Nightly health:** run `arena.health 1` every night and put "Needs a look" in the run summary (owner gets the notification).

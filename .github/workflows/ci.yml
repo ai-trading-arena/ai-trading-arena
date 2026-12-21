@@ -34,3 +34,25 @@ jobs:
         run: |
           python -m arena.privacy .
           git log -20 --format='%an%n%ae%n%B' | python -m arena.privacy -
+
+  # The bots run code from the `live` branch. After every check above passes on main, move live forward to the
+  # tested commit (fast-forward only: a slower, older run never moves it back), then redeploy the website from it.
+  promote:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Move live to this tested commit
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git fetch -q origin live || true
+          if git rev-parse -q --verify origin/live >/dev/null && ! git merge-base --is-ancestor origin/live "$GITHUB_SHA"; then
+            echo "live already has a newer tested commit: leaving it"; exit 0
+          fi
+          git push origin "$GITHUB_SHA:refs/heads/live"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main

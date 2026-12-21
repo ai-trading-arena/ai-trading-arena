@@ -12,6 +12,7 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - **Cadence (owner-accepted):** rule-based bots are tuned weekly on Friday night, each setting moving at most 25% a week inside `_limits` in `config/strategies.json`; structural changes ship when a backtest supports them, never as a reaction to one bad day. Claude's Pick is decided nightly. The S&P 500 benchmark never changes.
 - No em dashes in user-facing text (dashboard, reports, cards, docs).
 - Commit after each finished unit of work so a usage limit never loses work. Push to `main` (no PRs for this repo).
+- **Releases (owner, Dec 21):** the trading ticks, the family card and the website run code from the `live` branch. CI moves `live` forward to a `main` commit only after every check passes (`ci.yml`, job `promote`). Never push to `live` by hand. Content (nightly prices, backtests, the event calendar, Claude's Pick, reports) still comes straight from `main` (`scripts/overlay_content.sh`).
 
 ## Security
 - **Always run `scripts/security_check.sh` before pushing** (owner, Dec 21: this is public). It checks dependency CVEs, bandit, the simulation-only safety tests, secret patterns and private words. Don't push if it fails.
