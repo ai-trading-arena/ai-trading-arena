@@ -62,3 +62,20 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 15. [x] **Schema version in state files** (finding 5): done Dec 21 for stock and prediction accounts (`broker.SCHEMA`, `upgrade()`).
 16. [x] **Ledger replay check** (finding 7): done Dec 21, `arena/replay.py`, part of the weekly health check.
 17. [ ] **Split app.js by tab** into ES modules (finding 6), after opening week.
+
+## New features (Dec 21 evening, owner: "lots of backlog and new features")
+
+- [x] Daily quiz on the Learn tab (3 questions a day from the live race; score and streak in the browser).
+- [x] Crystal Ball track record vs the crowd's odds (Predictions tab).
+- [x] Shareable links (#league, #learn, #moonshot...) and "Copy link" on bot profiles.
+- [x] Stress test on bot profiles: "What if the S&P 500 fell 10% tomorrow?"
+- [x] Bot of the week (Leaderboard), Player of the week (League tab), both on the Saturday family card.
+- [x] Fed and CPI markers on bot value charts; exact-dollar axis for small ranges.
+- [x] "Try your own recipe" compares with the bots' own backtests.
+- [x] "Fed days are bumpier" lesson from the site's own data, plus a quiz question.
+- [ ] **CPI dates:** bls.gov refuses automated requests without a contact header. Owner to decide whether the nightly job may send the SEC_CONTACT secret to bls.gov too (as for SEC filings).
+- [ ] **Fed-day research:** do Steady or Cautious do better cutting risk into Fed decision days? Backtest 2021+ (49 decisions) before changing anything.
+- [ ] **Streak insights:** "Moonshot has lost 4 days in a row" cards from the daily curves.
+- [ ] **Season 1 launch:** an opening-bell banner on Jan 4 morning with the first trades as they land.
+- [ ] **Head-to-head compare** two bots on one chart (Bots tab).
+- [ ] **Cache the price panel** in the nightly job if ticks creep past the 90 s budget.
