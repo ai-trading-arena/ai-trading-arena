@@ -102,6 +102,25 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
                       f'{e(", ".join(c["name"] for c in players[:6]))}. Entries close Jan 2.</p></div>')
+    # Before the real season: a week of practice results makes the preview card more fun (scores reset on opening day).
+    reh = next((s for s in seasons if s["id"] == "rehearsal"), None)
+    fp = next((s for s in seasons if s["id"] == "family-practice"), None)
+    if reh and not any(c.get("started") for s in seasons if s.get("mode") == "official" for c in s["competitors"]):
+        bots = sorted([c for c in reh["competitors"] if c.get("started") and not c.get("benchmark")], key=lambda c: -c["after_tax"])
+        sp = next((c for c in reh["competitors"] if c.get("benchmark") and c.get("started")), None)
+        fam = sorted([c for c in (fp or {}).get("competitors", []) if c.get("started") and not c.get("benchmark")], key=lambda c: -c["after_tax"])
+        if bots:
+            import re
+            # Room on the card: the practice results replace the "How it works" box (the Learn box stays).
+            extra = re.sub(r'<div class="two"><div class="b"><b>How it works</b>.*?</div><div class="b">(<b>Learn.*?</p>)</div></div>',
+                           r'<div class="b">\1</div>', extra, count=1, flags=re.S)
+            medals = ["🥇", "🥈", "🥉"]
+            line = (f'Bots: {e(bots[0]["name"])} leads at {signed(bots[0]["return_pct"])}, '
+                    f'{e(bots[-1]["name"])} trails at {bots[-1]["return_pct"] * 100:+.1f}%'
+                    + (f' (S&amp;P 500 {signed(sp["return_pct"])})' if sp else "") + ".")
+            if fam:
+                line += " League: " + "&nbsp;&nbsp;".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}' for i, c in enumerate(fam[:3]))
+            extra += f'<div class="b"><b>🏁 Practice run so far (scores reset Jan 4)</b><p>{line}</p></div>'
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
             + (f'<div class="hl">{e(headline)}</div>' if headline else "") +
@@ -111,10 +130,17 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
     return page, caption, stamp
 
 
+def signed(v: float) -> str:
+    t = f"{v * 100:+.1f}%"
+    return "0.0%" if t in ("+0.0%", "-0.0%") else t
+
+
 def render(html_path: Path, png_path: Path) -> None:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        import os
+        exe = os.environ.get("CHROMIUM_PATH")   # local runs; Actions installs its own browser
+        b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
         pg = b.new_page(viewport={"width": 540, "height": 675}, device_scale_factor=2)
         pg.goto(html_path.resolve().as_uri())
         pg.wait_for_timeout(300)
