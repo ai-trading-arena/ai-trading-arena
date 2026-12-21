@@ -36,4 +36,11 @@ jobs:
               && echo "$(date -u +%H:%M) tick started" || echo "$(date -u +%H:%M) could not start a tick"
             sleep 900
           done
-          echo "Done for the day."
+          # A job can run 6 hours at most, less than a market day. If the close is still ahead, hand off to a fresh
+          # heartbeat run (it waits in the concurrency queue until this one ends, then covers the rest of the day).
+          if [ "$(date -u +%s)" -lt "$(( close - 600 ))" ]; then
+            gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main \
+              && echo "$(date -u +%H:%M) handed off to a new heartbeat" || echo "could not hand off"
+          else
+            echo "Done for the day."
+          fi

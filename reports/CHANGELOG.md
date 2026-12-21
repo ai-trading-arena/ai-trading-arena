@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Heartbeat fix: a job can run 6 hours at most, so today's heartbeat (started late, 10:01 AM ET) stopped at 3:47 PM and the last updates of the day, including the close, never ran. It now hands off to a fresh heartbeat run when the close is still ahead.
 - 2026-12-21: Architecture review (docs/ARCHITECTURE.md section 12). Shipped: a run log line per tick on the data branch, `python -m arena.health` weekly summary, and a Weekly health section in the Control room (nightly session posts it on Fridays). Open fixes queued in the backlog.
 - 2026-12-21: League tab: "days left to join" banner until entries close (Jan 2), read from the League season file.
 - 2026-12-21: Price-feed outage fix (found by a new outage test): with no live prices, Moonshot sold its option and T-bills at stale and model prices. Now any bot missing a live price for something it holds sits out that update, the day's decision waits for the next update when over 25% of its plan has no price, symbols Alpaca misses are filled from Yahoo, and an Alpaca outage shows "Yahoo (backup)" with a warning.
