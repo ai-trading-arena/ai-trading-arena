@@ -1079,7 +1079,11 @@ function renderLearn() {
   const fedCard = fd ? el("article", { class: "lesson" }, el("div", { class: "lesson-ic" }, "🏛️"), el("h3", {}, "Fed days are bumpier"),
     el("p", {}, `On the ${fd.n} days the Fed announced an interest-rate decision since ${fd.since}, the S&P 500 moved ${(fd.avg_fed * 100).toFixed(2)}% on average, versus ${(fd.avg_other * 100).toFixed(2)}% on other days. It moved more than 1% on ${Math.round(fd.big_fed * 100)}% of Fed days, versus ${Math.round(fd.big_other * 100)}% of the rest.`),
     el("p", { class: "small muted" }, "From this site's own price history. Look for the dotted \"Fed\" lines on each bot's chart.")) : null;
-  document.getElementById("learn").replaceChildren(quizPanel(), ...[fedCard].filter(Boolean), ...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
+  const cd = state.summary.cpi_days;
+  const cpiCard = cd ? el("article", { class: "lesson" }, el("div", { class: "lesson-ic" }, "🧾"), el("h3", {}, "Inflation report days"),
+    el("p", {}, `Once a month the government reports how fast prices are rising (the CPI). On those ${cd.n} days since ${cd.since}, the S&P 500 moved ${(cd.avg_fed * 100).toFixed(2)}% on average, versus ${(cd.avg_other * 100).toFixed(2)}% on other days.`),
+    el("p", { class: "small muted" }, cd.n < 40 ? "An early read: too few reports yet to be sure." : "From this site's own price history.")) : null;
+  document.getElementById("learn").replaceChildren(quizPanel(), ...[fedCard, cpiCard].filter(Boolean), ...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
     el("div", { class: "lesson-ic" }, ic), el("h3", {}, t), el("p", {}, body),
     el("p", { class: "small" }, term(word, "Definition"), byId[bot] ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId[bot]) }, `Watch ${byId[bot].name} →`)) : null))));
 }

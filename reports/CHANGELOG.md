@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Learn tab: "Inflation report days" card (since 2025 the S&P 500 moved 0.87% on CPI days vs 0.73% on others; marked as an early read, 23 reports).
 - 2026-12-21: Family card shows a "Coming up" box when a Fed decision or inflation report is within a week; About tab timeline updated with the evening's features.
 - 2026-12-21: Review fix: a bot now sits out an update only when holdings without a live price are over 25% of its value. Before, one small holding that lost its quote for good (a stock bought out or halted) would have frozen the bot, stops included, for the rest of the season.
 - 2026-12-21: Opening-day headline for Jan 4: says when the first trades land, then counts the bots that have traded.
