@@ -37,6 +37,7 @@ def run(store: str, days: int = 2, times: list | None = None) -> list[dict]:
         return out, "dry-run"
 
     live.live_quotes = quotes
+    live._insider_data_ok = lambda: True   # CI has no insider-data download: Whale Watcher uses its fallback, as before
     start = datetime(2026, 12, 21, 10, 0, tzinfo=cal.ET)
     base = max(times).replace(tzinfo=cal.ET) if times else start   # sample markets stay open past the last tick
     close = (base + timedelta(days=1)).astimezone(timezone.utc).replace(hour=20).isoformat().replace("+00:00", "Z")
