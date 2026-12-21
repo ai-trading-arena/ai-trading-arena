@@ -76,7 +76,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] **CPI dates:** owner approved (Dec 21) sending the SEC_CONTACT secret to bls.gov in the nightly calendar step only.
 - [x] **Fed-day research:** done Dec 21, no change (research/10-fed-days.md). do Steady or Cautious do better cutting risk into Fed decision days? Backtest 2021+ (49 decisions) before changing anything.
 - [x] **Streak insights:** done Dec 21. "Moonshot has lost 4 days in a row" cards from the daily curves.
-- [ ] **Season 1 launch:** an opening-bell banner on Jan 4 morning with the first trades as they land.
+- [x] **Season 1 launch:** opening-day headline done Dec 21. an opening-bell banner on Jan 4 morning with the first trades as they land.
 - [x] **Head-to-head compare** (done Dec 21) two bots on one chart (Bots tab).
 - [ ] **Cache the price panel** in the nightly job if ticks creep past the 90 s budget.
 - [ ] **Calibrate Moonshot's option model:** first tick reading (Dec 21, after hours, only 3 usable quotes) had real prices about 44% below the model, which would make the backtest cautious (fewer contracts per dollar). After a week of market-hour ticks, read `option_model_gap` in the weekly health check and, if it holds, tune `implied_vol` in arena/options.py with a backtest.

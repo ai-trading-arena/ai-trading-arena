@@ -1505,6 +1505,15 @@ function renderHeadline() {
     text = live ? `${live.mode === "rehearsal" ? "The " + raceShort(live).toLowerCase() : raceShort(live)} is on. Tap any lane in the race to see what that bot is doing and why.`
       : next ? `Next up: ${raceShort(next)} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
   }
+  // Opening day (new, Dec 21): on the official season's first day, say when the first trades land and count them.
+  const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const off = state.summary.seasons.find(s => s.mode === "official");
+  if (off && nyDay(off.start) === nyDay(Date.now())) {
+    const bots = off.competitors.filter(c => !c.benchmark && !c.pending), traded = bots.filter(c => c.started && c.n_trades > 0).length;
+    tag = "Opening day";
+    text = traded ? `${traded} of ${bots.length} bots have made their first trades. Watch them land in Latest moves below.`
+      : `${raceShort(off)} ${Date.now() >= new Date(off.start).getTime() ? "is open" : "opens at 9:30 AM ET"}. The bots place their first trades from 9:45 AM (Crystal Ball after 10 AM).`;
+  }
   box.replaceChildren(el("span", { class: "hl-tag" }, tag), el("span", {}, text));
 }
 
