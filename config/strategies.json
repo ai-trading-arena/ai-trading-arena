@@ -112,7 +112,7 @@
     "lock_in_buffer": 1.01,
     "type": "options_momentum",
     "options": {
-      "premium_frac": 0.6,
+      "premium_frac": 0.5,
       "otm": 0.15,
       "dte": 30,
       "roll_dte": 7,

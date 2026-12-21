@@ -2,7 +2,7 @@
   "_doc": "Claude's current read on each bot. The analyst refreshes 'thoughts' weekly (Fridays) and the research sessions refresh 'testing_next'. Plain words, kid friendly, no em dashes.",
   "moonshot": {
     "updated": "2026-12-21",
-    "thoughts": "Now armed with options. In past data it reached $1 million about 1 time in 100, and lost half its money in roughly 2 of every 3 windows. That's the deal with a 10x goal: almost certain crashes for a sliver of a chance.",
+    "thoughts": "Options give it a real (small) shot at $1 million: about 1 in 30 past windows from 2014 to 2019. Today's tuning keeps that chance while cutting the windows where it loses almost everything by more than half.",
     "testing_next": "Dec 25: bold-play sizing (bet more as the deadline nears if far from the goal) and live option-chain prices instead of the model."
   },
   "aggressive": {

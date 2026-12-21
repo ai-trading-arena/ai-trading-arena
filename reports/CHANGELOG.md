@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Moonshot premium_frac 0.6 to 0.5 (fixes the wipe-out jump from the morning's margin-headroom change). $1M hits 3.8% to 3.5% in-sample, 0.6% unchanged since 2020; wiped below $10K 34% to 15% in-sample, 18% to 9% since 2020; median $18K to $32K.
 - 2026-12-21: Cautious max_weight 0.6 per fund (first practice day held 195% in XLV, against its diversified, modest-margin charter). Worst quarter $70K to $82K; goal odds 8.5% to 6.5% in-sample, 19.5% to 11.8% since 2020.
 - Engine prototype, seasons, live tick runner (rehearsal), dashboard v1, skills, safety guard.
 - Owner approved (research/02-goal-seeking.md): Cautious vol_target 0.18 to 0.27 and max_gross 1.2 to 1.7; Steady vol_target 0.30 to 0.45 and max_gross 1.5 to 2.0; Aggressive trailing_stop 0.18 to 0.108. Why: more risk roughly triples the goal-hit rate of the modest-goal bots with no blow-ups in any window, in and out of sample.

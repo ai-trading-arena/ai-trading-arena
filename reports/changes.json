@@ -88,5 +88,11 @@
     "bot": "cautious",
     "what": "No single fund can be more than 60% of its money; the rest waits in T-bills.",
     "why": "On its first practice day it put 195% (borrowed money included) into one health-care fund, because only one of its funds was trending up. That breaks its charter (diversified, modest margin). Backtest: worst quarter $70,178 to $82,012; goal odds 8.5% to 6.5% (2014-2019) and 19.5% to 11.8% (since 2020)."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "moonshot",
+    "what": "Puts 50% of its money into call options instead of 60%.",
+    "why": "This morning's margin-headroom change made it wipe out (fall below $10,000) in about a third of past windows. With 50% in options: chance of $1 million 3.8% to 3.5% (2014-2019) and unchanged 0.6% since 2020, wipe-outs 34% to 15% (2014-2019) and 18% to 9% since 2020, typical result $18,103 to $31,558."
   }
 ]
