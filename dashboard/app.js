@@ -225,6 +225,7 @@ async function selectSeason(id) {
   renderInsights();
   renderRace();
   renderCards();
+  renderWeeks();
   renderMoves();
   const comps = state.season.competitors.filter(c => c.started);
   await Promise.all(comps.map(async c => {
@@ -745,6 +746,29 @@ function whyGroup(g) {
   if (g.syms.length < 2) return why(g);
   const names = g.syms.map(symName).join(", ");
   return g.reason === "entry" ? `Bought ${names}: its strategy picked them.` : g.reason === "exit" ? `Sold ${names}: they dropped out of its picks.` : `Rebalanced ${names} back to its target mix.`;
+}
+// Bot of the week (new, Dec 21): who won each finished week, newest first, with everyone's week as small bars.
+function renderWeeks() {
+  const box = document.getElementById("weeks"), rows = ((state.summary.weeks || {})[state.season.id] || []).slice().reverse();
+  box.hidden = !rows.length;
+  if (!rows.length) return;
+  const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
+  const nm = id => byId[id] ? `${avatarText(byId[id])} ${byId[id].name.replace(" (buy & hold)", "")}` : id;
+  const wins = {};
+  for (const r of rows) wins[r.winner] = (wins[r.winner] || 0) + 1;
+  const ranked = Object.entries(wins).sort((a, b) => b[1] - a[1]);
+  const most = ranked[0] && ranked[0][1] > 1 && !(ranked[1] && ranked[1][1] === ranked[0][1]) ? ranked[0] : null;
+  box.replaceChildren(el("h2", {}, "🏆 Bot of the week"),
+    ...(rows.length > 1 && most ? [el("p", { class: "muted small" }, `Most weekly wins: ${nm(most[0])} (${most[1]} of ${rows.length}).`)] : []),
+    el("ol", { class: "weeks" }, rows.map(r => {
+      const sorted = Object.entries(r.changes).sort((a, b) => b[1] - a[1]), top = Math.max(0.001, ...sorted.map(([, v]) => Math.abs(v)));
+      return el("li", {}, el("div", { class: "wk-head" }, el("span", { class: "muted small" }, `Week of ${fmtDate(r.week + "T12:00:00")}`),
+          el("b", {}, nm(r.winner)), el("span", { class: "up" }, pct(r.changes[r.winner]))),
+        el("details", {}, el("summary", { class: "small" }, "Everyone's week"),
+          el("ul", { class: "wk-bars" }, sorted.map(([id, v]) => el("li", {}, el("span", { class: "small" }, nm(id)),
+            el("span", { class: "wbar" + (v < 0 ? " neg" : "") }, el("span", { style: `width:${Math.round(Math.abs(v) / top * 100)}%` })),
+            el("span", { class: "small " + (v >= 0 ? "up" : "down") }, pct(v)))))));
+    })));
 }
 function renderMoves() {
   const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);

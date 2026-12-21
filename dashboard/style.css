@@ -443,3 +443,11 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .quiz-opts button:disabled { cursor: default; opacity: .75; }
 .quiz-opts button.right { border-color: var(--up, #1a7f37); background: color-mix(in srgb, var(--up, #1a7f37) 14%, var(--surface-1)); opacity: 1; }
 .quiz-opts button.wrong { border-color: var(--down, #c62828); background: color-mix(in srgb, var(--down, #c62828) 12%, var(--surface-1)); opacity: 1; }
+
+.weeks { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.weeks > li { border-top: 1px solid var(--border); padding-top: 8px; }
+.wk-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.wk-bars { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.wk-bars li { display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr) 5em; gap: 8px; align-items: center; }
+.wbar.neg > span { background: var(--down); }
+.wk-bars .wbar { width: 100%; margin: 0; } .wk-bars .wbar > span { background: var(--up); } .wk-bars .wbar.neg > span { background: var(--down); }

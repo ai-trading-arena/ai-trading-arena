@@ -31,3 +31,16 @@ def test_ledger_replay_matches_and_catches_drift(tmp_path, monkeypatch):
     st["cash"] += 500
     f.write_text(json.dumps(st))
     assert list(replay.check()) == ["rehearsal/steady"]
+
+
+def test_bot_of_the_week(tmp_path, monkeypatch):
+    """Finished weeks get a winner (never the S&P 500 yardstick); the current week is left out."""
+    import json
+    from datetime import date
+    import dry_run
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5), datetime(2026, 12, 24, 12, 0), datetime(2026, 12, 28, 10, 5)])
+    from arena import site
+    built = json.loads((tmp_path / "site" / "summary.json").read_text())["seasons"]
+    w = site._weeks([s for s in built if s["id"] == "rehearsal"], today=date(2026, 12, 29))["rehearsal"]
+    assert [r["week"] for r in w] == ["2026-12-21"] and w[0]["winner"] != "sp500" and "sp500" in w[0]["changes"]

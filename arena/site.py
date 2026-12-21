@@ -215,6 +215,40 @@ def _moves(built: list[dict], limit: int = 40) -> dict:
     return out
 
 
+def _weeks(built: list[dict], today=None) -> dict:
+    """Bot of the week (new, Dec 21): each finished trading week's after-tax change per competitor and the winner
+    (benchmark excluded), per season. A week ends Friday; the current, unfinished week is left out."""
+    from datetime import date, datetime, timedelta
+    out = {}
+    today = today or date.today()
+    this_monday = today - timedelta(days=today.weekday())
+    for s in built:
+        last = {}   # cid -> {monday: last after-tax value that week}
+        for c in s["competitors"]:
+            if not c.get("started"):
+                continue
+            wk = {}
+            for p in store.read_jsonl(s["id"], c["id"], "equity"):
+                d = datetime.fromisoformat(p["t"]).date()
+                wk[(d - timedelta(days=d.weekday())).isoformat()] = p.get("after_tax", p.get("equity"))
+            last[c["id"]] = wk
+        mondays = sorted({m for wk in last.values() for m in wk if m < this_monday.isoformat()})
+        rows, start = [], s.get("starting_cash", 100_000)
+        for i, m in enumerate(mondays):
+            ch = {}
+            for cid, wk in last.items():
+                if m in wk:
+                    prev = next((wk[x] for x in reversed(mondays[:i]) if x in wk), start)
+                    ch[cid] = round(wk[m] / prev - 1, 4) if prev else 0.0
+            bots = {k: v for k, v in ch.items() if not next((c for c in s["competitors"] if c["id"] == k), {}).get("benchmark")}
+            if bots:
+                win = max(bots, key=bots.get)
+                rows.append({"week": m, "winner": win, "changes": ch})
+        if rows:
+            out[s["id"]] = rows[-12:]
+    return out
+
+
 def _latest_report() -> dict | None:
     files = sorted(REPORTS_DIR.glob("20*.md"))
     if not files:
@@ -353,6 +387,7 @@ def build(tick_report: dict | None = None) -> dict:
     out["events"] = _events()
     out["event_marks"] = _events(days=200, back=120)   # past and coming Fed and CPI days, for chart markers
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
+    out["weeks"] = _weeks([x for x in out["seasons"] if x.get("mode") != "combined"])
     odds_f = config.DATA_DIR / "backtest" / "odds.json"
     if odds_f.exists():
         out["odds"] = json.loads(odds_f.read_text())
