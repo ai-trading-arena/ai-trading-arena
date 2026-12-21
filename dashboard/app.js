@@ -1157,7 +1157,8 @@ async function renderBots() {
   const chartBox = el("section", { class: "panel" }, el("h3", {}, "Value over time"),
     (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
     el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."),
-    (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null);
+    (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null,
+    (d.curve || []).length > 1 ? compareBox(s, c, bots) : null);
   const pk = state.summary.claude_pick;
   const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
   // holdings now
@@ -1277,6 +1278,36 @@ function drawdownBox(curve, start) {
   return el("div", { class: "ddbox" }, el("h4", {}, "Worst drop"), el("p", { class: "small" }, words), chart);
 }
 
+// Head-to-head (new, Dec 21): this bot against any other on one chart, as % change from the start.
+function compareBox(season, c, bots) {
+  const others = bots.filter(x => x.id !== c.id && x.started);
+  if (!others.length) return null;
+  const out = el("div", { class: "cmp-out" });
+  const sel = el("select", { id: "cmp-pick", onchange: async e => {
+      const o = others.find(x => x.id === e.target.value);
+      if (!o) { out.replaceChildren(); return; }
+      const key = season.id + "/" + o.id;
+      if (!state.details[key]) { try { state.details[key] = await getJSON(`data/${o.detail || key + ".json"}`); } catch { state.details[key] = { curve: [] }; } }
+      out.replaceChildren(compareChart([[c, state.details[season.id + "/" + c.id].curve], [o, state.details[key].curve]], season.starting_cash));
+    } }, el("option", { value: "" }, "Pick a bot"), others.map(o => el("option", { value: o.id }, o.name.replace(" (buy & hold)", ""))));
+  return el("div", { class: "cmp" }, el("label", { for: "cmp-pick", class: "small" }, "Compare with "), sel, out);
+}
+function compareChart(series, start) {
+  const W = 640, H = 200, m = { l: 48, r: 10, t: 10, b: 20 };
+  const pts = series.map(([c, cv]) => [c, (cv || []).map(p => [Date.parse(p[0]), p[2] / start - 1])]).filter(([, p]) => p.length > 1);
+  if (pts.length < 2) return el("p", { class: "muted small" }, "Not enough history to compare yet.");
+  const xs = pts.flatMap(([, p]) => p.map(q => q[0])), ys = pts.flatMap(([, p]) => p.map(q => q[1])).concat([0]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs); let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * 0.1 || 0.005; lo -= pad; hi += pad;
+  const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const cols = ["var(--series-1)", "var(--series-3)"], dash = ["", "6 4"];
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": pts.map(([c, p]) => `${c.name} ${pct(p[p.length - 1][1])}`).join(" vs ") });
+  for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, pct(v)));
+  root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }));
+  pts.forEach(([c, p], i) => root.append(svg("path", { d: p.map((q, k) => (k ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join(""), fill: "none", stroke: cols[i], "stroke-width": 2.5, "stroke-dasharray": dash[i] })));
+  const lead = [...pts].sort((a, b) => b[1][b[1].length - 1][1] - a[1][a[1].length - 1][1])[0][0];
+  return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`)),
+    el("b", {}, ` ${lead.name} is ahead.`)));
+}
 function valueChart(curve, trades, start, goal) {
   const W = 640, H = 220, m = { l: 64, r: 10, t: 10, b: 22 };
   const pts = curve.map(p => [Date.parse(p[0]), p[2]]);

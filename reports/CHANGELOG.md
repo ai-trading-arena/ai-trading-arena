@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: New: head-to-head on bot profiles. "Compare with" any other bot (or the S&P 500) draws both as % change on one chart and says who is ahead.
 - 2026-12-21: New insight card: hot or cold streaks ("Moonshot has lost value 4 days in a row"), 3 days or more.
 - 2026-12-21: Learn tab: "Fed days are bumpier" from the site's own data (since 2021 the S&P 500 moved 0.96% on Fed decision days vs 0.75% on others; over 1% on 41% of Fed days vs 26%), plus a quiz question about it.
 - 2026-12-21: "Try your own recipe" now also lists each bot's own 3-month backtest results, so a family idea can be compared with the AI bots (bots with under 30 past windows, like Crystal Ball, are left out).

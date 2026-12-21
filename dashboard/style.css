@@ -451,3 +451,5 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .wk-bars li { display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr) 5em; gap: 8px; align-items: center; }
 .wbar.neg > span { background: var(--down); }
 .wk-bars .wbar { width: 100%; margin: 0; } .wk-bars .wbar > span { background: var(--up); } .wk-bars .wbar.neg > span { background: var(--down); }
+.cmp { margin-top: 12px; } .cmp select { font: inherit; font-size: 16px; min-height: 44px; margin-left: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.cmp-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; } .cmp-key i { display: inline-block; width: 18px; }

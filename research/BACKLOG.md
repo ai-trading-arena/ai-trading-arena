@@ -77,5 +77,5 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] **Fed-day research:** do Steady or Cautious do better cutting risk into Fed decision days? Backtest 2021+ (49 decisions) before changing anything.
 - [x] **Streak insights:** done Dec 21. "Moonshot has lost 4 days in a row" cards from the daily curves.
 - [ ] **Season 1 launch:** an opening-bell banner on Jan 4 morning with the first trades as they land.
-- [ ] **Head-to-head compare** two bots on one chart (Bots tab).
+- [x] **Head-to-head compare** (done Dec 21) two bots on one chart (Bots tab).
 - [ ] **Cache the price panel** in the nightly job if ticks creep past the 90 s budget.
