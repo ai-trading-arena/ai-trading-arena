@@ -538,7 +538,7 @@ function markdown(src) {
 
 function renderHealth() {
   const t = state.summary.tick || {};
-  const bits = [`Updated ${fmtDT(state.summary.generated)}`];
+  const bits = [`Prices updated ${fmtDT(t.time || state.summary.generated)}`];
   if (t.quote_source) bits.push(`prices from ${t.quote_source === "alpaca" ? "Alpaca (real-time)" : t.quote_source === "yahoo" ? "Yahoo" : t.quote_source}`);
   if (t.session) bits.push(`market ${t.session}`);
   // "No active season" is normal between seasons, so it is not shown as a warning.
@@ -549,7 +549,7 @@ function renderHealth() {
   const late = lateBy();
   const alert = document.getElementById("alert");
   alert.hidden = !late;
-  if (late) alert.textContent = `⚠️ Updates are running late: the last one was ${late} ago. The bots may be paused. It usually fixes itself; if not, Claude checks the next night.`;
+  if (late) alert.textContent = `⚠️ Trading updates are running late: the last one was ${late} ago, so the numbers here are stale and the bots may be paused. It usually fixes itself within the hour; if not, Claude checks the next night.`;
 }
 
 // ---------------------------------------------------------------- personalities
@@ -1141,13 +1141,16 @@ function renderGlossary() {
 
 // ---------------------------------------------------------------- missed updates
 function lateBy() {
-  const live = state.summary.seasons.some(s => s.status === "live" && s.mode !== "combined");
+  // Judge by the visitor's clock and the last TRADING tick (a dashboard redeploy refreshes "generated" but trades nothing).
+  const now = new Date();
+  const live = state.summary.seasons.some(s => s.mode !== "combined" && new Date(s.start) <= now && now <= new Date(s.end));
   if (!live) return null;
-  const now = new Date(), age = (now - new Date(state.summary.generated)) / 6e4;
+  const last = (state.summary.tick || {}).time || state.summary.generated;
+  const age = (now - new Date(last)) / 6e4;
   const et = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
   const p = Object.fromEntries(et.map(x => [x.type, x.value])), mins = (+p.hour % 24) * 60 + +p.minute;
   const marketOpen = !["Sat", "Sun"].includes(p.weekday) && mins >= 9 * 60 + 45 && mins <= 16 * 60;
-  const limit = marketOpen ? 45 : 6 * 60;  // every 15 min in market hours; every 1 to 4 h otherwise
+  const limit = marketOpen ? 45 : 12 * 60;  // every 15 min in market hours; overnight ticks (crypto only) are sparse
   if (age <= limit) return null;
   return age < 120 ? `${Math.round(age)} minutes` : `${Math.round(age / 60)} hours`;
 }

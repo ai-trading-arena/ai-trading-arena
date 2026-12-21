@@ -24,7 +24,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] Family card: weekly 1080x1350 PNG rendered in Actions (Playwright) from an HTML template, published at `family/latest.png`; monthly work variant; iOS Shortcut setup guide in `docs/FAMILY_CARD.md`.
 - [ ] "How this was built" page on the dashboard.
 - [ ] Dashboard: per-competitor equity chart in the detail panel; drawdown chart; trade markers on the curve.
-- [ ] Health: alert on the dashboard when ticks are missed (>45 min gap during market hours).
+- [x] Health: alert on the dashboard when ticks are missed (>45 min gap during market hours). Fixed Dec 21: it now measures the last trading tick (not the last page rebuild) and judges live seasons by the clock.
 - [x] Data branch monthly squash job: not needed (measured Dec 21: ~15 to 30 MB a season, shallow checkouts) and blocked by branch protection.
 - [ ] Parallelize backtest windows with multiprocessing when research needs it.
 - [ ] Event calendars: FOMC/CPI static file, earnings dates nightly.
