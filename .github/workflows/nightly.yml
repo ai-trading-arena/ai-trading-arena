@@ -2,7 +2,7 @@ name: Nightly data and backtest
 on:
   workflow_dispatch:
   schedule:
-    - cron: "30 1 * * 2-6"   # nightly after the US close (UTC), Tue-Sat
+    - cron: "37 1 * * 2-6"   # nightly after the US close (UTC), Tue-Sat; off-peak minute
 permissions:
   contents: write
 concurrency:
