@@ -26,6 +26,7 @@ jobs:
       - name: Rebuild site data with the current code (nothing is pushed)
         env:
           STORE_DIR: store
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
         run: python -m arena.site
       - name: Assemble site
         run: |

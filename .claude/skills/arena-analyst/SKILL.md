@@ -20,7 +20,8 @@ description: Write the AI Trading Arena daily report after the US market close f
 4. Commit and push. The next tick publishes the report to the dashboard.
 
 ## Privacy
-- The Family League (`family-league`, `family-practice`) is private. Never mention family players, nicknames or their trades in reports, the dashboard, commits or anything public. Family news goes only on the Saturday family card.
+- The Family League shows on the public Family tab under nicknames only. Reports may mention players by nickname,
+  never by real name, and never anything that hints at who they are (age, school, town, relationship).
 - All public numbers use the generic tax setting; never refer to the owner's real tax situation.
 
 ## Friday: weekly tuning (owner-accepted cadence)

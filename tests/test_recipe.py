@@ -37,7 +37,7 @@ def test_stopped_holding_stays_out():
 def test_family_league_matches_season_1_and_is_private():
     fam, s1 = season.load("family-league"), season.load("season-1")
     assert (fam["start"], fam["end"], fam["starting_cash"]) == (s1["start"], s1["end"], s1["starting_cash"])
-    assert not season.is_public(fam) and fam["roster_secret"] == "FAMILY_LEAGUE"
+    assert season.is_public(fam) and fam["roster_secret"] == "FAMILY_LEAGUE"
     # The public file holds only the benchmark: no nicknames, no recipes.
     import json
     raw = json.loads((season.SEASON_DIR / "family-league.json").read_text())
@@ -59,8 +59,10 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     assert c["owner"] == "family" and c.get("color_slot") is None
     assert check_recipe(season.strategy_params(c), config.universe()) == []
     out = site.build({"seasons": [{"id": "family-league", "competitors": {"p01": {}}}], "warnings": []})
-    blob = json.dumps(out)
-    assert "Test Pilot" not in blob and "family-league" not in blob and "family-practice" not in blob
+    fam = next(s for s in out["seasons"] if s["id"] == "family-league")       # public Family tab (owner, Dec 21)
+    p01 = next(c for c in fam["competitors"] if c["id"] == "p01")
+    assert p01["name"] == "Test Pilot" and "50% AAPL" in p01["recipe"]       # nickname and plain-English recipe only
+    assert "params" not in p01 and "holdings" not in json.dumps(p01)
     monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
     with pytest.raises(ValueError):
         season.load("family-league")

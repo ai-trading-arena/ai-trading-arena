@@ -324,3 +324,7 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
   .hero > div { padding: 12px 16px; } .hero-num { font-size: 32px; } .hero-mid { font-size: 22px; display: inline; margin-right: 6px; }
   .hero-side small { display: block; } .lesson-ic { font-size: 24px; }
 }
+.fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 12px 0; }
+.fam-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; position: relative; }
+.fam-top { display: flex; gap: 8px; align-items: baseline; } .fam-top h3 { margin: 0; } .fam-card .value { font-size: 24px; font-weight: 800; margin: 6px 0 0; }
+.fam-pick select { font: inherit; margin: 0 0 10px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }

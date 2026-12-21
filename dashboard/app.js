@@ -77,7 +77,7 @@ async function boot() {
     document.getElementById("cards").replaceChildren(el("p", { class: "empty" }, "No data yet. The first trading tick will create it."));
     return;
   }
-  const seasons = state.summary.seasons;
+  const seasons = state.summary.seasons.filter(s => s.mode !== "family");   // family seasons live on the Family tab
   const pick = seasons.find(s => s.status === "live" && s.mode === "official") || seasons.find(s => s.status === "live")
     || seasons.find(s => s.status === "upcoming" && s.mode === "official") || seasons[seasons.length - 1];
   const sel = document.getElementById("season");
@@ -109,6 +109,7 @@ function showTab(name) {
   if (name === "bots") { renderBots(); renderOdds(); }
   if (name === "predictions") renderPredictions();
   if (name === "learn") renderLearn();
+  if (name === "family") renderFamily();
 }
 
 // Phone: fade the edges of the tab bar and show arrows when more tabs are off screen.
@@ -512,8 +513,7 @@ function valueOn(c, day) {
   for (const p of pts) { if (p[0].slice(0, 10) <= day) v = p[2]; else break; }
   return v;
 }
-function renderRace() {
-  const s = state.season, box = document.getElementById("race");
+function renderRace(s = state.season, box = document.getElementById("race")) {
   const anyStarted = s.competitors.some(c => c.started);
   const days = anyStarted ? replayDays() : [];
   if (state.replay && state.replay.season !== s.id) state.replay = null;
@@ -552,7 +552,7 @@ function renderRace() {
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
       el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
         : "Everyone is on the starting line. Each lane ends at that bot's own goal.")),
-    controls, lanesBox);
+    ...[controls, lanesBox].filter(Boolean));
   drawLanes(null);
 }
 
@@ -630,6 +630,50 @@ async function renderPredictions() {
     pos.length ? el("div", { class: "pgrid" }, pos.map(card)) : el("div", { class: "panel" }, el("p", { class: "muted" }, c.started ? "No open bets right now." : "First bets after 10 AM ET on the first trading day.")),
     settled.length ? el("div", { class: "panel" }, el("h3", {}, "Recently settled"), el("ul", { class: "why" }, settled.map(t => el("li", {}, el("b", {}, t.price > 0 ? "✅ Won: " : "❌ Lost: "), t.sym, el("span", { class: t.gain >= 0 ? "up" : "down" }, ` ${usd(t.gain)}`))))) : null,
     lesson);
+}
+
+// ---------------------------------------------------------------- family league (public, nicknames only)
+async function renderFamily() {
+  const box = document.getElementById("family");
+  const fams = state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family")));
+  const live = fams.find(s => s.id === state.familySeason) || fams.find(s => s.status === "live") || fams.find(s => s.id === "family-league") || fams[0];
+  if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The Family League appears here once it has players.")); return; }
+  const players = live.competitors.filter(c => !c.benchmark);
+  const bench = live.competitors.find(c => c.benchmark);
+  const off = state.summary.seasons.find(s => s.mode === "official");
+  const bestBot = off ? off.competitors.filter(c => c.started && !c.benchmark).sort((a, b) => b.after_tax - a.after_tax)[0] : null;
+  for (const c of players.filter(c => c.started)) {
+    const k = live.id + "/" + c.id;
+    if (!state.details[k]) { try { state.details[k] = await getJSON(`data/${c.detail || k + ".json"}`); } catch { state.details[k] = { curve: [], trades: [] }; } }
+  }
+  const ranked = [...players].sort((a, b) => b.after_tax - a.after_tax);
+  const lead = ranked.find(c => c.started);
+  const raceBox = el("section", { class: "panel race" });
+  const pick = el("div", { class: "fam-pick" }, fams.length > 1 ? el("select", { "aria-label": "Family season", onchange: e => { state.familySeason = e.target.value; renderFamily(); } },
+    fams.map(s => el("option", { value: s.id, selected: s.id === live.id }, `${s.name} (${s.status})`))) : null);
+  box.replaceChildren(
+    el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "Family practice" : "Family League"),
+        el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
+        el("p", {}, lead ? [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`] : "Everyone starts with $100,000 of pretend money on Jan 4.")),
+      el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
+        el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts Jan 4"}`),
+        el("p", {}, `🤖 Best AI bot: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts Jan 4"}`))),
+    pick, raceBox,
+    el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
+      el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
+      el("div", { class: "value" }, usd(c.after_tax)),
+      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
+        bench && bench.started ? el("span", { class: "muted" }, ` · ${c.after_tax >= bench.after_tax ? "beating" : "behind"} the S&P 500`) : null),
+      c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
+      (c.positions || []).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.slice(0, 6).map(p => `${p.sym} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
+      sparkline(c)))),
+    el("section", { class: "panel prose" }, el("h3", {}, "How the Family League works"),
+      el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
+      el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
+  // On this tab each player gets their own color and shape (stable by player id), like the bots do.
+  const ids = players.map(c => c.id).sort();
+  const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: (ids.indexOf(c.id) % 7) + 1 }) };
+  renderRace(colored, raceBox);
 }
 
 // ---------------------------------------------------------------- learn hub

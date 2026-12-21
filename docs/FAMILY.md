@@ -53,16 +53,17 @@ Copy everything in the box into the family group chat.
 2. Claude turns it into a recipe and runs `python -m arena.recipe --json '<recipe>'`.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. The family follows the race on the private Family League page and the Saturday card. It is **not** on the public dashboard.
+4. Everyone follows the race on the public site's **Family** tab (nicknames only) and the Saturday card. The owner's
+   private Family League page on claude.ai is just for managing the roster.
 
-## Privacy: the roster is a secret
+## Privacy: nicknames only
 
-The Family League is private. Nothing in this repo names anyone:
+The Family League shows on the public **Family** tab under nicknames (owner, Dec 21). Nothing ties a nickname to a person:
 - The roster (nicknames and recipes) lives only in the `FAMILY_LEAGUE` GitHub secret, as JSON:
   `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}}}}`.
 - Ids are opaque (`p01`, `p02`, ...), so the trade ledgers on the `data` branch say "p03 bought AAPL", never who.
-- `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are marked `"public": false`:
-  they never appear on the dashboard, in its data files or in the public Action logs.
+- `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the Family tab,
+  with each player's portfolio in plain words. Real names, schools and towns are blocked by the private-words guard.
 - The master copy of the roster lives in the owner's private **Family League** page on claude.ai, which also
   shows the standings. Its **Copy secret value** button builds the JSON; the owner pastes it into the secret
   (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
