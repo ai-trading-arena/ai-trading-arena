@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Bot value charts mark Fed decision (and, once available, inflation report) days, and show exact dollars on the axis when a bot has barely moved (every label read "$100K").
 - 2026-12-21: New: stress test on every bot profile: "What if the S&P 500 fell 10% tomorrow?" estimated from each holding's one-year beta, with options fully repriced.
 - 2026-12-21: New: shareable links. #league, #predictions, #learn, #about or a bot's name (#moonshot, #whale...) open that view directly, the address follows the tab you are on, and bot profiles have a "Copy link" button.
 - 2026-12-21: New: Crystal Ball track record on the Predictions tab: bets settled, win rate, net result, and how often it won compared with the crowd's odds when it bought (won/lost now counts every settled bet, not just the last 12).

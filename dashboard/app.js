@@ -1230,7 +1230,7 @@ function drawdownBox(curve, start) {
 }
 
 function valueChart(curve, trades, start, goal) {
-  const W = 640, H = 220, m = { l: 52, r: 10, t: 10, b: 22 };
+  const W = 640, H = 220, m = { l: 64, r: 10, t: 10, b: 22 };
   const pts = curve.map(p => [Date.parse(p[0]), p[2]]);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   let lo = Math.min(...ys, start), hi = Math.max(...ys, start);
@@ -1241,9 +1241,16 @@ function valueChart(curve, trades, start, goal) {
   const area = line + `L${X(x1).toFixed(1)} ${H - m.b}L${X(x0).toFixed(1)} ${H - m.b}Z`;
   const up = ys[ys.length - 1] >= start, col = up ? "var(--up)" : "var(--down)";
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": `Value from ${usd(ys[0])} to ${usd(ys[ys.length - 1])}` });
-  for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, usdK(v)));
+  const tickFmt = hi - lo < 20000 ? usd : usdK;   // a small range needs exact dollars, or every label reads "$100K"
+  for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, tickFmt(v)));
   root.append(svg("path", { d: area, fill: col, opacity: 0.12 }), svg("line", { x1: m.l, x2: W - m.r, y1: Y(start), y2: Y(start), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }),
     svg("path", { d: line, fill: "none", stroke: col, "stroke-width": 2 }));
+  // Fed decision and inflation report days (new, Dec 21): a dotted line and a small label, so big moves can be matched to news.
+  for (const e of state.summary.event_marks || []) {
+    const te = Date.parse(e.date + "T14:00:00-05:00"); if (!(te >= x0 && te <= x1)) continue;
+    root.append(svg("line", { x1: X(te), x2: X(te), y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-dasharray": "1 3", opacity: 0.8 }, svg("title", {}, `${e.label}, ${fmtDate(e.date + "T12:00:00")}`)),
+      svg("text", { x: X(te) + 3, y: m.t + 10, class: "axis-t" }, e.kind === "fed" ? "Fed" : "CPI"));
+  }
   for (const t of trades.slice(0, 120)) {
     const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
     const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);

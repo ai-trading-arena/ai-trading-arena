@@ -190,14 +190,15 @@ def _market() -> list[dict]:
     return out
 
 
-def _events(days: int = 45) -> list[dict]:
-    """Fed decisions and inflation reports in the next few weeks (data/events.json from the nightly job)."""
+def _events(days: int = 45, back: int = 0) -> list[dict]:
+    """Fed decisions and inflation reports from `back` days ago to `days` ahead (data/events.json, nightly job)."""
     from datetime import date, timedelta
     f = config.ROOT / "data" / "events.json"
     if not f.exists():
         return []
-    today, end = date.today().isoformat(), (date.today() + timedelta(days=days)).isoformat()
-    return [e for e in json.loads(f.read_text()).get("events", []) if today <= e["date"] <= end][:6]
+    lo, end = (date.today() - timedelta(days=back)).isoformat(), (date.today() + timedelta(days=days)).isoformat()
+    ev = [e for e in json.loads(f.read_text()).get("events", []) if lo <= e["date"] <= end]
+    return ev if back else ev[:6]
 
 
 def _moves(built: list[dict], limit: int = 40) -> dict:
@@ -350,6 +351,7 @@ def build(tick_report: dict | None = None) -> dict:
     out["report"] = _latest_report()
     out["market"] = _market()
     out["events"] = _events()
+    out["event_marks"] = _events(days=200, back=120)   # past and coming Fed and CPI days, for chart markers
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
     odds_f = config.DATA_DIR / "backtest" / "odds.json"
     if odds_f.exists():
