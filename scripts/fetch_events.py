@@ -92,13 +92,14 @@ def main() -> None:
         got["fed"] = parse_fed(_get(FED))
     except Exception as e:
         problems.append(f"fed: {type(e).__name__}")
+    # Both BLS sources, merged: the calendar feed covers about a year, the CPI schedule page also lists next year's.
+    cpi = {}
     for name, url, parse in (("cpi ics", BLS_ICS, parse_bls_ics), ("cpi table", BLS_CPI, parse_bls_table)):
-        if got.get("cpi"):
-            break
         try:
-            got["cpi"] = parse(_get(url))
+            cpi.update({e["date"]: e for e in parse(_get(url))})
         except Exception as e:
             problems.append(f"{name}: {type(e).__name__}")
+    got["cpi"] = sorted(cpi.values(), key=lambda e: e["date"])
     for kind in ("fed", "cpi"):
         if not got.get(kind):
             problems.append(f"{kind}: nothing parsed, kept the old dates")
