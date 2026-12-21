@@ -61,7 +61,9 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
     eq = equity or after_tax_value
     safe = min(0.99, goal / eq)
     extra = max(0.0, 0.99 - safe)
-    out = {s: w * extra for s, w in targets.items() if w * extra > 1e-4}
+    out = {s: w * extra for s, w in targets.items() if not s.startswith("_") and w * extra > 1e-4}
+    if "_roll" in targets:
+        out["_roll"] = targets["_roll"]
     out["BIL"] = out.get("BIL", 0.0) + safe
     return out
 
@@ -73,6 +75,8 @@ def target_series(panel: Panel, p: dict) -> list[dict]:
         return multi_asset_targets(panel, p)
     if p.get("type") == "swing":
         return swing_targets(panel, p)
+    if p.get("type") == "options_momentum":
+        return options_targets(panel, p)
     if p.get("type") in ("buy_hold", "recipe"):
         return [dict(p["holdings"]) for _ in range(len(panel.dates))]
     f = features(panel, p)
@@ -349,5 +353,38 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
         spare = 0.99 - sum(t.values())
         if spare > 0.01 and p.get("idle"):
             t[p["idle"]] = t.get(p["idle"], 0) + spare
+        out.append(t)
+    return out
+
+
+# ---------------------------------------------------------------- options convexity (Moonshot)
+# Bold play with options: most of the book follows Moonshot's momentum engine, and a slice buys call options on the
+# momentum leader (a stock or fund with listed options; never crypto). Options are bought on roll days only and held
+# until a few days before expiry, then rolled into a fresh call on the current leader. A call can multiply in value
+# or expire worthless: that convexity is the only realistic path toward a 10x goal.
+def options_targets(panel: Panel, p: dict) -> list[dict]:
+    from datetime import timedelta
+    from . import options as opt
+    o = p["options"]
+    base = target_series(panel, {k: v for k, v in p.items() if k != "type"})
+    out, cur = [], None
+    for i, day in enumerate(panel.dates):
+        t = dict(base[i])
+        leader = next((s for s, w in sorted(t.items(), key=lambda kv: -kv[1])
+                       if s != "BIL" and not s.endswith("-USD") and s in o.get("underlyings", [s])), None)
+        d = day.date()
+        roll = cur is None or (opt.parse(cur)[1] - d).days <= o.get("roll_dte", 7)
+        if roll:
+            if leader:
+                S = float(panel.close[leader].iloc[i])
+                cur = opt.make_symbol(leader, opt.expiry_on_or_after(d + timedelta(days=o.get("dte", 45))), "C",
+                                      opt.round_strike(S * (1 + o.get("otm", 0.1)), S))
+            else:
+                cur = None
+        pf = o.get("premium_frac", 0.25) if cur else 0.0
+        t = {k: v * (1 - pf) for k, v in t.items()}
+        if cur:
+            t[cur] = pf
+        t["_roll"] = roll
         out.append(t)
     return out

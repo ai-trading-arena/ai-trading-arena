@@ -52,5 +52,11 @@
     "bot": "aggressive",
     "what": "New engine: swing trading. Buys 3x index funds after a sharp 2-day drop while their long trend is up, sells on the bounce or after 10 days, and waits in the Nasdaq-100 in between.",
     "why": "It shared Moonshot's momentum engine (same holdings on about a quarter of days). The new engine never overlaps Moonshot and made money more often in testing (67% vs 53% of past windows)."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "moonshot",
+    "what": "New: an options engine. 60% of its money buys call options 15% above the current price on its momentum leader, about a month out, rolled a week before expiry.",
+    "why": "Without options it never reached $1 million in any past window. With them it did in 1.5% of windows from 2014 to 2019 (0.6% since 2020), at the cost of losing half its money in most windows. Bold play by design."
   }
 ]

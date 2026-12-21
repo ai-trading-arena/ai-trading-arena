@@ -47,6 +47,8 @@ class Sim:
     def meta(self, i, syms) -> dict:
         out = {}
         for s in syms:
+            if s not in self.adv.columns:
+                continue   # options: priced by the model, slippage from the option fee schedule
             a, v = self.adv.iat[i, self.adv.columns.get_loc(s)], self.vol.iat[i, self.vol.columns.get_loc(s)]
             out[s] = {"adv": float(a) if math.isfinite(a) else None, "vol": float(v) if math.isfinite(v) else None}
         return out
@@ -61,6 +63,13 @@ class Sim:
             when_open = self.day[i] + "T09:30:00"
             op = {**self.closes[i - 1], **self.opens[i]}
             tgt = dict(self.targets[i - 1])
+            has_opts = any(" " in k for k in tgt) or any(" " in k for k in acct.positions())
+            if has_opts:
+                from . import options as opt
+                today = date.fromisoformat(self.day[i])
+                v20 = {k: float(v) for k, v in self.vol.iloc[i - 1].items() if v == v}
+                opt.settle_expired(acct, op, today, self.day[i] + "T09:30:00")
+                op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
             if goal and p.get("lock_in"):
                 tgt = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p, acct.equity(op))
             syms = set(tgt) | set(acct.positions())
@@ -71,6 +80,9 @@ class Sim:
             park_proceeds(acct, stops, p, op, when_open, m)
             acct.enforce_margin(op, when_open, m)
             tgt = apply_exits(tgt, acct.s, p, self.day[i])
+            if "_roll" in tgt:
+                from .options import freeze_held_options
+                tgt = freeze_held_options(tgt, acct, op)
             prev = self.day[i - 1] if i > start else None
             acct.rebalance(tgt, op, when_open, band_for(p, self.day[i], prev), m)
             # April 15: pay last year's tax bill out of the account.
@@ -83,6 +95,8 @@ class Sim:
                     acct.s.setdefault("taxes_paid", []).append({"date": self.day[i], "year": d.year - 1, "amount": bill})
                 paid_years.add(d.year - 1)
             cl = {**op, **self.closes[i]}
+            if has_opts:
+                cl.update(opt.price_options({k for k in acct.positions() if " " in k}, cl, v20, today))
             when_close = self.day[i] + "T16:00:00"
             acct.mark(cl, when_close)
             acct.enforce_margin(cl, when_close, m)

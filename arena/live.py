@@ -33,7 +33,7 @@ def _strategy_targets(panel, params: dict) -> dict:
     if params.get("type") == "claude_pick":
         from . import claude_pick
         return claude_pick.targets(params)
-    if params.get("type") in ("buy_hold", "recipe", "insider", "multi_asset", "swing"):
+    if params.get("type") in ("buy_hold", "recipe", "insider", "multi_asset", "swing", "options_momentum"):
         return target_series(panel, params)[-1]
     return targets_at(features(panel, params), len(panel.dates) - 1, params)
 
@@ -155,24 +155,38 @@ def tick(now: datetime | None = None) -> dict:
             if ended and acct.s.get("final"):
                 continue
             p = seasons.strategy_params(comp)
-            acct.mark(quotes, ts)
+            q_here, t_here, opt_tgt = quotes, tradable, None
+            if p.get("type") == "options_momentum":
+                # Options are priced from the live underlying quote with the same model the backtest uses.
+                from . import options as opt
+                opt_tgt = _strategy_targets(panel, p)
+                v20 = {k: float(v) for k, v in panel.vol().iloc[-1].items() if v == v}
+                opt.settle_expired(acct, quotes, now.date(), ts)
+                held = {k for k in acct.positions() if opt.is_option(k)}
+                op_px = opt.price_options({k for k in opt_tgt if opt.is_option(k)} | held, quotes, v20, now.date())
+                q_here = {**quotes, **op_px}
+                t_here = {**tradable, **(op_px if regular else {})}
+            acct.mark(q_here, ts)
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])))
             if not ended:
-                stops = acct.check_stops(tradable, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
+                stops = acct.check_stops(t_here, p.get("trailing_stop", 1.0), ts, meta, p.get("stop_basis", "trailing"),
                                          skip=(p["park_in"],) if p.get("park_in") else ())
-                park_proceeds(acct, stops, p, tradable, ts, meta)
-                acct.enforce_margin({**quotes, **tradable}, ts, meta)
+                park_proceeds(acct, stops, p, t_here, ts, meta)
+                acct.enforce_margin({**q_here, **t_here}, ts, meta)
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
-                    tgt = _strategy_targets(panel, p)
+                    tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(panel, p)
                     locked = apply_lock_in(tgt, after_tax_value(acct)[0], comp.get("goal"), p, acct.equity())
                     acct.s["locked_in"] = locked is not tgt
                     tgt = apply_exits(locked, acct.s, p, today)
+                    if "_roll" in tgt:
+                        from .options import freeze_held_options
+                        tgt = freeze_held_options(tgt, acct, q_here)
                     acct.s["last_targets"] = {k: round(v, 4) for k, v in tgt.items()}
                     # A changed strategy (a family member's new monthly recipe, a new Claude's Pick) gets one full rebalance.
                     sig = json.dumps(p, sort_keys=True)
                     band = band_for(p, today, acct.s.get("last_decision")) if acct.s.get("params_sig", sig) == sig else 0.01
                     acct.s["params_sig"] = sig
-                    acct.rebalance(tgt, tradable, ts, band, meta)
+                    acct.rebalance(tgt, t_here, ts, band, meta)
                     acct.s["last_decision"] = today
                     eq = acct.equity()
                     mv = acct.market_value()

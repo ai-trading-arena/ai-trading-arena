@@ -109,7 +109,32 @@
     "trailing_stop": 0.22,
     "rebalance_band": 0.1,
     "lock_in": true,
-    "lock_in_buffer": 1.01
+    "lock_in_buffer": 1.01,
+    "type": "options_momentum",
+    "options": {
+      "premium_frac": 0.6,
+      "otm": 0.15,
+      "dte": 30,
+      "roll_dte": 7,
+      "underlyings": [
+        "TQQQ",
+        "SOXL",
+        "TECL",
+        "TNA",
+        "FAS",
+        "LABU",
+        "YINN",
+        "NUGT",
+        "NVDA",
+        "TSLA",
+        "AMD",
+        "SMCI",
+        "PLTR",
+        "COIN",
+        "MSTR"
+      ]
+    },
+    "_doc": "Options convexity (Dec 21): 60% of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Priced with Black-Scholes from realized volatility plus spreads and option fees."
   },
   "cautious": {
     "type": "multi_asset",
@@ -284,5 +309,53 @@
     "lock_in": true,
     "lock_in_buffer": 1.01,
     "_doc": "Retired Dec 21: Aggressive's old momentum engine (overlapped Moonshot on 23% of days). Kept for the record."
+  },
+  "moonshot_momentum_v1": {
+    "risk_on_pool": [
+      "TQQQ",
+      "SOXL",
+      "TECL",
+      "TNA",
+      "FAS",
+      "LABU",
+      "YINN",
+      "NUGT",
+      "NVDA",
+      "TSLA",
+      "AMD",
+      "SMCI",
+      "PLTR",
+      "COIN",
+      "MSTR",
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD"
+    ],
+    "risk_off_pool": [
+      "SQQQ",
+      "SOXS",
+      "SPXU",
+      "NUGT",
+      "BIL"
+    ],
+    "top_n": 1,
+    "mom_windows": [
+      5,
+      10,
+      21
+    ],
+    "mom_weights": [
+      0.3,
+      0.4,
+      0.3
+    ],
+    "trend_sma": 50,
+    "vol_target": 3.0,
+    "max_gross": 2.0,
+    "trailing_stop": 0.22,
+    "rebalance_band": 0.1,
+    "lock_in": true,
+    "lock_in_buffer": 1.01,
+    "_doc": "Retired Dec 21: Moonshot without options (never reached $1M in any backtest). Kept for the record."
   }
 }

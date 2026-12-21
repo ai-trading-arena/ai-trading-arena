@@ -1,9 +1,9 @@
 {
   "_doc": "Claude's current read on each bot. The analyst refreshes 'thoughts' weekly (Fridays) and the research sessions refresh 'testing_next'. Plain words, kid friendly, no em dashes.",
   "moonshot": {
-    "updated": "2026-12-20",
-    "thoughts": "In testing it never once reached $1 million in a 3-month window, and it often lost a lot. Stocks alone can't get there. It needs the extra punch of options.",
-    "testing_next": "Dec 24 to 25: options on the strongest stocks, and how much to bet as the deadline gets closer. Dec 29: a crypto sleeve."
+    "updated": "2026-12-21",
+    "thoughts": "Now armed with options. In past data it reached $1 million about 1 time in 100, and lost half its money in roughly 2 of every 3 windows. That's the deal with a 10x goal: almost certain crashes for a sliver of a chance.",
+    "testing_next": "Dec 25: bold-play sizing (bet more as the deadline nears if far from the goal) and live option-chain prices instead of the model."
   },
   "aggressive": {
     "updated": "2026-12-21",

@@ -171,3 +171,19 @@ def test_swing_engine_buys_oversold_uptrend_and_sells_on_bounce():
     t = swing_targets(panel, {"pool": ["TQQQ"], "entry_rsi": 10, "exit_rsi": 70, "exit_sma": 5, "trend_sma": 200, "slots": 1, "max_hold": 10, "idle": "QQQ", "max_gross": 1.0})
     assert "TQQQ" not in t[249] and "TQQQ" in t[251]      # buys after the drop
     assert "TQQQ" not in t[253] and t[253].get("QQQ")     # sold on the bounce, back to waiting in QQQ
+
+
+def test_options_bought_once_held_and_rolled():
+    from collections import Counter
+    from arena.backtest import Sim
+    from arena.data import load_panel
+    p = {**config.strategies()["moonshot"], "type": "options_momentum",
+         "options": {"premium_frac": 0.15, "otm": 0.0, "dte": 30, "roll_dte": 7, "underlyings": ["TQQQ", "NVDA", "SOXL", "TECL"]}}
+    panel = load_panel()
+    sim = Sim(panel, p)
+    i = list(sim.day).index("2023-03-01")
+    acct, curve = sim.run(i, i + 62, 100_000, record_trades=True)
+    buys = Counter(t["sym"] for t in acct.s["trades"] if " " in t["sym"] and t["side"] == "BUY")
+    assert buys and max(buys.values()) == 1          # each option bought once, never topped up daily
+    assert len(buys) >= 2                             # rolled into a new option before expiry
+    assert min(c[1] for c in curve) > 0

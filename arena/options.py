@@ -77,3 +77,44 @@ def model_quote(sym: str, S: float, today: date, sigma: float, spread_pct: float
     mid = bs_price(S, K, T, sigma, kind)
     half = max(min_half_spread, mid * spread_pct) if T > 0 else 0.0
     return max(0.0, mid - half), mid, mid + half
+
+
+# ---------------------------------------------------------------- helpers shared by the backtest and the live tick
+def price_options(syms, under: dict, vol20: dict, today: date) -> dict:
+    """Model mid prices for option symbols from underlying prices and an implied-vol estimate."""
+    out = {}
+    for s in syms:
+        u, exp, kind, K = parse(s)
+        S = under.get(u)
+        if not S:
+            continue
+        sigma = implied_vol(vol20.get(u) or 0.5, None)
+        out[s] = max(0.01, model_quote(s, S, today, sigma)[1])
+    return out
+
+
+def settle_expired(acct, under: dict, today: date, when: str) -> list:
+    """Expire held options on or after their expiry date at intrinsic value."""
+    done = []
+    for s in [x for x in acct.positions() if is_option(x)]:
+        u, exp, kind, K = parse(s)
+        if today >= exp and under.get(u):
+            S = under[u]
+            intrinsic = max(0.0, S - K) if kind == "C" else max(0.0, K - S)
+            f = acct.expire(s, intrinsic, when)
+            if f:
+                done.append(f)
+    return done
+
+
+def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
+    """Between rolls, leave option positions alone: no topping up decaying options, no trimming winners."""
+    roll = targets.pop("_roll", True)
+    if roll:
+        return targets
+    eq = acct.equity(prices)
+    mv = acct.market_value(prices)
+    for s in list(targets):
+        if is_option(s) and s in mv and eq > 0:
+            targets[s] = mv[s] / eq
+    return targets

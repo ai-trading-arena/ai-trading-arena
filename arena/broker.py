@@ -336,7 +336,8 @@ class Account:
         if used > 0.98:
             targets = {s: w * 0.98 / used for s, w in targets.items()}
         mv = self.market_value(prices)
-        cur = {s: v / eq for s, v in mv.items() if " " not in s}
+        # Options count as holdings too (they used to be skipped, which re-bought the same option every day).
+        cur = {s: v / eq for s, v in mv.items()}
         fills = []
         for sym in sorted(set(cur) | set(targets), key=lambda s: targets.get(s, 0) - cur.get(s, 0)):
             tw, cw = targets.get(sym, 0.0), cur.get(sym, 0.0)

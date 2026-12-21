@@ -17,7 +17,7 @@ CASH_LIKE = {"BIL"}
 
 
 def overlap(a: dict, b: dict) -> float:
-    return sum(min(a.get(s, 0), b.get(s, 0)) for s in set(a) | set(b) if s not in CASH_LIKE)
+    return sum(min(a.get(s, 0), b.get(s, 0)) for s in set(a) | set(b) if s not in CASH_LIKE and not s.startswith("_"))
 
 
 def pairs(season_id: str, limit: float = 0.5) -> list[tuple[str, str, float]]:
