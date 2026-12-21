@@ -293,6 +293,16 @@ directly. Instead:
 - Work is committed after every item, so hitting a limit mid-session loses nothing.
 - Cadence is a single setting, so it can be raised or lowered after watching a week of real usage.
 
+**How the scheduled Claude sessions run (Dec 21).** Two scheduled tasks on the owner's claude.ai account,
+"AI Trading Arena nightly (worker)" at 11:43 PM ET and "AI Trading Arena spare-capacity backlog (worker)" at
+5:17 AM ET, both send their instructions into one standing session titled "AI Trading Arena: scheduled worker".
+That session was started with this repo attached, so it can push. Each run begins with `git pull`, runs
+`scripts/security_check.sh` before every push, and stops with a one-line error if a push is refused.
+Why not a fresh session per run: a fresh scheduled session starts without push access to this repo, and attaching
+it needs a person to approve, which nobody can do at 11:43 PM. Until Dec 21 both runs quit after a few seconds
+for that reason. If the worker session is ever archived, start a new one with this repo attached and re-point
+the two scheduled tasks at it (claude.ai, Routines). Trading itself never depends on these sessions.
+
 ## 9. Hosting, access and security
 
 **Decision: the repo is public** (Dec 20), owned by a neutral GitHub organization.
