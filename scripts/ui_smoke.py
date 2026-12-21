@@ -54,9 +54,13 @@ def main(out_dir: str = "out/ui") -> int:
             for scheme in ("light", "dark"):
                 ctx = b.new_context(**opts, color_scheme=scheme)
                 page = ctx.new_page()
+                # Hermetic: only the local test server answers. Outside sites (a rival's scoreboard) get a clean 404,
+                # which also exercises the "couldn't load" path.
+                page.route(lambda u: not u.startswith(url), lambda r: r.fulfill(status=404, body="not available in tests"))
                 errs = []
                 page.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
-                page.on("console", lambda m, errs=errs: errs.append(m.text) if m.type == "error" else None)
+                page.on("console", lambda m, errs=errs: errs.append(m.text) if m.type == "error" and not (
+                    m.text.startswith("Failed to load resource") and not (m.location or {}).get("url", url).startswith(url)) else None)
                 page.goto(url)
                 page.wait_for_timeout(900)
                 # The default season first (what visitors see; bots may not have started), then the practice run.
