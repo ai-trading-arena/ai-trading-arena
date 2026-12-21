@@ -203,6 +203,7 @@ main branch                     data branch (bot-written)
   dashboard/   UI source          seasons/<id>/reports/<date>.md
   research/    notes              backtests/<run>/results.json
   docs/                           site/  summary.json + per-competitor JSON (what Pages serves)
+                                  runs/<YYYY-MM>.jsonl             one line per tick (health log)
 ```
 
 - **Size:** a season with 4 competitors produces about 5 MB of ledgers, and market data adds ~25 MB per year. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
@@ -376,3 +377,26 @@ competitor (kept friendly) and a family leaderboard.
 6. Public numbers use a generic tax setting (not the household's real one).
 7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
 8. The League: any number of players, entries by text to the owner, nicknames only; shown on the public League tab (Dec 21); monthly portfolio changes.
+
+
+## 12. Architecture review (Dec 21)
+
+Owner's ask: "clean yet robust, with the right logs and automations." Two days of fast building left about 3,900 lines of Python and one 1,400-line dashboard script. The shape is sound; the risks are drift between copies of the same logic and silent failures.
+
+**What holds up**
+- One writer at a time: tick, nightly and the family card share the `arena-writer` concurrency group, and a tick that crashes never commits (the save step runs only after the tick and the private-words guard pass). Re-running a tick is safe.
+- State is small JSON per competitor plus append-only ledgers, written atomically (temp file, then rename).
+- Safety is enforced in code and tests (simulation-only guard, private-words guard, pinned actions and dependencies).
+- A dress rehearsal (`scripts/dry_run.py`) runs every bot through real ticks with no network on every change; the opening-day and outage tests build on it.
+
+**Findings, most important first**
+1. **Live and backtest decide in two places.** `live.tick` and `backtest.Sim.run` each sequence options alignment, lock-in, stops, margin, exits and rebalancing. The stale-option bug (Dec 21) was exactly this drift. Fix: one `decide(acct, targets, prices, day, params)` step both call. Status: open; do it before adding a new strategy type.
+2. **Strategy types are dispatched in three places** (`strategies.targets_at`, `strategies.target_series`, `live._strategy_targets`). Fix: a registry (`TYPES = {"swing": SwingStrategy, ...}`), one file per type, so a new bot needs no engine edits. Status: open, pairs with item 1.
+3. **Silent price gaps.** A tick with missing prices let Moonshot sell at stale and model prices. Status: fixed Dec 21 (bots sit out when a held price is missing; decisions wait; Yahoo fills Alpaca's gaps; backup source warns). Tests: `tests/test_price_feed.py`.
+4. **No run history.** Tick reports lived only in Action logs (kept 90 days, not searchable). Status: fixed Dec 21: every tick appends a line to `runs/<YYYY-MM>.jsonl` on the data branch; `python -m arena.health` summarizes a week (coverage of market-hour updates, missed days, price sources, slowest tick, top warnings) and the nightly session posts it to the Control room on Fridays.
+5. **No schema version in state files.** A future change to the account format would break old seasons silently. Fix: add `"schema": 1` to `Account.to_dict()` and an upgrade function in `broker.py` that runs on load. Status: open, small.
+6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`), loaded as `type="module"`; no bundler. Status: open, after Season 1 starts (no risky UI moves in opening week).
+7. **The site cannot yet be rebuilt from ledgers alone.** `site.build` reads state files, which are derived from ledgers; if a state file were lost, the season could not be replayed. Fix: a `replay` check that rebuilds equity from `trades.jsonl` and compares it with the state file, run weekly in the nightly job. Status: open.
+8. **Season pickers and percent formatting are duplicated** between `app.js` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
+
+**Logs and automations now in place:** tick run log (data branch), weekly health in the Control room, late-update alert on the site, opening-day check scheduled for Jan 4 9:58 AM ET, nightly worker session (11:43 PM ET) and spare-capacity session (5:17 AM ET).

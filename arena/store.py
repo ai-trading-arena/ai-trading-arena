@@ -6,6 +6,7 @@ Lives in a separate checkout of the repo's `data` branch (STORE_DIR, default
   seasons/<season>/ledger/<competitor>/trades.jsonl
   seasons/<season>/ledger/<competitor>/equity.jsonl
   site/                                            JSON the dashboard reads
+  runs/<YYYY-MM>.jsonl                             one line per tick (health log, read by arena.health)
 """
 from __future__ import annotations
 
@@ -58,3 +59,20 @@ def write_site(name: str, obj) -> None:
     p = root() / "site" / name
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(obj, separators=(",", ":")))
+
+
+def log_run(row: dict) -> None:
+    """Append one line to this month's run log (runs/YYYY-MM.jsonl): the structured health record of a tick."""
+    p = root() / "runs" / f"{row['t'][:7]}.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a") as f:
+        f.write(json.dumps(row, separators=(",", ":")) + "\n")
+
+
+def read_runs(months: list[str]) -> list[dict]:
+    out = []
+    for m in months:
+        p = root() / "runs" / f"{m}.jsonl"
+        if p.exists():
+            out += [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
+    return out

@@ -77,3 +77,15 @@ def test_goal_odds_use_the_bots_official_season():
     from arena.odds import odds_season
     for when in (datetime(2026, 12, 21, 12, 0), datetime(2027, 1, 10, 12, 0)):     # during the practice runs, mid-season
         assert odds_season(when.replace(tzinfo=cal.ET))["id"] == "season-1"
+
+
+def test_state_schema_version():
+    """Saved accounts carry a format version; old unversioned ones load and are tagged; newer ones are refused."""
+    import pytest
+    from arena.broker import SCHEMA, Account
+    assert Account(1000).to_dict()["schema"] == SCHEMA
+    old = Account(1000).to_dict()
+    old.pop("schema")
+    assert Account(state=old).to_dict()["schema"] == SCHEMA
+    with pytest.raises(ValueError):
+        Account(state={**old, "schema": SCHEMA + 1})

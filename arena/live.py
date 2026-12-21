@@ -235,6 +235,9 @@ def tick(now: datetime | None = None) -> dict:
 
     report["seconds"] = round(_time.time() - t0, 1)
     site.build(report)
+    store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
+                   "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
+                   "warnings": report["warnings"]})
     return report
 
 

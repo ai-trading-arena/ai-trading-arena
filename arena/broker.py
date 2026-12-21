@@ -36,12 +36,27 @@ def margin_reqs(sym: str) -> tuple[float, float]:
     return max(m["initial_req"], maint), maint
 
 
+SCHEMA = 1   # version of the saved account format; bump it and add a step to upgrade() when the format changes
+
+
+def upgrade(state: dict) -> dict:
+    """Bring a saved account up to the current format (architecture review, Dec 21). Version 0 is the unversioned
+    format from before Dec 21: identical except for the missing tag."""
+    v = state.get("schema", 0)
+    if v > SCHEMA:
+        raise ValueError(f"account saved by a newer engine (schema {v}, this engine knows {SCHEMA})")
+    # Future steps go here: if v < 2: ...; v = 2
+    state["schema"] = SCHEMA
+    return state
+
+
 class Account:
     def __init__(self, cash: float | None = None, state: dict | None = None):
         if state:
-            self.s = state
+            self.s = upgrade(state)
             return
         self.s = {
+            "schema": SCHEMA,
             "cash": float(cash if cash is not None else config.arena()["starting_cash"]),
             "start_cash": float(cash if cash is not None else config.arena()["starting_cash"]),
             "lots": {},            # sym -> [{qty, cost, date}]
