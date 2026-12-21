@@ -31,7 +31,7 @@ different engines.
 - [x] 03 Aggressive: Swing trading on leveraged ETFs (done Dec 21, research/03-aggressive-swing.md)
 - [x] 01 Moonshot: Options convexity (done Dec 21, research/01-moonshot-options.md)
 - [ ] 02 Moonshot: Bold-play sizing with options
-- [ ] 05 Steady: Regime detection for the trend engine
+- [x] 05 Steady: Regime detection for the trend engine (Dec 21, no change kept; research/05-steady-regime.md)
 - [ ] 08 Aggressive: Leveraged-ETF volatility decay
 - [ ] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting)
 - [ ] 07 Moonshot: Crypto trend and weekend effects as a sleeve

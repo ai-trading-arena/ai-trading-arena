@@ -24,13 +24,17 @@ def features(panel: Panel, p: dict) -> dict:
     qqq_sma = c["QQQ"].rolling(p["trend_sma"]).mean()
     spy_200 = c["SPY"].rolling(200).mean()
     regime = (c["QQQ"] > qqq_sma) & (c["SPY"] > spy_200 * 0.97)
-    return {"mom": mom, "above": c > sma, "vol": vol, "regime": regime, "vix": c.get("^VIX")}
+    pool = [s for s in p.get("risk_on_pool", []) if s in c.columns]
+    breadth = (c[pool] > sma[pool]).mean(axis=1) if pool else None
+    return {"mom": mom, "above": c > sma, "vol": vol, "regime": regime, "vix": c.get("^VIX"), "breadth": breadth}
 
 
 def targets_at(f: dict, i: int, p: dict) -> dict:
     """Target weights using data through row i (a close)."""
     mom, above, vol = f["mom"].iloc[i], f["above"].iloc[i], f["vol"].iloc[i]
     risk_on = bool(f["regime"].iloc[i])
+    if p.get("breadth_min") and f.get("breadth") is not None and np.isfinite(f["breadth"].iloc[i]):
+        risk_on = risk_on and f["breadth"].iloc[i] >= p["breadth_min"]   # most of its pool must be trending up too
     pool = p["risk_on_pool"] if risk_on else p["risk_off_pool"]
     cands = [s for s in pool if s in mom.index and np.isfinite(mom[s]) and np.isfinite(vol.get(s, np.nan))
              and (s == "BIL" or (mom[s] > 0 and bool(above[s])))]
@@ -47,8 +51,8 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
     max_gross = p["max_gross"] if risk_on else min(1.0, p["max_gross"])
     gross = min(max_gross, p["vol_target"] / max(port_vol, 1e-6))
     vix = f["vix"]
-    if vix is not None and np.isfinite(vix.iloc[i]) and vix.iloc[i] > 35:
-        gross *= 0.6  # panic regime: cut size
+    if vix is not None and np.isfinite(vix.iloc[i]) and vix.iloc[i] > p.get("vix_level", 35):
+        gross *= p.get("vix_scale", 0.6)  # fear regime: cut size (defaults keep the original rule)
     return {s: float(wi * gross) for s, wi in zip(picks, w)}
 
 

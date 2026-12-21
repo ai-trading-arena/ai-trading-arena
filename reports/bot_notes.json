@@ -12,8 +12,8 @@
   },
   "steady": {
     "updated": "2026-12-21",
-    "thoughts": "More risk gave it a real shot at $125,000 (about 1 in 10 past windows since 2020) without blowing up.",
-    "testing_next": "Dec 22: keep the momentum engine (it's trend following, and a broad trend-following test never reached $125,000), but add market-regime detection and smarter exits."
+    "thoughts": "Tested market-regime filters tonight (fear index cuts, market breadth, tighter and looser stops). None raised its chance of reaching $125,000, so its rules stay as they are.",
+    "testing_next": "Dec 26: momentum crash protection (cut size after the momentum style itself drops hard) and fear-index term structure once that data is added."
   },
   "cautious": {
     "updated": "2026-12-21",

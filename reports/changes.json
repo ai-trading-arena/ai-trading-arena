@@ -58,5 +58,11 @@
     "bot": "moonshot",
     "what": "New: an options engine. 60% of its money buys call options 15% above the current price on its momentum leader, about a month out, rolled a week before expiry.",
     "why": "Without options it never reached $1 million in any past window. With them it did in 1.5% of windows from 2014 to 2019 (0.6% since 2020), at the cost of losing half its money in most windows. Bold play by design."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "steady",
+    "what": "Tested market-regime filters (fear index cuts, market breadth, different stops). Kept its current rules.",
+    "why": "None raised its chance of reaching $125,000 in past windows; the fear-index cuts trimmed bad windows by about one point but cost goal hits. See research/05-steady-regime.md."
   }
 ]
