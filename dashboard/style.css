@@ -345,3 +345,4 @@ button.insight { cursor: pointer; } button.insight:hover { border-color: var(--t
 @media (max-width: 600px) { .insight { flex: 0 0 78%; } }
 .intro h2 { padding-right: 44px; }
 @media (min-width: 601px) { .market { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); overflow: visible; } .insight { max-width: none; } }
+.ideas { margin: 8px 0; } .ideas summary { cursor: pointer; font-weight: 700; font-size: 13px; min-height: 32px; display: flex; align-items: center; } .ideas ul { padding-left: 18px; margin: 4px 0; font-size: 14px; }

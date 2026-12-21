@@ -36,3 +36,10 @@ description: Write the AI Trading Arena daily report after the US market close f
 - Every strategy change: append `{date, bot, what, why}` to `reports/changes.json` (plain words, kid friendly).
 - `reports/bot_notes.json`: refresh that bot's `thoughts` (how it's doing vs its goal and the S&P 500) and
   `testing_next` (what you'll test for it next), with `updated` = today. No em dashes.
+
+## League ideas (last week of each month, and before Jan 4)
+For each League player, write 2 or 3 ideas for their next monthly change into `reports/league_ideas.json`
+under `players.<id>` (`p01`...; never a nickname or name in the repo): `{"updated": "YYYY-MM-DD", "ideas": [...]}`.
+Base them on their actual holdings and results: what drove gains or losses, concentration, how their safety net
+behaved, what the bots and market did. Each idea is one or two plain, kid-friendly sentences, ideally with a
+backtest number (`python -m arena.recipe --json ...`). Suggestions only, never pushy, never a promise; no em dashes.

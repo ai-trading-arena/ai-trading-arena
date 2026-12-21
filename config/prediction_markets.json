@@ -71,6 +71,7 @@
     "max_share_of_volume": 0.1,
     "max_positions": 12,
     "min_stake": 100,
-    "slippage": 0.01
+    "slippage": 0.01,
+    "scan_seconds": 120
   }
 }

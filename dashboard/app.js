@@ -751,6 +751,10 @@ async function renderFamily() {
       el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
         bench && bench.started ? el("span", { class: "muted" }, ` · ${c.after_tax >= bench.after_tax ? "beating" : "behind"} the S&P 500`) : null),
       c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
+      el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
+        c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
+          el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
+          : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
       (c.positions || []).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.slice(0, 6).map(p => `${p.sym} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
       sparkline(c)))),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),

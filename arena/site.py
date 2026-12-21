@@ -41,7 +41,11 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             recipe = None
     else:
         recipe = None
-    base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"), "recipe": recipe,
+    ideas = None
+    if comp.get("owner") == "family":
+        f = REPORTS_DIR / "league_ideas.json"
+        ideas = (json.loads(f.read_text()).get("players", {}).get(cid) if f.exists() else None)
+    base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"), "recipe": recipe, "ideas": ideas,
             "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:

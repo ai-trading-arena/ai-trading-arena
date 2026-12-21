@@ -74,7 +74,8 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
         acct.mark(prices)
         r = rules()
         if not ended and now.hour >= r["strategy"]["decide_after_hour_et"] and acct.s.get("last_decision") != today:
-            decide(acct, kalshi.markets(kalshi.series_in(r["allowed_categories"])), now, comp.get("goal") or 1e12, ts, r)
+            mk = kalshi.markets(kalshi.series_in(r["allowed_categories"]), budget_s=r["strategy"].get("scan_seconds", 120))
+            decide(acct, mk, now, comp.get("goal") or 1e12, ts, r)
             acct.s["last_decision"] = today
             eq = acct.equity()
             store.append(s["id"], cid, "holdings", [{"d": today, "w": {p["title"][:40]: round(acct.value_of(k, p) / eq, 4)

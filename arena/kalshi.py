@@ -61,9 +61,16 @@ def series_in(categories: list[str]) -> dict[str, str]:
     return out
 
 
-def markets(series: dict[str, str], status: str = "open", limit_pages: int = 20) -> list[dict]:
-    out = []
-    for st, cat in series.items():
+def markets(series: dict[str, str], status: str = "open", limit_pages: int = 20, budget_s: float | None = None) -> list[dict]:
+    """Markets for these series. budget_s caps the time spent (the live tick must finish in minutes);
+    series are visited in a shuffled order so a time-capped scan still samples every category over the days."""
+    import random
+    out, t0 = [], time.time()
+    items = list(series.items())
+    random.shuffle(items)
+    for st, cat in items:
+        if budget_s and time.time() - t0 > budget_s:
+            break
         cursor = None
         for _ in range(limit_pages):
             j = _get("/markets", {"series_ticker": st, "status": status, "limit": 1000, **({"cursor": cursor} if cursor else {})})
