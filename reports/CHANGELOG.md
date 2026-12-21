@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Learn tab: "Fed days are bumpier" from the site's own data (since 2021 the S&P 500 moved 0.96% on Fed decision days vs 0.75% on others; over 1% on 41% of Fed days vs 26%), plus a quiz question about it.
 - 2026-12-21: "Try your own recipe" now also lists each bot's own 3-month backtest results, so a family idea can be compared with the AI bots (bots with under 30 past windows, like Crystal Ball, are left out).
 - 2026-12-21: New: Player of the week on The League tab, and the Saturday family card names the bot and the League player of the week.
 - 2026-12-21: New: "Bot of the week" on the Leaderboard: each finished week's winner (never the S&P 500 yardstick) with everyone's week as bars.

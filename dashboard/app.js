@@ -1035,6 +1035,9 @@ function quizQuestions() {
     why: "Prediction markets: each contract pays $1 if the answer is yes. It never bets on violence, crime or death." });
   if (byId.whale) qs.push({ q: "Whale Watcher copies the trades of whom?", ...pick("Company insiders buying their own stock", ["Famous celebrities", "Other bots", "Random picks"]),
     why: "Executives must report when they buy their own company's shares; big buys can be a confident signal." });
+  const fd = state.summary.fed_days;
+  if (fd) qs.push({ q: "On days the Fed announces interest rates, the S&P 500 usually moves...", ...pick("More than on other days", ["Less than on other days", "Exactly the same", "Not at all: markets close"]),
+    why: `Since ${fd.since}: ${(fd.avg_fed * 100).toFixed(2)}% on Fed days vs ${(fd.avg_other * 100).toFixed(2)}% on other days, on average.` });
   qs.push({ q: "Why does the arena score money after tax?", ...pick("Because tax is part of what you really keep", ["To make the numbers bigger", "Bots don't pay tax", "It's the law for games"]),
     why: "Quick gains are taxed like a paycheck, so a 10% win can shrink to about 6%." });
   qs.push({ q: "What does a trailing stop do?", ...pick("Sells after a set drop from the highest price", ["Buys more when prices fall", "Stops trading at night", "Pays the bot's taxes"]),
@@ -1068,7 +1071,11 @@ function quizPanel() {
 function renderLearn() {
   const s = state.summary.seasons.find(x => x.mode === "official");
   const byId = Object.fromEntries((s ? s.competitors : []).map(c => [c.id, c]));
-  document.getElementById("learn").replaceChildren(quizPanel(), ...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
+  const fd = state.summary.fed_days;
+  const fedCard = fd ? el("article", { class: "lesson" }, el("div", { class: "lesson-ic" }, "🏛️"), el("h3", {}, "Fed days are bumpier"),
+    el("p", {}, `On the ${fd.n} days the Fed announced an interest-rate decision since ${fd.since}, the S&P 500 moved ${(fd.avg_fed * 100).toFixed(2)}% on average, versus ${(fd.avg_other * 100).toFixed(2)}% on other days. It moved more than 1% on ${Math.round(fd.big_fed * 100)}% of Fed days, versus ${Math.round(fd.big_other * 100)}% of the rest.`),
+    el("p", { class: "small muted" }, "From this site's own price history. Look for the dotted \"Fed\" lines on each bot's chart.")) : null;
+  document.getElementById("learn").replaceChildren(quizPanel(), ...[fedCard].filter(Boolean), ...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
     el("div", { class: "lesson-ic" }, ic), el("h3", {}, t), el("p", {}, body),
     el("p", { class: "small" }, term(word, "Definition"), byId[bot] ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId[bot]) }, `Watch ${byId[bot].name} →`)) : null))));
 }

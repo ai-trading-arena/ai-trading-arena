@@ -201,6 +201,25 @@ def _events(days: int = 45, back: int = 0) -> list[dict]:
     return ev if back else ev[:6]
 
 
+def _fed_days() -> dict | None:
+    """How much bumpier the S&P 500 is on Fed decision days than on other days, from our own history (new, Dec 21)."""
+    import pandas as pd
+    f, h = config.ROOT / "data" / "events.json", config.HISTORY_DIR / "SPY.csv"
+    if not (f.exists() and h.exists()):
+        return None
+    fed = sorted(e["date"] for e in json.loads(f.read_text()).get("events", []) if e["kind"] == "fed")
+    r = pd.read_csv(h, index_col=0, parse_dates=True)["Close"].pct_change().abs().dropna()
+    if not fed:
+        return None
+    r = r[r.index >= pd.Timestamp(fed[0])]
+    on = r[r.index.strftime("%Y-%m-%d").isin(fed)]
+    off = r.drop(on.index)
+    if len(on) < 10 or not len(off):
+        return None
+    return {"since": fed[0][:4], "n": int(len(on)), "avg_fed": round(float(on.mean()), 4), "avg_other": round(float(off.mean()), 4),
+            "big_fed": round(float((on > 0.01).mean()), 3), "big_other": round(float((off > 0.01).mean()), 3)}
+
+
 def _moves(built: list[dict], limit: int = 40) -> dict:
     """Newest trades across all bots, per public season, for the live moves feed."""
     out = {}
@@ -385,7 +404,8 @@ def build(tick_report: dict | None = None) -> dict:
     out["report"] = _latest_report()
     out["market"] = _market()
     out["events"] = _events()
-    out["event_marks"] = _events(days=200, back=120)   # past and coming Fed and CPI days, for chart markers
+    out["event_marks"] = _events(days=200, back=120)
+    out["fed_days"] = _fed_days()   # past and coming Fed and CPI days, for chart markers
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
     out["weeks"] = _weeks([x for x in out["seasons"] if x.get("mode") != "combined"])
     odds_f = config.DATA_DIR / "backtest" / "odds.json"
