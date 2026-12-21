@@ -146,3 +146,58 @@ def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
         if is_option(s) and s in mv and eq > 0:
             targets[s] = mv[s] / eq
     return targets
+
+
+# ---------------------------------------------------------------- real listed contracts (live tick only, Dec 21)
+def occ(sym: str) -> str:
+    """Our symbol to the standard OCC code Alpaca uses: NUGT 2027-01-22 C 122 -> NUGT270122C00122000."""
+    u, exp, kind, k = parse(sym)
+    return f"{u}{exp.strftime('%y%m%d')}{kind}{round(k * 1000):08d}"
+
+
+def from_occ(code: str) -> str:
+    import re
+    m = re.fullmatch(r"([A-Z.]+)(\d{6})([CP])(\d{8})", code)
+    if not m:
+        raise ValueError(code)
+    u, d, kind, k = m.groups()
+    return make_symbol(u, date(2000 + int(d[:2]), int(d[2:4]), int(d[4:])), kind, int(k) / 1000)
+
+
+def snap_to_listed(targets: dict, chain: dict, held: set) -> dict:
+    """Swap each new option pick (a model strike and Friday) for the nearest contract that really trades:
+    same underlying and type, expiry within 10 days, closest strike. Held options and picks with no listed
+    neighbour stay as they are (the model prices them)."""
+    if not chain:
+        return targets
+    out = {}
+    for k, w in targets.items():
+        if not is_option(k) or k in held or k in chain:
+            out[k] = w
+            continue
+        u, exp, kind, K = parse(k)
+        best = None
+        for c in chain:
+            cu, cexp, ckind, cK = parse(c)
+            if cu != u or ckind != kind or abs((cexp - exp).days) > 10:
+                continue
+            score = (abs(cK - K) / K, abs((cexp - exp).days))
+            if best is None or score < best[0]:
+                best = (score, c)
+        out[best[1] if best and best[0][0] < 0.08 else k] = w
+    return out
+
+
+def market_prices(chain: dict, syms, max_spread: float = 0.3) -> dict:
+    """Mid of the real bid and ask, only where the quote is two-sided and the spread is under 30% of the mid."""
+    out = {}
+    for s in syms:
+        q = chain.get(s)
+        if not q:
+            continue
+        bid, ask = q
+        if bid and ask and ask >= bid > 0:
+            mid = (bid + ask) / 2
+            if (ask - bid) / mid <= max_spread:
+                out[s] = mid
+    return out

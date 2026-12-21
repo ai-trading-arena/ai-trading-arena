@@ -93,6 +93,41 @@ def live_quotes(symbols: list[str]) -> tuple[dict, str]:
     return out, src
 
 
+def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> dict:
+    """Listed option contracts for one underlying with their bid and ask, from Alpaca's option market data
+    (read-only): {"NUGT 2027-01-22 C 122": (bid, ask)}. Empty without Alpaca keys or on any error, so the live
+    tick falls back to the model price."""
+    hdr = _alpaca_headers()
+    if not hdr:
+        return {}
+    import requests
+    from .options import from_occ
+    out, token = {}, None
+    try:
+        for _ in range(5):
+            params = {"feed": os.environ.get("ALPACA_OPTIONS_FEED", "indicative"), "type": "call" if kind == "C" else "put",
+                      "expiration_date_gte": exp_from.isoformat(), "expiration_date_lte": exp_to.isoformat(),
+                      "strike_price_gte": round(spot * 0.5, 2), "strike_price_lte": round(spot * 2.0, 2), "limit": 1000,
+                      **({"page_token": token} if token else {})}
+            r = requests.get(check_url(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}"),
+                             headers=hdr, params=params, timeout=20)
+            r.raise_for_status()
+            j = r.json()
+            for code, snap in (j.get("snapshots") or {}).items():
+                q = snap.get("latestQuote") or {}
+                try:
+                    out[from_occ(code)] = (float(q.get("bp") or 0), float(q.get("ap") or 0))
+                except ValueError:
+                    continue
+            token = j.get("next_page_token")
+            if not token:
+                break
+    except Exception as e:
+        print("option chain error:", under, type(e).__name__)
+        return {}
+    return out
+
+
 def _alpaca_quotes(symbols, hdr) -> dict:
     import requests
 

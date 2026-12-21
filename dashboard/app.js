@@ -1084,7 +1084,8 @@ function optionCard(x) {
     svg("text", { x: X(lo), y: H - 8, class: "pay-axis" }, usd(lo, 0)),
     svg("text", { x: W - pr, y: H - 8, "text-anchor": "end", class: "pay-axis" }, `${usd(hi, 0)} = price of ${u} on ${expTxt}`));
   return el("div", { class: "optcard" }, words, chart,
-    el("p", { class: "muted small" }, "The line shows what the options would be worth on the last day for each possible price. Below the strike they are worth nothing; above it, every extra dollar counts ", contracts.toLocaleString(), " × 100 times."));
+    el("p", { class: "muted small" }, "The line shows what the options would be worth on the last day for each possible price. Below the strike they are worth nothing; above it, every extra dollar counts ", contracts.toLocaleString(), " × 100 times. ",
+      x.priced === "market" ? "Its value comes from the real market's bid and ask for this contract." : "Its value is estimated with a pricing model (no live quote right now)."));
 }
 
 const LEARN_BY_BOT = {

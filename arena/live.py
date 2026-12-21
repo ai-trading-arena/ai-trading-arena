@@ -17,13 +17,13 @@ import json
 import math
 import sys
 import time as _time
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from . import calendar as cal
 from . import config, season as seasons, site, step, store
 from .backtest import after_tax_value
 from .broker import Account
-from .data import load_panel, live_quotes
+from .data import load_panel, live_quotes, option_chain
 from .strategies import band_for, latest_targets
 
 DECISION_TIME = time(9, 45)
@@ -183,7 +183,18 @@ def tick(now: datetime | None = None) -> dict:
                 opt.settle_expired(acct, quotes, now.date(), ts)
                 opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), p.get("options", {}))
                 held = {k for k in acct.positions() if opt.is_option(k)}
-                op_px = opt.price_options({k for k in opt_tgt if opt.is_option(k)} | held, quotes, v20, now.date())
+                # Real listed contracts and their bid/ask where Alpaca has them; the model fills any gap (Dec 21).
+                chain, dte = {}, p.get("options", {}).get("dte", 30)
+                for u in sorted({opt.parse(k)[0] for k in set(opt_tgt) | held if opt.is_option(k)}):
+                    if quotes.get(u):
+                        chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u]))
+                opt_tgt = opt.snap_to_listed(opt_tgt, chain, held)
+                keys = {k for k in opt_tgt if opt.is_option(k)} | held
+                op_px = opt.price_options(keys, quotes, v20, now.date())
+                real = opt.market_prices(chain, keys)
+                op_px.update(real)
+                acct.s["option_prices"] = {k: "market" if k in real else "model" for k in sorted(keys)}
+                report.setdefault("options", {})[f"{s['id']}/{cid}"] = {"listed": len(chain), "market_priced": len(real), "model_priced": len(keys) - len(real)}
                 q_here = {**quotes, **op_px}
                 t_here = {**tradable, **(op_px if regular else {})}
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))

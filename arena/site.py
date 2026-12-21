@@ -67,6 +67,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
                           "unrealized": round(mv.get(sym, 0) - cost, 2), "cost": round(cost, 2)})
         if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
             positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
+            positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
     positions.sort(key=lambda p: -p["value"])
     goal = comp.get("goal")
     summary = {
