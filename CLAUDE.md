@@ -4,7 +4,7 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 
 ## Hard rules
 - **Simulation only.** Never add code that places orders, moves money, or calls a brokerage trading API. `arena/safety.py` and `tests/test_safety.py` enforce this; never weaken them.
-- **No personal data in the repo, commits, dashboard, reports or family cards**: no names, emails, income, location or family details. Family competitors use nicknames, and the Family League roster lives only in the `FAMILY_LEAGUE` secret (see `docs/FAMILY.md`).
+- **No personal data in the repo, commits, dashboard, reports or family cards**: no names, emails, income, location or family details. Family competitors use nicknames, and The League roster lives only in the `FAMILY_LEAGUE` secret (see `docs/FAMILY.md`).
 - **Everything public uses the generic tax setting** in `config/arena.json` (owner decision, Dec 20). The `TAX_PROFILE` secret is not passed to any workflow; real after-tax numbers could hint at the household's bracket. Don't wire it back in unless the owner asks.
 - **Private-words guard**: the `PRIVATE_WORDS` secret lists real names, schools and towns. `arena/privacy.py` blocks any publish or commit that contains one. Never weaken it, and never print a matched word.
 - Never change season rules, starting cash, fees, margin, tax logic or the scoring formula unless the owner asks directly.

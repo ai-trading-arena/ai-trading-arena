@@ -152,7 +152,7 @@ function renderMeta() {
   const start = new Date(s.start), end = new Date(s.end), now = new Date();
   const total = Math.round((end - start) / 864e5), done = Math.max(0, Math.min(total, Math.round((now - start) / 864e5)));
   const bits = [
-    el("span", {}, el("strong", {}, ({ rehearsal: "Practice run", family: "Family League", combined: "Bots and family together" })[s.mode] || "Official season"), " · ", fmtDate(start), " to ", fmtDate(end)),
+    el("span", {}, el("strong", {}, ({ rehearsal: "Practice run", family: "The League", combined: "Bots and family together" })[s.mode] || "Official season"), " · ", fmtDate(start), " to ", fmtDate(end)),
     el("span", {}, s.status === "upcoming" ? (d => d <= 1 ? "Starts tomorrow" : `Starts in ${d} days`)(Math.ceil((start - now) / 864e5)) : s.status === "live" ? `Day ${done} of ${total}` : "Finished"),
     el("span", {}, "Starting cash ", usd(s.starting_cash)),
   ];
@@ -183,7 +183,7 @@ function renderCards() {
       `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
       el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
         el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
-      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "Family portfolio recipe"
+      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "League player's own portfolio"
         : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
@@ -637,7 +637,7 @@ async function renderFamily() {
   const box = document.getElementById("family");
   const fams = state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family")));
   const live = fams.find(s => s.id === state.familySeason) || fams.find(s => s.status === "live") || fams.find(s => s.id === "family-league") || fams[0];
-  if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The Family League appears here once it has players.")); return; }
+  if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The League appears here once it has players.")); return; }
   const players = live.competitors.filter(c => !c.benchmark);
   const bench = live.competitors.find(c => c.benchmark);
   const off = state.summary.seasons.find(s => s.mode === "official");
@@ -649,10 +649,10 @@ async function renderFamily() {
   const ranked = [...players].sort((a, b) => b.after_tax - a.after_tax);
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
-  const pick = el("div", { class: "fam-pick" }, fams.length > 1 ? el("select", { "aria-label": "Family season", onchange: e => { state.familySeason = e.target.value; renderFamily(); } },
+  const pick = el("div", { class: "fam-pick" }, fams.length > 1 ? el("select", { "aria-label": "League season", onchange: e => { state.familySeason = e.target.value; renderFamily(); } },
     fams.map(s => el("option", { value: s.id, selected: s.id === live.id }, `${s.name} (${s.status})`))) : null);
   box.replaceChildren(
-    el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "Family practice" : "Family League"),
+    el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
         el("p", {}, lead ? [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`] : "Everyone starts with $100,000 of pretend money on Jan 4.")),
       el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
@@ -667,7 +667,7 @@ async function renderFamily() {
       c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
       (c.positions || []).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.slice(0, 6).map(p => `${p.sym} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
       sparkline(c)))),
-    el("section", { class: "panel prose" }, el("h3", {}, "How the Family League works"),
+    el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.

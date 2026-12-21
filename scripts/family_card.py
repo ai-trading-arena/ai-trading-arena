@@ -4,7 +4,7 @@
 
 Writes <out_dir>/latest.html, latest.png, latest.txt and an archived copy per week. Before Season 1
 starts it makes a "Meet the bots" preview; after that, "Week N in the Arena". Rendering uses
-Playwright (installed in the workflow). Public numbers only: bots, never Family League entries.
+Playwright (installed in the workflow). Public numbers only: bots, never The League entries.
 """
 from __future__ import annotations
 

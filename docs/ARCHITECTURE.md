@@ -26,8 +26,8 @@ Jan 4 win or lose**: the point of the arena is to see how AI does against these 
 to field only bots that look good on paper. Until their strategies ship they show on the
 dashboard as "in testing" and don't trade.
 
-**Family League** (private): family members enter plain-English portfolio recipes under
-nicknames. It runs beside Season 1 with the same dates and cash, on its own public Family tab
+**The League**: family members enter plain-English portfolio recipes under
+nicknames. It runs beside Season 1 with the same dates and cash, on its own public League tab
 (nicknames only); see `docs/FAMILY.md`.
 
 The goals are deliberately extreme. The point is to see how an agentic system
@@ -303,7 +303,7 @@ directly. Instead:
 - **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; Issues and Projects are off (no public comments); no secrets in code.
 - **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked, and anything containing one is blocked (`arena/privacy.py`).
 - **Tax privacy:** everything public uses a generic tax setting, so after-tax numbers can't hint at the household's bracket.
-- **Family League:** roster in the `FAMILY_LEAGUE` secret, opaque ids in the public ledgers, nicknames only on the Family tab.
+- **The League:** roster in the `FAMILY_LEAGUE` secret, opaque ids in the public ledgers, nicknames only on the League tab.
 - **Secrets in use:** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (market data only), `PRIVATE_WORDS`, `SEC_CONTACT`, `FAMILY_LEAGUE` (once family joins). `TAX_PROFILE` is kept but no longer used.
 
 **Alternative if you'd rather keep it private:** 30-minute ticks (fits the free
@@ -331,7 +331,7 @@ What's on it:
 iMessage group, so the last step is one tap on your phone:
 1. The card is published at a fixed address, `.../family/latest.png`, and archived by week.
 2. An **iOS Shortcut** (setup instructions included) runs every Saturday at 10 AM. It downloads the latest card and opens a message to the family group with the card and caption ready. You tap Send.
-3. Backup: a phone notification from Claude with the image link, and the card is also on the dashboard's Family tab with a Share button.
+3. Backup: a phone notification from Claude with the image link, and the card is also on the dashboard's League tab with a Share button.
 
 **Sharing beyond family (e.g. coworkers):** the dashboard is read-only and
 holds nothing personal, so its link can be shared as is. It will also get a
@@ -364,4 +364,4 @@ competitor (kept friendly) and a family leaderboard.
 5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
 6. Public numbers use a generic tax setting (not the household's real one).
 7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
-8. Family League: any number of players, entries by text to the owner, nicknames only; shown on the public Family tab (Dec 21); monthly portfolio changes.
+8. The League: any number of players, entries by text to the owner, nicknames only; shown on the public League tab (Dec 21); monthly portfolio changes.

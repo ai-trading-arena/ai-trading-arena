@@ -21,7 +21,7 @@ races toward its own goal. Every bot has to beat the boring option: buying the S
 ## Docs
 
 - [Architecture and design](docs/ARCHITECTURE.md)
-- [Family League: how family members play](docs/FAMILY.md)
+- [The League: how family and friends play](docs/FAMILY.md)
 - [Run your own arena](docs/RUN_YOUR_OWN.md)
 - [Research plan](research/PLAN.md) and [backlog](research/BACKLOG.md)
 

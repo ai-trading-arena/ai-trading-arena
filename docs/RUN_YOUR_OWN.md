@@ -39,4 +39,4 @@ Want your own copy, with your own bots, scoreboard and settings? It takes about
 ## Making it yours
 
 Open your copy in Claude Code and ask Claude to change things: rename the bots, set new goals,
-start your own family league (see `docs/FAMILY.md`). `CLAUDE.md` tells Claude the house rules.
+start your own league (see `docs/FAMILY.md`). `CLAUDE.md` tells Claude the house rules.

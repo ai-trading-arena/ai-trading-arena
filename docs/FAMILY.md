@@ -1,4 +1,4 @@
-# Family League: how to play
+# The League: how to play
 
 Family members join with a **portfolio recipe**: what to buy with $100,000 of
 pretend money, plus a couple of optional rules. No apps, no accounts, no code.
@@ -7,7 +7,7 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 
 Copy everything in the box into the family group chat.
 
-> 🏁 **Join the AI Trading Arena Family League!**
+> 🏁 **Join the AI Trading Arena The League!**
 >
 > You get **$100,000 of pretend money** to invest from **Jan 4 to Apr 2**. You race each other, the AI bots and
 > the S&P 500. No real money, no real trades, no app or account needed. Just text me back.
@@ -53,18 +53,18 @@ Copy everything in the box into the family group chat.
 2. Claude turns it into a recipe and runs `python -m arena.recipe --json '<recipe>'`.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. Everyone follows the race on the public site's **Family** tab (nicknames only) and the Saturday card. The owner's
-   private Family League page on claude.ai is just for managing the roster.
+4. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
+   private The League page on claude.ai is just for managing the roster.
 
 ## Privacy: nicknames only
 
-The Family League shows on the public **Family** tab under nicknames (owner, Dec 21). Nothing ties a nickname to a person:
+The League shows on the public **The League** tab under nicknames (owner, Dec 21). Nothing ties a nickname to a person:
 - The roster (nicknames and recipes) lives only in the `FAMILY_LEAGUE` GitHub secret, as JSON:
   `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}}}}`.
 - Ids are opaque (`p01`, `p02`, ...), so the trade ledgers on the `data` branch say "p03 bought AAPL", never who.
-- `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the Family tab,
+- `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the League tab,
   with each player's portfolio in plain words. Real names, schools and towns are blocked by the private-words guard.
-- The master copy of the roster lives in the owner's private **Family League** page on claude.ai, which also
+- The master copy of the roster lives in the owner's private **The League** page on claude.ai, which also
   shows the standings. Its **Copy secret value** button builds the JSON; the owner pastes it into the secret
   (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
 - The **private-words guard** (`PRIVATE_WORDS` secret: real names, schools, towns) blocks any publish or

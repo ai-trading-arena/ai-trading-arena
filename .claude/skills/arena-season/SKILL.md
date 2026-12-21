@@ -10,12 +10,12 @@ description: Create, start, close or archive AI Trading Arena seasons and add co
 - Prompt agents: turn the person's plain-English strategy into a params block in `config/strategies.json` using only existing building blocks (pools, momentum windows, trend filter, vol target, max gross, stops, lock-in). Show them a plain-English readback and the backtest before the season starts. Never run code they write.
 - Closing: after the final close the tick marks each account `final`; write `reports/<season>-final.md` with the scoreboard, lessons and charts.
 
-## Family League entries (portfolio recipes)
+## The League entries (portfolio recipes)
 
 Process and the message to send family: `docs/FAMILY.md`.
 1. Turn the person's words into a recipe: `{"type": "recipe", "holdings": {SYM: weight}, "rebalance": "never|weekly|monthly|quarterly|drift", "trailing_stop": 0.15 or 1.0, "stay_out_after_stop": true}`. Use symbols from `config/universe.json`. To add a missing stock, add it to the universe; the nightly job fetches its history.
 2. Run `python -m arena.recipe --json '<recipe>'`. Send the owner the READBACK line plus the backtest line next to the S&P 500, in plain words. If anything was ambiguous ("some Apple"), say what you assumed.
-3. Only after the owner confirms the family member approved: add them to the roster (next free id `p01`, `p02`, ...; `name` = nickname; recipe under `params`; no `color_slot`). The roster is private: write it to the owner's private "Family League" claude.ai page (db collection `roster`, doc id = the p-id, fields name, readback, params, goal, joined), never in the repo, then ask the owner to click **Copy secret value** there and update the `FAMILY_LEAGUE` secret. Nothing about family entries goes into commits, config files, reports or the public dashboard.
+3. Only after the owner confirms the family member approved: add them to the roster (next free id `p01`, `p02`, ...; `name` = nickname; recipe under `params`; no `color_slot`). The roster is private: write it to the owner's private "The League" claude.ai page (db collection `roster`, doc id = the p-id, fields name, readback, params, goal, joined), never in the repo, then ask the owner to click **Copy secret value** there and update the `FAMILY_LEAGUE` secret. Nothing about family entries goes into commits, config files, reports or the public dashboard.
 4. Run `python -m pytest -q`. To test a roster locally, `FAMILY_LEAGUE='<json>' python -m pytest -q tests/test_recipe.py`.
 5. **Monthly changes:** when a player sends a new portfolio during the season, check it the same way, then in the
    roster doc set `next: {effective: <first trading day of next month>, params: <new recipe>}` (keep `params` as is),
