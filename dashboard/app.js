@@ -902,10 +902,16 @@ function tryRecipePanel() {
         res && res.stats ? [
           el("p", { class: "try-verdict" }, tryVerdict(res.stats)),
           el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["", "Made money", "Typical", "Bad case (1 in 10)", "Good case (1 in 10)"].map(h => el("th", {}, h)))),
-            el("tbody", {}, fmtRow("Your mix", res.stats.recipe, "me"), fmtRow("S&P 500", res.stats["S&P 500"]), fmtRow("Nasdaq-100", res.stats["Nasdaq-100"]), fmtRow("Gold", res.stats.Gold)))),
+            el("tbody", {}, fmtRow("Your mix", res.stats.recipe, "me"), fmtRow("S&P 500", res.stats["S&P 500"]), fmtRow("Nasdaq-100", res.stats["Nasdaq-100"]), fmtRow("Gold", res.stats.Gold),
+              // The bots' own 3-month backtests (new, Dec 21), for a "could my idea beat the AI?" comparison.
+              ...(state.backtest ? [el("tr", {}, el("td", { colspan: 5, class: "muted small" }, "The bots in past 3-month stretches since 2014 (after their taxes and costs)"))].concat(
+                Object.entries(state.backtest.portfolios || {}).filter(([id, b]) => b.windows_all && b.windows_all.n >= 30 && id !== "sp500")
+                  .sort((a, b) => b[1].windows_all.median - a[1].windows_all.median)
+                  .map(([id, b]) => fmtRow(b.name, b.windows_all, "bot"))) : [])))),
           el("p", { class: "muted small" }, `${res.stats.recipe.n} three-month stretches from ${new Date(res.since + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} on (the first date every fund in your mix had a price). Worst ${usd(res.stats.recipe.worst)}, best ${usd(res.stats.recipe.best)}. Starting money: $100,000.`)] : null));
   };
   async function run() {
+    if (!state.backtest) { try { state.backtest = await getJSON("data/backtest.json"); } catch { /* the bots' rows are optional */ } }
     const w = {};
     for (const [sym, pctv] of TRY.rows) w[sym] = (w[sym] || 0) + Math.max(0, +pctv || 0);
     const tot = Object.values(w).reduce((a, b) => a + b, 0);
