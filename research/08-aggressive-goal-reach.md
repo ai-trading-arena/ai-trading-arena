@@ -20,3 +20,6 @@ No change. Nothing reached the goal in 2014-2019 (the period used to choose). Th
 
 ## Why the goal is out of reach
 +150% in a quarter needs about 40% from the market at the most leverage margin allows on 3x funds (about 4x), or a single sector up 50%+. That has happened only a handful of times since 2014, and a dip-buying engine is out of the market for most of those runs. Reaching it would take a different charter (concentrated trend riding, options) or a lower goal: both are owner decisions.
+
+## Owner decision (Dec 21)
+Keep Aggressive as is: same goal ($250,000) and swing-trading charter. Do not propose lowering the goal or changing the charter again unless the owner raises it.
