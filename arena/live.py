@@ -24,18 +24,13 @@ from . import config, season as seasons, site, store
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_panel, live_quotes
-from .strategies import apply_exits, apply_lock_in, band_for, features, park_proceeds, target_series, targets_at
+from .strategies import apply_exits, apply_lock_in, band_for, latest_targets, park_proceeds
 
 DECISION_TIME = time(9, 45)
 
 
 def _strategy_targets(panel, params: dict) -> dict:
-    if params.get("type") == "claude_pick":
-        from . import claude_pick
-        return claude_pick.targets(params)
-    if params.get("type") in ("buy_hold", "recipe", "insider", "multi_asset", "swing", "options_momentum"):
-        return target_series(panel, params)[-1]
-    return targets_at(features(panel, params), len(panel.dates) - 1, params)
+    return latest_targets(panel, params)
 
 
 def _meta(panel, syms) -> dict:

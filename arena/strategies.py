@@ -86,19 +86,46 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
     return out
 
 
-def target_series(panel: Panel, p: dict) -> list[dict]:
-    if p.get("type") == "insider":
-        return insider_targets(panel, p)
-    if p.get("type") == "multi_asset":
-        return multi_asset_targets(panel, p)
-    if p.get("type") == "swing":
-        return swing_targets(panel, p)
-    if p.get("type") == "options_momentum":
-        return options_targets(panel, p)
-    if p.get("type") in ("buy_hold", "recipe"):
-        return [dict(p["holdings"]) for _ in range(len(panel.dates))]
+def _momentum(panel: Panel, p: dict) -> list[dict]:
     f = features(panel, p)
     return [targets_at(f, i, p) for i in range(len(panel.dates))]
+
+
+def _fixed(panel: Panel, p: dict) -> list[dict]:
+    return [dict(p["holdings"]) for _ in range(len(panel.dates))]
+
+
+def _claude_pick(panel: Panel, p: dict) -> list[dict]:
+    raise ValueError("Claude's Pick is decided nightly by judgment and has no backtest")
+
+
+def _registry() -> dict:
+    """Strategy types (architecture review, Dec 21): one function per type, panel and params in, one target dict
+    per trading day out. A new kind of bot is one new function and one line here; nothing else in the engine
+    changes. A params dict without a type is the momentum engine (Steady). Prediction markets (Crystal Ball) run
+    on their own simulator in arena/predict.py."""
+    return {"momentum": _momentum, "buy_hold": _fixed, "recipe": _fixed, "insider": insider_targets,
+            "multi_asset": multi_asset_targets, "swing": swing_targets, "options_momentum": options_targets,
+            "claude_pick": _claude_pick}
+
+
+def target_series(panel: Panel, p: dict) -> list[dict]:
+    kind = p.get("type", "momentum")
+    fn = _registry().get(kind)
+    if fn is None:
+        raise ValueError(f"unknown strategy type {kind!r}")
+    return fn(panel, p)
+
+
+def latest_targets(panel: Panel, p: dict) -> dict:
+    """Today's targets from data through the last close (the live tick's decision)."""
+    kind = p.get("type", "momentum")
+    if kind == "claude_pick":
+        from . import claude_pick
+        return claude_pick.targets(p)
+    if kind == "momentum":   # only the last row is needed: skip computing the whole history
+        return targets_at(features(panel, p), len(panel.dates) - 1, p)
+    return target_series(panel, p)[-1]
 
 
 # ---------------------------------------------------------------- family recipes
