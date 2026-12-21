@@ -435,3 +435,11 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 @media (max-width: 600px) { .try-row { grid-template-columns: minmax(0, 1fr) 64px auto; } .try-row .link { grid-column: 1 / -1; justify-self: start; } }
 
 .panel.entries { border: 2px solid var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 8%, var(--surface-1)); }
+
+.quiz { grid-column: 1 / -1; }
+.quiz-q { margin: 10px 0 14px; }
+.quiz-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.quiz-opts button { font: inherit; min-height: 44px; padding: 8px 12px; text-align: left; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.quiz-opts button:disabled { cursor: default; opacity: .75; }
+.quiz-opts button.right { border-color: var(--up, #1a7f37); background: color-mix(in srgb, var(--up, #1a7f37) 14%, var(--surface-1)); opacity: 1; }
+.quiz-opts button.wrong { border-color: var(--down, #c62828); background: color-mix(in srgb, var(--down, #c62828) 12%, var(--surface-1)); opacity: 1; }

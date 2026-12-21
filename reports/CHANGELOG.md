@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: New: "Today's quiz" on the Learn tab: three questions a day from the live race and the bots' rules (same for everyone that day), with explanations, a score and a streak kept in the visitor's browser.
 - 2026-12-21: Moonshot live options: new picks now snap to a contract that really trades (nearest listed strike and expiry) and are valued at the real bid/ask midpoint from Alpaca's option data, falling back to the pricing model when there is no sane quote. The options card says which. Backtests still use the model (no historical chains).
 - 2026-12-21: Event calendar: the nightly job reads Fed meeting dates (federalreserve.gov) and inflation report dates (bls.gov) into data/events.json; the Leaderboard shows a "Coming up" card two weeks ahead. Both hosts added to the read-only allowlist.
 - 2026-12-21: Live tick and backtest now share one trading step (arena/step.py), so they can't drift apart again. It removed one difference: the backtest checked the goal lock-in before the morning's prices and stops. Backtest effect: Moonshot $1M hits 2.0% to 2.2%, Steady goal hits 8.0% to 8.4% (since 2020: 10.7% to 11.2%); other bots unchanged.
