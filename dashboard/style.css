@@ -201,17 +201,24 @@ ul.why li { margin: 4px 0; }
   .card .name { grid-column: 1; font-size: 14px; }
   .card .value { grid-column: 2; grid-row: 1; font-size: 18px; text-align: right; margin: 0; }
   .card .chg { grid-column: 1 / -1; font-size: 12px; }
-  .card .goal, .card .spark, .card .pend { display: none; }
+  .card .spark, .card .pend { display: none; }
+  .card .goal, .card .odds { grid-column: 1 / -1; margin-top: 4px; }   /* the goal is the point of each bot: keep it, short */
   .card .chips { grid-column: 1 / -1; }
   .card .rank { position: static; grid-column: 1 / -1; order: -1; font-size: 11px; }
   .lane { grid-template-columns: 96px minmax(0, 1fr) 52px; gap: 6px; }
   .lane-name { font-size: 12px; }
   .lane-name .key { width: 18px !important; margin-right: 4px; }
-  .track .flag { display: none; }
+  .track .flag { right: 5px; font-size: 10px; }   /* compact, but each lane still says where it finishes */
   .headline { font-size: 14px; }
 }
 .chart.is-empty .empty { padding: 16px 0; margin: 0; }
-@media (max-width: 600px) { .lane-name .key { display: none; } .lane { grid-template-columns: 92px minmax(0, 1fr) 48px; } }
+@media (max-width: 600px) {
+  .lane-name .key { display: none; }
+  .lane { grid-template-columns: 100px minmax(0, 1fr) 46px; }
+  /* Names wrap to a second line instead of being cut ("Claude's Pic"). */
+  .lane-name { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+  .lane-val { font-size: 13px; }
+}
 .pending-row td { opacity: .75; font-style: italic; }
 .pick { background: var(--surface-2); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
 .pick h3 { margin: 0 0 4px; }
@@ -276,7 +283,7 @@ table.holds td { vertical-align: top; }
   .banner { font-size: 12px; padding: 6px 10px; margin-bottom: 6px; }
   .tabs button { font-size: 14px; padding: 6px 10px; }
   .season-meta { font-size: 12px; }
-  .race-head p { display: none; }
+  .race-head p { font-size: 12px; margin: 2px 0 8px; }
 }
 
 /* ---------- design pass: personality, hero, market strip, feed, odds, predictions, learn ---------- */
@@ -338,7 +345,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .intro h2 { margin: 0 0 8px; font-size: 18px; } .intro ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .intro .q-close { position: absolute; top: 10px; right: 10px; }
 .meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; max-width: 1100px; margin: 0 auto 10px; }
-@media (max-width: 600px) { .top .notice { display: none; } #banner { display: none; } .meta-row .season-pick select { max-width: 100%; } }
+@media (max-width: 600px) { #banner { display: none; } .meta-row .season-pick select { max-width: 100%; } }
 .insight { flex: 1 0 200px; max-width: 320px; text-align: left; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; display: grid; gap: 3px; font: inherit; color: inherit; }
 button.insight { cursor: pointer; } button.insight:hover { border-color: var(--text-secondary); }
 .insight small { color: var(--text-secondary); font-size: 12px; font-weight: 700; } .insight span { font-size: 14px; line-height: 1.35; }
@@ -453,3 +460,52 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .wk-bars .wbar { width: 100%; margin: 0; } .wk-bars .wbar > span { background: var(--up); } .wk-bars .wbar.neg > span { background: var(--down); }
 .cmp { margin-top: 12px; } .cmp select { font: inherit; font-size: 16px; min-height: 44px; margin-left: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
 .cmp-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; } .cmp-key i { display: inline-block; width: 18px; }
+
+/* ---- UX review fixes (Dec 22): phones first ---- */
+/* Wide tables: a soft shadow on the edge that has more to scroll (it disappears at the end). */
+.scroll {
+  background:
+    linear-gradient(90deg, var(--surface-1) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(270deg, var(--surface-1) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent) left / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) right / 10px 100% no-repeat scroll;
+}
+/* Phones: tables marked .stack become one small card per row; each value carries its column name. */
+@media (max-width: 600px) {
+  table.stack, table.stack tbody { display: block; }
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.stack tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  table.stack td { display: block; border: 0; padding: 1px 0; text-align: left; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+  table.stack td:first-child, table.stack td[colspan] { grid-column: 1 / -1; font-weight: 600; }
+  table.stack td[data-label]:not(:first-child)::before { content: attr(data-label); display: block; font-size: 11px; color: var(--text-secondary); font-weight: 400; }
+  table.stack td:empty { display: none; }
+  table.holds.stack td:nth-child(2) { grid-column: 1 / -1; color: var(--text-secondary); }
+  table.holds.stack td:nth-child(2)::before { display: none; }
+  table.stack .wbar { width: 100%; }
+  .tryit table.stack tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* four numbers: two by two */
+  .scroll:has(> table.stack) { background: none; overflow-x: visible; }
+}
+/* Folded extras on the Bots tab (settings, change log). */
+details.more > summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: 40px; display: flex; align-items: center; }
+details.more[open] > summary { margin-bottom: 6px; }
+.odds.small { margin: 8px 0 0; }
+.hero .odds.muted { color: #c9d6ee; }
+/* Try your own recipe: a small remove button inside the row. */
+.try-x { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 999px; width: 40px; height: 40px; cursor: pointer; font-size: 14px; flex: none; }
+.try-x:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+.tryit h4 { margin: 16px 0 2px; font-size: 14px; }
+@media (max-width: 600px) { .try-row { grid-template-columns: minmax(0, 1fr) 64px auto 40px; gap: 6px; } }
+/* Tap targets: at least 40px tall where it doesn't bloat the layout. Inline glossary words get a taller hit area
+   with padding that doesn't move the text around them. */
+.term { position: relative; }
+.term::after { content: ""; position: absolute; inset: -10px -2px; }
+.leg { min-height: 40px; }
+.seg button { min-height: 40px; }
+.pick select { min-height: 40px; font-size: 16px; }
+details.more > summary::before { content: "\25B8"; content: "\25B8" / ""; display: inline-block; width: 1.1em; color: var(--text-secondary); transition: transform 120ms var(--ease-out); }
+details.more[open] > summary::before { transform: rotate(90deg); }
+/* Wide table that scrolls: the first column stays put, so every number keeps its row name in view. */
+table.pin1 th:first-child, table.pin1 td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-1); box-shadow: 1px 0 0 var(--border); }
+@media (max-width: 600px) { table.pin1 td:first-child { white-space: normal; min-width: 96px; } table.pin1 .key { display: none; } }
+.pending-row td { white-space: normal; }
+table.holds td.small, table.holds th:nth-child(2) { white-space: normal; min-width: 160px; text-align: left; }   /* "What it is" wraps instead of pushing the numbers off screen */

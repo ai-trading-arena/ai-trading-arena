@@ -27,6 +27,23 @@ function svg(tag, attrs = {}, ...kids) {
 const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 const pct = (v, d = 1) => Math.abs(v) < 0.5 * 10 ** -(d + 2) ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
+// Race lanes: one decimal near the start, rounded toward $100,000 from below, so $99,984 reads "$99.9K", not "$100K".
+const laneK = (v, start = 100000) => {
+  if (Math.abs(v) < 1e4 || Math.abs(v) >= 1e6) return usdK(v);
+  const k = (v < start ? Math.floor(v / 100) : Math.round(v / 100)) / 10;
+  return usd(k, k % 1 ? 1 : 0) + "K";
+};
+// A gap in dollars against the S&P 500, never "-$0".
+const vsSP = d => Math.abs(d) < 0.5 ? "about even with the S&P 500" : `${d > 0 ? "+" : "-"}${usdK(Math.abs(d))} vs S&P`;
+// Tiny changes get two decimals, so a near-tie doesn't read "0.0%" for everyone.
+const pctFine = v => pct(v, Math.abs(v) < 0.01 ? 2 : 1);
+// SVG charts are drawn at about their on-screen width, so 11px text stays 11px on a phone instead of shrinking.
+// The Bots tab puts these charts in the wider of two columns above 800px (see .bot-grid), so size for that column.
+const chartW = (max = 640) => {
+  const vw = document.documentElement.clientWidth || 1000, main = Math.min(1100, vw) - 32;
+  return Math.round(Math.min(max, Math.max(300, (vw > 800 ? (main - 12) * 1.6 / 2.6 : main) - 30)));
+};
+const narrow = () => (document.documentElement.clientWidth || 1000) <= 600;
 const color = slot => `var(--series-${slot || 0})`;
 // Identity never rests on color alone (some viewers are red-green color blind):
 // every bot also has its own line pattern and marker shape, every line is named
@@ -235,6 +252,13 @@ async function selectSeason(id) {
     }
   }));
   renderRace();   // now that curves are loaded, the replay slider can appear
+  // Phones: lines bunch together on a small chart, so open focused on the leader (the S&P 500 always stays in color).
+  // The Focus on menu switches to anyone, or back to everyone; a visitor's own choice is kept.
+  if (narrow() && !state.userFocus) {
+    const lead = comps.filter(c => !c.benchmark && !c.pending).sort((a, b) => b.after_tax - a.after_tax)[0];
+    state.highlight = lead && comps.length > 3 ? lead.id : "";
+    renderCards();
+  }
   drawCurve();
 }
 
@@ -242,7 +266,9 @@ async function selectSeason(id) {
 function renderMeta() {
   const s = state.season;
   const start = new Date(s.start), end = new Date(s.end), now = new Date();
-  const total = Math.round((end - start) / 864e5), done = Math.max(0, Math.min(total, Math.round((now - start) / 864e5)));
+  // Count calendar days in New York time, starting at Day 1 on the first day of the race.
+  const nyN = t => { const [y, mo, d] = new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).split("-"); return Date.UTC(+y, +mo - 1, +d) / 864e5; };
+  const total = nyN(end) - nyN(start) + 1, done = Math.max(1, Math.min(total, nyN(now) - nyN(start) + 1));
   const bits = [
     el("span", {}, s.status === "upcoming" ? (d => d <= 1 ? "Starts tomorrow" : `Starts in ${d} days`)(Math.ceil((start - now) / 864e5)) : s.status === "live" ? `Day ${done} of ${total}` : "Finished"),
     el("span", {}, "Starting cash ", usd(s.starting_cash)),
@@ -281,8 +307,8 @@ function renderCards() {
       el("div", { class: "name" }, key(c), avatar(c), c.name),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
-        vsBench !== null ? el("span", { class: "muted" }, ` · ${vsBench >= 0 ? "+" : ""}${usdK(vsBench)} vs S&P`) : null),
+      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
+        vsBench !== null ? el("span", { class: "muted" }, ` · ${vsSP(vsBench)}`) : null),
       goalBlock,
       oddsBar(c),
       diaryLine(c),
@@ -317,7 +343,7 @@ function drawCurve() {
   const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
   document.getElementById("legend").replaceChildren(...named.map(s =>
     el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c), s.name)),
-    ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (hover, or pick in Focus)`) : null].filter(Boolean));
+    ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (tap the chart, or pick one in Focus on)`) : null].filter(Boolean));
   if (!series.length || series.every(s => s.points.length < 2)) {
     box.classList.add("is-empty");
     box.replaceChildren(el("p", { class: "empty" }, state.season.status === "upcoming" ? "The chart fills in once trading starts." : "Waiting for more data points."));
@@ -341,6 +367,7 @@ function renderHighlightPicker() {
 
 function setHighlight(id) {
   state.highlight = id;
+  state.userFocus = true;
   renderCards();
   drawCurve();
 }
@@ -368,9 +395,11 @@ function lineChart(box, series, opts) {
     axis.append(svg("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, usdK(v)));
   }
   const nx = Math.max(2, Math.floor((W - m.l - m.r) / 90));
+  let lastLbl = "";
   for (let i = 0; i <= nx; i++) {
-    const t = x0 + (i / nx) * (x1 - x0);
-    axis.append(svg("text", { x: X(t), y: H - 6, "text-anchor": "middle" }, fmtDate(t)));
+    const t = x0 + (i / nx) * (x1 - x0), lbl = fmtDate(t);
+    if (lbl !== lastLbl) axis.append(svg("text", { x: X(t), y: H - 6, "text-anchor": "middle" }, lbl));   // no "Dec 22, Dec 22"
+    lastLbl = lbl;
   }
   root.append(grid, axis);
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(opts.start), y2: Y(opts.start), stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "2 3", opacity: 0.7 }));
@@ -386,13 +415,19 @@ function lineChart(box, series, opts) {
       for (let i = n - 1; i >= 0; i -= k) root.append(shape(mk.shape, X(s.points[i][0]), Y(s.points[i][1]), isFocus(s.c) ? 5 : 4, col));
     }
   }
-  // Direct labels at line ends, nudged apart to avoid collisions.
-  const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  const bottom = H - m.b;
-  const shown = ends.filter(e => e.y <= bottom), hidden = ends.length - shown.length;
-  for (const e of shown) root.append(svg("text", { x: W - m.r + 6, y: e.y + 4, "font-size": 11, fill: "var(--text-primary)" }, e.s.name.replace(" (buy & hold)", "")));
-  if (hidden) root.append(svg("text", { x: W - m.r + 6, y: bottom + 4, "font-size": 11, fill: "var(--text-secondary)" }, `+${hidden} more (hover)`));
+  // Direct labels at line ends. When lines bunch up, the focused line, the S&P 500 and the leaders get a label;
+  // a label that would overlap one already placed is left out (the tooltip and the legend still name every line).
+  const lastV = s => s.points[s.points.length - 1][1];
+  const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(lastV(s)) }))
+    .sort((a, b) => isFocus(b.s.c) - isFocus(a.s.c) || b.s.c.benchmark - a.s.c.benchmark || lastV(b.s) - lastV(a.s));
+  const placed = [], bottom = H - m.b;
+  for (const e of ends) if (e.y <= bottom && placed.every(p => Math.abs(p.y - e.y) >= 13)) placed.push(e);
+  const hidden = ends.length - placed.length;
+  for (const e of placed) root.append(svg("text", { x: W - m.r + 6, y: e.y + 4, "font-size": 11, fill: "var(--text-primary)" }, e.s.name.replace(" (buy & hold)", "")));
+  if (hidden) {
+    const free = [bottom, m.t + 8].find(y => placed.every(p => Math.abs(p.y - y) >= 13));
+    if (free != null) root.append(svg("text", { x: W - m.r + 6, y: free + 4, "font-size": 11, fill: "var(--text-secondary)" }, `+${hidden} more: tap`));
+  }
   // Crosshair + tooltip.
   const cross = svg("line", { y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-width": 1, visibility: "hidden" });
   const dots = series.map(s => svg("circle", { r: 4, fill: colorOf(s.c), stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }));
@@ -471,16 +506,24 @@ function openDetail(c) {
     const d = state.details[state.season.id + "/" + c.id];
     const trades = (d && d.trades) || [];
     if (trades.length) body.push(el("h3", {}, "Why did it do that?"),
-      el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x)))));
+      el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))));
     body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
       el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, x.side), el("td", {}, x.sym), el("td", {}, x.qty),
-        el("td", {}, usd(x.price, 2)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x)))))))
+        el("td", {}, usd(x.price, 2)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
       : el("p", { class: "muted" }, "No trades yet."));
   }
   document.getElementById("detail-body").replaceChildren(...body);
   panel.hidden = false;
   panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+// Phones: a wide table turns into one small card per row, each value labeled with its column name (see .stack in
+// style.css). The labels are copied from the table's own header, as text.
+function stack(table) {
+  const hs = [...table.querySelectorAll("thead th")].map(h => h.textContent.trim());
+  for (const tr of table.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => { if (hs[i] && !td.hasAttribute("colspan")) td.setAttribute("data-label", hs[i]); });
+  table.classList.add("stack");
+  return table;
 }
 const kv = (k, v) => el("div", {}, el("small", {}, k), el("b", {}, v));
 
@@ -491,10 +534,11 @@ async function renderOdds() {
   }
   const bt = state.backtest, comps = state.summary.seasons.find(s => s.mode === "official").competitors;
   document.getElementById("odds-intro").textContent =
-    `Each strategy was run on every ${bt.window_days}-trading-day window from 2014 to ${bt.data_end}, starting with $100,000, with real costs and taxes. Updated ${fmtDT(bt.generated)}.`;
+    `Each strategy was run on every 3-month stretch (${bt.window_days} trading days) from 2014 to ${bt.data_end}, starting with $100,000, with real costs and taxes. Updated ${fmtDT(bt.generated)}.`;
   const pf = c => bt.portfolios[c.id];
   const fmtP = v => v === null || v === undefined ? "n/a" : (v * 100).toFixed(1) + "%";
-  document.getElementById("odds-table").replaceChildren(el("div", { class: "scroll" }, el("table", {},
+  // Nine columns: on a phone it scrolls sideways (with an edge shadow) and the bot's name stays pinned on the left.
+  document.getElementById("odds-table").replaceChildren(el("div", { class: "scroll" }, (el("table", { class: "pin1" },
     el("thead", {}, el("tr", {}, ...["Competitor", "Hit goal", "Made money", "Lost half", "Median", "Bad case (10%)", "Good case (90%)", "Long run / yr", "Worst drop"].map(h => el("th", {}, h)))),
     el("tbody", {}, comps.filter(pf).map(c => {
       const w = pf(c).windows_all, f = pf(c).full_run;
@@ -504,7 +548,7 @@ async function renderOdds() {
     }), comps.filter(c => !pf(c) && !c.benchmark).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
       el("td", { colspan: 8, class: "muted" }, c.pending ? "Backtest in progress: being built and tested now. Results here by Jan 2."
         : c.strategy === "claude" ? "Can't be backtested: Claude makes a fresh judgment call each night with that day's news, and the past can't be replayed without knowing what happened next."
-        : "Backtest waiting for its history download. Results appear after the next nightly run.")))))));
+        : "Backtest waiting for its history download. Results appear after the next nightly run."))))))));
   document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
 }
 
@@ -514,12 +558,12 @@ function histogram(c, p) {
   const nb = 24, bw = (hi - lo) / nb, bins = new Array(nb).fill(0);
   for (const v of vals) bins[Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / bw)))]++;
   const maxB = Math.max(...bins), X = v => m.l + ((v - lo) / (hi - lo)) * (W - m.l - m.r), bh = v => (v / maxB) * (H - m.t - m.b);
-  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${c.name}: distribution of 90-day outcomes` });
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${c.name}: how every past 3-month stretch ended` });
   bins.forEach((b, i) => {
     if (!b) return;
     const x = X(lo + i * bw) + 1, w = Math.max(1, X(lo + (i + 1) * bw) - X(lo + i * bw) - 2);
     const r = svg("rect", { x, y: H - m.b - bh(b), width: w, height: bh(b), rx: 2, fill: color(c.color_slot) });
-    r.append(svg("title", {}, `${usdK(lo + i * bw)} to ${usdK(lo + (i + 1) * bw)}: ${b} windows`));
+    r.append(svg("title", {}, `${usdK(lo + i * bw)} to ${usdK(lo + (i + 1) * bw)}: ${b} stretches`));
     root.append(r);
   });
   root.append(svg("line", { x1: X(100000), x2: X(100000), y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-dasharray": "2 3" }));
@@ -530,7 +574,7 @@ function histogram(c, p) {
   root.append(ax);
   const w = p.windows_all;
   return el("div", { class: "m" }, el("h3", {}, key(c), c.name),
-    root, el("div", { class: "muted", style: "font-size:12px" }, goal ? `Reached ${usdK(goal)} in ${(w.hit_goal * 100).toFixed(1)}% of windows` : `Made money in ${(w.profit * 100).toFixed(0)}% of windows`));
+    root, el("div", { class: "muted", style: "font-size:12px" }, goal ? `Reached ${usdK(goal)} in ${(w.hit_goal * 100).toFixed(1)}% of 3-month stretches` : `Made money in ${(w.profit * 100).toFixed(0)}% of 3-month stretches`));
 }
 
 // ---------------------------------------------------------------- report + health
@@ -624,7 +668,7 @@ function renderRace(s = state.season, box = document.getElementById("race")) {
       return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
         el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
         el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
-        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : usdK(v)));
+        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start)));
     }));
   };
   let controls = null;
@@ -655,7 +699,8 @@ function renderRace(s = state.season, box = document.getElementById("race")) {
 const goalOdds = c => ((state.summary.odds || {}).bots || {})[c.id];
 function oddsBar(c) {
   const o = goalOdds(c);
-  if (c.strategy === "crystal") return el("div", { class: "odds" }, el("div", { class: "obar" }, el("span", { style: "width:20%" })), el("span", { class: "small muted" }, "At best about 20%, if every bet were fair"));
+  // Crystal Ball's odds aren't backtested, so plain words, no bar (a bar would read as progress).
+  if (c.strategy === "crystal") return el("p", { class: "odds small muted" }, "Its odds can't be tested on past prices. Even if every bet were fair, its best chance would be about 1 in 5.");
   if (!o) return null;
   const p = o.p;
   return el("div", { class: "odds", title: `Based on ${o.n || "past"} historical stretches of ${state.summary.odds.days_left} trading days` },
@@ -679,9 +724,9 @@ function renderHero() {
   const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
   box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, "Leader"),
       el("div", { class: "hero-num" }, `${avatarText(lead)} ${usd(lead.after_tax)}`),
-      el("p", {}, el("b", {}, lead.name), ` ${pct(lead.return_pct)} after tax`, lead.day_change != null ? [" · ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null)),
+      el("p", {}, el("b", {}, lead.name), ` ${pctFine(lead.return_pct)} after tax`, lead.day_change != null ? [" · ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null)),
     el("div", { class: "hero-side" }, el("small", {}, "Bots beating the S&P 500"), el("b", { class: "hero-mid" }, `${beat} of ${ranked.filter(c => !c.benchmark).length}`),
-      bench ? el("p", { class: "muted small" }, `S&P 500: ${pct(bench.return_pct)} after tax`) : null));
+      bench ? el("p", { class: "muted small" }, `S&P 500: ${pctFine(bench.return_pct)} after tax`) : null));
 }
 const avatarText = c => (persona(c) || {}).avatar || "";
 // Insight cards: interesting facts about the bots and what they hold (not a generic price ticker).
@@ -692,7 +737,8 @@ function renderInsights() {
   const live = bots.filter(c => c.started && !c.benchmark && (c.positions || []).length);
   const name = c => `${avatarText(c)} ${c.name.replace(" (buy & hold)", "")}`;
   const cards = [];
-  const add = (ic, label, text, c) => cards.push(el(c ? "button" : "div", { class: "insight", ...(c ? { onclick: () => openQuick(c), "aria-label": `${label}: ${text}` } : {}) },
+  // Every card is focusable (keyboard users can scroll the strip); the ones about one bot open it.
+  const add = (ic, label, text, c) => cards.push(el(c ? "button" : "div", { class: "insight", ...(c ? { onclick: () => openQuick(c), "aria-label": `${label}: ${text}` } : { tabindex: "0" }) },
     el("small", {}, ic + " " + label), el("span", {}, text)));
   if (live.length) {
     const holders = {};
@@ -730,7 +776,7 @@ function renderInsights() {
   const ev = (state.summary.events || [])[0];
   if (ev) {
     const d = new Date(ev.date + "T12:00:00"), days = Math.round((d - new Date(new Date().toDateString())) / 864e5);
-    if (days >= 0 && days <= 14) cards.unshift(el("div", { class: "insight" }, el("small", {}, ev.kind === "fed" ? "🏛️ Coming up" : "🧾 Coming up"),
+    if (days >= 0 && days <= 14) cards.unshift(el("div", { class: "insight", tabindex: "0" }, el("small", {}, ev.kind === "fed" ? "🏛️ Coming up" : "🧾 Coming up"),
       el("span", {}, `${ev.label}, ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${days === 0 ? " (today)" : days === 1 ? " (tomorrow)" : ` (in ${days} days)`}. ${ev.kind === "fed" ? "Interest-rate news can swing every bot." : "Inflation news can move stocks and bonds."}`)));
   }
   box.setAttribute("aria-label", "Insights about the bots");
@@ -747,10 +793,10 @@ function groupMoves(list) {
   }
   return out;
 }
-function whyGroup(g) {
-  if (g.syms.length < 2) return why(g);
-  const names = g.syms.map(symName).join(", ");
-  return g.reason === "entry" ? `Bought ${names}: its strategy picked them.` : g.reason === "exit" ? `Sold ${names}: they dropped out of its picks.` : `Rebalanced ${names} back to its target mix.`;
+function whyGroup(g, c) {
+  if (g.syms.length < 2) return why(g, c);
+  const names = g.syms.map(symName).join(", "), r = REASONS[stratOf(c)] || REASONS.other;
+  return g.reason === "entry" ? `Bought ${names}: ${r[2]}.` : g.reason === "exit" ? `Sold ${names}: ${r[3]}.` : `Rebalanced ${names} back to its target mix.`;
 }
 // Bot of the week (new, Dec 21): who won each finished week, newest first, with everyone's week as small bars.
 function renderWeeks() {
@@ -785,7 +831,7 @@ function renderMoves() {
   const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
   const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
   document.getElementById("moves").replaceChildren(rows.length ? el("ul", { class: "feed" }, rows.map(x => { const c = byId[x.bot] || { id: x.bot, name: x.bot };
-    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, whyGroup(x))); }))
+    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, whyGroup(x, c))); }))
     : el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
 }
 
@@ -887,13 +933,13 @@ function tryRecipePanel() {
       el("input", { id: `try-w-${i}`, type: "number", min: "0", max: "100", step: "5", inputmode: "numeric", value: String(w),
         oninput: e => { TRY.rows[i][1] = e.target.value; const t = TRY.rows.reduce((a, r) => a + (+r[1] || 0), 0); box.querySelector(".try-total").textContent = `Total: ${t}%` + (t === 100 ? "" : " (it will be scaled to 100%)"); } }),
       el("span", { "aria-hidden": "true" }, "%"),
-      TRY.rows.length > 1 ? el("button", { type: "button", class: "link", "aria-label": `Remove fund ${i + 1}`, onclick: () => { TRY.rows.splice(i, 1); draw(); } }, "Remove") : null));
+      TRY.rows.length > 1 ? el("button", { type: "button", class: "try-x", "aria-label": `Remove fund ${i + 1}`, title: "Remove", onclick: () => { TRY.rows.splice(i, 1); draw(); } }, "✕") : null));
     const res = TRY.result;
     const fmtRow = (label, v, cls) => el("tr", { class: cls || "" }, el("td", {}, label), el("td", {}, Math.round(v.profit * 100) + "%"),
       el("td", {}, usd(v.median)), el("td", {}, usd(v.p10)), el("td", {}, usd(v.p90)));
     box.replaceChildren(
       el("h3", {}, "Try your own recipe"),
-      el("p", { class: "muted" }, "Pick funds and percentages and see how the mix did in every 3-month stretch since 2014, next to simply owning the S&P 500, the Nasdaq-100 or gold. A quick guide before taxes and trading costs; to join The League, send your idea in."),
+      el("p", { class: "muted" }, "Pick funds and percentages and see how the mix did in every 3-month stretch since 2014, next to simply owning the S&P 500, the Nasdaq-100 or gold. A quick guide before taxes and trading costs. To join, tell the person who runs The League your idea."),
       el("div", { class: "try-rows" }, rows),
       el("p", { class: "muted small try-total" }, `Total: ${total}%` + (total === 100 ? "" : " (it will be scaled to 100%)")),
       el("div", { class: "try-actions" },
@@ -906,14 +952,17 @@ function tryRecipePanel() {
         res && res.error ? el("p", {}, res.error) : null,
         res && res.stats ? [
           el("p", { class: "try-verdict" }, tryVerdict(res.stats)),
-          el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["", "Made money", "Typical", "Bad case (1 in 10)", "Good case (1 in 10)"].map(h => el("th", {}, h)))),
-            el("tbody", {}, fmtRow("Your mix", res.stats.recipe, "me"), fmtRow("S&P 500", res.stats["S&P 500"]), fmtRow("Nasdaq-100", res.stats["Nasdaq-100"]), fmtRow("Gold", res.stats.Gold),
-              // The bots' own 3-month backtests (new, Dec 21), for a "could my idea beat the AI?" comparison.
-              ...(state.backtest ? [el("tr", {}, el("td", { colspan: 5, class: "muted small" }, "The bots in past 3-month stretches since 2014 (after their taxes and costs)"))].concat(
-                Object.entries(state.backtest.portfolios || {}).filter(([id, b]) => b.windows_all && b.windows_all.n >= 30 && id !== "sp500")
-                  .sort((a, b) => b[1].windows_all.median - a[1].windows_all.median)
-                  .map(([id, b]) => fmtRow(b.name, b.windows_all, "bot"))) : [])))),
-          el("p", { class: "muted small" }, `${res.stats.recipe.n} three-month stretches from ${new Date(res.since + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} on (the first date every fund in your mix had a price). Worst ${usd(res.stats.recipe.worst)}, best ${usd(res.stats.recipe.best)}. Starting money: $100,000.`)] : null));
+          el("div", { class: "scroll" }, stack(el("table", {}, el("thead", {}, el("tr", {}, ...["", "Made money", "Typical", "Bad case (1 in 10)", "Good case (1 in 10)"].map(h => el("th", {}, h)))),
+            el("tbody", {}, fmtRow("Your mix", res.stats.recipe, "me"), fmtRow("S&P 500", res.stats["S&P 500"]), fmtRow("Nasdaq-100", res.stats["Nasdaq-100"]), fmtRow("Gold", res.stats.Gold))))),
+          el("p", { class: "muted small" }, `${res.stats.recipe.n} three-month stretches from ${new Date(res.since + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} on (the first date every fund in your mix had a price), before taxes and trading costs. Worst ${usd(res.stats.recipe.worst)}, best ${usd(res.stats.recipe.best)}. Starting money: $100,000.`),
+          // The bots' own 3-month backtests (new, Dec 21), for a "could my idea beat the AI?" comparison. Their own
+          // table: they are measured differently (after taxes and costs, every stretch since 2014).
+          ...(state.backtest ? (bots => bots.length ? [el("h4", {}, "For comparison: the bots"),
+            el("p", { class: "muted small" }, "Every 3-month stretch since 2014, after their taxes and trading costs, so not quite the same test as your mix."),
+            el("div", { class: "scroll" }, stack(el("table", { class: "try-bots" }, el("thead", {}, el("tr", {}, ...["Bot", "Made money", "Typical", "Bad case (1 in 10)", "Good case (1 in 10)"].map(h => el("th", {}, h)))),
+              el("tbody", {}, bots.map(([id, b]) => fmtRow(b.name, b.windows_all, "bot"))))))] : [])(
+            Object.entries(state.backtest.portfolios || {}).filter(([id, b]) => b.windows_all && b.windows_all.n >= 30 && id !== "sp500")
+              .sort((a, b) => b[1].windows_all.median - a[1].windows_all.median)) : [])] : null));
   };
   async function run() {
     if (!state.backtest) { try { state.backtest = await getJSON("data/backtest.json"); } catch { /* the bots' rows are optional */ } }
@@ -944,7 +993,7 @@ function entriesBanner() {
   const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
-    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and send it in to start with everyone on ${nyDate(lg.start)}.`));
+    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and tell the person who runs The League, to start with everyone on ${nyDate(lg.start)}.`));
 }
 async function renderFamily() {
   const box = document.getElementById("family");
@@ -978,8 +1027,8 @@ async function renderFamily() {
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
       el("div", { class: "value" }, usd(c.after_tax)),
-      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.0005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pct(c.return_pct || 0)} `, term("after tax"),
-        bench && bench.started ? el("span", { class: "muted" }, ` · ${c.after_tax >= bench.after_tax ? "beating" : "behind"} the S&P 500`) : null)
+      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
+        bench && bench.started ? el("span", { class: "muted" }, ` · ${Math.abs(c.after_tax - bench.after_tax) < 0.5 ? "about even with" : c.after_tax > bench.after_tax ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)"),
       c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
       el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
@@ -1061,7 +1110,7 @@ function quizPanel() {
     const done = list.length && list.every((_, i) => today.answers[i] != null);
     const score = list.filter((q, i) => today.answers[i] === q.right).length;
     box.replaceChildren(el("h3", { id: "quiz-h" }, "🧩 Today's quiz"),
-      el("p", { class: "muted small" }, "Three questions from today's race. New ones every day."),
+      el("p", { class: "muted small" }, "Three questions about the race and the bots. New ones every day."),
       ...list.map((q, i) => el("div", { class: "quiz-q" }, el("p", {}, el("b", {}, `${i + 1}. ${q.q}`)),
         el("div", { class: "quiz-opts" }, q.options.map(o => el("button", { type: "button", disabled: today.answers[i] != null,
           class: today.answers[i] == null ? "" : o === q.right ? "right" : o === today.answers[i] ? "wrong" : "",
@@ -1154,13 +1203,13 @@ async function renderBots() {
     el("p", { class: "muted small" }, "An estimate from how each holding moved with the S&P 500 over the last year. Real crashes can be worse.")) : null;
   const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
     ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
-    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("h4", {}, "Current settings") : null,
-    el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))));
+    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("details", { class: "more" }, el("summary", {}, "Current settings"),
+      el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))) : null);
   const thinking = el("section", { class: "panel two-col" },
     el("div", {}, el("h3", {}, "How it's doing"), el("p", {}, notes.thoughts || "No notes yet."), notes.updated ? el("p", { class: "muted small" }, "Claude's read, " + fmtDate(notes.updated + "T12:00:00")) : null, diaryLine(c)),
     el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
   const chartBox = el("section", { class: "panel" }, el("h3", {}, "Value over time"),
-    (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
+    (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal, c) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
     el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."),
     (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null,
     (d.curve || []).length > 1 ? compareBox(s, c, bots) : null);
@@ -1196,17 +1245,19 @@ async function renderBots() {
     opts.length ? opts.map(optionCard) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
     el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
   // changes
-  const changes = el("section", { class: "panel" }, el("h3", {}, "What changed and why"),
-    (info.changes || []).length ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
-      : el("p", { class: "muted" }, "No changes yet."));
+  const nCh = (info.changes || []).length;
+  const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : "none yet"})`),
+    nCh ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
+      : el("p", { class: "muted" }, "No changes yet.")));
   // recent moves
   const moves = (d.trades || []).slice(0, 8);
   const movesBox = el("section", { class: "panel" }, el("h3", {}, "Recent moves, explained"),
-    moves.length ? el("ul", { class: "why" }, moves.map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x)))) : el("p", { class: "muted" }, "No trades yet."));
+    moves.length ? el("ul", { class: "why" }, moves.map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))) : el("p", { class: "muted" }, "No trades yet."));
   const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
     el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
-    el("div", {}, chartBox, strategy, pickBox, thinking, nowBox, optBox, overTime), el("div", {}, ...[stressBox].filter(Boolean), learn, changes, movesBox)));
+    // What it owns and its latest moves come first (that's what visitors come for); the settings and the change log are folded.
+    el("div", {}, ...[pickBox, nowBox, movesBox, chartBox, optBox, strategy, thinking, overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
 }
 // One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
 // stock or fund it is based on, with today's price, the strike and the break-even marked.
@@ -1224,7 +1275,7 @@ function optionCard(x) {
     `Moonshot owns ${contracts.toLocaleString()} ${isCall ? "call" : "put"} option contracts on ${nm} (${u}). Each one is the right to ${isCall ? "buy" : "sell"} 100 shares at $${K} until ${expTxt}. `,
     S ? `${u} is at ${usd(S, 2)} now, so it has to ${isCall ? "rise" : "fall"} ${pctTo(K)} by ${expTxt} just to be worth anything at the end, and ${pctTo(be)} for Moonshot to get its money back. ` : "",
     `It paid ${usd(cost)} and the options are worth ${usd(x.value)} today. If ${u} ends ${isCall ? "at or below" : "at or above"} $${K}, they expire worth $0.`);
-  const lo = Math.min(S || K, K) * 0.7, hi = Math.max(K, be, S || K) * 1.25, W = 560, H = 200, pl = 56, pr = 12, pt = 12, pb = 30;
+  const lo = Math.min(S || K, K) * 0.7, hi = Math.max(K, be, S || K) * 1.25, W = chartW(560), H = 200, pl = 56, pr = 12, pt = 12, pb = 30;
   const maxY = Math.max(payoff(hi), cost) * 1.05;
   const X = P => pl + (P - lo) / (hi - lo) * (W - pl - pr), Y = v => pt + (1 - v / maxY) * (H - pt - pb);
   const pts = [lo, K, hi].map(P => `${X(P).toFixed(1)},${Y(payoff(P)).toFixed(1)}`).join(" ");
@@ -1270,7 +1321,7 @@ function drawdownBox(curve, start) {
   const words = worst > -0.0005 ? "No drop yet: it has only gone up from its best so far."
     : `Worst drop so far: ${(-worst * 100).toFixed(1)}% below its best of ${usd(worstPeak)} (${nyDate(worstT)}). ` +
       (now > -0.0005 ? "It's back at its best now." : `Now ${(-now * 100).toFixed(1)}% below its best.`);
-  const W = 640, H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.01);
+  const W = chartW(), H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.01);
   const xs = dd.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
   const X = t => l + (t - x0) / (x1 - x0 || 1) * (W - l - r), Y = v => 4 + (v / lo) * (H - 12);
   const line = dd.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
@@ -1298,7 +1349,7 @@ function compareBox(season, c, bots) {
   return el("div", { class: "cmp" }, el("label", { for: "cmp-pick", class: "small" }, "Compare with "), sel, out);
 }
 function compareChart(series, start) {
-  const W = 640, H = 200, m = { l: 48, r: 10, t: 10, b: 20 };
+  const W = chartW(), H = 200, m = { l: 48, r: 10, t: 10, b: 20 };
   const pts = series.map(([c, cv]) => [c, (cv || []).map(p => [Date.parse(p[0]), p[2] / start - 1])]).filter(([, p]) => p.length > 1);
   if (pts.length < 2) return el("p", { class: "muted small" }, "Not enough history to compare yet.");
   const xs = pts.flatMap(([, p]) => p.map(q => q[0])), ys = pts.flatMap(([, p]) => p.map(q => q[1])).concat([0]);
@@ -1310,13 +1361,13 @@ function compareChart(series, start) {
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }));
   pts.forEach(([c, p], i) => root.append(svg("path", { d: p.map((q, k) => (k ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join(""), fill: "none", stroke: cols[i], "stroke-width": 2.5, "stroke-dasharray": dash[i] })));
   const lead = [...pts].sort((a, b) => b[1][b[1].length - 1][1] - a[1][a[1].length - 1][1])[0][0];
-  return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`)),
-    el("b", {}, ` ${lead.name} is ahead.`)));
+  return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`))),
+    el("p", { class: "small" }, el("b", {}, `${lead.name} is ahead.`)));
 }
 // Ledger rows say "BUY"/"SELL" (stocks, options) or "buy"/"settle" (prediction bets), always with a positive qty.
 const isBuy = t => String(t.side || "").toLowerCase() === "buy";
-function valueChart(curve, trades, start, goal) {
-  const W = 640, H = 220, m = { l: 64, r: 10, t: 10, b: 22 };
+function valueChart(curve, trades, start, goal, c) {
+  const W = chartW(), H = 220, m = { l: 64, r: 10, t: 10, b: 22 };
   const pts = curve.map(p => [Date.parse(p[0]), p[2]]);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   let lo = Math.min(...ys, start), hi = Math.max(...ys, start);
@@ -1341,7 +1392,7 @@ function valueChart(curve, trades, start, goal) {
     const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
     const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);
     const buy = isBuy(t), x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
-    root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${why(t)}`)));
+    root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${why(t, c)}`)));
   }
   return root;
 }
@@ -1367,7 +1418,7 @@ function allocationDonut(pos) {
     const big = a1 - a0 > Math.PI ? 1 : 0, P = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`;
     return svg("path", { d: `M ${P(R, a0)} A ${R} ${R} 0 ${big} 1 ${P(R, a1)} L ${P(r, a1)} A ${r} ${r} 0 ${big} 0 ${P(r, a0)} Z`, fill: p.color, stroke: "var(--surface-1)", "stroke-width": 2 });
   });
-  const lev = sum > 1.02 ? `Owns ${Math.round(sum * 100)}% of its value: the extra is borrowed (margin).` : null;
+  const lev = sum > 1.02 ? `Adds up to ${Math.round(sum * 100)}%: ${Math.round(sum * 100) - 100}% is borrowed money (margin), on top of its own.` : null;
   return el("div", { class: "donut-wrap" },
     svg("svg", { viewBox: "0 0 120 120", class: "donut", role: "img", "aria-label": parts.map(p => `${p.label} ${Math.round(p.w * 100)}%`).join(", ") }, ...arcs),
     el("ul", { class: "donut-legend" }, parts.map(p => el("li", {}, el("span", { class: "swatch", style: `background:${p.color}` }), el("b", {}, `${Math.round(p.w * 100)}%`), " ", p.label)),
@@ -1375,17 +1426,17 @@ function allocationDonut(pos) {
 }
 
 function holdTable(rows) {
-  return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
+  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
     el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},
       el("td", {}, el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : optName(r.sym) ? el("div", { class: "muted small" }, optName(r.sym)) : null),
       el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
       el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
-      el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); }))));
+      el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); })))));
 }
 function predTable(rows) {
-  return el("div", { class: "scroll" }, el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Question and side", "Crowd odds now", "Contracts", "Worth now", "Pays if right"].map(h => el("th", {}, h)))),
+  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Question and side", "Crowd odds now", "Contracts", "Worth now", "Pays if right"].map(h => el("th", {}, h)))),
     el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.sym), el("td", {}, Math.round((r.price || 0) * 100) + "%"), el("td", {}, r.qty),
-      el("td", {}, usd(r.value)), el("td", {}, usd(r.qty)))))));
+      el("td", {}, usd(r.value)), el("td", {}, usd(r.qty))))))));
 }
 
 // ---------------------------------------------------------------- rivals (other arenas, e.g. a friend's Gemini-built one)
@@ -1476,7 +1527,27 @@ const optName = s => {
   return `${m[1]} ${m[5] === "C" ? "call" : "put"} option, $${m[6]} strike, expires ${MONTHS[+m[3] - 1]} ${+m[4]}`;
 };
 const symName = s => { const o = optName(s); if (o) return o; const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
-function why(x) {
+// Each strategy's own reason, in plain words: [bought (one), sold (one), bought (several), sold (several)].
+// The ledger only records "entry", "exit" or "rebalance", so the why comes from what the bot is built to do.
+const REASONS = {
+  moonshot: ["it's one of the hottest movers, the kind of bet that could multiply", "it cooled off, so the money moves to a hotter bet",
+    "they're among the hottest movers right now", "they cooled off"],
+  aggressive: ["it dropped sharply while its longer trend is still up, a swing-trade setup", "the bounce came (or the setup failed), so the swing trade is over",
+    "they dropped sharply while their longer trends are still up", "the swing trades are over"],
+  steady: ["it's among the strongest steady climbers right now", "its climb faded, so it stepped aside",
+    "they're among the strongest steady climbers right now", "their climbs faded"],
+  cautious: ["it's part of a spread-out mix, sized to keep the ride smooth", "the mix shifted to keep the ride smooth",
+    "they're part of a spread-out mix, sized to keep the ride smooth", "the mix shifted to keep the ride smooth"],
+  whale: ["company bosses have been buying big amounts of their own stock", "the insiders' buying is old news now, so it moved on",
+    "company bosses have been buying big amounts of their own stock", "the insiders' buying is old news now"],
+  claude: ["Claude chose it in its nightly plan", "Claude dropped it from its nightly plan",
+    "Claude chose them in its nightly plan", "Claude dropped them from its nightly plan"],
+  sp500: ["it buys the whole market once and holds", "the market fund is all it ever owns", "it buys the whole market once and holds", "the market fund is all it ever owns"],
+  family: ["it's part of the player's recipe", "it's no longer in the player's recipe", "they're part of the player's recipe", "they're no longer in the player's recipe"],
+  other: ["its rules picked it", "it no longer fits its rules", "its rules picked them", "they no longer fit its rules"],
+};
+const stratOf = c => !c ? "other" : c.owner === "family" ? "family" : c.strategy;
+function why(x, c) {
   const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
@@ -1488,9 +1559,11 @@ function why(x) {
   if (r === "settled: won") return `Won "${x.sym}": paid $1 per contract.`;
   if (r === "settled: lost") return `Lost "${x.sym}": those contracts paid nothing.`;
   const nm = symName(x.sym);
-  if (r === "entry") return `Bought ${nm}: its strategy picked it.`;
-  if (r === "exit") return `Sold ${nm}: it dropped out of the bot's picks.`;
-  if (r === "rebalance") return buy ? `Added ${nm} to get back to its target mix.` : `Trimmed ${nm} to get back to its target mix.`;
+  const rs = REASONS[stratOf(c)] || REASONS.other, tw = c && (c.last_targets || {})[x.sym];
+  const target = tw > 0.005 ? ` Target: ${Math.round(tw * 100)}% of the account.` : "";
+  if (r === "entry") return `Bought ${nm}: ${rs[0]}.${target}`;
+  if (r === "exit") return `Sold ${nm}: ${rs[1]}.`;
+  if (r === "rebalance") return (buy ? `Added ${nm}: it had shrunk below its share of the mix.` : `Trimmed ${nm}: it had grown past its share of the mix.`) + target;
   if (r === "margin call") return `Forced sale of ${x.sym}: it borrowed too much and the account dropped (a margin call).`;
   if (r === "account wiped out") return "Account wiped out: everything was sold.";
   if (r.startsWith("expired worthless")) return `${x.sym} expired worth nothing.`;
