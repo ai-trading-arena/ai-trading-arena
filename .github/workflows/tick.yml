@@ -38,9 +38,16 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python -m arena.live
       - name: Private-words guard (ledgers and site data)
+        # One bad nickname must not stop every bot's trades being saved: hide the match (a League player shows by id),
+        # check again, and only if something is still there keep the website's last good version and save the bots.
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
-        run: python -m arena.privacy store
+        run: |
+          python -m arena.privacy --redact store && exit 0
+          echo "::warning::Private words left in the site data: the website keeps its last version this update"
+          git -C store checkout -q -- site 2>/dev/null || true
+          git -C store clean -fdq -- site
+          python -m arena.privacy store
       - name: Save state
         working-directory: store
         run: |

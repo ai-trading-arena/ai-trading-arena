@@ -5,13 +5,21 @@ line, or comma separated), so nobody reading the repo, Claude included, ever see
 Workflows run this before publishing the dashboard, saving ledgers or committing:
 
     python -m arena.privacy <file-or-folder> ...     # "-" reads stdin (e.g. a commit message)
+    python -m arena.privacy --redact <folder> ...    # hide matches in generated data, then check again
 
 Exit code 1 if any private word is found. Output names only the file and line,
 never the word itself, because Action logs are public.
+
+--redact is for generated data (the data branch: site JSON, ledgers, run log), so one bad League
+nickname can't stop every bot's trades from being saved. A League player whose nickname holds a
+private word is shown by their opaque id (p01, p02 ...) instead; any other matching text is replaced
+with "(hidden)". Then everything is scanned again and the exit code is 1 only if a match is left.
+Keys inside account state files (seasons/*/state/) are never renamed, since the engine reads them.
 """
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
 import sys
@@ -124,11 +132,171 @@ def scan(paths: list[str], pat: re.Pattern) -> list[str]:
     return hits
 
 
+HIDDEN = "(hidden)"
+_ROSTER_ID = re.compile(r"^p\d{2}$")
+
+
+def _hit(text: str, pat: re.Pattern, code: bool = False) -> bool:
+    return bool(scan_text(text, pat, code))
+
+
+def league_names(paths: list[str]) -> dict[str, str]:
+    """{nickname: opaque id} for League players, from the roster secret if it is set and from the
+    generated site JSON (every competitor entry there carries its id and display name)."""
+    out: dict[str, str] = {}
+    try:
+        from . import season
+        found = season.all_seasons()
+    except Exception:   # no roster secret or a config problem: the site JSON below still has the names
+        found = []
+    for s in found:
+        for cid, c in s.get("competitors", {}).items():
+            if _ROSTER_ID.match(cid) and isinstance(c.get("name"), str):
+                out[c["name"]] = cid
+
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), str) and _ROSTER_ID.match(o["id"]) and isinstance(o.get("name"), str):
+                out[o["name"]] = o["id"]
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    for arg in paths:
+        for f in _files(Path(arg)):
+            if f.suffix.lower() == ".json":
+                try:
+                    walk(json.loads(f.read_text(encoding="utf-8")))
+                except (ValueError, OSError):
+                    continue
+    return out
+
+
+class _Redactor:
+    def __init__(self, pat: re.Pattern, names: dict[str, str]):
+        self.pat = pat
+        # Only nicknames that hold a private word are swapped; longest first so "Ann Lee" beats "Ann".
+        self.swap = sorted(((n, cid) for n, cid in names.items() if n and _hit(n, pat)), key=lambda x: -len(x[0]))
+        self.swapped: set[str] = set()
+        self.hidden = 0
+
+    def names(self, s: str) -> str:
+        """Swap each flagged nickname (as written or HTML-escaped) for its player id."""
+        for name, cid in self.swap:
+            for form in {name, html.escape(name), html.escape(name, quote=False)}:
+                if form in s:
+                    s = s.replace(form, cid)
+                    self.swapped.add(cid)
+        return s
+
+    def text(self, s: str, code: bool = False) -> str:
+        """A JSON string: the nickname swapped for the id, or the whole string hidden if a match is left."""
+        if not _hit(s, self.pat, code):
+            return s
+        s = self.names(s)
+        if _hit(s, self.pat, code):
+            self.hidden += 1
+            return HIDDEN
+        return s
+
+    def obj(self, o, keep_keys: bool):
+        if isinstance(o, str):
+            return self.text(o)
+        if isinstance(o, list):
+            return [self.obj(v, keep_keys) for v in o]
+        if isinstance(o, dict):
+            out = {}
+            for k, v in o.items():
+                if not keep_keys:
+                    k2 = self.text(k)
+                    n = 2
+                    while k2 != k and k2 in out:   # two hidden keys must not overwrite each other
+                        k2, n = f"{HIDDEN} {n}", n + 1
+                    k = k2
+                out[k] = self.obj(v, keep_keys)
+            return out
+        return o
+
+    def file(self, f: Path, text: str) -> str:
+        suffix = f.suffix.lower()
+        keep_keys = "state" in f.parts   # account state: keys are positions the engine looks up
+        if suffix == ".json":
+            try:
+                doc = json.loads(text)
+            except ValueError:
+                doc = None
+            if doc is not None:
+                body = json.dumps(self.obj(doc, keep_keys), separators=(",", ":")) if text.count("\n") <= 1 \
+                    else json.dumps(self.obj(doc, keep_keys), indent=1)
+                return body + ("\n" if text.endswith("\n") else "")
+        lines = text.split("\n")
+        code = suffix in CODE_SUFFIXES
+        for i, line in enumerate(lines):
+            if not line or not _hit(line, self.pat, code):
+                continue
+            if suffix == ".jsonl":
+                try:
+                    lines[i] = json.dumps(self.obj(json.loads(line), keep_keys), separators=(",", ":"))
+                    continue
+                except ValueError:
+                    pass
+            new = self.names(line)
+            if _hit(new, self.pat, code):
+                new = self.pat.sub(HIDDEN, new)    # plain text: hide just the word if that clears the line
+                if _hit(new, self.pat, code):
+                    new = ""                       # still there in an encoded form: blank the line
+                self.hidden += 1
+            lines[i] = new
+        return "\n".join(lines)
+
+
+def redact(paths: list[str], pat: re.Pattern) -> int:
+    hits = scan(paths, pat)
+    if not hits:
+        print("private-words guard: clean")
+        return 0
+    per_file: dict[str, int] = {}
+    for h in hits:
+        f = h.rsplit(":", 1)[0]
+        per_file[f] = per_file.get(f, 0) + 1
+    r = _Redactor(pat, league_names(paths))
+    for f, n in sorted(per_file.items()):
+        p = Path(f)
+        new = r.file(p, p.read_text(encoding="utf-8"))
+        tmp = p.with_name(p.name + ".redact-tmp")
+        tmp.write_text(new, encoding="utf-8")
+        tmp.replace(p)
+        print(f"HIDDEN: {f} ({n} line{'s' if n != 1 else ''})")
+    left = scan(paths, pat)
+    for h in left:
+        print(f"BLOCKED: {h} still contains a word from your private list")
+    if left:
+        print("Some text could not be hidden. Nothing was published. Change the nickname or text on those lines.")
+        return 1
+    if r.swapped:
+        ids = ", ".join(sorted(r.swapped))
+        print(f"::warning::A League nickname contains a word from your private list, so the site shows player {ids} "
+              "by id instead. Change that nickname in the FAMILY_LEAGUE secret.")
+    if r.hidden:
+        print(f"::warning::The private-words guard hid {r.hidden} piece{'s' if r.hidden != 1 else ''} of text that "
+              "contained a word from your private list (see the HIDDEN lines above).")
+    print("private-words guard: clean after hiding")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     pat = pattern(words())
     if pat is None:
         print("private-words guard: PRIVATE_WORDS secret not set, nothing checked")
         return 0
+    if argv and argv[0] == "--redact":
+        targets = argv[1:] or ["."]
+        if "-" in targets:
+            print("--redact works on files and folders, not stdin")
+            return 2
+        return redact(targets, pat)
     hits = scan(argv or ["."], pat)
     for h in hits:
         print(f"BLOCKED: {h} contains a word from your private list")
