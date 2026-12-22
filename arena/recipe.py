@@ -4,6 +4,9 @@
     python -m arena.recipe --json '{"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}}'
     python -m arena.recipe --json '<recipe>' --roster '{"Wizard of Odds": {"QQQ": 0.4, ...}, ...}'
         (--roster also lists the existing League players whose recipes overlap the new one)
+    python -m arena.recipe --json-file recipe.json --roster-file roster.json
+        (the same, read from JSON files: use these when any value came from a family member's message,
+        so no quote in a nickname can break out of a shell command)
 
 Prints the plain-English readback to send back for approval, any problems,
 and how the same recipe did in every 63-trading-day window since 2014
@@ -95,12 +98,24 @@ def similar_players(holdings: dict, roster: dict, limit: float = 0.3) -> list[tu
     return sorted([x for x in hits if x[1] >= limit], key=lambda x: -x[1])
 
 
+def _json_arg(argv: list[str], flag: str):
+    """JSON given inline (`--roster '{...}'`) or as a file path (`--roster-file PATH`); None if neither."""
+    if f"{flag}-file" in argv:
+        with open(argv[argv.index(f"{flag}-file") + 1], encoding="utf-8") as fh:
+            return json.load(fh)
+    if flag in argv:
+        return json.loads(argv[argv.index(flag) + 1])
+    return None
+
+
 def main(argv: list[str]) -> None:
     if not argv:
         print(__doc__)
         return
-    roster = json.loads(argv[argv.index("--roster") + 1]) if "--roster" in argv else None
-    p = json.loads(argv[1]) if argv[0] == "--json" else config.strategies()[argv[0]]
+    roster = _json_arg(argv, "--roster")
+    p = _json_arg(argv, "--json")
+    if p is None:
+        p = config.strategies()[argv[0]]
     if roster is not None:
         sim = similar_players(p.get("holdings", {}), roster)
         print("\n".join(f"SIMILAR: {n} overlaps {o:.0%}" + (" (nearly the same portfolio)" if o >= 0.5 else "") for n, o in sim)
