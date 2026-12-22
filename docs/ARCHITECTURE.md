@@ -220,7 +220,7 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 | `summary.json` | 55 KB (14 KB gzipped) | 150 KB | tests/test_budgets.py |
 | Per-bot detail files | 1 to 5 KB | 400 KB | tests/test_budgets.py |
 | `recipe_prices.json` | 312 KB (111 KB gzipped), loaded only when "Try it" is opened | 600 KB | tests/test_budgets.py |
-| `app.js` / `style.css` | 108 KB / 35 KB, no framework | 160 KB / 60 KB | tests/test_budgets.py |
+| `app.js` + `js/*.js` / `style.css` | 138 KB / ~40 KB, ES modules, no framework | 160 KB / 60 KB | tests/test_budgets.py |
 | Nightly workflow | 11 to 13 min | | |
 | Data branch growth | about 15 to 30 MB a season | | |
 
@@ -411,7 +411,7 @@ Owner's ask: "clean yet robust, with the right logs and automations." Two days o
 3. **Silent price gaps.** A tick with missing prices let Moonshot sell at stale and model prices. Status: fixed Dec 21 (bots sit out when a held price is missing; decisions wait; Yahoo fills Alpaca's gaps; backup source warns). Tests: `tests/test_price_feed.py`.
 4. **No run history.** Tick reports lived only in Action logs (kept 90 days, not searchable). Status: fixed Dec 21: every tick appends a line to `runs/<YYYY-MM>.jsonl` on the data branch; `python -m arena.health` summarizes a week (coverage of market-hour updates, missed days, price sources, slowest tick, top warnings) and the nightly session posts it to the Control room on Fridays.
 5. **No schema version in state files.** A future change to the account format would break old seasons silently. Fix: `"schema": 1` in every account and `broker.upgrade()` on load; a state from a newer engine is refused. Status: done Dec 21 (stock and prediction accounts).
-6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`), loaded as `type="module"`; no bundler. Status: open, after Season 1 starts (no risky UI moves in opening week).
+6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`), loaded as `type="module"`; no bundler. Status: done Dec 22, before opening week (dashboard/js/*.js, pixel-identical screenshots).
 7. **The site cannot yet be rebuilt from ledgers alone.** `site.build` reads state files, which are derived from ledgers; if a state file were lost, the season could not be replayed. Fix: `python -m arena.replay` rebuilds every account's holdings and cash from `trades.jsonl` and compares them with the state file; it runs inside the weekly health check. Status: done Dec 21 (all live accounts match).
 8. **Season pickers and percent formatting are duplicated** between `app.js` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
 
