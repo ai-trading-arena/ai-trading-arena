@@ -144,6 +144,16 @@ def main() -> None:
     if seen_markets == 0 and not PROBE:
         print("No usable markets: refusing to publish an empty release (the old one stays).")
         sys.exit(1)
+    # Add to the history instead of replacing it (Dec 21: an all-topics run overwrote the earlier topics' rows).
+    # Earlier rows come from the current release (downloaded into data/kalshi by the workflow) and the one-time
+    # seed in data/kalshi_seed; a row for the same market and day from this run wins.
+    new_rows = len(df)
+    for prev in (ROOT / "data" / "kalshi_seed" / "kalshi_daily.csv.gz", ROOT / "data" / "kalshi" / "kalshi_daily.csv.gz"):
+        if prev.exists() and prev.stat().st_size > 64:
+            df = pd.concat([pd.read_csv(prev), df], ignore_index=True)
+    if len(df):
+        df = df.drop_duplicates(subset=["date", "ticker"], keep="last").sort_values(["date", "ticker"])
+    print(f"this run: {new_rows:,} rows; history after merging: {len(df):,} rows, {df['ticker'].nunique() if len(df) else 0:,} markets")
     df.to_csv(OUT / "kalshi_daily.csv.gz", index=False)
     (OUT / "SUMMARY.md").write_text(
         f"Kid-friendly series: {len(series)}\n\nSettled markets with {MIN_VOLUME}+ contracts traded: {seen_markets:,}\n\n"
