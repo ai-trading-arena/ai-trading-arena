@@ -14,13 +14,17 @@ from . import season as seasons, store
 
 
 def _stock(st: dict, trades: list[dict]) -> list[str]:
-    qty, cash, notional, rounding = defaultdict(float), st.get("start_cash", 0.0), 0.0, 0.0
+    qty, cash, rounding = defaultdict(float), st.get("start_cash", 0.0), 0.0
     for t in trades:
         side, q, px, fee = str(t.get("side", "")).upper(), t.get("qty", 0.0), t.get("price", 0.0), t.get("fees", 0.0)
-        notional += q * px          # options too: their quantity is stored in shares, their price per share
-        # The ledger rounds prices to 4 decimals and fees to cents: each trade can be off by up to half of each.
-        # A cheap option bought by the hundred thousand shares can drift dollars this way (season walk, Dec 22).
-        rounding += q * 0.00005 + 0.005
+        # Rows written since Dec 22 carry "dp": prices and quantities to 10 decimals, fees to 6, so they rebuild cash
+        # exactly and get no allowance. Older rows (no "dp", already on the data branch) rounded prices to 4
+        # decimals, quantities to 6 and fees to cents: each can be off by up to half of each step, which for a cheap
+        # option bought by the hundred thousand shares is dollars (season walk, Dec 22). Those rows keep the old
+        # allowance, the exact rounding bound plus the earlier 2e-5 of the trade's value, so no old ledger that
+        # passed before is flagged now. A marker beats guessing from the digits: a precise price can look rounded.
+        if "dp" not in t:
+            rounding += q * 0.00005 + px * 0.0000005 + 0.005 + 2e-5 * q * px
         if side == "BUY":
             qty[t["sym"]] += q
             cash -= q * px + fee
@@ -36,7 +40,8 @@ def _stock(st: dict, trades: list[dict]) -> list[str]:
     for s in set(held) | {s for s, q in qty.items() if abs(q) > 1e-4}:
         if abs(held.get(s, 0.0) - qty.get(s, 0.0)) > max(1e-4, 1e-6 * abs(held.get(s, 0.0))):
             out.append(f"{s}: state holds {held.get(s, 0.0):.4f}, ledger adds up to {qty.get(s, 0.0):.4f}")
-    if abs(cash - st.get("cash", 0.0)) > 1.0 + 2e-5 * notional + rounding:
+    # 50 cents covers float sums, not a lost trade; a ledger with older rows keeps the dollar it always had.
+    if abs(cash - st.get("cash", 0.0)) > (1.0 if rounding else 0.5) + rounding:
         out.append(f"cash: state {st.get('cash', 0.0):,.2f}, ledger {cash:,.2f}")
     return out
 
