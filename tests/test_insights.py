@@ -1,0 +1,124 @@
+"""Bot-page insights (Dec 22): the ledger math, Crystal Ball's bet stats and the market-scan record.
+Fixtures use obviously artificial names only (Qxtown, Qxteam)."""
+from datetime import datetime, timedelta, timezone
+
+from arena import insights, live, predict
+
+NOW = datetime(2027, 1, 5, 15, 0, tzinfo=timezone.utc)
+
+
+def mk(ticker, bid, ask, title="Will Qxtown's high be above 40F?", vol=50_000, hours=30):
+    return {"ticker": ticker, "title": title, "subtitle": "", "category": "Climate and Weather", "yes_bid": bid,
+            "yes_ask": ask, "volume_24h": vol, "close_time": "x", "close_dt": NOW + timedelta(hours=hours)}
+
+
+MARKETS = [mk("A", .47, .49), mk("B", .50, .52, vol=20_000), mk("C", .10, .12, title="Qxteam wins by 40?"),
+           mk("D", .4, .45, title="Will the Qxtown war end?"), mk("E", None, .5), mk("F", .45, .5, hours=2),
+           mk("G", .45, .5, hours=24 * 30), mk("H", .40, .55), mk("I", .45, .5, vol=10)]
+
+
+def test_scan_tally_counts_every_skip_without_changing_the_candidates():
+    r = predict.rules()
+    tally = {}
+    with_tally = predict.candidates(MARKETS, NOW, r, tally)
+    assert [m["ticker"] for m in with_tally] == [m["ticker"] for m in predict.candidates(MARKETS, NOW, r)] == ["A", "B"]
+    assert tally["looked"] == 9 and tally["fits"] == 2
+    assert tally["skipped"] == {"lopsided": 1, "off_limits": 1, "no_quote": 1, "too_soon": 1, "too_late": 1,
+                                "wide_spread": 1, "thin": 1}
+    assert "off_limits" not in tally["examples"]          # never show off-limits titles, only their count
+    assert tally["examples"]["lopsided"] == ["Qxteam wins by 40?"]
+
+
+def test_decide_records_why_candidates_were_not_bought_and_bets_the_same():
+    a, b = predict.EventAccount(100_000), predict.EventAccount(100_000)
+    tally = {}
+    f1 = predict.decide(a, MARKETS, NOW, 500_000, "t", tally=tally)
+    f2 = predict.decide(b, MARKETS, NOW, 500_000, "t")
+    assert [x["sym"] for x in f1] == [x["sym"] for x in f2] and tally["bought"] == len(f1) == 2
+    tally2 = {}
+    predict.decide(a, MARKETS, NOW, 500_000, "t2", tally=tally2)     # both already held now
+    assert tally2["skipped"]["held"] == 2 and tally2["bought"] == 0
+    r = predict.rules()
+    r["strategy"] = {**r["strategy"], "max_positions": 2}
+    tally3 = {}
+    predict.decide(a, MARKETS + [mk("J", .47, .49)], NOW, 500_000, "t3", r, tally=tally3)
+    assert tally3["skipped"]["full"] == 3
+
+
+def test_scan_record_counts_scans_per_day_and_resets_next_day():
+    a = predict.EventAccount(1_000)
+    live._save_scan(a, {"looked": 5, "fits": 1, "bought": 1, "skipped": {"thin": 4}, "examples": {}}, "2027-01-05", "t1")
+    live._save_scan(a, {"looked": 6, "fits": 0, "bought": 0, "skipped": {"thin": 6}, "examples": {}}, "2027-01-05", "t2")
+    s = a.s["scan"]
+    assert (s["scans"], s["bought_today"], s["looked"], s["skipped"]) == (2, 1, 6, {"thin": 6})
+    live._save_scan(a, {"looked": 1, "skipped": {}}, "2027-01-06", "t3")
+    assert (a.s["scan"]["scans"], a.s["scan"]["bought_today"]) == (1, 0)
+
+
+def _stock_state():
+    return {"cash": 1000.0, "start_cash": 2000.0, "realized": [{"sym": "QXA", "gain": 50.0, "date": "2027-01-05"},
+                                                               {"sym": "QXB", "gain": -20.0, "date": "2027-01-05"}],
+            "lots": {"QXA": [{"qty": 10, "cost": 10.0, "date": "2027-01-04"}], "QXC": [{"qty": 5, "cost": 20.0, "date": "2027-01-05"}]},
+            "last_prices": {"QXA": 12.0, "QXC": 18.0}}
+
+
+def test_symbol_gains_and_trade_extremes():
+    st = _stock_state()
+    g = {x["sym"]: x for x in insights.symbol_gains(st)}
+    assert g["QXA"]["gain"] == 70.0 and g["QXA"]["open"]       # 50 sold + 20 unrealized
+    assert g["QXB"]["gain"] == -20.0 and not g["QXB"]["open"]
+    assert g["QXC"]["gain"] == -10.0
+    ex = insights.trade_extremes(st["realized"])
+    assert ex["best"]["sym"] == "QXA" and ex["worst"]["gain"] == -20.0
+    assert insights.trade_extremes([]) == {}
+
+
+def test_contributions_split_the_days_change_by_holding():
+    st = _stock_state()
+    trades = [{"time": "2027-01-05T10:00", "sym": "QXC", "side": "BUY", "qty": 5, "price": 20.0, "fees": 0.0}]
+    equity = [{"t": "2027-01-04T16:00", "equity": 1200.0}, {"t": "2027-01-05T16:00", "equity": 1210.0}]
+    c = insights.contributions(st, trades, equity, "2027-01-05", {"QXA": 11.0}, 2000.0)
+    rows = {r["sym"]: r["pnl"] for r in c["rows"]}
+    assert rows == {"QXA": 10.0, "QXC": -10.0} and c["total"] == 10.0 and c["other"] == 10.0
+    # A holding with no price history (an option) gets what is left of the total when it is the only one.
+    c = insights.contributions(st, trades, equity, "2027-01-05", {}, 2000.0)
+    assert {r["sym"]: r["pnl"] for r in c["rows"]}["QXA"] == 20.0 and c["other"] == 0.0
+
+
+def test_hold_days_and_pace():
+    trades = [{"time": "2027-01-01T10:00", "sym": "QXA", "side": "BUY", "qty": 10, "price": 1.0},
+              {"time": "2027-01-04T10:00", "sym": "QXA", "side": "SELL", "qty": 10, "price": 1.0}]
+    h = insights.hold_days(trades, {"QXB": [{"qty": 1, "cost": 5.0, "date": "2027-01-03"}]}, "2027-01-05")
+    assert h == {"sales": 1, "sold_after_days": 3.0, "held_for_days": 2.0}
+    p = insights.trade_pace(trades, [{"t": "2027-01-01T16:00"}, {"t": "2027-01-04T16:00"}, {"t": "2027-01-05T16:00"}])
+    assert p == {"trades": 2, "days": 3, "trade_days": 2}
+
+
+def test_topics_from_ticker_or_words():
+    assert insights.topic("KXNFLSPREAD-Q1", "Qxteam wins by over 3.5 points?") == "Sports"
+    assert insights.topic("KXHIGHQX-1", "") == "Weather"
+    assert insights.topic("QXODD-1", "Will Qxtown get snow?") == "Weather"
+    assert insights.topic("QXODD-2", "Will the Qxcorp gadget ship?") == "Other"
+
+
+def test_crystal_insights_wins_losses_longshots_movers_and_record():
+    def buy(k, px, t="2027-01-05T10:00"):
+        return {"time": t, "side": "buy", "sym": k, "qty": 100, "price": px, "fees": 1.0, "reason": "bold play", "title": "Qxteam " + k}
+
+    def settle(k, won, g):
+        return {"time": "2027-01-06T10:00", "side": "settle", "sym": k, "qty": 100, "price": 1.0 if won else 0.0,
+                "gain": g, "reason": "settled: won" if won else "settled: lost", "title": "Qxteam " + k}
+    trades = [buy("KXNBAGAME-A:yes", .40), buy("KXNBAGAME-B:no", .50), buy("KXNBAGAME-C:yes", .45),
+              buy("KXHIGHQX-D:no", .48), settle("KXNBAGAME-A:yes", True, 59.0), settle("KXNBAGAME-B:no", False, -51.0),
+              settle("KXNBAGAME-C:yes", True, 54.0)]
+    st = {"positions": {"KXHIGHQX-D:no": {"qty": 100, "cost": 49.0, "title": "Qxtown high?", "side": "no", "close_time": "2027-01-07T00:00:00Z"}},
+          "last_prices": {"KXHIGHQX-D:no": 0.30}}
+    x = insights.crystal_insights(st, trades, predict.rules(), 500_000)
+    assert x["record"] == {"n": 3, "won": 2, "avg_odds": 0.45, "net": 62.0}
+    assert [b["gain"] for b in x["wins"]] == [59.0, 54.0] and x["losses"][0]["side"] == "no"
+    assert x["longshots"][0]["odds"] == 0.40
+    assert x["movers"][0]["now"] == 0.30 and x["movers"][0]["change"] == -18.0
+    assert {t["topic"]: t["bets"] for t in x["topics"]} == {"Sports": 3, "Weather": 1}
+    tl = x["timeline"]
+    assert [b["status"] for b in tl] == ["won", "lost", "won", "open"] and tl[-1]["close"].startswith("2027-01-07")
+    assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 7

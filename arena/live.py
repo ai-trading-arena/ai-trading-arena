@@ -312,7 +312,9 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
                 mk = []
             if not mk:
                 mk = kalshi.markets(series, budget_s=st_.get("scan_seconds", 120))
-            decide(acct, mk, now, comp.get("goal") or 1e12, ts, r)
+            tally: dict = {}
+            decide(acct, mk, now, comp.get("goal") or 1e12, ts, r, tally=tally)
+            _save_scan(acct, tally, today, ts)
             first_today = acct.s.get("last_decision") != today
             acct.s["last_decision"] = today
             if first_today or len(acct.s["trades"]) > before:
@@ -322,6 +324,18 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
     return record(s, cid, acct, acct.after_tax(), n_trades, ended, ts)
+
+
+def _save_scan(acct, tally: dict, today: str, ts: str) -> None:
+    """Keep a small record of the latest market scan in the account state (Dec 22, for the "how it picked"
+    insight): counts per skip reason and up to 5 example titles each (none for off-limits topics), plus how many
+    scans and bets there were today. Recording only: it never changes what the bot bets on."""
+    prev = acct.s.get("scan") or {}
+    same = prev.get("date") == today
+    acct.s["scan"] = {"date": today, "time": ts, "scans": (prev.get("scans", 0) if same else 0) + 1,
+                      "bought_today": (prev.get("bought_today", 0) if same else 0) + tally.get("bought", 0),
+                      "looked": tally.get("looked", 0), "fits": tally.get("fits", 0), "bought": tally.get("bought", 0),
+                      "skipped": tally.get("skipped", {}), "examples": tally.get("examples", {})}
 
 
 def _settle_and_mark_bets(acct, kalshi, ts: str) -> None:

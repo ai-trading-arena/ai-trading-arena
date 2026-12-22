@@ -220,7 +220,7 @@ ul.why li { margin: 4px 0; }
   .lane-val { font-size: 13px; }
 }
 .pending-row td { opacity: .75; font-style: italic; }
-.pick { background: var(--surface-2); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+section.pick, div.pick { display: block; font-size: inherit; color: inherit; background: var(--surface-2); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
 .pick h3 { margin: 0 0 4px; }
 .av { margin-right: 4px; }
 .big-av { font-size: 26px; vertical-align: middle; }
@@ -512,3 +512,11 @@ table.pin1 th:first-child, table.pin1 td:first-child { position: sticky; left: 0
 @media (max-width: 600px) { table.pin1 td:first-child { white-space: normal; min-width: 96px; } table.pin1 .key { display: none; } }
 .pending-row td { white-space: normal; }
 table.holds td.small, table.holds th:nth-child(2) { white-space: normal; min-width: 160px; text-align: left; }   /* "What it is" wraps instead of pushing the numbers off screen */
+/* Insights and Crystal Ball's bet timeline (Dec 22) */
+ul.why.ins { margin: 4px 0 8px; } ul.why.ins li { overflow-wrap: anywhere; }
+details.ex { display: inline; } details.ex > summary { display: inline; cursor: pointer; color: var(--accent); font-size: 12px; margin-left: 6px; }
+details.ex[open] ul { margin: 4px 0; padding-left: 16px; color: var(--text-secondary); }
+svg.timeline { width: 100%; height: auto; display: block; }
+.tl-won { stroke: var(--up); } .tl-lost { stroke: var(--down); } .tl-open { stroke: var(--text-secondary); } .tl-tail { stroke-dasharray: 3 3; opacity: .6; }
+.tl-day { stroke: var(--border); } .tl-hit { fill: transparent; } .tl-row { cursor: pointer; } .tl-row:focus-visible .tl-hit, .tl-row:hover .tl-hit { fill: var(--surface-2); }
+.tl-row:focus { outline: none; } .tl-row:focus-visible { outline: 2px solid var(--accent); }

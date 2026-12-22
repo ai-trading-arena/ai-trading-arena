@@ -124,28 +124,68 @@ def pretax_target(goal: float, start: float) -> float:
     return hi
 
 
-def candidates(markets: list[dict], now: datetime, r: dict) -> list[dict]:
+# Why a market was passed over, in the order the checks run (the scan record on the Crystal Ball page, Dec 22).
+# Recording reasons never changes which markets pass: candidates() keeps exactly the markets with no reason.
+SKIP_REASONS = ("off_limits", "no_quote", "too_soon", "too_late", "lopsided", "wide_spread", "thin")
+DECIDE_REASONS = ("held", "full", "covered", "no_cash", "too_small")
+EXAMPLES_PER_REASON = 5
+
+
+def skip_reason(m: dict, now: datetime, r: dict) -> str | None:
+    """The first rule a market fails, or None when it is a candidate."""
     st = r["strategy"]
+    if not kid_friendly(m, r):
+        return "off_limits"
+    if m.get("yes_bid") is None or m.get("yes_ask") is None:
+        return "no_quote"
+    hours = (m["close_dt"] - now).total_seconds() / 3600
+    if hours < st["min_hours_to_close"]:
+        return "too_soon"
+    if hours > st["max_days_to_close"] * 24:
+        return "too_late"
+    mid = (m["yes_bid"] + m["yes_ask"]) / 2
+    if not (st["price_low"] <= mid <= st["price_high"]):
+        return "lopsided"
+    if m["yes_ask"] - m["yes_bid"] > st["max_spread"]:
+        return "wide_spread"
+    if (m.get("volume_24h") or 0) < st["min_volume_24h"]:
+        return "thin"
+    return None
+
+
+def _note(tally: dict | None, reason: str, m: dict | None = None, n: int = 1) -> None:
+    """Count a skipped market; keep a few public question titles as examples, never for off-limits topics."""
+    if tally is None:
+        return
+    tally.setdefault("skipped", {})[reason] = tally.get("skipped", {}).get(reason, 0) + n
+    if m is not None and reason != "off_limits":
+        ex = tally.setdefault("examples", {}).setdefault(reason, [])
+        title = str(m.get("title") or "").replace("**", "").strip()[:90]
+        if title and title not in ex and len(ex) < EXAMPLES_PER_REASON:
+            ex.append(title)
+
+
+def candidates(markets: list[dict], now: datetime, r: dict, tally: dict | None = None) -> list[dict]:
+    """Markets that pass every rule, most liquid first. With tally, also counts why the others were skipped."""
     out = []
     for m in markets:
-        if not kid_friendly(m, r) or m.get("yes_bid") is None or m.get("yes_ask") is None:
+        why = skip_reason(m, now, r)
+        if why:
+            _note(tally, why, m)
             continue
-        hours = (m["close_dt"] - now).total_seconds() / 3600
-        mid = (m["yes_bid"] + m["yes_ask"]) / 2
-        if not (st["min_hours_to_close"] <= hours <= st["max_days_to_close"] * 24):
-            continue
-        if not (st["price_low"] <= mid <= st["price_high"]) or m["yes_ask"] - m["yes_bid"] > st["max_spread"]:
-            continue
-        if (m.get("volume_24h") or 0) < st["min_volume_24h"]:
-            continue
-        out.append({**m, "mid": mid})
+        out.append({**m, "mid": (m["yes_bid"] + m["yes_ask"]) / 2})
+    if tally is not None:
+        tally["looked"] = tally.get("looked", 0) + len(markets)
+        tally["fits"] = tally.get("fits", 0) + len(out)
     # Most liquid first: that is where a big stake is most realistic.
     return sorted(out, key=lambda m: -(m.get("volume_24h") or 0))
 
 
-def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, when: str, r: dict | None = None) -> list[dict]:
+def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, when: str, r: dict | None = None,
+           tally: dict | None = None) -> list[dict]:
     """Bold play: stake so that winning gets as close to the goal as possible, spread over the most liquid
-    near-coin-flip markets, each capped by a share of its daily volume. Once the goal is reached it banks it and bets only the extra."""
+    near-coin-flip markets, each capped by a share of its daily volume. Once the goal is reached it banks it and bets only the extra.
+    With tally (a dict), it also records how many markets it looked at and why each one was not bought."""
     r = r or rules()
     st = r["strategy"]
     if acct.s["busted"]:
@@ -156,6 +196,8 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         # Goal reached: the goal stays safe in cash; only the extra above it is bet, aiming to double that extra.
         spare = acct.equity() - target
         if spare < st["min_stake"]:
+            if tally is not None and candidates(markets, now, r, tally):
+                _note(tally, "covered", None, tally["fits"])
             return []
         need = spare
         budget = min(acct.cash, spare)
@@ -164,16 +206,21 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         budget = acct.cash
     held = {k.split(":")[0] for k in acct.s["positions"]}
     fills = []
-    for m in candidates(markets, now, r):
+    cands = candidates(markets, now, r, tally)
+    for i, m in enumerate(cands):
         if len(acct.s["positions"]) >= st["max_positions"] or need <= 0 or budget < st["min_stake"]:
+            why = "full" if len(acct.s["positions"]) >= st["max_positions"] else "covered" if need <= 0 else "no_cash"
+            _note(tally, why, m, len(cands) - i)
             break
         if m["ticker"] in held:
+            _note(tally, "held", m)
             continue
         side = "yes" if m["mid"] <= 0.5 else "no"    # the cheaper side: biggest payoff per dollar
         price = m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]
         cap = st["max_share_of_volume"] * (m.get("volume_24h") or 0) * price
         stake = min(budget, cap, need * price / (1 - price))
         if stake < st["min_stake"]:
+            _note(tally, "too_small", m)
             continue
         tr = acct.buy(m, side, stake, when, st["slippage"])
         if tr:
@@ -181,4 +228,8 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
             need -= tr["qty"] * (1 - tr["price"])
             budget -= tr["qty"] * tr["price"] + tr["fees"]
             held.add(m["ticker"])
+        else:
+            _note(tally, "no_cash", m)
+    if tally is not None:
+        tally["bought"] = tally.get("bought", 0) + len(fills)
     return fills

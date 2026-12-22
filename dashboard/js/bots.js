@@ -1,8 +1,9 @@
 /* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
-import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why, betWhy } from "./ui.js";
+import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
 import { allocationDonut, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash } from "./router.js";
 import { oddsBar } from "./leaderboard.js";
+import { betTimeline, insightsBox } from "./insights.js";
 // ---------------------------------------------------------------- odds
 export async function renderOdds() {
   if (!state.backtest) {
@@ -73,7 +74,7 @@ export async function renderBots() {
           try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; } catch { b.textContent = url; } setTimeout(() => { b.textContent = "Copy link"; }, 2500); } }, "Copy link"))),
     el("div", { class: "bot-stats" },
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
-      el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Change"), el("b", { class: Math.abs(c.return_pct || 0) < 0.0005 ? "" : c.return_pct > 0 ? "up" : "down" }, pct(c.return_pct || 0))),
       el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))),
     el("div", { class: "hero-odds" }, oddsBar(c)));
   // Stress test (new, Dec 21): an estimate from each holding's one-year beta, options repriced.
@@ -99,7 +100,7 @@ export async function renderBots() {
     (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null,
     (d.curve || []).length > 1 ? compareBox(s, c, bots) : null);
   const pk = state.summary.claude_pick;
-  const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
+  const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${fmtDate(pk.as_of + "T12:00:00")})`), el("p", {}, pk.reasoning)) : null;
   // holdings now
   const isEvent = c.strategy === "crystal";
   const pos = c.positions || [];
@@ -110,19 +111,29 @@ export async function renderBots() {
     c.started && pos.length ? allocationDonut(pos) : null,
     c.started && pos.length ? (isEvent ? predTable(pos) : holdTable(pos)) : null,
     isEvent ? el("p", { class: "muted small" }, "Each contract pays $1 if its side happens and $0 if not, so the price is the crowd's guess at the odds. ", term("prediction market", "Learn more")) : null);
-  // holdings over time
-  const hist = (d.holdings || []).filter(h => Object.keys(h.w).length);
-  const step = Math.max(1, Math.ceil(hist.length / 16));
+  // Holdings over time: one bar per day (the last record of each day). The 6 biggest holdings get colors and
+  // names; the rest are grouped as "Other", so the bars never turn into a row of identical grays (owner, Dec 22).
+  // Crystal Ball's bets are one-off questions, so it gets a bet timeline instead.
+  const byDay = {};
+  for (const h of (d.holdings || [])) if (Object.keys(h.w).length) byDay[h.d] = h;
+  const hist = Object.values(byDay), step = Math.max(1, Math.ceil(hist.length / 16));
   const sample = hist.filter((_, i) => i % step === 0 || i === hist.length - 1);
-  const order = [];
-  for (const h of sample) for (const [s, w] of Object.entries(h.w).sort((a, b) => b[1] - a[1])) if (!order.includes(s)) order.push(s);
-  const colorFor = s => order.indexOf(s) < SEG.length - 1 ? SEG[order.indexOf(s)] : "var(--series-ctx)";
-  const overTime = el("section", { class: "panel" }, el("h3", {}, "Holdings over time"),
-    sample.length ? el("div", { class: "htime" }, sample.map(h => el("div", { class: "hrow" }, el("span", { class: "muted small" }, fmtDate(h.d + "T12:00:00")),
-      el("div", { class: "hbarstack", role: "img", "aria-label": Object.entries(h.w).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(", ") },
-        Object.entries(h.w).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([s, w]) =>
-          el("span", { title: `${s} ${Math.round(w * 100)}%`, style: `width:${Math.min(100, w * 100)}%;background:${colorFor(s)}` }))))),
-      el("div", { class: "legend" }, order.slice(0, SEG.length - 1).map(s => el("span", {}, el("span", { class: "swatch", style: `background:${colorFor(s)}` }), s))))
+  const peak = {};
+  for (const h of sample) for (const [s, w] of Object.entries(h.w)) peak[s] = Math.max(peak[s] || 0, w);
+  const order = Object.keys(peak).sort((a, b) => peak[b] - peak[a]).slice(0, 6);
+  const lab = s => s === "BIL" ? "T-bills (BIL)" : optName(s) ? s.split(" ")[0] + " option" : s;
+  const grp = h => { const o = Object.entries(h.w).filter(([s]) => order.includes(s)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+    const rest = Object.entries(h.w).filter(([s]) => !order.includes(s)).reduce((t, [, w]) => t + w, 0); return rest > 0.002 ? [...o, ["Other", rest]] : o; };
+  const colorFor = s => s === "Other" ? "var(--series-ctx)" : SEG[order.indexOf(s)];
+  const topOf = h => Object.entries(h.w).sort((a, b) => b[1] - a[1])[0];
+  const flip = sample.map((h, i) => [h, i && topOf(h)[0] !== topOf(sample[i - 1])[0] ? topOf(sample[i - 1])[0] : null]).filter(x => x[1]).pop();
+  const take = !sample.length ? "" : flip ? `On ${fmtDate(flip[0].d + "T12:00:00")} its biggest holding switched from ${lab(flip[1])} to ${lab(topOf(flip[0])[0])} (${Math.round(topOf(flip[0])[1] * 100)}%).`
+    : `Its biggest holding has been ${lab(topOf(sample[0])[0])} the whole time${sample.length > 1 ? "" : " so far"}.`;
+  const overTime = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Bet timeline" : "Holdings over time"),
+    isEvent ? betTimeline((d.insights || {}).timeline) : sample.length ? [el("p", {}, take), el("div", { class: "htime" }, sample.map(h => el("div", { class: "hrow" }, el("span", { class: "muted small" }, fmtDate(h.d + "T12:00:00")),
+      el("div", { class: "hbarstack", role: "img", "aria-label": grp(h).map(([s, w]) => `${lab(s)} ${Math.round(w * 100)}%`).join(", ") },
+        grp(h).map(([s, w]) => el("span", { title: `${lab(s)} ${Math.round(w * 100)}%`, style: `width:${Math.min(100, w * 100)}%;background:${colorFor(s)}` }))))),
+      el("div", { class: "legend" }, [...order, ...(sample.some(h => grp(h).some(([s]) => s === "Other")) ? ["Other"] : [])].map(s => el("span", {}, el("span", { class: "swatch", style: `background:${colorFor(s)}` }), lab(s)))))]
       : el("p", { class: "muted" }, "Fills in day by day once it starts trading."));
   // options
   const opts = pos.filter(x => / /.test(x.sym));
@@ -135,18 +146,6 @@ export async function renderBots() {
   const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : "none yet"})`),
     nCh ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
       : el("p", { class: "muted" }, "No changes yet.")));
-  // Crystal Ball's scoreboard: what it won and lost, so the jumps up on the chart have a reason next to them.
-  const settled = isEvent ? (d.trades || []).filter(x => (x.reason || "").startsWith("settled")) : [];
-  const wonL = settled.filter(x => x.reason === "settled: won"), lostL = settled.filter(x => x.reason === "settled: lost");
-  const sum = l => l.reduce((a, x) => a + (x.gain || 0), 0);
-  const betsBox = isEvent && settled.length ? el("section", { class: "panel" }, el("h3", {}, "Bets so far"),
-    el("p", {}, el("span", { class: "up" }, `${wonL.length} won, +${usd(sum(wonL))}`), "   ",
-      el("span", { class: "down" }, `${lostL.length} lost, ${usd(sum(lostL))}`), "   ",
-      el("b", {}, `Net ${sum(settled) >= 0 ? "+" : ""}${usd(sum(settled))}`)),
-    wonL.length ? el("p", { class: "muted small" }, "Biggest wins (these are the jumps up on its chart):") : null,
-    wonL.length ? el("ul", { class: "why" }, wonL.slice().sort((a, b) => b.gain - a.gain).slice(0, 5).map(x =>
-      el("li", {}, el("b", {}, fmtDT(x.time) + ": "), betWhy(x)))) : null,
-    el("p", { class: "muted small" }, "Counts the most recent 250 moves.")) : null;
   // recent moves
   const moves = (d.trades || []).slice(0, isEvent ? 12 : 8);
   const movesBox = el("section", { class: "panel" }, el("h3", {}, "Recent moves, explained"),
@@ -155,7 +154,7 @@ export async function renderBots() {
     el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
     // What it owns and its latest moves come first (that's what visitors come for); the settings and the change log are folded.
-    el("div", {}, ...[pickBox, nowBox, betsBox, movesBox, chartBox, optBox, strategy, thinking, overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
+    el("div", {}, ...[pickBox, nowBox, insightsBox(c, d, info.settings), isEvent ? overTime : null, movesBox, chartBox, optBox, strategy, thinking, isEvent ? null : overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
 }
 // One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
 // stock or fund it is based on, with today's price, the strike and the break-even marked.
