@@ -89,3 +89,38 @@ def test_txt_and_code_files_scanned_without_printing_word(tmp_path, capsys, monk
     assert "flow.yml" not in out and ".csv" not in out and ".lock" not in out
     low = privacy.fold(out)
     assert privacy.fold(W_Z) not in low and privacy.fold(W_Q) not in low
+
+
+def test_folder_and_file_names_are_checked_without_printing_the_path(tmp_path, capsys, monkeypatch):
+    """Paths are published too (data branch, website), so a private word in a file or folder name blocks, and
+    no message prints that path or the word."""
+    m1, m2 = W_M.split()
+    (tmp_path / "ok" / f"{W_Z.lower()}_notes").mkdir(parents=True)            # folder name, any case, _ as a break
+    (tmp_path / "ok" / f"{W_Z.lower()}_notes" / "a.json").write_text(f'{{"n": "{W_Q}"}}\n')  # content hit inside it
+    (tmp_path / "ok" / f"card-{m1.lower()}-{m2.lower()}.png").write_bytes(b"\x89PNG")       # file name, a phrase
+    (tmp_path / "ok" / "plain.json").write_text('{"name": "Bitcoin Betty"}\n')
+    monkeypatch.setenv("PRIVATE_WORDS", f"{LIST}\n{W_Q}")
+    pat = privacy.pattern(privacy.words())
+    assert [n for n, _ in privacy.bad_paths(str(tmp_path), pat)] == [1, 3]   # sorted: card-..., plain.json, then the folder's a.json
+    assert privacy.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert out.count("file or folder name under") == 2 and "(path #1)" in out and "(path #3)" in out
+    low = out.lower()
+    assert W_Z.lower() not in low and m1.lower() not in low and W_Q.lower() not in low and "a.json" not in low
+
+    assert privacy.main(["--redact", str(tmp_path)]) == 1                     # a name can't be hidden: fail, change nothing
+    out = capsys.readouterr().out.lower()
+    assert W_Z.lower() not in out and m1.lower() not in out and "hidden:" not in out
+    assert W_Q in (tmp_path / "ok" / f"{W_Z.lower()}_notes" / "a.json").read_text()
+
+
+def test_ordinary_names_pass_and_part_words_do_not_match(tmp_path, capsys, monkeypatch):
+    (tmp_path / "seasons" / "s1" / "state").mkdir(parents=True)
+    (tmp_path / "seasons" / "s1" / "state" / "p01.json").write_text("{}\n")
+    (tmp_path / f"{W_QL.lower()}on.json").write_text("{}\n")                 # the word inside a longer word: fine
+    monkeypatch.setenv("PRIVATE_WORDS", LIST)
+    assert privacy.bad_paths(str(tmp_path), privacy.pattern(privacy.words())) == []
+    assert privacy.main([str(tmp_path)]) == 0 and privacy.main(["--redact", str(tmp_path)]) == 0
+    one = tmp_path / f"{W_Z}.txt"                                              # a single file given as the root
+    one.write_text("fine\n")
+    assert privacy.main([str(one)]) == 1 and W_Z.lower() not in capsys.readouterr().out.lower()

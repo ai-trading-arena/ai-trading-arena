@@ -3,7 +3,7 @@
     STORE_DIR=../store python -m arena.health [days]
 
 Prints JSON: ticks seen vs expected during market hours, market days with no tick, slowest tick, price sources,
-trades, the most common warnings, and any account that no longer matches its trade ledger. The nightly session writes it to the Control room on Fridays.
+trades, the most common warnings (ranked by days seen, with update counts), and any account that no longer matches its trade ledger. The nightly session writes it to the Control room on Fridays.
 """
 from __future__ import annotations
 
@@ -26,6 +26,15 @@ def expected_ticks(d) -> int:
     return max(0, (close.hour * 60 + close.minute - (9 * 60 + 30)) // 15)
 
 
+_NUMBER = re.compile(r"(?<![A-Za-z0-9_])\d[\d.,:%$-]*")
+
+
+def warning_key(w: str) -> str:
+    """A warning with its numbers (prices, dates, counts) replaced by #, so the same condition groups together.
+    Digits glued to a letter stay, so League players keep their ids (p01, p02 ...) and are never merged."""
+    return _NUMBER.sub("#", w)
+
+
 def summary(days: int = 7, now: datetime | None = None) -> dict:
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
     start = now - timedelta(days=days)
@@ -34,7 +43,13 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     market = [r for r in runs if r.get("session") == "regular"]
     tdays = [d for d in (start.date() + timedelta(days=k) for k in range(1, days + 1)) if cal.is_trading_day(d)]
     by_day = Counter(r["t"][:10] for r in market)
-    warn = Counter(re.sub(r"\d[\d.,:%$-]*", "#", w) for r in runs for w in r.get("warnings", []) if w != "no active season")
+    warn, warn_days = Counter(), {}
+    for r in runs:
+        for w in r.get("warnings", []):
+            if w != "no active season":
+                key = warning_key(w)
+                warn[key] += 1
+                warn_days.setdefault(key, set()).add(r["t"][:10])
     slow = max(runs, key=lambda r: r.get("seconds") or 0, default=None)
     expected = sum(expected_ticks(d) for d in tdays)
     out = {
@@ -46,7 +61,10 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         "all_ticks": len(runs), "trades": sum(r.get("trades", 0) for r in runs),
         "sources": dict(Counter(r.get("source") or "none" for r in runs)),
         "slowest": {"t": slow["t"], "seconds": slow.get("seconds")} if slow else None,
-        "top_warnings": [{"text": w, "count": n} for w, n in warn.most_common(5)],
+        # Ranked by days seen, so one condition repeated every tick for a day can't crowd out the rest.
+        # "count" is still the number of updates that logged it; "days" is how many days it showed up on.
+        "top_warnings": [{"text": w, "count": warn[w], "days": len(warn_days[w])}
+                         for w in sorted(warn, key=lambda k: (-len(warn_days[k]), -warn[k], k))[:5]],
     }
     gaps = sorted(o["model_gap_median"] for r in runs for o in (r.get("options") or {}).values() if o.get("model_gap_median") is not None)
     out["option_model_gap"] = round(gaps[len(gaps) // 2], 3) if gaps else None   # real option price / model price - 1
