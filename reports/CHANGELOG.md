@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Review fix: a season's final result now comes from the official closing prices of its last trading day (Dec 31 for the practice runs), written by the nightly job. The after-hours final from the live update is only provisional, and a season gets a final even if no update ran after the final bell. Scoring itself is unchanged.
 - 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
 - 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
