@@ -47,11 +47,11 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 1. [x] **"Ask Claude about my mix"**: done Dec 21 as option B, see item 7.
 2. [x] **Real option prices for Moonshot** (#3 above): fetch option-chain bid and ask in the tick; test it with a probe workflow run on GitHub (Yahoo is reachable there, not from Claude's sandbox), like the Kalshi probe.
 3. [x] **Event calendar** (#4 above): nightly fetch of Fed meeting and CPI dates, tested the same way with a probe run.
-4. [ ] **Crystal Ball follow-up:** check that it now fills toward 12 bets during the day; research bigger stakes near the deadline when far from the goal.
+4. [~] **Crystal Ball follow-up:** fills check done Dec 22 (12 bets placed Dec 21; 7 settled, 5 open). Stakes research running Dec 22 (research/12). Was: check that it now fills toward 12 bets during the day; research bigger stakes near the deadline when far from the goal.
 5. [ ] **Rivals: compare backtest odds** (#10 above) once the friend's arena publishes its backtest file.
 6. [ ] **Moonshot practice position:** the practice account still holds the stale NUGT $146 call bought before the fix; it expires Jan 8, after practice ends, so leave it, and confirm Season 1 buys a fresh option on Jan 4 (the opening-day test already checks this).
 7. [x] **Ask Claude about my mix (option B approved):** Done Dec 21: private claude.ai page "Mix lab" (source in tools/mixlab/, prices from scripts/mixlab_prices.py). Monthly prices.json refresh is step 4b of the nightly skill. private claude.ai page shared with the family; pick a mix, see the results, ask Claude questions in plain English. Learning only, never real-money advice; store no names.
-8. [ ] **Opening-day watch, Jan 4:** schedule a check at 9:55 AM ET that every bot and League player made its first trade, and fix fast if not.
+8. [x] Scheduled (10:20 AM ET, worker session). **Opening-day watch, Jan 4:** schedule a check at 9:55 AM ET that every bot and League player made its first trade, and fix fast if not.
 9. [x] **Entries-close reminder:** Done Dec 21: League tab banner counts down to the deadline from the season file (rules.entries_close) and disappears after it. Family-chat text given to the owner to send Dec 30.
 10. [x] **Price-feed fallback test:** Done Dec 21 (tests/test_price_feed.py). Found and fixed a real bug: with no prices, Moonshot sold everything at model prices. Now a bot holds still when any held price is missing, the first decision waits for prices instead of skipping the day, Alpaca gaps are filled from Yahoo, and a Yahoo backup shows a warning.
 11. [x] **Architecture review:** Done Dec 21, see docs/ARCHITECTURE.md section 12 (run log and weekly health shipped; open fixes listed below as 13 to 17). after two days of fast building, review module boundaries (live, site, strategies, options, predict), duplicated logic (season pickers, percent formatting), config sprawl, workflow overlap (tick, heartbeat, pages, nightly), and failure modes (data branch conflicts, missing secrets, partial ticks). Update docs/ARCHITECTURE.md and list fixes here.
@@ -61,7 +61,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 14. [x] **Strategy registry** (finding 2): done Dec 21, one registry and `latest_targets()`; every bot's targets identical before and after.
 15. [x] **Schema version in state files** (finding 5): done Dec 21 for stock and prediction accounts (`broker.SCHEMA`, `upgrade()`).
 16. [x] **Ledger replay check** (finding 7): done Dec 21, `arena/replay.py`, part of the weekly health check.
-17. [ ] **Split app.js by tab** into ES modules (finding 6), after opening week.
+17. [x] Done Dec 22 (dashboard/js modules). **Split app.js by tab** into ES modules (finding 6), after opening week.
 
 ## New features (Dec 21 evening, owner: "lots of backlog and new features")
 
@@ -78,7 +78,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] **Streak insights:** done Dec 21. "Moonshot has lost 4 days in a row" cards from the daily curves.
 - [x] **Season 1 launch:** opening-day headline done Dec 21. an opening-bell banner on Jan 4 morning with the first trades as they land.
 - [x] **Head-to-head compare** (done Dec 21) two bots on one chart (Bots tab).
-- [ ] **Cache the price panel** in the nightly job if ticks creep past the 90 s budget.
+- [x] Done Dec 22 (arena/data.py npz cache). **Cache the price panel** in the nightly job if ticks creep past the 90 s budget.
 - [ ] **Calibrate Moonshot's option model:** first tick reading (Dec 21, after hours, only 3 usable quotes) had real prices about 44% below the model, which would make the backtest cautious (fewer contracts per dollar). After a week of market-hour ticks, read `option_model_gap` in the weekly health check and, if it holds, tune `implied_vol` in arena/options.py with a backtest.
 
 ## Fresh reviews (Dec 21 evening: code, security, architecture by agents new to the codebase)
@@ -105,10 +105,10 @@ During or after the season:
 - [x] Fixed Dec 21: League replay slider, nightly SEC failure, option expiry timing, malformed Claude's Pick, early-close days, streaks. Was: League tab replay slider uses the bots' season; nightly SEC fetch failure skips the whole nightly commit; options settle at midnight on expiry day (backtest settles at the open); a malformed Claude's Pick crashes ticks (TypeError); early-close days flagged as thin; streaks skip small down days.
 - [x] Measured Dec 21 (research/11-intraday-stops.md; optional --intraday-stops flag). Open decision: publish goal odds for stopped bots from the day-low variant. Was: Backtest checks stops once a day (live every 15 minutes): report the gap. Kalshi fills ignore order-book depth.
 - [x] Done Dec 21: A stale Claude's Pick dumps everything into SPY; hold current positions instead.
-- [ ] Split live.tick and app.js; start a fresh worker session monthly. (Approvals mirror into research/PROPOSALS.md: done Dec 21.)
+- [x] Split live.tick and app.js (done Dec 22). - [ ] Start a fresh worker session monthly (on the Calendar). (Approvals mirror into research/PROPOSALS.md: done Dec 21.)
 
 - [ ] **25%-a-week rule now tested** (arena/tuning.py, Dec 21): the Friday tuning must run `python -m arena.tuning snapshot` after its changes; check the first Friday (Dec 26) that it does.
-- [ ] **Backtest repeatability:** set order made official results vary slightly between runs; nightly now sets PYTHONHASHSEED=0. A code fix (sorted iteration where sets drive trades) would make local runs repeatable too.
+- [x] Done Dec 22 (deterministic rebalance order). **Backtest repeatability:** set order made official results vary slightly between runs; nightly now sets PYTHONHASHSEED=0. A code fix (sorted iteration where sets drive trades) would make local runs repeatable too.
 
 ## Opening-day readiness audit (Dec 22): verdict GO if the heartbeat proves itself before Jan 4
 
@@ -117,7 +117,7 @@ During or after the season:
 - [x] Family card: extra Saturday cron for summer time (from Mar 14); work card reviews the previous month.
 - [x] Heartbeat does nothing outside market days and hours (a late start can't tick all night).
 - [x] Opening-day check moved to 10:20 AM ET (first decisions are saved by then).
-- [ ] Watch: the heartbeat has never started on time on a market morning as of Dec 22; check Dec 22-31 mornings.
+- [x] Met Dec 22: market mode started 9:00 AM ET, ticks every 15 min. Watch: check Dec 22-31 mornings.
 - [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
 - [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
 
@@ -146,7 +146,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 ### Before Jan 4 (build now)
 - [x] **Roster check workflow** (done Dec 22, Actions "Roster check"): after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
 - [ ] **New League symbols:** if a family recipe needs a symbol outside config/universe.json, add it (universe, symbol_info, price history) before Jan 4.
-- [ ] **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
+- [x] Done Dec 22 (all steps green; CPI dates into 2027; odds day_low). **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
 
 ### During the season (recurring work)
 - **Weekly (Fri):** tuning inside charters (25% rule, snapshot), weekly health check to the Control room, bot notes, family card Saturday.
