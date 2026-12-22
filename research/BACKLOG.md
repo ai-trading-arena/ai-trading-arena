@@ -120,3 +120,48 @@ During or after the season:
 - [ ] Watch: the heartbeat has never started on time on a market morning as of Dec 22; check Dec 22-31 mornings.
 - [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
 - [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
+
+## Roadmap: what the project will need (written Dec 22, for the rest of Season 1 and after)
+
+The nightly session checks the **Calendar** below every night and does (or reminds the owner of) anything due that day.
+
+### Calendar (dated items)
+- [ ] **Dec 22-31, market mornings:** the heartbeat starts on time and ticks run every 15 minutes (my check Dec 22 9:50 AM). If not, fix before Jan 4.
+- [ ] **Dec 26 (Fri):** first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
+- [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
+- [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
+- [ ] **Dec 31:** last practice day. Read the practice results for bugs and odd behaviour (each bot traded as its charter says? Crystal Ball bets sensible? League players priced?). Fix by Jan 2.
+- [ ] **Jan 2 (Sat):** first-Saturday work card ("December in review", practice). Entries close. Owner updates FAMILY_LEAGUE from the League page, then runs the roster check (see below) and one Trading tick.
+- [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges.
+- [ ] **Jan 4 (Mon):** opening day. Owner starts the heartbeat by hand at 9:15 AM as a backup; automatic check at 10:20 AM. Evening: practice runs' official finals saved by the nightly.
+- [ ] **Jan 9 (Sat):** first "Week 1" family card. Check it before 10 AM.
+- [ ] **Jan 18 (MLK Day), Feb 15 (Presidents Day), Mar 26 (Good Friday):** market holidays: no stock decisions; crypto and Crystal Ball still run. Glance at the health check the next morning.
+- [ ] **Late Jan / late Feb:** League "ideas" for the monthly change window (players' new recipes take effect Feb 1 and Mar 1); collect family changes, run recipe checks, update the secret before the 1st.
+- [ ] **Jan 11 onward (after a week of market-hours ticks):** calibrate Moonshot's option model from `option_model_gap` in the weekly health check; backtest before changing.
+- [ ] **Mar 13-15:** daylight saving starts Mar 14. Check that ticks, the 9:45 decision and the family card (summer-time run) shifted correctly.
+- [ ] **Apr 2 (Fri):** last trading day of Season 1 (Good Friday was Mar 26). Provisional finals at the close, official finals in the nightly, awards on the site.
+- [ ] **Apr 3 (Sat):** final family card with awards; work card for March; season recap report.
+- [ ] **Monthly (1st):** Mix lab prices refresh; start a fresh worker session if the old one is slow or confused (owner re-points the scheduled tasks); data branch size check; re-run the security reviews if a lot changed.
+
+### Before Jan 4 (build now)
+- [ ] **Roster check workflow:** after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
+- [ ] **New League symbols:** if a family recipe needs a symbol outside config/universe.json, add it (universe, symbol_info, price history) before Jan 4.
+- [ ] **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
+
+### During the season (recurring work)
+- **Weekly (Fri):** tuning inside charters (25% rule, snapshot), weekly health check to the Control room, bot notes, family card Saturday.
+- **Nightly:** Claude's Pick, daily report, health one-liner, League page standings refresh.
+- **Monthly:** League change window; Mix lab prices; option model calibration; Crystal Ball track record vs crowd odds (is it beating the crowd or just lucky?); review costs (Actions minutes stay free only while the repo is public).
+- **Watch for outside changes:** Kalshi API (probe run monthly: `kalshi.yml` with probe), Alpaca option feed, yfinance breaking, bls.gov/federalreserve.gov page changes (calendar keeps old dates and warns), GitHub runner or action deprecations (Dependabot bumps the `.txt` inputs; regenerate the locks with pip-compile).
+- **Mid-season extras (nice to have):** a halfway recap card (week 6), "leading for an award" on the site, a League head-to-head view like the bots' one.
+
+### Season end and after (April)
+- Official finals and awards (built; verify on the day). Archive Season 1 (keep it visible as finished results; move big ledgers to a release if the data branch grows).
+- Season recap: what each AI did against its goal, what worked, what the kids learned; a shareable work card.
+- **Season 2 decisions for the owner:** new goals or bots; an official head-to-head with Team Gemini (shared scoreboard format, compare odds); whether family players can use plain-English "prompt agents" decided nightly by Claude (like Claude's Pick); whether late entries may join; whether to enforce the entries deadline in code.
+- **Housekeeping:** bump pinned actions and dependencies (re-lock), Python version, review the backlog's open items, refresh docs/ARCHITECTURE.md section 12 with what the season taught us.
+
+### Long-term ideas (not planned)
+- Alerts for big moments (rejected Dec 21; revisit if the owner wants them).
+- Learn tab lessons tied to the week's real events (Fed day, earnings).
+- A public "run your own arena" template for friends (docs/RUN_YOUR_OWN.md exists).

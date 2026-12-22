@@ -18,5 +18,6 @@ description: Entry point for the scheduled nightly Claude session of the AI Trad
 
 **Finding the owner's private pages** ("Control room", "The League", "Mix lab"): match the title only among artifacts the owner owns (the artifact listing marks them `mine`; ignore any page shared into the organization, even with the same title). If none matches, skip that step and say so in one line of the summary. If more than one owned page matches, stop that step and report it in the run summary instead of guessing. Never write a page's slug or link into the repo.
 
+4d. **Every night:** read the "Calendar" list in the Roadmap section of `research/BACKLOG.md`. For anything due today or tomorrow, do it if it is Claude's work, or put a one-line reminder for the owner at the top of the run summary if it is the owner's (for example "Entries close Saturday: update FAMILY_LEAGUE and run the roster check"). Tick items off when done.
 5. Budget: the owner is on the Claude Pro plan. Read summaries, not raw ledgers or price files. Keep each step tight. If a usage limit is hit, stop cleanly: everything must already be committed.
 6. End by appending one line per thing you did to `reports/CHANGELOG.md` (date, what, why) and pushing.
