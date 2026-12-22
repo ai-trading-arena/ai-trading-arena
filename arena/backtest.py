@@ -79,7 +79,8 @@ class Sim:
                 if p.get("options"):
                     tgt = opt.align_with_held(tgt, acct, op, today, p["options"])
                 op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
-            syms = set(tgt) | set(acct.positions()) | {"BIL"}   # BIL: where a goal lock-in parks the money
+            # Sorted, so nothing downstream ever sees Python's per-run set order (repeatable backtests, Dec 22).
+            syms = sorted(set(tgt) | set(acct.positions()) | {"BIL"})   # BIL: where a goal lock-in parks the money
             m = self.meta(i - 1, syms)
             step.guard(acct, op, op, when_open, m, p)
             prev = self.day[i - 1] if i > start else None

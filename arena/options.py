@@ -81,9 +81,11 @@ def model_quote(sym: str, S: float, today: date, sigma: float, spread_pct: float
 
 # ---------------------------------------------------------------- helpers shared by the backtest and the live tick
 def price_options(syms, under: dict, vol20: dict, today: date) -> dict:
-    """Model mid prices for option symbols from underlying prices and an implied-vol estimate."""
+    """Model mid prices for option symbols from underlying prices and an implied-vol estimate.
+    Callers often pass a set: the result is built in sorted order so prices (and the saved last_prices) never
+    depend on Python's per-run set ordering."""
     out = {}
-    for s in syms:
+    for s in sorted(set(syms)):
         u, exp, kind, K = parse(s)
         S = under.get(u)
         if not S:
