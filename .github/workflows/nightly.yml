@@ -65,7 +65,7 @@ jobs:
         env: { PYTHONHASHSEED: "0" }   # repeatable results: set order otherwise varies between runs
         run: python -m arena.backtest
       - name: Odds to reach each goal from here
-        env: { STORE_DIR: store }
+        env: { STORE_DIR: store, PYTHONHASHSEED: "0" }
         run: python -m arena.odds
       - name: Private-words guard
         env:
