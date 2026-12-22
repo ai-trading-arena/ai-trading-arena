@@ -165,3 +165,14 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - Alerts for big moments (rejected Dec 21; revisit if the owner wants them).
 - Learn tab lessons tied to the week's real events (Fed day, earnings).
 - A public "run your own arena" template for friends (docs/RUN_YOUR_OWN.md exists).
+
+## Second fresh review (Dec 22, night): fixed and still open
+
+Fixed: heartbeat failure loop (helper output checked; keepalive won't restart a heartbeat that failed in the last hour and never fails a tick); nightly official finals run the live (CI-approved) code; https only for every outside call; CI scans every pushed commit message (full history); the Saturday card couldn't save (unstaged rebuilt site files); a failed Kalshi download can't wipe the history (workflow stops, and publishing refuses to shrink it); a roster-secret typo now shows as a warning on the site and is printed once; the work card counts last month's changes; roster check workflow added (Actions, "Roster check").
+
+Open (minor):
+- [ ] Ticks share the `arena-writer` group with the nightly and the family card; GitHub keeps only one waiting run per group, so a tick queued while the nightly waits can cancel it. Low odds (off-hours ticks are hourly); watch the nightly runs, and give the nightly its own group with a data-branch retry if it ever happens.
+- [ ] arena/final.py: a crypto symbol missing its last-day row keeps the stock day's close while crypto_close_date is set; mark per symbol.
+- [ ] A stale Claude's Pick warns on every regular tick that day (by design it retries, so a late pick still trades); collapse repeated warnings in the health log.
+- [ ] Remove the main-branch fallbacks for heartbeat_mode.py and requirements.lock once live has them (now true after promotion).
+- [ ] The private-words guard checks file contents, not file or folder names (all names are ids today).
