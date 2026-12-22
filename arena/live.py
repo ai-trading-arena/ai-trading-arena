@@ -234,6 +234,15 @@ def tick(now: datetime | None = None) -> dict:
                 tgt = None
                 if regular and now.time() >= DECISION_TIME and acct.s.get("last_decision") != today:
                     tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(panel, p)
+                    if p.get("type") == "claude_pick":
+                        # A stale or broken pick means hold: selling everything into SPY and buying it back the
+                        # next night would pay two rounds of costs and short-term tax (review, Dec 22).
+                        from . import claude_pick
+                        tgt = claude_pick.fresh(p, now.date())
+                        if tgt is None and acct.positions():
+                            report["warnings"].append(f"{comp.get('name', cid)} held: no fresh pick")
+                        elif tgt is None:
+                            tgt = dict(claude_pick.FIRST_DAY)   # first day with nothing to hold: start in the market
                     if p.get("type") == "insider" and not _insider_data_ok():
                         # The insider-data download failed: its fallback (all SPY) would sell every whale pick.
                         report["warnings"].append(f"{comp.get('name', cid)} waited: insider data didn't download")

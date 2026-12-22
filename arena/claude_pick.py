@@ -3,7 +3,9 @@
 The nightly Claude session reads the market and writes config/claude_pick.json
 (target weights plus a short plain-English reason). The tick only reads that file
 and rebalances to it, so trading still never depends on a live Claude call.
-Anything invalid or stale falls back to SPY.
+Anything missing, invalid or stale means "hold what you have": the live tick skips the bot's decision for the
+day (review, Dec 22). Only a bot that holds nothing yet falls back to SPY, so a missed nightly session no longer
+sells everything and buys it back the next day.
 """
 from __future__ import annotations
 
@@ -41,16 +43,24 @@ def problems(pick: dict, p: dict) -> list[str]:
     return errs
 
 
-def targets(p: dict, today: date | None = None) -> dict:
-    """The pick's weights, or SPY if the file is missing, malformed, invalid or stale. Never raises: the live tick
+def fresh(p: dict, today: date | None = None) -> dict | None:
+    """The pick's weights, or None if the file is missing, malformed, invalid or stale. Never raises: the live tick
     calls this outside any try, so a bad pick must not stop the tick for every competitor."""
     try:
         pick = load()
         if problems(pick, p):
-            return {"SPY": 0.99}
-        stale = ((today or date.today()) - date.fromisoformat(pick["as_of"])).days > p.get("stale_days", 5)
-        if stale:
-            return {"SPY": 0.99}
+            return None
+        if ((today or date.today()) - date.fromisoformat(pick["as_of"])).days > p.get("stale_days", 5):
+            return None
         return {s: float(w) for s, w in pick["targets"].items() if w > 0}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {"SPY": 0.99}
+        return None
+
+
+FIRST_DAY = {"SPY": 0.99}   # only for a bot that holds nothing yet and has no fresh pick
+
+
+def targets(p: dict, today: date | None = None) -> dict:
+    """The fresh pick, else the first-day fallback. Used to gather symbols for quotes; the tick's decision uses
+    fresh() so that a bot already holding something keeps it when the pick is stale."""
+    return fresh(p, today) or dict(FIRST_DAY)

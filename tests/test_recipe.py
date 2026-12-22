@@ -1,3 +1,5 @@
+import json
+
 from arena import config, season
 from arena.broker import Account
 from arena.strategies import apply_exits, band_for, check_recipe, describe_recipe
@@ -76,13 +78,14 @@ def test_claude_pick_validates_and_falls_back():
     assert claude_pick.problems(pick, p) == []
     as_of = date.fromisoformat(pick["as_of"])
     assert claude_pick.targets(p, as_of) == pick["targets"]
-    assert claude_pick.targets(p, as_of + timedelta(days=30)) == {"SPY": 0.99}   # stale: hold the market
+    assert claude_pick.fresh(p, as_of + timedelta(days=30)) is None   # stale: the tick holds what it has
+    assert claude_pick.targets(p, as_of + timedelta(days=30)) == {"SPY": 0.99}   # first-day fallback only
     assert claude_pick.problems({"targets": {"NOPE": 0.5, "SPY": 0.9}, "reasoning": "x"}, p)
 
 
 def test_malformed_claude_pick_falls_back_instead_of_crashing(monkeypatch):
     """A null or text weight used to raise TypeError, and the tick calls targets() outside any try, so every tick
-    crashed. Now it is reported as a problem and the bot holds SPY, like a missing or stale pick."""
+    crashed. Now it is reported as a problem and the bot holds what it has, like a missing or stale pick."""
     from datetime import date
     from arena import claude_pick
     p = config.strategies()["claude"]
@@ -92,9 +95,11 @@ def test_malformed_claude_pick_falls_back_instead_of_crashing(monkeypatch):
         pick = {**good, "targets": bad_targets}
         assert claude_pick.problems(pick, p), bad_targets
         monkeypatch.setattr(claude_pick, "load", lambda pick=pick: pick)
+        assert claude_pick.fresh(p, date.fromisoformat(good["as_of"])) is None
         assert claude_pick.targets(p, date.fromisoformat(good["as_of"])) == {"SPY": 0.99}
     for broken in ([], {**good, "as_of": None}, {**good, "as_of": "soon"}):
         monkeypatch.setattr(claude_pick, "load", lambda b=broken: b)
+        assert claude_pick.fresh(p) is None
         assert claude_pick.targets(p) == {"SPY": 0.99}
 
 
@@ -253,3 +258,20 @@ def test_new_account_buys_a_fresh_option_not_the_old_pick():
     opt = [k for k in t if " " in k]
     u, exp, kind, k = parse(opt[0])
     assert u == "NUGT" and 118 <= k <= 124 and exp >= date(2027, 1, 20) and t["_roll"] is True and t[opt[0]] == 0.5
+
+
+def test_recipe_reads_roster_and_recipe_from_files(tmp_path, monkeypatch, capsys):
+    """Family text goes in a file, never into a shell command: a quote in a nickname can't break out (review, Dec 22)."""
+    from arena import recipe
+    seen = {}
+    monkeypatch.setattr(recipe, "report", lambda p: seen.setdefault("p", p) and {"readback": "ok", "problems": []})
+    roster = tmp_path / "roster.json"
+    roster.write_text(json.dumps({"Ma's \"Wild\" Pick'; rm -rf /": {"QQQ": 0.5, "SPY": 0.5}}))
+    rec = tmp_path / "recipe.json"
+    rec.write_text(json.dumps({"type": "recipe", "holdings": {"QQQ": 0.6, "SPY": 0.4}}))
+    recipe.main(["--json-file", str(rec), "--roster-file", str(roster)])
+    out = capsys.readouterr().out
+    assert seen["p"]["holdings"] == {"QQQ": 0.6, "SPY": 0.4}
+    assert "SIMILAR: Ma's \"Wild\" Pick'; rm -rf / overlaps 90%" in out and "READBACK: ok" in out
+    recipe.main(["--json", rec.read_text(), "--roster", roster.read_text()])   # the inline form still works
+    assert "overlaps 90%" in capsys.readouterr().out

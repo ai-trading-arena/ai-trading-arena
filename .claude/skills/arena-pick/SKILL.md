@@ -23,4 +23,4 @@ it the next trading day after 9:45 ET. Do this every night from Dec 20 through t
    must print `[]`.
 5. Run `python -m pytest -q`, commit "Claude's Pick for YYYY-MM-DD", push to main.
 
-If anything fails, leave the file alone: after 5 days without a fresh pick the bot holds SPY by design.
+If anything fails, leave the file alone: after 5 days without a fresh pick the bot keeps what it holds and skips trading (warning "Claude's Pick held: no fresh pick") until a fresh pick arrives. Only a bot that holds nothing yet starts in SPY.

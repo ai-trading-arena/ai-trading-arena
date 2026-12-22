@@ -1,0 +1,74 @@
+# Runbook: what to do when something goes wrong
+
+For the owner and for future Claude sessions. Plain steps, newest setup as of Dec 22, 2026. Everything here is
+simulated money; nothing on this page can move real money.
+
+## (a) A tick or CI run fails
+
+- **Where to look:** the repo's Actions tab on GitHub. A failed run has a red mark; open it and the failing step
+  shows the error. The `Trading tick` workflow is the bots; `CI` is the checks on every push to `main`. Failure
+  emails from GitHub point at the same runs.
+- **The bots keep running.** Ticks run the code on the `live` branch, which CI moves forward only after every
+  check passes on `main`. A broken push to `main` stops at CI; the bots keep trading on the last good version.
+- **Why did it fail:** the run log in Actions. For ticks, the data branch also keeps a run log with each update's
+  warnings, and `STORE_DIR=../store python -m arena.health 1` sums up the last day ("Healthy" or "Needs a look"
+  with the reason). The dashboard footer lists the latest warnings, and a red banner appears if updates are late.
+- **What to do:** fix on `main` and push. CI promotes the fix to `live` once it passes. One missed tick is fine:
+  the next one catches up.
+
+## (b) A state file is lost or corrupted
+
+- State files (each bot's cash and holdings) live on the `data` branch. The trade ledgers next to them are
+  append-only, so they are the record of truth.
+- **Check:** `git worktree add ../store data`, then `STORE_DIR=../store python -m arena.replay`. It rebuilds every
+  account from its ledger and compares with the state file. It prints "every account matches its ledger", or
+  lists what differs and exits with an error.
+- **Restore:** the data branch keeps every version in git history. Find the last good one with
+  `git -C ../store log -- seasons/<season>/state/<bot>.json`, restore it with
+  `git -C ../store checkout <commit> -- seasons/<season>/state/<bot>.json`, run the replay check again, then
+  commit and push the data branch. Pause the tick workflow while you do this so it doesn't write at the same time.
+
+## (c) The scheduled Claude session stops working
+
+- The nightly run and the early-morning backlog run are two scheduled tasks on the owner's claude.ai account.
+  Both send their instructions into one standing "scheduled worker" session that has this repo attached, so it
+  can push.
+- **Signs:** no "Claude's Pick for ..." commit for a night or more, no new lines in `reports/CHANGELOG.md`, or the
+  dashboard shows an old pick date.
+- **Fix:** start a new claude.ai Claude Code session with this repo attached, give it the same title, then open
+  the two scheduled tasks (claude.ai, Routines) and point both at the new session. Archive the old one.
+- **Meanwhile:** trading never depends on these sessions. Without a fresh pick, Claude's Pick keeps what it holds
+  and skips trading (warning "Claude's Pick held: no fresh pick").
+
+## (d) Roll back a bad release
+
+- On `main`: `git revert <bad commit>` (or several), run `scripts/security_check.sh`, push.
+- CI checks the revert and promotes it to `live`, and the next tick runs it. Never force-push `main` or `live`.
+- If the bad release already traded, the trades stay in the ledgers (they're the record). Fix forward from there.
+
+## (e) The private-words guard blocks a publish
+
+- The guard found a real name, school or town in something about to go public. It never says which word, on
+  purpose.
+- Most likely a League nickname. Change that player's nickname on the private "The League" page, click
+  **Copy secret value** there, and update the `FAMILY_LEAGUE` secret (Settings, Secrets and variables, Actions).
+  The next run publishes again.
+- If it's not a nickname, look at what changed in that run (a report, a reason, a news line) and reword it.
+  Never weaken the guard or edit `PRIVATE_WORDS` to get past it.
+
+## (f) A season rule must change mid-season
+
+- Only the owner can approve this (fees, margin, taxes, starting cash, scoring, season rules or dates).
+- After the owner says yes: make the change, then run `python -m arena.freeze --approve 'reason'` (add a season
+  id to limit it to one season). That records the new fingerprint; without it the season freeze test fails and
+  CI won't promote the change. Log the change and the owner's reason in `reports/CHANGELOG.md`.
+
+## (g) Alpaca or Kalshi is down
+
+- **Alpaca (prices):** ticks fall back to Yahoo prices, about 15 minutes behind. The dashboard footer says
+  "Yahoo (backup, Alpaca was down)". If a bot has no price for a holding, it sits out that update instead of
+  trading blind. If no source has prices, nobody trades that update.
+- **Kalshi (prediction markets):** Crystal Ball skips the update and the site shows "Crystal Ball skipped this
+  update: prediction-market data problem". The other bots are not affected.
+- **Nothing to do.** Both recover on their own at a later update. The nightly health check says "Needs a look"
+  when Alpaca was down; if Crystal Ball keeps skipping for days, check the `kalshi.yml` run logs in Actions.
