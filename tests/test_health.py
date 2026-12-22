@@ -64,3 +64,16 @@ def test_early_close_days_expect_fewer_ticks(monkeypatch):
     h = health.summary(days=2, now=datetime(2026, 12, 24, 20, 0, tzinfo=cal.ET))
     assert h["expected_market_ticks"] == 40 and h["market_ticks"] == 40 and h["coverage"] == 1.0
     assert h["thin_days"] == [] and h["verdict"].startswith("Healthy")
+
+
+def test_replay_allows_price_rounding_on_cheap_options():
+    """A $0.16 option bought by the 394,545 shares: 4-decimal ledger prices can be ~$12 off, which is rounding,
+    not drift; a real gap of $50 is still caught (season walk, Dec 22)."""
+    from arena import replay
+    q, fill = 394544.87215, 0.161670
+    st = {"start_cash": 100000.0, "cash": 100000.0 - q * fill - 2682.91,
+          "lots": {"TECL 2027-05-07 C 116": [{"qty": q}]}, "costs": {}}
+    trades = [{"sym": "TECL 2027-05-07 C 116", "side": "BUY", "qty": round(q, 6), "price": round(fill, 4), "fees": 2682.91}]
+    assert replay._stock(st, trades) == []
+    st["cash"] -= 50.0
+    assert replay._stock(st, trades) and replay._stock(st, trades)[0].startswith("cash")

@@ -14,10 +14,13 @@ from . import season as seasons, store
 
 
 def _stock(st: dict, trades: list[dict]) -> list[str]:
-    qty, cash, notional = defaultdict(float), st.get("start_cash", 0.0), 0.0
+    qty, cash, notional, rounding = defaultdict(float), st.get("start_cash", 0.0), 0.0, 0.0
     for t in trades:
         side, q, px, fee = str(t.get("side", "")).upper(), t.get("qty", 0.0), t.get("price", 0.0), t.get("fees", 0.0)
         notional += q * px          # options too: their quantity is stored in shares, their price per share
+        # The ledger rounds prices to 4 decimals and fees to cents: each trade can be off by up to half of each.
+        # A cheap option bought by the hundred thousand shares can drift dollars this way (season walk, Dec 22).
+        rounding += q * 0.00005 + 0.005
         if side == "BUY":
             qty[t["sym"]] += q
             cash -= q * px + fee
@@ -33,7 +36,7 @@ def _stock(st: dict, trades: list[dict]) -> list[str]:
     for s in set(held) | {s for s, q in qty.items() if abs(q) > 1e-4}:
         if abs(held.get(s, 0.0) - qty.get(s, 0.0)) > max(1e-4, 1e-6 * abs(held.get(s, 0.0))):
             out.append(f"{s}: state holds {held.get(s, 0.0):.4f}, ledger adds up to {qty.get(s, 0.0):.4f}")
-    if abs(cash - st.get("cash", 0.0)) > 1.0 + 2e-5 * notional:   # ledger rounds prices to 4 decimals, fees to cents
+    if abs(cash - st.get("cash", 0.0)) > 1.0 + 2e-5 * notional + rounding:
         out.append(f"cash: state {st.get('cash', 0.0):,.2f}, ledger {cash:,.2f}")
     return out
 

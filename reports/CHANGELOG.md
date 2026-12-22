@@ -87,3 +87,4 @@
 - 2026-12-22: Review: four proposals in the Control room (Claude's Pick diary, Moonshot bet size on the site, a bold-play Learn card, a morning trading-started check). Nightly health "Needs a look" for Dec 21 was a false alarm: the run log began after the close, and the data branch shows updates every 15 minutes all day.
 - 2026-12-22: The League page standings refreshed from the practice run's Dec 21 close (all roster players loaded).
 - 2026-12-22: Official finals record which day priced each coin (`crypto_close_dates`), so a coin missing its last-day price is no longer labelled with the weekend close.
+- 2026-12-22: Ledger replay check allows for the ledger's price rounding (half a hundredth of a cent per share), so a cheap option bought by the hundred thousand shares no longer reads as drift. Fixes the season walk test that failed after Moonshot's bold sizing (main CI was red from 8fb5ba9 to 2fad83a, so live was not promoted).
