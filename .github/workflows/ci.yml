@@ -12,10 +12,10 @@ jobs:
         with: { fetch-depth: 20, persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pip install --require-hashes -r requirements-dev.lock
       - run: python -m pytest -q
       - name: Known vulnerabilities in dependencies (CVE scan)
-        run: pip-audit -r requirements.txt -r requirements-dev.txt
+        run: pip-audit --progress-spinner off -r requirements.lock -r requirements-dev.lock -r requirements-card.lock
       - name: Python security lint (bandit)
         run: bandit -q -r arena scripts -ll
       - name: Website check (every tab, phone and desktop, light and dark)

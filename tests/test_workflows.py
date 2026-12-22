@@ -57,3 +57,70 @@ def test_nightly_carries_on_when_sec_fetch_fails(tmp_path):
     r = subprocess.run([bash, "-e", "-c", script], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "::warning::" in r.stdout
+
+
+ROOT = WF.parents[1]
+LOCKS = {"requirements.txt": "requirements.lock", "requirements-dev.txt": "requirements-dev.lock",
+         "requirements-card.txt": "requirements-card.lock"}
+
+
+def _install_commands():
+    """Every `pip install ...` command in the workflows and scripts, split at && and ; ."""
+    files = [*sorted(WF.glob("*.yml")), *sorted((ROOT / "scripts").glob("*.sh"))]
+    for f in files:
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            for cmd in re.split(r"&&|;|\|\|", line):
+                if re.search(r"\bpip3?\s+install\b", cmd):
+                    yield f"{f.name}:{n}", cmd.strip()
+
+
+def test_every_pip_install_uses_a_hash_locked_file():
+    """Transitive dependencies are resolved once, by hand, into hash-locked files; jobs that hold keys and a
+    write token install exactly those bytes and nothing else."""
+    found, bad = 0, []
+    for where, cmd in _install_commands():
+        found += 1
+        args = cmd.split()[cmd.split().index("install") + 1:]
+        files = [args[i + 1] for i, a in enumerate(args) if a in ("-r", "--requirement") and i + 1 < len(args)]
+        extra = [a for i, a in enumerate(args)
+                 if not a.startswith("-") and (i == 0 or args[i - 1] not in ("-r", "--requirement"))]
+        if "--require-hashes" not in args or not files or extra or not all(x.endswith(".lock") for x in files):
+            bad.append(f"{where}: {cmd}")
+    assert found, "expected pip install steps in the workflows"
+    assert not bad, "Install only with `pip install --require-hashes -r <file>.lock`:\n" + "\n".join(bad)
+
+
+def test_lock_files_are_hashed_and_match_their_inputs():
+    """Each lock pins every package with a hash and agrees with the hand-edited pins it was compiled from.
+    If this fails, re-run pip-compile (see SECURITY.md)."""
+    def pins(path):
+        out = {}
+        for line in (ROOT / path).read_text().splitlines():
+            line = line.split("#")[0].strip()
+            if line.startswith("-r "):
+                out.update(pins(line[3:].strip()))
+            elif "==" in line:
+                name, ver = line.split("==", 1)
+                out[re.sub(r"[-_.]+", "-", name.strip().lower())] = ver.split()[0].rstrip("\\").strip()
+        return out
+    for src, lock in LOCKS.items():
+        text = (ROOT / lock).read_text()
+        blocks = re.split(r"\n(?=[A-Za-z0-9])", text)
+        locked = {}
+        for b in blocks:
+            m = re.match(r"([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)", b)
+            if m:
+                assert "--hash=sha256:" in b, f"{lock}: {m.group(1)} has no hash"
+                locked[re.sub(r"[-_.]+", "-", m.group(1).lower())] = m.group(2)
+        inputs = pins(src)
+        if lock == "requirements-dev.lock":
+            inputs.update(pins("requirements.txt"))
+        for name, ver in inputs.items():
+            assert locked.get(name) == ver, f"{lock} has {name}=={locked.get(name)}, {src} wants {ver}"
+
+
+def test_security_check_audits_the_lock_files():
+    script = (ROOT / "scripts" / "security_check.sh").read_text()
+    line = next(x for x in script.splitlines() if "pip-audit" in x and not x.lstrip().startswith("#"))
+    for lock in LOCKS.values():
+        assert lock in line, f"security_check.sh must pip-audit {lock}"

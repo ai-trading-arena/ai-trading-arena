@@ -1,0 +1,4 @@
+# Inputs for the family-card workflow: the app plus the headless browser that renders the cards.
+# Edit here, then regenerate requirements-card.lock (see SECURITY.md).
+-r requirements.txt
+playwright==1.66.1

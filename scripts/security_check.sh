@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Run before every push (owner's rule, Dec 21: this is public, always scan). CI runs the same checks plus CodeQL.
-#   1. Known vulnerabilities in pinned dependencies (pip-audit)
+#   1. Known vulnerabilities in every locked dependency, transitive ones included (pip-audit)
 #   2. Python security lint, medium and high severity (bandit)
 #   3. Simulation-only safety tests (no brokerage order or account endpoints)
 #   4. Secret patterns in tracked files and recent commit messages
 #   5. Private-words guard (real names, schools, towns) when PRIVATE_WORDS is set
 set -euo pipefail
 cd "$(dirname "$0")/.."
-echo "1/5 dependency CVEs";   pip-audit --progress-spinner off -r requirements.txt -r requirements-dev.txt
+echo "1/5 dependency CVEs";   pip-audit --progress-spinner off -r requirements.lock -r requirements-dev.lock -r requirements-card.lock
 echo "2/5 bandit";           bandit -q -r arena scripts -ll
 echo "3/5 safety tests";     python -m pytest -q tests/test_safety.py
 echo "4/5 secret patterns"
