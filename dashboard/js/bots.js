@@ -35,7 +35,7 @@ export const SETTING_NAMES = {
   rebalance_band: ["Rebalances when a holding drifts", v => v >= 1 ? "never" : "more than " + Math.round(v * 100) + "%"], trend_sma: ["Trend line", v => v + "-day average"],
   lock_in: ["Banks its goal when reached", v => v ? "yes" : "no"], lookback_days: ["Looks back for insider buying", v => v + " days"],
   min_insiders: ["Insiders needed", v => v + " or more"], min_usd: ["Insider buying needed", v => usdK(v)], max_weight: ["Biggest single holding", v => Math.round(v * 100) + "%"],
-  stale_days: ["Falls back to S&P 500 after", v => v + " days without a fresh pick"],
+  stale_days: ["Holds its positions after", v => v + " days without a fresh pick"],
 };
 export const fmtSetting = (k, v) => SETTING_NAMES[k] ? [SETTING_NAMES[k][0], String(SETTING_NAMES[k][1](v))] : null;
 

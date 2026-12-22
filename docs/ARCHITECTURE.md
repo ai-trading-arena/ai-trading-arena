@@ -136,7 +136,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | Workflow | When | Typical run |
 |---|---|---|
 | `tick.yml` | Every 15 min on weekdays, about 8 AM to 5 PM ET (an hour later in summer time); hourly on weeknights and every 4 h on weekends (crypto). Its `keepalive` job starts a heartbeat if none is running in market hours | ~3 min |
-| `heartbeat.yml` | Starts once each weekday (six start times from morning to afternoon, in case GitHub skips some), then starts `tick.yml` every 15 min until after the close. GitHub skips many frequent scheduled runs, so this is the main market-day clock; tick's own schedule is the backup | up to ~6 h, mostly sleeping |
+| `heartbeat.yml` | Runs around the clock, one at a time: starts `tick.yml` every 15 min in market hours (9 AM to 50 min after the close, New York time, NYSE days) and every 60 min otherwise (crypto marks and stops), handing off to a fresh run before GitHub's 6-hour job limit. Any tick that runs starts a heartbeat if none is running (`keepalive` job in tick.yml); several backup start times too. Tick's own schedule is the last backup | up to ~6 h per run, mostly sleeping |
 | `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds | 11 to 13 min |
 | `pages.yml` | When the dashboard, engine, config, backtests or reports change on main (and after the family card) | ~1 min |
 | `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
