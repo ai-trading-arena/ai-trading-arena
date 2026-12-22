@@ -7,6 +7,9 @@ bell, but that update runs on after-hours quotes, and if no update lands in the 
   - stock, fund, crypto and option accounts are valued at that day's official daily closes from data/history (the
     same prices the backtest uses; options repriced with the same model), with the after-tax value worked out
     exactly as the live tick does (`after_tax_value`). The result is marked "source": "official_close".
+  - crypto trades every day, so a crypto holding uses its own daily close for the season's last calendar day whose
+    bar finished by the end (Sunday Jan 3 for the practice runs), when data/history has it; otherwise the last
+    trading day's close as above. The point then carries "crypto_close_date".
   - prediction-market accounts keep the final their own settlement logic wrote; one with no final yet gets one from
     its last update ("source": "last_update").
 
@@ -20,7 +23,7 @@ from __future__ import annotations
 import json
 import math
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from . import calendar as cal
 from . import season as seasons, store
@@ -41,6 +44,31 @@ def last_trading_day(end: datetime) -> date:
     return d
 
 
+def crypto_day(end: datetime) -> date:
+    """The last calendar day whose daily crypto bar (midnight to midnight UTC) had finished by the season's end,
+    and never before the last trading day (the end of a weekday season falls before that day's crypto bar closes,
+    and then the stock-day close stays, as before)."""
+    d = end.astimezone(timezone.utc).date() - timedelta(days=1)   # the bar for day d closes at d+1 00:00 UTC
+    return max(d, last_trading_day(end))
+
+
+def _crypto_closes(syms, day: date) -> dict:
+    """Each crypto symbol's own daily close on `day` from data/history (weekends and holidays included), for the
+    symbols that have a positive close that day."""
+    import pandas as pd
+    from . import config
+    out = {}
+    for s in sorted(syms):
+        f = config.HISTORY_DIR / f"{s}.csv"
+        if not f.exists():
+            continue
+        c = pd.read_csv(f, index_col=0)["Close"]
+        v = c.get(day.isoformat())
+        if v is not None and v == v and math.isfinite(v) and v > 0:
+            out[s] = float(v)
+    return out
+
+
 def _closes(day: date) -> tuple[dict, dict] | None:
     """(closes, 20-day volatility) for `day` from data/history, or None while that day's closes aren't there yet."""
     from .data import load_panel
@@ -54,12 +82,17 @@ def _closes(day: date) -> tuple[dict, dict] | None:
     return ({k: float(v) for k, v in row.items() if ok(v)}, {k: float(v) for k, v in vol.items() if ok(v)})
 
 
-def _official(st: dict, day: date, closes: dict, vol20: dict) -> tuple[dict, dict]:
-    """The account's state with last prices at the day's closes, and its official final point."""
-    from . import options as opt
+def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None = None) -> tuple[dict, dict]:
+    """The account's state with last prices at the day's closes (crypto at its own close on `cday` where data/history
+    has it), and its official final point."""
+    from . import config, options as opt
     acct = Account(state=json.loads(json.dumps(st)))
     held = acct.positions()
     px = {k: closes[k] for k in held if not opt.is_option(k) and k in closes}
+    crypto = {}
+    if cday and cday != day:
+        crypto = _crypto_closes([k for k in held if config.sym_info(k)["class"] == "crypto"], cday)
+        px.update(crypto)
     keys = [k for k in held if opt.is_option(k)]
     if keys:
         px.update(opt.price_options(keys, closes, vol20, day))
@@ -72,6 +105,8 @@ def _official(st: dict, day: date, closes: dict, vol20: dict) -> tuple[dict, dic
              "priced": len(px), "unpriced": sorted(k for k in held if k not in px)}
     if not point["unpriced"]:
         del point["unpriced"]
+    if crypto:
+        point["crypto_close_date"] = cday.isoformat()
     acct.s["final"] = point
     return acct.to_dict(), point
 
@@ -115,7 +150,7 @@ def finalize(season_id: str, when: datetime | None = None) -> dict:
             px = _closes(day)
             if px is None:
                 return {"_waiting": f"no closes for {day} in data/history yet"}
-        new, point = _official(st, day, *px)
+        new, point = _official(st, day, *px, crypto_day(s["end_dt"]))
         store.save_state(season_id, cid, new)
         out[cid] = {"after_tax": point["after_tax"], "was": old.get("after_tax")}
     return out

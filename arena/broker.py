@@ -364,7 +364,9 @@ class Account:
         # Options count as holdings too (they used to be skipped, which re-bought the same option every day).
         cur = {s: v / eq for s, v in mv.items()}
         fills = []
-        for sym in sorted(set(cur) | set(targets), key=lambda s: targets.get(s, 0) - cur.get(s, 0)):
+        # Sells first (most negative change), then buys. The symbol breaks ties so the order never depends on
+        # Python's per-run set ordering (equal-weight picks tie; buying power can run out partway through).
+        for sym in sorted(set(cur) | set(targets), key=lambda s: (targets.get(s, 0) - cur.get(s, 0), s)):
             tw, cw = targets.get(sym, 0.0), cur.get(sym, 0.0)
             diff = tw - cw
             if tw > 0 and cw > 0 and abs(diff) < band:

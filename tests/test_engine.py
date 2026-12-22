@@ -132,3 +132,23 @@ def test_intraday_low_stop_fills_at_stop_level_research_only():
     assert len(fills) == 1 and a.qty("SPY") == 0
     t = a.s["trades"][-1]
     assert t["ref"] == 450.0 and t["price"] < 450.0 and "intraday low" in t["reason"]
+
+
+def test_rebalance_order_never_depends_on_set_order():
+    """Equal changes (equal-weight picks) tie; the symbol breaks the tie, so a run's trades come out in the same
+    order whatever PYTHONHASHSEED is (repeatable backtests and live updates, Dec 22). Here the buying power runs
+    out partway through, so the order also decides which buy gets cut."""
+    import subprocess
+    import sys
+    code = ("from arena.broker import Account\n"
+            "a = Account(100000.0)\n"
+            "px = {s: 100.0 for s in ('XLK', 'XLE', 'XLF', 'XLV', 'XLI', 'XLU')}\n"
+            "a.rebalance({s: 0.3 for s in px}, px, '2027-01-04T10:00:00', band=0.0)\n"
+            "import json\n"
+            "print(json.dumps([[t['sym'], t['qty']] for t in a.s['trades']]))\n")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    outs = {subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, check=True,
+                           env={**os.environ, "PYTHONHASHSEED": str(seed)}).stdout for seed in (1, 2, 3, 4)}
+    assert len(outs) == 1, outs
+    syms = [s for s, _ in json.loads(outs.pop())]
+    assert syms == sorted(syms)
