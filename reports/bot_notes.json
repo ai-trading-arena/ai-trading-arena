@@ -22,8 +22,8 @@
   },
   "whale": {
     "updated": "2026-12-22",
-    "thoughts": "Research W2 tried about a dozen ways to sharpen its insider signal (more insiders, bigger buys, officers only, holding longer, price filters). None beat the current rule: the insider picks themselves have trailed the S&P 500 since 2020, and the versions that looked better just held more S&P 500. Big insider clusters are rare, so it often holds the market.",
-    "testing_next": "Its data now records each buyer's job (CEO, CFO and so on) and the company's size. Once that download is rebuilt, re-test with CEO and CFO buys and with smaller companies, where insider buying has worked best in studies."
+    "thoughts": "Two rounds of research (W2, W3) tried about 25 ways to sharpen its insider signal: more insiders, bigger buys, CEO and CFO buys only, small or large companies, buys that are big for the company's size, holding longer. None beat the current rule and the S&P 500 in both past periods. The insider picks have trailed the S&P 500 since 2020, and big insider clusters are rare, so it often holds the market.",
+    "testing_next": "Find price history for small and delisted companies (most are missing now, and studies say insider buying works best there), then re-test CEO and CFO buys in smaller companies, the one idea that was slightly ahead in both periods but too thin to trust."
   },
   "crystal": {
     "updated": "2026-12-22",

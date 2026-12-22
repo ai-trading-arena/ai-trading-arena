@@ -130,5 +130,11 @@
     "bot": "crystal",
     "what": "Tested bigger stakes near the deadline, fewer or more open bets, the price band and bet caps. Kept its current rules.",
     "why": "Nothing clearly helped: results jumped around for tiny changes, which is luck, not an edge, and only about two months of busy markets exist. See research/12-crystal-ball-stakes.md."
+  },
+  {
+    "date": "2026-12-22",
+    "bot": "whale",
+    "what": "Tested following only CEO and CFO buys, small, mid and large companies, and buys that are big for the company's size. Kept its current rules.",
+    "why": "None beat both the current rule and the S&P 500 in past markets: the versions that looked better just held more S&P 500, and the picks that did a little better were too few to trust. Most small companies have no price history in the data, so the place studies find the edge can't be tested yet. See research/W3-whale-watcher-titles-size.md."
   }
 ]
