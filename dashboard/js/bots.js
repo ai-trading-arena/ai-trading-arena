@@ -1,0 +1,193 @@
+/* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
+import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
+import { allocationDonut, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
+import { setHash } from "./router.js";
+import { oddsBar } from "./leaderboard.js";
+// ---------------------------------------------------------------- odds
+export async function renderOdds() {
+  if (!state.backtest) {
+    try { state.backtest = await getJSON("data/backtest.json"); } catch { document.getElementById("odds-intro").textContent = "No backtest yet."; return; }
+  }
+  const bt = state.backtest, comps = state.summary.seasons.find(s => s.mode === "official").competitors;
+  document.getElementById("odds-intro").textContent =
+    `Each strategy was run on every 3-month stretch (${bt.window_days} trading days) from 2014 to ${bt.data_end}, starting with $100,000, with real costs and taxes. Updated ${fmtDT(bt.generated)}.`;
+  const pf = c => bt.portfolios[c.id];
+  const fmtP = v => v === null || v === undefined ? "n/a" : (v * 100).toFixed(1) + "%";
+  // Nine columns: on a phone it scrolls sideways (with an edge shadow) and the bot's name stays pinned on the left.
+  document.getElementById("odds-table").replaceChildren(el("div", { class: "scroll" }, (el("table", { class: "pin1" },
+    el("thead", {}, el("tr", {}, ...["Competitor", "Hit goal", "Made money", "Lost half", "Median", "Bad case (10%)", "Good case (90%)", "Long run / yr", "Worst drop"].map(h => el("th", {}, h)))),
+    el("tbody", {}, comps.filter(pf).map(c => {
+      const w = pf(c).windows_all, f = pf(c).full_run;
+      return el("tr", {}, el("td", {}, key(c), c.name),
+        el("td", {}, fmtP(w.hit_goal)), el("td", {}, fmtP(w.profit)), el("td", {}, fmtP(w.lose_half)), el("td", {}, usd(w.median)),
+        el("td", {}, usd(w.p10)), el("td", {}, usd(w.p90)), el("td", {}, pct(f.cagr)), el("td", {}, pct(f.max_dd, 0)));
+    }), comps.filter(c => !pf(c) && !c.benchmark).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
+      el("td", { colspan: 8, class: "muted" }, c.pending ? "Backtest in progress: being built and tested now. Results here by Jan 2."
+        : c.strategy === "claude" ? "Can't be backtested: Claude makes a fresh judgment call each night with that day's news, and the past can't be replayed without knowing what happened next."
+        : "Backtest waiting for its history download. Results appear after the next nightly run."))))))));
+  document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
+}
+
+// ---------------------------------------------------------------- bot profiles
+export const SETTING_NAMES = {
+  top_n: ["Holdings at once", v => v], vol_target: ["Risk level (volatility target)", v => Math.round(v * 100) + "% a year"],
+  max_gross: ["Most it can invest (with borrowing)", v => v.toFixed(1) + "x its money"], trailing_stop: ["Safety net", v => v >= 1 ? "none" : `sell after a ${Math.round(v * 100)}% drop from the high`],
+  rebalance_band: ["Rebalances when a holding drifts", v => v >= 1 ? "never" : "more than " + Math.round(v * 100) + "%"], trend_sma: ["Trend line", v => v + "-day average"],
+  lock_in: ["Banks its goal when reached", v => v ? "yes" : "no"], lookback_days: ["Looks back for insider buying", v => v + " days"],
+  min_insiders: ["Insiders needed", v => v + " or more"], min_usd: ["Insider buying needed", v => usdK(v)], max_weight: ["Biggest single holding", v => Math.round(v * 100) + "%"],
+  stale_days: ["Falls back to S&P 500 after", v => v + " days without a fresh pick"],
+};
+export const fmtSetting = (k, v) => SETTING_NAMES[k] ? [SETTING_NAMES[k][0], String(SETTING_NAMES[k][1](v))] : null;
+
+export async function renderBots() {
+  const s = ["official", "rehearsal"].includes(state.season.mode) ? state.season : state.summary.seasons.find(x => x.mode === "official");
+  const bots = s.competitors;
+  state.botPick = state.botPick && bots.some(c => c.id === state.botPick) ? state.botPick : bots[0].id;
+  document.getElementById("bot-pick").replaceChildren(...bots.map(c => el("button", { class: "pill" + (c.id === state.botPick ? " on" : ""), role: "tab",
+    "aria-selected": c.id === state.botPick, onclick: () => { state.botPick = c.id; setHash(c.id); renderBots(); } }, avatar(c), c.name.replace(" (buy & hold)", ""))));
+  const c = bots.find(x => x.id === state.botPick), info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {}, notes = info.notes || {};
+  const key_ = s.id + "/" + c.id;
+  if (c.started && !state.details[key_]) {
+    try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { curve: [], trades: [], holdings: [] }; }
+  }
+  const d = state.details[key_] || { trades: [], holdings: [] };
+  const p = persona(c) || {};
+  const ranked = bots.filter(x => x.started).sort((a, b) => b.after_tax - a.after_tax);
+  const rank = ranked.findIndex(x => x.id === c.id);
+  const hero = el("div", { class: "bot-hero" },
+    el("div", { class: "bot-av" }, p.avatar || ""),
+    el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || ""),
+      el("div", { class: "chips" }, ch.family ? el("span", { class: "chip" }, ch.family) : null, c.goal ? el("span", { class: "chip" }, "Goal " + usdK(c.goal)) : el("span", { class: "chip" }, "Goal: beat the S&P 500"),
+        el("button", { type: "button", class: "chip linkbtn", onclick: async e => { const b = e.currentTarget, url = location.origin + location.pathname + "#" + c.id;
+          try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; } catch { b.textContent = url; } setTimeout(() => { b.textContent = "Copy link"; }, 2500); } }, "Copy link"))),
+    el("div", { class: "bot-stats" },
+      el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
+      el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))),
+    el("div", { class: "hero-odds" }, oddsBar(c)));
+  // Stress test (new, Dec 21): an estimate from each holding's one-year beta, options repriced.
+  const st_ = c.stress, sp = st_ ? Math.abs(st_.pct) : 0;
+  const stressBox = st_ ? el("section", { class: "panel stress" }, el("h3", {}, "🧪 What if the S&P 500 fell 10% tomorrow?"),
+    el("p", {}, sp < 0.01 ? `${c.name} would barely move: it's sitting mostly in cash or T-bills.`
+      : [`${c.name} would ${st_.pct < 0 ? "lose" : "gain"} about `, el("b", { class: st_.pct < 0 ? "down" : "up" }, `${Math.round(sp * 100)}% (${usd(Math.abs(st_.dollars))})`),
+        sp > 0.15 ? ", more than the market itself, because of borrowed money, 3x funds or options." : sp < 0.07 ? ", less than the market, because some of its money is in safer things." : ", about as much as the market."]),
+    el("p", { class: "muted small" }, "An estimate from how each holding moved with the S&P 500 over the last year. Real crashes can be worse.")) : null;
+  const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
+    ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
+    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("details", { class: "more" }, el("summary", {}, "Current settings"),
+      el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))) : null);
+  const thinking = el("section", { class: "panel two-col" },
+    el("div", {}, el("h3", {}, "How it's doing"), el("p", {}, notes.thoughts || "No notes yet."), notes.updated ? el("p", { class: "muted small" }, "Claude's read, " + fmtDate(notes.updated + "T12:00:00")) : null, diaryLine(c)),
+    el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
+  const chartBox = el("section", { class: "panel" }, el("h3", {}, "Value over time"),
+    (d.curve || []).length > 1 ? valueChart(d.curve, d.trades || [], s.starting_cash, c.goal, c) : el("p", { class: "muted" }, "The chart starts with its first trading day."),
+    el("p", { class: "muted small" }, "▲ buys and ▼ sells. Dashed line: starting $100,000."),
+    (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null,
+    (d.curve || []).length > 1 ? compareBox(s, c, bots) : null);
+  const pk = state.summary.claude_pick;
+  const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning)) : null;
+  // holdings now
+  const isEvent = c.strategy === "crystal";
+  const pos = c.positions || [];
+  const nowBox = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Open predictions" : "What it owns now"),
+    !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell. Here's what it is set up to buy:") : null,
+    !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
+    c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
+    c.started && pos.length ? allocationDonut(pos) : null,
+    c.started && pos.length ? (isEvent ? predTable(pos) : holdTable(pos)) : null,
+    isEvent ? el("p", { class: "muted small" }, "Each contract pays $1 if its side happens and $0 if not, so the price is the crowd's guess at the odds. ", term("prediction market", "Learn more")) : null);
+  // holdings over time
+  const hist = (d.holdings || []).filter(h => Object.keys(h.w).length);
+  const step = Math.max(1, Math.ceil(hist.length / 16));
+  const sample = hist.filter((_, i) => i % step === 0 || i === hist.length - 1);
+  const order = [];
+  for (const h of sample) for (const [s, w] of Object.entries(h.w).sort((a, b) => b[1] - a[1])) if (!order.includes(s)) order.push(s);
+  const colorFor = s => order.indexOf(s) < SEG.length - 1 ? SEG[order.indexOf(s)] : "var(--series-ctx)";
+  const overTime = el("section", { class: "panel" }, el("h3", {}, "Holdings over time"),
+    sample.length ? el("div", { class: "htime" }, sample.map(h => el("div", { class: "hrow" }, el("span", { class: "muted small" }, fmtDate(h.d + "T12:00:00")),
+      el("div", { class: "hbarstack", role: "img", "aria-label": Object.entries(h.w).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(", ") },
+        Object.entries(h.w).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([s, w]) =>
+          el("span", { title: `${s} ${Math.round(w * 100)}%`, style: `width:${Math.min(100, w * 100)}%;background:${colorFor(s)}` }))))),
+      el("div", { class: "legend" }, order.slice(0, SEG.length - 1).map(s => el("span", {}, el("span", { class: "swatch", style: `background:${colorFor(s)}` }), s))))
+      : el("p", { class: "muted" }, "Fills in day by day once it starts trading."));
+  // options
+  const opts = pos.filter(x => / /.test(x.sym));
+  const optBox = c.id === "moonshot" ? el("section", { class: "panel" }, el("h3", {}, "Options, explained"),
+    opts.length ? opts.map(optionCard) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
+    el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
+  // changes
+  const nCh = (info.changes || []).length;
+  const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : "none yet"})`),
+    nCh ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
+      : el("p", { class: "muted" }, "No changes yet.")));
+  // recent moves
+  const moves = (d.trades || []).slice(0, 8);
+  const movesBox = el("section", { class: "panel" }, el("h3", {}, "Recent moves, explained"),
+    moves.length ? el("ul", { class: "why" }, moves.map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))) : el("p", { class: "muted" }, "No trades yet."));
+  const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
+    el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
+  document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
+    // What it owns and its latest moves come first (that's what visitors come for); the settings and the change log are folded.
+    el("div", {}, ...[pickBox, nowBox, movesBox, chartBox, optBox, strategy, thinking, overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
+}
+// One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
+// stock or fund it is based on, with today's price, the strike and the break-even marked.
+export function optionCard(x) {
+  const m = /^(\S+) (\d{4}-\d{2}-\d{2}) ([CP]) ([\d.]+)$/.exec(x.sym);
+  if (!m) return holdTable([x]);
+  const [, u, expS, kind, kS] = m, K = +kS, S = x.under || 0, qty = x.qty, cost = x.cost || x.value - (x.unrealized || 0);
+  const isCall = kind === "C", nm = (symInfo(u) || [u])[0];
+  const exp = new Date(expS + "T16:00:00-05:00"), expTxt = nyDate(exp);
+  const be = isCall ? K + cost / qty : K - cost / qty;
+  const payoff = P => Math.max(0, isCall ? P - K : K - P) * qty;
+  const pctTo = v => S ? `${Math.abs((v / S - 1) * 100).toFixed(0)}%` : "?";
+  const contracts = Math.round(qty / 100);
+  const words = el("p", {},
+    `Moonshot owns ${contracts.toLocaleString()} ${isCall ? "call" : "put"} option contracts on ${nm} (${u}). Each one is the right to ${isCall ? "buy" : "sell"} 100 shares at $${K} until ${expTxt}. `,
+    S ? `${u} is at ${usd(S, 2)} now, so it has to ${isCall ? "rise" : "fall"} ${pctTo(K)} by ${expTxt} just to be worth anything at the end, and ${pctTo(be)} for Moonshot to get its money back. ` : "",
+    `It paid ${usd(cost)} and the options are worth ${usd(x.value)} today. If ${u} ends ${isCall ? "at or below" : "at or above"} $${K}, they expire worth $0.`);
+  const lo = Math.min(S || K, K) * 0.7, hi = Math.max(K, be, S || K) * 1.25, W = chartW(560), H = 200, pl = 56, pr = 12, pt = 12, pb = 30;
+  const maxY = Math.max(payoff(hi), cost) * 1.05;
+  const X = P => pl + (P - lo) / (hi - lo) * (W - pl - pr), Y = v => pt + (1 - v / maxY) * (H - pt - pb);
+  const pts = [lo, K, hi].map(P => `${X(P).toFixed(1)},${Y(payoff(P)).toFixed(1)}`).join(" ");
+  const vline = (P, label, cls) => P >= lo && P <= hi ? [svg("line", { x1: X(P), x2: X(P), y1: pt, y2: H - pb, class: "pay-mark " + cls }),
+    svg("text", { x: X(P) + 4, y: pt + 12 + (cls === "be" ? 14 : cls === "today" ? 28 : 0), class: "pay-label" }, label)] : [];
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "payoff", role: "img",
+      "aria-label": `Value at expiry: $0 up to ${u} at $${K}, then rising. Break-even ${usd(be, 2)}. Today ${usd(S, 2)}.` },
+    svg("line", { x1: pl, x2: W - pr, y1: Y(cost), y2: Y(cost), class: "pay-cost" }),
+    svg("text", { x: W - pr, y: Y(cost) - 4, "text-anchor": "end", class: "pay-label" }, `paid ${usdK(cost)}`),
+    svg("polyline", { points: pts, class: "pay-line" }),
+    ...vline(K, `strike $${K}`, "k"), ...vline(be, `break-even ${usd(be, 0)}`, "be"), ...vline(S, `today ${usd(S, 0)}`, "today"),
+    svg("text", { x: pl - 6, y: Y(0), "text-anchor": "end", class: "pay-axis" }, "$0"),
+    svg("text", { x: pl - 6, y: Y(maxY / 1.05) + 4, "text-anchor": "end", class: "pay-axis" }, usdK(maxY / 1.05)),
+    svg("text", { x: X(lo), y: H - 8, class: "pay-axis" }, usd(lo, 0)),
+    svg("text", { x: W - pr, y: H - 8, "text-anchor": "end", class: "pay-axis" }, `${usd(hi, 0)} = price of ${u} on ${expTxt}`));
+  return el("div", { class: "optcard" }, words, chart,
+    el("p", { class: "muted small" }, "The line shows what the options would be worth on the last day for each possible price. Below the strike they are worth nothing; above it, every extra dollar counts ", contracts.toLocaleString(), " × 100 times. ",
+      x.priced === "market" ? "Its value comes from the real market's bid and ask for this contract." : "Its value is estimated with a pricing model (no live quote right now)."));
+}
+
+export const LEARN_BY_BOT = {
+  moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
+  aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
+  steady: ["Steady follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
+  cautious: ["Cautious spreads its bets and banks its goal in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
+  whale: ["Whale Watcher copies ", ["insider buying"], ". The test: do company bosses know something the market doesn't?"],
+  crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. Betting big on coin flips usually ends in a bust."],
+  claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
+  sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
+};
+export function holdTable(rows) {
+  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
+    el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},
+      el("td", {}, el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : optName(r.sym) ? el("div", { class: "muted small" }, optName(r.sym)) : null),
+      el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
+      el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
+      el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); })))));
+}
+export function predTable(rows) {
+  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Question and side", "Crowd odds now", "Contracts", "Worth now", "Pays if right"].map(h => el("th", {}, h)))),
+    el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.sym), el("td", {}, Math.round((r.price || 0) * 100) + "%"), el("td", {}, r.qty),
+      el("td", {}, usd(r.value)), el("td", {}, usd(r.qty))))))));
+}
+
