@@ -349,7 +349,10 @@ def tick(now: datetime | None = None) -> dict:
     report = {"time": now.isoformat(timespec="seconds"), "session": sess, "seasons": [], "warnings": []}
     if not active:
         report["warnings"].append("no active season")
-        site.build(report)
+        # Logged like any tick (season walk, Dec 22): without the line, arena.health counted every market day
+        # between seasons as a day with no updates at all, though it already expects (and skips) this warning.
+        report["seconds"] = round(_time.time() - t0, 1)
+        publish(report, sess)
         return report
 
     needs_insiders = any(seasons.strategy_params(c).get("type") == "insider"
