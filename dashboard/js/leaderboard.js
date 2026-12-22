@@ -38,6 +38,7 @@ export async function selectSeason(id) {
     }
   }));
   renderRace();   // now that curves are loaded, the replay slider can appear
+  if (state.season.id === id) renderMoves();   // each bot's own file goes further back than the summary
   // Phones: lines bunch together on a small chart, so open focused on the leader (the S&P 500 always stays in color).
   // The Focus on menu switches to anyone, or back to everyone; a visitor's own choice is kept.
   if (narrow() && !state.userFocus) {
@@ -337,12 +338,110 @@ export function awardRacePanel(season) {
     el("ul", {}, list.map(a => el("li", {}, el("span", { class: "aw-emoji", "aria-hidden": "true" }, a.emoji),
       el("div", {}, el("b", {}, `${a.award}: ${a.name.replace(" (buy & hold)", "")}`), el("div", { class: "muted small" }, a.detail))))));
 }
+// Latest moves (rethought Dec 22, owner: "only has Crystal Ball, doesn't scroll, doesn't let me filter by bot").
+// Chips pick everyone or one bot. "All" folds each bot's moves in one tick into one line and shows at most two lines
+// per bot per day ("and N more" opens the rest), so a bot that bets all day can't drown the others. Moves come from
+// the summary first (a few per bot), then from each bot's own file (up to 250) once those load.
+const MOVES_KEY = "arena-moves-bot", NY = "America/New_York", PER_BOT_DAY = 2;
+const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: NY });
+const nyTime = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: NY }) + " ET";
+function dayLabel(day) {
+  const today = nyDay(Date.now()), yest = nyDay(Date.now() - 864e5);
+  return day === today ? "Today" : day === yest ? "Yesterday"
+    : new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+export function seasonMoves(season) {
+  const sum = (state.summary.moves || {})[season.id] || [], out = [];
+  for (const c of season.competitors.filter(x => x.started)) {
+    const d = state.details[season.id + "/" + c.id], own = d && (d.trades || []).length ? d.trades : sum.filter(t => t.bot === c.id);
+    for (const t of own) if (t && t.time) out.push({ ...t, bot: c.id, ms: Date.parse(t.time) });
+  }
+  return out.sort((a, b) => b.ms - a.ms);
+}
+const shortName = c => c.name.replace(" (buy & hold)", "");
+const money = v => el("span", { class: v >= 0 ? "up" : "down" }, (v >= 0 ? "+" : "") + usd(v));
+// One tick of one bot, several moves, in one plain line: bets won and lost with their dollars, then trades.
+export function tickLine(list, c) {
+  const won = list.filter(x => (x.reason || "").toLowerCase() === "settled: won"), lost = list.filter(x => (x.reason || "").toLowerCase() === "settled: lost");
+  const placed = list.filter(x => (x.reason || "").toLowerCase() === "bold play"), rest = list.filter(x => !won.includes(x) && !lost.includes(x) && !placed.includes(x));
+  const sum = xs => xs.reduce((a, x) => a + (x.gain || 0), 0), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, parts = [];
+  if (won.length) parts.push(el("span", {}, `Won ${n(won.length, "bet")} (`, money(sum(won)), ")"));
+  if (lost.length) parts.push(el("span", {}, `${won.length ? "lost" : "Lost"} ${n(lost.length, "bet")} (`, money(sum(lost)), ")"));
+  if (placed.length) parts.push(`${parts.length ? "placed" : "Placed"} ${n(placed.length, "new bet")} (${usd(placed.reduce((a, x) => a + x.qty * x.price, 0))})`);
+  const groups = groupMoves(rest);
+  if (groups.length === 1 && !parts.length) return whyGroup(groups[0], c);
+  if (groups.length) {
+    const verb = { entry: "bought", exit: "sold", rebalance: "rebalanced" };
+    const by = {};
+    for (const x of rest) { const v = verb[x.reason] || "traded"; (by[v] = by[v] || []).push(x.sym); }
+    const txt = Object.entries(by).map(([v, syms]) => `${v} ${[...new Set(syms)].join(", ")}`).join("; ");
+    parts.push(parts.length ? txt : txt[0].toUpperCase() + txt.slice(1));
+  }
+  return el("span", {}, ...parts.flatMap((p, i) => i ? [", ", p] : [p]), ".");
+}
+function feedItem(c, time, body, each, who) {
+  const at = el("span", { class: "muted small" }, nyTime(time));
+  return el("li", {}, ...(who ? [el("button", { class: "feed-who linkbtn", onclick: () => feedOpen(c), "aria-label": `Open ${shortName(c)}'s profile` }, avatar(c), shortName(c)), at] : [at, el("span", {})]),
+    el("div", {}, body),
+    each && each.length > 1 ? el("details", { class: "feed-each" }, el("summary", { class: "small" }, `See each (${each.length})`),
+      el("ul", { class: "why" }, each.map(x => el("li", {}, whyGroup(x, c))))) : null);
+}
+function dayTally(list) {
+  const w = list.filter(x => (x.reason || "").toLowerCase() === "settled: won"), l = list.filter(x => (x.reason || "").toLowerCase() === "settled: lost");
+  if (!w.length && !l.length) return `${list.length} move${list.length === 1 ? "" : "s"}`;
+  const net = [...w, ...l].reduce((a, x) => a + (x.gain || 0), 0);
+  return el("span", {}, `${w.length} won, ${l.length} lost, net `, money(net));
+}
 export function renderMoves() {
-  const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
-  const byId = Object.fromEntries(state.season.competitors.map(c => [c.id, c]));
-  document.getElementById("moves").replaceChildren(rows.length ? el("ul", { class: "feed" }, rows.map(x => { const c = byId[x.bot] || { id: x.bot, name: x.bot };
-    return el("li", {}, el("span", { class: "feed-who" }, avatar(c), c.name), el("span", { class: "muted small" }, fmtDT(x.time)), el("div", {}, whyGroup(x, c))); }))
-    : el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
+  const box = document.getElementById("moves"), season = state.season;
+  const comps = season.competitors.filter(c => c.started), byId = Object.fromEntries(season.competitors.map(c => [c.id, c]));
+  let pick = "";
+  try { pick = sessionStorage.getItem(MOVES_KEY) || ""; } catch { /* private mode */ }
+  if (!byId[pick] || !byId[pick].started) pick = "";
+  const all = seasonMoves(season), list = pick ? all.filter(x => x.bot === pick) : all;
+  if (!all.length) return box.replaceChildren(el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
+  const choose = id => { try { sessionStorage.setItem(MOVES_KEY, id); } catch { /* ignore */ } state.movesDays = 0; renderMoves(); };
+  const count = id => all.filter(x => x.bot === id).length;
+  const chips = el("div", { class: "moves-pick", role: "group", "aria-label": "Show moves by" },
+    el("button", { class: "pill" + (pick ? "" : " on"), "aria-pressed": String(!pick), onclick: () => choose("") }, "All"),
+    comps.filter(c => count(c.id)).map(c => el("button", { class: "pill" + (c.id === pick ? " on" : ""), "aria-pressed": String(c.id === pick), onclick: () => choose(c.id) }, avatar(c), shortName(c))));
+  // Days, newest first; show a few, then "Show older days".
+  const days = [];
+  for (const x of list) { const d = nyDay(x.ms); if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, moves: [] }); days[days.length - 1].moves.push(x); }
+  const shown = days.slice(0, (pick ? 5 : 3) + (state.movesDays || 0));
+  const ul = el("ul", { class: "feed" });
+  for (const d of shown) {
+    ul.append(el("li", { class: "moves-day" }, el("span", {}, dayLabel(d.day)), pick ? el("span", { class: "small muted" }, dayTally(d.moves)) : null));
+    if (pick) { for (const g of groupMoves(d.moves)) ul.append(feedItem(byId[pick], g.time, whyGroup(g, byId[pick]), null, false)); continue; }
+    // All: one line per bot per tick, at most PER_BOT_DAY lines per bot per day, the rest behind "and N more".
+    const ticks = [], seen = {};
+    for (const x of d.moves) { const k = x.bot + "|" + x.time.slice(0, 16); if (!seen[k]) ticks.push(seen[k] = { bot: x.bot, time: x.time, moves: [] }); seen[k].moves.push(x); }
+    const perBot = {}, hidden = {}, lastShown = {};
+    for (const t of ticks) {
+      const c = byId[t.bot] || { id: t.bot, name: t.bot }, li = feedItem(c, t.time, tickLine(t.moves, c), groupMoves(t.moves), true);
+      perBot[t.bot] = (perBot[t.bot] || 0) + 1;
+      if (perBot[t.bot] <= PER_BOT_DAY) { ul.append(lastShown[t.bot] = li); continue; }
+      li.hidden = true;
+      (hidden[t.bot] = hidden[t.bot] || []).push(li);
+      ul.append(li);
+    }
+    for (const [bot, lis] of Object.entries(hidden)) {
+      const c = byId[bot] || { id: bot, name: bot }, n = lis.length;
+      const more = el("li", { class: "moves-more" }, el("button", { class: "linkbtn small", onclick: () => { lis.forEach(li => (li.hidden = false)); more.remove(); } },
+        `${n} more update${n === 1 ? "" : "s"} from ${shortName(c)} that day`));
+      lastShown[bot].after(more);
+    }
+  }
+  const older = days.length > shown.length ? el("button", { class: "pill moves-older", onclick: () => { state.movesDays = (state.movesDays || 0) + 5; renderMoves(); } }, `Show older days (${days.length - shown.length} more)`) : null;
+  const c = pick && byId[pick];
+  box.replaceChildren(...[chips,
+    c ? el("p", { class: "small" }, el("button", { class: "linkbtn", onclick: () => feedOpen(c) }, `See ${shortName(c)}'s full profile →`)) : null,
+    el("div", { class: "moves-list", tabindex: "0", "aria-label": "Latest moves list" }, ul, older)].filter(Boolean));
+  const on = chips.querySelector(".on");
+  if (pick && on) chips.scrollLeft = on.offsetLeft - chips.offsetLeft - 40;   // keep the picked bot's chip in view
+}
+function feedOpen(c) {
+  if (["official", "rehearsal"].includes(state.season.mode)) { state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } else openQuick(c);
 }
 
 // ---------------------------------------------------------------- quick view

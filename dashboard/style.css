@@ -304,6 +304,17 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .hero-odds { grid-column: 1 / -1; }
 .feed { list-style: none; padding: 0; margin: 0; } .feed li { padding: 9px 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
 .feed li > div { grid-column: 1 / -1; font-size: 14px; } .feed-who { font-weight: 700; display: flex; align-items: center; }
+/* Latest moves (Dec 22): bot chips, its own scroll on phones, sticky day headers, folded extra lines */
+.moves-pick { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: thin; }
+.moves-pick .pill { min-height: 36px; padding: 4px 11px; font-size: 13px; }
+.moves-list { max-height: min(70vh, 620px); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); }
+.feed li.moves-day { position: sticky; top: 0; z-index: 1; background: var(--surface-1); border-top: 0; padding: 10px 0 4px; font-weight: 700; font-size: 13px; align-items: baseline; }
+.feed li.moves-day > span + span { text-align: right; font-weight: 400; } .feed li[hidden] { display: none; }
+.feed li.moves-more { display: block; padding: 6px 0 9px; border-top: 0; }
+.feed-who.linkbtn { color: var(--text-primary); text-align: left; min-height: 32px; min-width: 0; }
+.feed-each { grid-column: 1 / -1; } .feed-each summary { cursor: pointer; color: var(--text-secondary); min-height: 32px; display: flex; align-items: center; }
+.feed-each ul { margin: 2px 0 0; padding-left: 18px; font-size: 14px; } .feed .feed-each li { display: list-item; border-top: 0; padding: 0; margin: 4px 0; }
+.moves-older { margin: 10px 0 4px; }
 .section-title { max-width: 1100px; margin: 20px auto 8px; font-size: 20px; }
 .vchart { width: 100%; height: auto; } .axis-t { font-size: 11px; fill: var(--text-secondary); }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }

@@ -245,17 +245,37 @@ def _fed_days(kind: str = "fed") -> dict | None:
             "big_fed": round(float((on > 0.01).mean()), 3), "big_other": round(float((off > 0.01).mean()), 3)}
 
 
-def _moves(built: list[dict], limit: int = 40) -> dict:
-    """Newest trades across all bots, per public season, for the live moves feed."""
+MOVE_KEYS = ("time", "side", "sym", "qty", "price", "reason", "gain", "bet")
+
+
+def _move(t: dict, bot: str) -> dict:
+    """One trade, trimmed to what the moves feed shows (fees and reference prices live in the bot's own file)."""
+    m = {k: t[k] for k in MOVE_KEYS if t.get(k) is not None}
+    side = t["sym"].rsplit(":", 1)[1] if ":" in t["sym"] else ""
+    if side in ("yes", "no"):
+        m["bet"] = side          # which side a prediction bet took, as on the bot's own page
+    m["sym"] = (t.get("title") or t["sym"]).replace("**", "")[:60]
+    for k in ("qty", "price"):
+        if isinstance(m.get(k), float):
+            m[k] = float(f"{m[k]:.6g}")
+    return {**m, "bot": bot}
+
+
+def _moves(built: list[dict], per_bot: int = 15, days: int = 14, total: int = 120) -> dict:
+    """Newest trades per public season for the Latest moves feed (rethought Dec 22). Each competitor keeps its own
+    newest `per_bot` moves from the last `days` days of the season's activity, so a bot that trades all day (Crystal
+    Ball) can't push the others out; `total` caps the season by lowering every bot's share alike. The page reads
+    deeper history from each bot's own file once it loads."""
+    from datetime import datetime, timedelta
     out = {}
     for s in built:
-        rows = []
-        for c in s["competitors"]:
-            if not c.get("started"):
-                continue
-            for t in store.read_jsonl(s["id"], c["id"], "trades")[-limit:]:
-                rows.append({**t, "bot": c["id"], "sym": (t.get("title") or t["sym"])[:60]})
-        out[s["id"]] = sorted(rows, key=lambda t: t["time"], reverse=True)[:limit]
+        ids = [c["id"] for c in s["competitors"] if c.get("started")]
+        keep = max(5, min(per_bot, total // max(1, len(ids))))
+        per = {cid: store.read_jsonl(s["id"], cid, "trades")[-keep:] for cid in ids}
+        when = {id(t): datetime.fromisoformat(t["time"]) for ts in per.values() for t in ts}
+        cut = max(when.values()) - timedelta(days=days) if when else None
+        rows = [_move(t, cid) for cid, ts in per.items() for t in ts if when[id(t)] >= cut]
+        out[s["id"]] = sorted(rows, key=lambda t: t["time"], reverse=True)
     return out
 
 
