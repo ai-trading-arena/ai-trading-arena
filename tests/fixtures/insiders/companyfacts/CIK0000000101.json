@@ -1,0 +1,5 @@
+{"cik": 101, "entityName": "Test Corp", "facts": {"dei": {"EntityCommonStockSharesOutstanding": {"label": "Entity Common Stock, Shares Outstanding", "units": {"shares": [
+ {"end": "2023-10-25", "val": 50000000, "accn": "0000000101-23-000010", "fy": 2023, "fp": "Q3", "form": "10-Q", "filed": "2023-11-01"},
+ {"end": "2023-10-25", "val": 50000000, "accn": "0000000101-23-000010", "fy": 2023, "fp": "Q3", "form": "10-Q", "filed": "2023-11-01", "frame": "CY2023Q3I"},
+ {"end": "2024-01-02", "val": 52000000, "accn": "0000000101-24-000099", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2024-01-07"}
+]}}}}}

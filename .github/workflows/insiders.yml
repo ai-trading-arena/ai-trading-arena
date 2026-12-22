@@ -1,6 +1,10 @@
 name: Whale bot data (SEC insider buys)
 # Downloads SEC insider purchase filings and prices for the stocks insiders bought,
 # and publishes them as the `insider-data` release (kept out of git history).
+# Full rebuild: about 15 to 20 min. SEC requests: one zip per quarter since 2013 (about 56, up to 3 URL
+# patterns each, 0.2 s apart) plus ONE bulk companyfacts.zip (about 1 to 2 GB, streamed to disk and deleted;
+# shares outstanding for market cap), all on www.sec.gov with the SEC_CONTACT User-Agent, far under SEC's
+# 10 requests a second. purchases.csv.gz keeps its five columns and adds title, issuer_cik, price, shares_out, mcap.
 on:
   workflow_dispatch:
     inputs:

@@ -140,7 +140,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds | 11 to 13 min |
 | `pages.yml` | When the dashboard, engine, config, backtests or reports change on main (and after the family card) | ~1 min |
 | `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
-| `insiders.yml` | Quarterly, or on demand: SEC insider purchases + prices, published as the `insider-data` release | ~10 min |
+| `insiders.yml` | Quarterly, or on demand: SEC insider purchases (with officer title and market cap at filing time) + prices, published as the `insider-data` release | ~15 to 20 min |
 | `kalshi.yml` | Monthly, or on demand: settled Kalshi markets for Crystal Ball's backtest, published as the `kalshi-data` release | hours (5.5 h limit) |
 | `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard; then `promote` moves `live` to the tested `main` commit | a few min |
 | `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |

@@ -303,6 +303,11 @@ def describe_recipe(p: dict) -> str:
 # On the first trading day of each month it picks the biggest clusters among liquid
 # stocks and holds them equally weighted until the next month; unused slots go to SPY.
 _PURCHASES = None
+# Columns of the insider-data files. The bot uses the first five. The extras (added Dec 22, for research:
+# normalized officer title, company CIK, average price paid, shares outstanding, market cap at filing time)
+# are empty when unknown and absent from older releases; they never change the picks.
+INSIDER_BASE_COLUMNS = ["filed", "ticker", "owner", "role", "value"]
+INSIDER_EXTRA_COLUMNS = {"title": str, "issuer_cik": str, "price": float, "shares_out": float, "mcap": float}
 
 
 def insider_purchases():
@@ -313,7 +318,14 @@ def insider_purchases():
         files = [f for f in (INSIDER_DIR / "purchases.csv.gz", INSIDER_DIR / "recent.csv.gz") if f.exists()]
         if not files:
             raise FileNotFoundError("whale data missing: download the insider-data release into data/insiders/")
-        df = pd.concat(pd.read_csv(f, dtype={"owner": str}) for f in files).drop_duplicates()
+        df = pd.concat(pd.read_csv(f, dtype={"owner": str, "title": str, "issuer_cik": str}) for f in files)
+        for c, kind in INSIDER_EXTRA_COLUMNS.items():
+            if c not in df.columns:
+                df[c] = "" if kind is str else np.nan
+            df[c] = df[c].fillna("") if kind is str else pd.to_numeric(df[c], errors="coerce")
+        # Dedupe on the base columns only: a filing in both files (full rebuild + recent feed) counts once
+        # even if only one copy has the extras filled. Keeps the first copy (purchases.csv.gz, the richer one).
+        df = df.drop_duplicates([c for c in INSIDER_BASE_COLUMNS if c in df.columns])
         df = df[~df["ticker"].isin({"NONE", "NA", "N-A", "NULL", "TBD", "PRIVATE"})]   # no listed stock
         df["filed"] = pd.to_datetime(df["filed"])
         _PURCHASES = df.sort_values("filed").reset_index(drop=True)

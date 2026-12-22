@@ -1,0 +1,5 @@
+{"cik": 102, "entityName": "Sample Industries Inc", "facts": {"dei": {"EntityCommonStockSharesOutstanding": {"label": "Entity Common Stock, Shares Outstanding", "units": {"shares": [
+ {"end": "2023-02-20", "val": 30000000, "accn": "0000000102-23-000001", "fy": 2022, "fp": "FY", "form": "10-K", "filed": "2023-03-01"},
+ {"end": "2023-02-20", "val": 10000000, "accn": "0000000102-23-000001", "fy": 2022, "fp": "FY", "form": "10-K", "filed": "2023-03-01"},
+ {"end": "2024-02-20", "val": 99000000, "accn": "0000000102-24-000050", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2024-03-01"}
+]}}}}}
