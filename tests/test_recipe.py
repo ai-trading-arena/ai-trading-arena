@@ -66,8 +66,10 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     assert p01["name"] == "Test Pilot" and "50% AAPL" in p01["recipe"]       # nickname and plain-English recipe only
     assert "params" not in p01 and "holdings" not in json.dumps(p01)
     monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
-    with pytest.raises(ValueError):
-        season.load("family-league")
+    with pytest.raises(ValueError):          # a non-opaque id is refused...
+        season.private_roster("FAMILY_LEAGUE")
+    fam = season.load("family-league")       # ...and the season loads without those players rather than crashing
+    assert fam.get("roster_error") == "ValueError" and "grandpa" not in fam["competitors"]
 
 
 def test_claude_pick_validates_and_falls_back():
