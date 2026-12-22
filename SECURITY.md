@@ -23,3 +23,4 @@ rather than a public issue. Don't include personal information in a report.
   and on every change.
 - The dashboard is static, renders all data as text (never as HTML), and sets a strict Content Security Policy.
 - A private-words guard blocks real names, schools and towns from anything published.
+- The `protect-branches` ruleset blocks force pushes and deletion on `main`, `data` and `live`. Only the owner can switch it off (Settings, Rules, Rulesets); Claude's sessions cannot change rulesets or move tags. It was switched off once, for a few minutes on Dec 22, 2026, so a test file that matched the private-words list could be removed from history; CI's "Removed history stays out" step keeps that commit from coming back.
