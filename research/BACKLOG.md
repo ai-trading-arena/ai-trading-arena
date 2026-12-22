@@ -176,3 +176,5 @@ Open (minor):
 - [ ] A stale Claude's Pick warns on every regular tick that day (by design it retries, so a late pick still trades); collapse repeated warnings in the health log.
 - [ ] Remove the main-branch fallbacks for heartbeat_mode.py and requirements.lock once live has them (now true after promotion).
 - [ ] The private-words guard checks file contents, not file or folder names (all names are ids today).
+
+- [ ] **Nightly data job starts late:** GitHub started it at 07:55 UTC on Dec 22 instead of 01:37 (6 hours late), so new prices, odds and official finals land in the early morning. Harmless now; on Jan 4 night it would delay the practice runs' official finals. Fix: the off-hours heartbeat dispatches nightly.yml once after 01:30 UTC if no nightly run has started that day.
