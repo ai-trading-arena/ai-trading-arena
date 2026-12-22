@@ -43,7 +43,7 @@ jobs:
       - name: Private-words guard
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
-        run: python -m arena.privacy _site/data
+        run: python -m arena.privacy --redact _site/data   # a League player whose nickname matches shows by id
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: _site }
   deploy:

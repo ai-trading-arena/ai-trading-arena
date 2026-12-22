@@ -126,6 +126,26 @@ def _blind(acct: Account, quotes: dict, share: float = 0.25) -> list[str]:
     return missing if lost / gross > share else []
 
 
+def _who(s: dict, cid: str, comp: dict) -> str:
+    """How a competitor is named in warnings, which reach public Action logs, the run log and the site:
+    League players (roster ids p01, p02 ...) and anyone in a private season by id, bots by name."""
+    if not seasons.is_public(s) or seasons.ROSTER_ID.match(cid):
+        return cid
+    return comp.get("name", cid)
+
+
+def public_report(rep: dict) -> dict:
+    """The tick report with private seasons left out (their season results and options health), for anything
+    public: the printed Action log, the run log on the data branch and the site's tick report."""
+    public_ids = {s["id"] for s in seasons.all_seasons() if seasons.is_public(s)}
+    out = {**rep, "seasons": [r for r in rep.get("seasons", []) if r["id"] in public_ids]}
+    if rep.get("options"):
+        out["options"] = {k: v for k, v in rep["options"].items() if k.split("/", 1)[0] in public_ids}
+        if not out["options"]:
+            del out["options"]
+    return out
+
+
 def tick(now: datetime | None = None) -> dict:
     t0 = _time.time()
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
@@ -226,7 +246,7 @@ def tick(now: datetime | None = None) -> dict:
             meta = _meta(panel, set(acct.positions()) | set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", [])) | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
             blind = _blind(acct, quotes)
             if blind and not ended:
-                report["warnings"].append(f"{comp.get('name', cid)} held off trading: no live price for {', '.join(blind[:4])}")
+                report["warnings"].append(f"{_who(s, cid, comp)} held off trading: no live price for {', '.join(blind[:4])}")
             if ended or blind:
                 acct.mark(q_here, ts)
             else:
@@ -245,11 +265,11 @@ def tick(now: datetime | None = None) -> dict:
                             tgt = dict(claude_pick.FIRST_DAY)   # first day with nothing to hold: start in the market
                     if p.get("type") == "insider" and not _insider_data_ok():
                         # The insider-data download failed: its fallback (all SPY) would sell every whale pick.
-                        report["warnings"].append(f"{comp.get('name', cid)} waited: insider data didn't download")
+                        report["warnings"].append(f"{_who(s, cid, comp)} waited: insider data didn't download")
                         tgt = None
                     gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in t_here) if tgt is not None else 0
                     if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
-                        report["warnings"].append(f"{comp.get('name', cid)} waited: no live price for {gap:.0%} of its plan")
+                        report["warnings"].append(f"{_who(s, cid, comp)} waited: no live price for {gap:.0%} of its plan")
                         tgt = None
                 if tgt is not None:
                     # A changed strategy (a family member's new monthly recipe, a new Claude's Pick) gets one full rebalance.
@@ -277,10 +297,11 @@ def tick(now: datetime | None = None) -> dict:
         report["seasons"].append(srep)
 
     report["seconds"] = round(_time.time() - t0, 1)
-    site.build(report)
+    pub = public_report(report)
+    site.build(pub)
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
-                   "warnings": report["warnings"], **({"options": report["options"]} if report.get("options") else {})})
+                   "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {})})
     return report
 
 
@@ -289,7 +310,5 @@ if __name__ == "__main__":
 
     when = datetime.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
     rep = tick(when)
-    # Action logs are public: leave private leagues out of the printed report.
-    public_ids = {s["id"] for s in seasons.all_seasons() if seasons.is_public(s)}
-    rep["seasons"] = [r for r in rep["seasons"] if r["id"] in public_ids]
-    print(json.dumps(rep, indent=1))
+    # Action logs are public: leave private leagues out of the printed report (warnings name League players by id).
+    print(json.dumps(public_report(rep), indent=1))
