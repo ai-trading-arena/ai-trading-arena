@@ -21,14 +21,14 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - See `SECURITY.md`.
 
 ## Layout
-- `arena/` engine: broker, taxes, options, data, strategies, backtest, live tick, site JSON, safety.
+- `arena/` engine: broker, taxes, options, data, strategies, backtest, live tick, the trading step both share (`step.py`), site JSON, safety, plus checks (`freeze`, `tuning`, `health`, `replay`, `final`).
 - `config/` universe, fees/margin/tax rules (`arena.json`), strategy params (`strategies.json`), seasons (`seasons/*.json`).
-- `dashboard/` static UI (GitHub Pages), reads `data/*.json` built by `arena/site.py`. `pages.yml` redeploys it on every dashboard change; ticks redeploy it with fresh numbers.
-- `scripts/` data fetchers that run in Actions (Yahoo history, SEC insider buys). `arena/recipe.py` checks family recipes; `arena/privacy.py` is the private-words guard.
+- `dashboard/` static UI (GitHub Pages), reads `data/*.json` built by `arena/site.py`. `app.js` only boots the page; each tab is an ES module in `dashboard/js/` (shared helpers in `ui.js`), no bundler. `pages.yml` redeploys it when dashboard, engine, config, backtests or reports change on `main`; ticks redeploy it with fresh numbers.
+- `scripts/` data fetchers that run in Actions (Yahoo history, SEC insider buys, Kalshi history, Fed/CPI calendar), the family card, the dress rehearsal (`dry_run.py`), the website check (`ui_smoke.py`) and `overlay_content.sh`. `arena/recipe.py` checks family recipes; `arena/privacy.py` is the private-words guard.
 - Crystal Ball (prediction markets) has its own simulator: `arena/predict.py` (account, fees, kid-friendly filter, bold play), `arena/kalshi.py` (read-only public data), `arena/predict_backtest.py`. Whale Watcher's data comes from the `insider-data` release, Crystal Ball's from `kalshi-data`.
 - Competitors marked `"pending"` in a season file are bots still in research: shown on the dashboard, never traded.
-- `data/history/` daily prices (nightly job). `data/backtest/results.json` official backtest and `data/backtest/odds.json` goal odds (nightly job, generic tax setting).
-- `data` branch: live state and ledgers (written by the tick workflow only).
+- `data/history/` daily prices and `data/events.json` Fed/CPI dates, committed on `main` by the nightly job. `data/backtest/results.json` official backtest and `data/backtest/odds.json` goal odds (nightly job, generic tax setting). `data/cache/` is a git-ignored price-panel cache.
+- `data` branch: live state, ledgers, run log and site JSON (written by workflows only: tick, nightly official finals, family card).
 - `research/` research notes and `BACKLOG.md`. `reports/` daily reports and `CHANGELOG.md`.
 
 ## Commands
@@ -36,3 +36,5 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - Backtest (local): `python -m arena.backtest [competitor ...] --no-save`
 - Official backtest (generic tax setting): dispatch the `nightly.yml` workflow (`gh api -X POST repos/<owner>/<repo>/actions/workflows/nightly.yml/dispatches -f ref=main`), then pull `main`.
 - Live state: `git worktree add ../store data` then `STORE_DIR=../store python -m arena.site` style reads.
+- Checks: `python -m arena.freeze` (season rules unchanged; `--approve 'reason'` only after the owner says yes), `python -m arena.tuning check` (25%-a-week rule; `snapshot` after the Friday tuning commit), `python -m arena.overlap`.
+- Live health (with `STORE_DIR=../store`): `python -m arena.health [days]` (run-log summary), `python -m arena.replay` (state vs ledgers), `python -m arena.final` (official finals, run nightly).

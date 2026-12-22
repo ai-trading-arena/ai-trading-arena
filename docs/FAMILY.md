@@ -50,7 +50,8 @@ Copy everything in the box into the family group chat.
 ## What happens next
 
 1. Paste the reply into a Claude Code session for this repo, with the nickname.
-2. Claude turns it into a recipe and runs `python -m arena.recipe --json '<recipe>' --roster '<current players>'`: a readback, a backtest, how it compares with simply owning the S&P 500, the Nasdaq-100 or gold, and whether it nearly copies someone already in The League.
+2. Claude turns it into a recipe, saves it and the current players as JSON files, and runs
+   `python -m arena.recipe --json-file recipe.json --roster-file roster.json` (files, so no quote in a nickname can break the command): a readback, a backtest, how it compares with simply owning the S&P 500, the Nasdaq-100 or gold, and whether it nearly copies someone already in The League.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
 4. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's

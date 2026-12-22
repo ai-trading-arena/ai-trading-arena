@@ -12,8 +12,9 @@ races toward its own goal. Every bot has to beat the boring option: buying the S
 ## How it works
 
 - **Code trades, Claude thinks.** Plain Python runs every 15 minutes in GitHub Actions: it reads prices,
-  checks stops and margin, and rebalances once a day. Claude researches strategies, writes the daily
-  report and proposes improvements; a human approves structural changes.
+  checks stops and margin, and rebalances once a day. Claude researches strategies, tunes and reworks each
+  bot inside its own charter, decides Claude's Pick nightly, and writes the daily report; season rules, fees,
+  taxes and scoring change only with the owner's approval.
 - **Honest scoring.** Fills pay the spread, slippage and fees; taxes are computed lot by lot; the score is
   the value after tax at the final bell. New bots join only after a fair backtest (2014 to 2019 to build,
   2020 onward to check).
@@ -23,12 +24,13 @@ races toward its own goal. Every bot has to beat the boring option: buying the S
 - [Architecture and design](docs/ARCHITECTURE.md)
 - [The League: how family and friends play](docs/FAMILY.md)
 - [Run your own arena](docs/RUN_YOUR_OWN.md)
+- [Runbook: when something goes wrong](docs/RUNBOOK.md)
 - [Research plan](research/PLAN.md) and [backlog](research/BACKLOG.md)
 
 ## For developers
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.lock
 python -m pytest -q
 python -m arena.backtest --no-save
 ```

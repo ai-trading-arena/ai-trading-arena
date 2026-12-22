@@ -1,6 +1,6 @@
 # AI Trading Arena: Architecture and Design
 
-Status: **approved and running** (2026-12-20). Setup is done; the practice run starts Dec 21 and Season 1 on Jan 4. Section 11 records the decisions made so far.
+Status: **approved and running** (2026-12-20). Setup is done; the practice run started Dec 21 and Season 1 starts Jan 4. Section 11 records the decisions made so far.
 
 ## 1. What we are building
 
@@ -14,17 +14,18 @@ money and no real orders, ever.
 | Competitor | Goal (after tax) | Personality |
 |---|---|---|
 | Moonshot   | $1,000,000 | Options + max leverage, "bold play" |
-| Aggressive | $250,000   | Leveraged ETFs, options sleeve |
+| Aggressive | $250,000   | Swing trades 3x ETFs: buys sharp dips in an uptrend, sells on the bounce |
 | Steady     | $125,000   | Momentum ETFs with modest leverage |
-| Cautious   | $110,000   | Diversified momentum, banks the goal |
+| Cautious   | $110,000   | Diversified trend following (stocks, bonds, gold, steady sectors), banks the goal |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
 | Crystal Ball | $500,000 | Kid-friendly prediction markets: bold-play bets on near coin-flip Kalshi event contracts (public market data, simulated fills) |
+| Claude's Pick | none | Portfolio chosen nightly by Claude's judgment, traded by plain code |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
-Whale Watcher and Crystal Ball are being built during the research phase and **join on
+Whale Watcher and Crystal Ball were built during the research phase and **join on
 Jan 4 win or lose**: the point of the arena is to see how AI does against these goals, not
-to field only bots that look good on paper. Until their strategies ship they show on the
-dashboard as "in testing" and don't trade.
+to field only bots that look good on paper. Both already trade in the practice run. A bot
+marked `"pending"` in a season file shows on the dashboard as "in testing" and doesn't trade.
 
 **The League**: family members enter plain-English portfolio recipes under
 nicknames. It runs beside Season 1 with the same dates and cash, on its own public League tab
@@ -59,11 +60,10 @@ flowchart LR
   subgraph GitHub["GitHub repo"]
     subgraph Actions["GitHub Actions (free compute)"]
       T[Tick runner<br/>every 15 min in market hours]
-      H[Nightly data job<br/>history, chains, calendars]
-      B[Backtest job<br/>on demand + nightly]
+      H[Nightly job<br/>prices, event calendar, finals,<br/>backtest, odds]
     end
-    M[(main branch<br/>code, config, skills)]
-    D[(data branch<br/>state, ledgers, market data, site JSON)]
+    M[(main branch<br/>code, config, skills,<br/>prices, backtests)]
+    D[(data branch<br/>state, ledgers, run log, site JSON)]
     P[GitHub Pages<br/>live dashboard]
   end
   subgraph Claude["Claude (your Pro plan)"]
@@ -74,7 +74,8 @@ flowchart LR
   end
   Q[Market data<br/>Alpaca real-time, Yahoo fallback]
   Q --> T & H
-  M --> T & B
+  M --> T & H
+  H -->|prices, backtests| M
   T --> D --> P
   D --> A
   A -->|proposals| CR
@@ -92,16 +93,19 @@ flowchart LR
 | `broker.py` | Simulated account: fills, fees, Reg T + FINRA 4210 margin, margin calls, PDT rule, FIFO tax lots, wash sales, option expiry |
 | `taxes.py` | Incremental federal brackets, NIIT, state tax, $3K loss limit, carryforward |
 | `options.py` | Option symbols, Black-Scholes model for backtests, strike/expiry rules |
-| `data.py` | History panel loader, live quotes (Alpaca, else Yahoo) |
-| `strategies/` | Strategy plugins (see 4.2) |
+| `data.py` | History panel loader (cached in `data/cache`), live quotes (Alpaca, else Yahoo), option quotes (Alpaca) |
+| `strategies.py` | Strategy types in one registry (see 4.2) |
+| `step.py` | One trading step (`guard()` then `decide()`) shared by the live tick and the backtest |
 | `backtest.py` | Full-history run + rolling 63-day "season windows" scoring |
-| `live.py` | One tick: quotes, mark, stops, margin, decisions, orders, save |
-| `season.py` | Season lifecycle: rehearsal, start, run, final close, archive |
+| `live.py` | One tick: quotes, mark, stops, margin, decisions, simulated fills, save |
+| `store.py` | Reads and writes state, ledgers, site JSON and the run log on the data branch |
+| `season.py` | Seasons and competitors from `config/seasons/`, plus the private League roster |
 | `site.py` | Builds compact JSON for the dashboard |
+| Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py` |
+| Other bots | `claude_pick.py` (Claude's Pick), `predict.py` and `kalshi.py` (Crystal Ball) |
 
-**Already prototyped (in this repo):** broker, taxes, options model, data loader,
-momentum strategy, backtester. A first backtest runs all four competitors over
-every 63-day window since 2014 in about 40 seconds.
+All of these are built and running. The backtest runs every bot over every 63-day window since 2014, with
+windows in parallel processes.
 
 ### 4.2 Strategy plugins and competitors
 A **strategy** is a Python class with one required method:
@@ -131,12 +135,15 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 ### 4.3 Runner (GitHub Actions)
 | Workflow | When | Typical run |
 |---|---|---|
-| `tick.yml` | Every 15 min, 9:00 to 16:15 ET weekdays; hourly pre/post market; every 4 h weekends (crypto) | ~40 s |
-| `heartbeat.yml` | Starts once each weekday morning (six backup start times), then starts `tick.yml` every 15 min until after the close. GitHub skips many frequent scheduled runs, so this is the main market-day clock; tick's own schedule is the backup | up to ~6 h, mostly sleeping |
-| `nightly.yml` | 9:30 PM ET: daily bars, option chains, earnings/FOMC calendars, then backtests | ~5 min |
-| `pages.yml` | Whenever dashboard code changes on main | ~1 min |
+| `tick.yml` | Every 15 min on weekdays, about 8 AM to 5 PM ET (an hour later in summer time); hourly on weeknights and every 4 h on weekends (crypto). Its `keepalive` job starts a heartbeat if none is running in market hours | ~3 min |
+| `heartbeat.yml` | Starts once each weekday (six start times from morning to afternoon, in case GitHub skips some), then starts `tick.yml` every 15 min until after the close. GitHub skips many frequent scheduled runs, so this is the main market-day clock; tick's own schedule is the backup | up to ~6 h, mostly sleeping |
+| `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds | 11 to 13 min |
+| `pages.yml` | When the dashboard, engine, config, backtests or reports change on main (and after the family card) | ~1 min |
+| `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
 | `insiders.yml` | Quarterly, or on demand: SEC insider purchases + prices, published as the `insider-data` release | ~10 min |
-| `ci.yml` | Every push: tests, safety checks, private-words guard | ~30 s |
+| `kalshi.yml` | Monthly, or on demand: settled Kalshi markets for Crystal Ball's backtest, published as the `kalshi-data` release | hours (5.5 h limit) |
+| `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard; then `promote` moves `live` to the tested `main` commit | a few min |
+| `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |
 
 Ticks serialize through a concurrency group, so two runs never write state at
 the same time. GitHub's scheduler can be late by a few minutes; the engine
@@ -149,10 +156,12 @@ same written playbook:
 
 | Skill | Cadence | Output |
 |---|---|---|
+| `arena-nightly` | Every night (11:43 PM ET) | Entry point: picks the skills to run from the date, plus a nightly health check |
+| `arena-pick` | Nightly | Claude's Pick: chooses the portfolio, explains it, writes `config/claude_pick.json` |
 | `arena-research` | Daily, Dec 21 to Jan 3 | Implements and backtests one algorithm family per day; writes `research/<topic>.md` |
-| `arena-analyst` | Daily after close (season) | Market + portfolio report on the dashboard; bounded parameter tuning |
+| `arena-analyst` | Daily after close (season) | Market + portfolio report on the dashboard; on Fridays, tunes the rule-based bots inside their charters and limits |
 | `arena-reviewer` | Daily, same session as analyst | 3 to 6 proposals (UX, reporting, algorithms, data, infra), each with evidence, effort and risk |
-| `arena-builder` | Nightly, only if you approved items | Implements picks, runs tests + backtests, ships a tagged release with notes |
+| `arena-builder` | Nightly, only if you approved items | Implements picks and strategy changes, runs tests + backtests, commits to main with a changelog entry |
 | `arena-backtest` | Used by the others | Standard way to run and compare backtests |
 | `arena-season` | On demand | Create/close seasons, add competitors (incl. compiling prompt agents) |
 
@@ -161,7 +170,7 @@ same written playbook:
 - **Autonomy (owner, Dec 20):** Claude may make any strategy change, big or small, inside a bot's charter without asking, as long as it chases that bot's goal and stays simulation-only. Every change is backtested (2014-2019 to build, 2020+ to check) and logged with its reason in `reports/CHANGELOG.md`.
 - **Cadence:** rule-based bots are tuned weekly (Friday night), at most 25% per setting per week, inside written limits; structural changes ship when evidence supports them, not after one bad day. Claude's Pick is decided nightly.
 - The builder can't change season rules, money, fees, taxes or the scoring formula. Those need your direct ask.
-- Every release is a git tag, so any release can be rolled back.
+- Every release is a commit on `main` (notable ones tagged `vYYYY.MM.DD`), and the bots only run commits that passed CI (the `live` branch), so any release can be reverted.
 
 ### 4.5 User interface
 Two surfaces, both phone friendly:
@@ -172,7 +181,7 @@ Two surfaces, both phone friendly:
    - After-tax value and tax owed
    - Positions, trade blotter, cost breakdown (fees, slippage, interest, tax)
    - Daily Claude report, backtest odds, health status
-   - Season archive
+   - Tabs: Leaderboard, Bots, The League, Predictions, Learn, About
 2. **Control Room** (private claude.ai page, opens in the Claude app):
    - Proposals list with checkboxes (your picks are saved in the page's database and read by the nightly builder)
    - Release notes
@@ -185,28 +194,36 @@ Two surfaces, both phone friendly:
 |---|---|---|
 | Live stock/ETF quotes | Alpaca market data (free key) | Real-time IEX feed; Yahoo fallback |
 | Live crypto | Alpaca crypto | 24/7 |
-| Option chains (live) | Yahoo via yfinance | Real bid/ask; Alpaca options as upgrade |
-| Daily history | Yahoo via yfinance | 2014 onward, ~55 symbols, nightly refresh |
+| Option quotes (live) | Alpaca options market data | Real bid/ask; the model price if Alpaca has none |
+| Daily history | Yahoo via yfinance | 2014 onward, about 75 symbols, nightly refresh into `data/history/` on main |
 | Volatility regime | ^VIX daily | |
-| Event calendars | Earnings (yfinance), FOMC/CPI (static file) | Feeds event-aware strategies |
+| Event calendar | Fed decisions (federalreserve.gov), CPI (bls.gov), nightly into `data/events.json` | Fed-day option for strategies, chart markers and lessons on the dashboard |
+| Insider buying | SEC Form 4 filings | Whale Watcher; `insider-data` release, quarterly plus recent days nightly |
+| Prediction markets | Kalshi public market data (read-only) | Crystal Ball, live and backtest |
 | News/sentiment | Claude analyst session only | Expensive; used for daily context, not per tick |
 
 ### 5.2 Storage layout
-Code and data are split so 15-minute ticks don't bloat the code history:
+Fast-changing live data is kept off `main` so 15-minute ticks don't bloat the code history:
 
 ```
-main branch                     data branch (bot-written)
-  arena/       engine             market/daily/<SYM>.csv.gz        ~3 MB total
-  config/      rules, universe    market/options/<date>.json.gz    chains used by live
-  seasons/<id>/season.json        seasons/<id>/state/<comp>.json   current account (<200 KB)
-  .claude/skills/                 seasons/<id>/ledger/<comp>/trades.jsonl, equity.jsonl
-  dashboard/   UI source          seasons/<id>/reports/<date>.md
-  research/    notes              backtests/<run>/results.json
-  docs/                           site/  summary.json + per-competitor JSON (what Pages serves)
-                                  runs/<YYYY-MM>.jsonl             one line per tick (health log)
+main branch                              data branch (written by workflows only)
+  arena/          engine                   seasons/<id>/state/<comp>.json   current account (<200 KB)
+  config/         rules, universe,         seasons/<id>/ledger/<comp>/trades.jsonl, equity.jsonl, holdings.jsonl
+                  seasons/<id>.json        site/  summary.json + per-competitor JSON (what Pages serves),
+  .claude/skills/                                 family/ and work/ cards
+  dashboard/      UI source                runs/<YYYY-MM>.jsonl             one line per tick (health log)
+  data/history/   daily prices (nightly)
+  data/backtest/  results + odds (nightly)
+  data/events.json  Fed and CPI dates (nightly)
+  reports/        daily reports, CHANGELOG
+  research/       notes
+  docs/
 ```
 
-- **Size:** a season with 4 competitors produces about 5 MB of ledgers, and market data adds ~25 MB per year. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
+Insider filings and Kalshi history are GitHub release files (`insider-data`, `kalshi-data`), downloaded when needed.
+The merged price panel is cached in `data/cache/` (not committed; ticks keep it with the Actions cache).
+
+- **Size:** a season with 4 competitors produces about 5 MB of ledgers; the daily price files on `main` are about 13 MB in all, rewritten nightly. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
 - **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.
 
 ### 5.3 Performance
@@ -226,7 +243,7 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 
 - **Fix shipped:** Crystal Ball now asks Kalshi once for every open market closing in its 7-day window (about 45 s at most) instead of walking thousands of topic series one by one for 2 minutes; the old scan stays as the fallback.
 - **Tried and dropped:** aligning each price file to the calendar before merging saved only 2 s of the 13 s load and changed some column types, so it was reverted.
-- **Next if needed:** cache the merged price panel as one file in the nightly job (most of the 13 s is reading about 960 CSV files).
+- **Price cache (done):** the merged price panel is saved once in `data/cache/` (plain arrays, keyed by the price files' content, never pickle) and kept between ticks with the Actions cache, so most ticks skip re-reading every CSV file.
 - **Dashboard:** loads `summary.json` first, then each competitor's detail on demand. Static files on GitHub's CDN.
 - **Backtests:** windows run in parallel processes (about 4x faster on 4 cores).
 
@@ -238,7 +255,7 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 | Spread/slippage | 1 to 10 bps by asset class + square-root market impact; options cross half the bid/ask |
 | Margin | Reg T 50% initial; maintenance 25%, or 25% x leverage for leveraged ETFs (FINRA 4210); crypto and options cash-only; 7.25% interest; margin calls force-sell |
 | PDT | Day trades blocked under $25K equity |
-| Taxes | FIFO lots; short-term as ordinary income on top of the household's base income; NIIT; state tax; wash sales (not crypto); $3K loss limit |
+| Taxes | FIFO lots; short-term as ordinary income on top of a base income (the generic setting in `config/arena.json`); NIIT; state tax; wash sales (not crypto); $3K loss limit |
 | Tax timing | Liability accrues live and is shown at all times. The real Q1 2027 estimated payment is due Apr 15, after the season, so the final score deducts the full liability at the Apr 2 close. |
 | Corporate actions | Splits via adjusted history; dividends not credited (small, conservative) |
 | Not modeled | Short selling (we use inverse ETFs instead), futures, hard-to-borrow, halts |
@@ -343,33 +360,26 @@ setup that I would walk you through.
 
 Every Saturday morning a workflow renders a **"Week N in the Arena"** card:
 a portrait PNG (1080 x 1350) that looks good in an iMessage thread, plus a
-two-line caption. It is built from an HTML template with the headless browser
-already used for testing, so it costs no Claude usage. Claude's Friday analyst
-session writes the fun parts.
+two-line caption. Plain code builds it from the site data with an HTML template and the headless browser
+already used for testing, so it costs no Claude usage. Before Season 1 it is a "Meet the bots" preview.
 
 What's on it:
-- **The race:** a mini racetrack or bar race showing each competitor's progress to its goal, with the leader's trophy
-- **Big number:** best performer this week, in % and fake dollars
-- **Play of the week:** the smartest trade and the worst one, in one plain sentence each
+- **The race:** each bot's after-tax result this week, with the leader
+- **Play of the week:** the best trade and the worst one, in one plain sentence each
 - **"Learn it in 10 seconds":** one concept explained for all ages (what a stop-loss is, why taxes matter, what leverage does)
-- **Prediction corner:** what each bot is betting on next week
+- **The League:** the top players by nickname
 - A small footer: "Simulated money. No real trades. Not investment advice."
 
 **Getting it into the family chat:** nothing outside Apple can post into an
 iMessage group, so the last step is one tap on your phone:
-1. The card is published at a fixed address, `.../family/latest.png`, and archived by week.
-2. An **iOS Shortcut** (setup instructions included) runs every Saturday at 10 AM. It downloads the latest card and opens a message to the family group with the card and caption ready. You tap Send.
-3. Backup: a phone notification from Claude with the image link, and the card is also on the dashboard's League tab with a Share button.
+1. The card is made at 9:41 AM ET, published at a fixed address, `.../data/family/latest.png`, and archived by week.
+2. An **iOS Shortcut** (setup in `docs/FAMILY_CARD.md`) runs every Saturday at 10 AM. It downloads the latest card and opens a message to the family group with the card ready. You tap Send.
 
 **Sharing beyond family (e.g. coworkers):** the dashboard is read-only and
-holds nothing personal, so its link can be shared as is. It will also get a
-**"How this was built"** page: the architecture, the agent loop, what Claude
-did versus plain code, and lessons learned. A **monthly** "work" card (a
-month-in-review version without the family touches) is made on the first
-Saturday of each month.
-
-Later seasons with family competitors get a weekly "trash talk" line per
-competitor (kept friendly) and a family leaderboard.
+holds nothing personal, so its link can be shared as is. Its **About** tab explains how it works: the
+competitors, what Claude does versus plain code, and what makes it realistic. A **monthly** "work" card (a
+month-in-review of the bots only, never The League) is made on the first Saturday of each month, at
+`.../data/work/latest.png`.
 
 ## 10. Timeline
 | Dates | Milestone |
@@ -411,12 +421,12 @@ Owner's ask: "clean yet robust, with the right logs and automations." Two days o
 3. **Silent price gaps.** A tick with missing prices let Moonshot sell at stale and model prices. Status: fixed Dec 21 (bots sit out when a held price is missing; decisions wait; Yahoo fills Alpaca's gaps; backup source warns). Tests: `tests/test_price_feed.py`.
 4. **No run history.** Tick reports lived only in Action logs (kept 90 days, not searchable). Status: fixed Dec 21: every tick appends a line to `runs/<YYYY-MM>.jsonl` on the data branch; `python -m arena.health` summarizes a week (coverage of market-hour updates, missed days, price sources, slowest tick, top warnings) and the nightly session posts it to the Control room on Fridays.
 5. **No schema version in state files.** A future change to the account format would break old seasons silently. Fix: `"schema": 1` in every account and `broker.upgrade()` on load; a state from a newer engine is refused. Status: done Dec 21 (stock and prediction accounts).
-6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`), loaded as `type="module"`; no bundler. Status: done Dec 22, before opening week (dashboard/js/*.js, pixel-identical screenshots).
+6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`, `charts.js`, `router.js`; `app.js` only boots the page), loaded as `type="module"`; no bundler. Status: done Dec 22, before opening week (dashboard/js/*.js, pixel-identical screenshots).
 7. **The site cannot yet be rebuilt from ledgers alone.** `site.build` reads state files, which are derived from ledgers; if a state file were lost, the season could not be replayed. Fix: `python -m arena.replay` rebuilds every account's holdings and cash from `trades.jsonl` and compares them with the state file; it runs inside the weekly health check. Status: done Dec 21 (all live accounts match).
-8. **Season pickers and percent formatting are duplicated** between `app.js` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
+8. **Season pickers and percent formatting are duplicated** between `dashboard/js/` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
 
 **When something breaks:** docs/RUNBOOK.md (failed ticks or CI, lost state, the worker session, rollbacks, the private-words guard, mid-season rule changes, data outages).
 
 **Release gate (owner-approved Dec 21, after a fresh architecture review):** ticks, the family card and the website check out the `live` branch, which the `promote` job in `ci.yml` fast-forwards to a `main` commit only after tests, the security scans, the website check and the private-words guard pass on it. A broken push to `main` now stops at CI instead of stopping the bots. Content that isn't code (data/history, data/backtest, data/events.json, config/claude_pick.json, reports/) is overlaid from `main` by `scripts/overlay_content.sh`, because the nightly data commit is made with the workflow token and doesn't trigger CI.
 
-**Logs and automations now in place:** tick run log (data branch), weekly health in the Control room, late-update alert on the site, opening-day check scheduled for Jan 4 9:58 AM ET, nightly worker session (11:43 PM ET) and spare-capacity session (5:17 AM ET).
+**Logs and automations now in place:** tick run log (data branch), weekly health in the Control room, late-update alert on the site, opening-day check scheduled for Jan 4 10:20 AM ET, heartbeat keepalive from every tick, official final results in the nightly job, nightly worker session (11:43 PM ET) and spare-capacity session (5:17 AM ET).
