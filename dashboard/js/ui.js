@@ -167,6 +167,19 @@ export const REASONS = {
   other: ["its rules picked it", "it no longer fits its rules", "its rules picked them", "they no longer fit its rules"],
 };
 export const stratOf = c => !c ? "other" : c.owner === "family" ? "family" : c.strategy;
+// Crystal Ball's bets in plain words. "bet" is the side it took: "no" means it bet the question would NOT happen,
+// so a win on "Team X wins" with bet "no" means Team X lost. Wins and losses say how much money moved.
+export function betSide(x) {
+  const q = `"${String(x.sym).replace(/\?\s*\(.*\)\s*$/, "?").trim()}"`;    // "Will it snow? (Above 2 in)" -> "Will it snow?"
+  return x.bet === "no" ? `NO on ${q} (that it won't happen)` : x.bet === "yes" ? `YES on ${q} (that it will happen)` : `on ${q}`;
+}
+export function betWhy(x) {
+  const r = (x.reason || "").toLowerCase(), g = x.gain || 0;
+  if (r === "bold play") return `Bet ${usd(x.qty * x.price)} ${betSide(x)}, at ${Math.round(x.price * 100)}¢ a contract (the crowd's odds). If it's right, each contract pays $1.`;
+  if (r === "settled: won") return el("span", {}, el("span", { class: "up" }, `Won ${usd(g)}`), `: it bet ${betSide(x)} and was right. Each contract paid $1.`);
+  if (r === "settled: lost") return el("span", {}, el("span", { class: "down" }, `Lost ${usd(Math.abs(g))}`), `: it bet ${betSide(x)} and was wrong. Those contracts paid nothing.`);
+  return x.reason || "";
+}
 export function why(x, c) {
   const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
   const stop = r.match(/trailing stop (\d+)%/);
@@ -175,9 +188,7 @@ export function why(x, c) {
   if (pstop) return `Safety net: ${x.sym} fell ${pstop[1]}% below what it paid, so it sold.`;
   const park = r.match(/parked in (\S+) after a stop/);
   if (park) return `Parked the money in ${park[1]} until the next rebalance.`;
-  if (r === "bold play") return `Bet ${usd(x.qty * x.price)} at ${Math.round(x.price * 100)}¢ a contract on "${x.sym}". A win pays $1 per contract and moves it toward its goal.`;
-  if (r === "settled: won") return `Won "${x.sym}": paid $1 per contract.`;
-  if (r === "settled: lost") return `Lost "${x.sym}": those contracts paid nothing.`;
+  if (r === "bold play" || r.startsWith("settled")) return betWhy(x);
   const nm = symName(x.sym);
   const rs = REASONS[stratOf(c)] || REASONS.other, tw = c && (c.last_targets || {})[x.sym];
   const target = tw > 0.005 ? ` Target: ${Math.round(tw * 100)}% of the account.` : "";

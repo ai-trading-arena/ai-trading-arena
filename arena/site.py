@@ -183,7 +183,10 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     trades = store.read_jsonl(season["id"], cid, "trades")[-250:][::-1]
     for t in trades:
-        t["sym"] = (t.get("title") or t["sym"])[:60]
+        side = t["sym"].rsplit(":", 1)[1] if ":" in t["sym"] else ""
+        if side in ("yes", "no"):
+            t["bet"] = side          # which side it took: "no" means it bet the question would NOT happen
+        t["sym"] = (t.get("title") or t["sym"]).replace("**", "")[:60]
     return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
                      "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
 

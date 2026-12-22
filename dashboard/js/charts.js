@@ -336,7 +336,7 @@ export function valueChart(curve, trades, start, goal, c) {
     const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
     const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);
     const buy = isBuy(t), x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
-    root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${why(t, c)}`)));
+    root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${(w => typeof w === "string" ? w : w.textContent)(why(t, c))}`)));
   }
   return root;
 }
@@ -351,7 +351,9 @@ export function kindOf(sym) {
 }
 export function allocationDonut(pos) {
   const tot = {};
-  for (const p of pos) tot[kindOf(p.sym)] = (tot[kindOf(p.sym)] || 0) + Math.max(0, p.weight || 0);
+  // Crystal Ball's open bets carry their question (their symbol is the question text, which has spaces like an option's).
+  const kd = p => p.question != null ? "event" : kindOf(p.sym);
+  for (const p of pos) tot[kd(p)] = (tot[kd(p)] || 0) + Math.max(0, p.weight || 0);
   // Same color for the same kind on every bot.
   const parts = KINDS.map(([k, label], i) => ({ k, label, w: tot[k] || 0, color: SEG[i % SEG.length] })).filter(p => p.w > 0.005);
   if (!parts.length) return null;

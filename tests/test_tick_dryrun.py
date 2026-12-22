@@ -20,5 +20,10 @@ def test_dress_rehearsal_every_bot_trades(tmp_path, monkeypatch):
     crystal = json.loads((tmp_path / "seasons" / "rehearsal" / "state" / "crystal.json").read_text())
     assert [t["reason"] for t in crystal["trades"]][:2] == ["bold play", "settled: won"]
     assert not any("arrested" in t.get("title", "") for t in crystal["trades"])     # crime market skipped (owner rule)
+    # The page says which side each bet took (a win on "Team X wins" with bet "no" means Team X lost), and the win amount.
+    page = json.loads((tmp_path / "site" / "rehearsal" / "crystal.json").read_text())
+    bets = [t for t in page["trades"] if t["reason"] in ("bold play", "settled: won")]
+    assert bets and all(t.get("bet") in ("yes", "no") for t in bets)
+    assert all(t.get("gain") is not None for t in page["trades"] if t["reason"].startswith("settled"))
     summary = json.loads((tmp_path / "site" / "summary.json").read_text())
     assert summary["seasons"] and summary["market"] and summary["bots"]

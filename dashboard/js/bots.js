@@ -1,5 +1,5 @@
 /* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
-import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
+import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why, betWhy } from "./ui.js";
 import { allocationDonut, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash } from "./router.js";
 import { oddsBar } from "./leaderboard.js";
@@ -135,15 +135,27 @@ export async function renderBots() {
   const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : "none yet"})`),
     nCh ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
       : el("p", { class: "muted" }, "No changes yet.")));
+  // Crystal Ball's scoreboard: what it won and lost, so the jumps up on the chart have a reason next to them.
+  const settled = isEvent ? (d.trades || []).filter(x => (x.reason || "").startsWith("settled")) : [];
+  const wonL = settled.filter(x => x.reason === "settled: won"), lostL = settled.filter(x => x.reason === "settled: lost");
+  const sum = l => l.reduce((a, x) => a + (x.gain || 0), 0);
+  const betsBox = isEvent && settled.length ? el("section", { class: "panel" }, el("h3", {}, "Bets so far"),
+    el("p", {}, el("span", { class: "up" }, `${wonL.length} won, +${usd(sum(wonL))}`), "   ",
+      el("span", { class: "down" }, `${lostL.length} lost, ${usd(sum(lostL))}`), "   ",
+      el("b", {}, `Net ${sum(settled) >= 0 ? "+" : ""}${usd(sum(settled))}`)),
+    wonL.length ? el("p", { class: "muted small" }, "Biggest wins (these are the jumps up on its chart):") : null,
+    wonL.length ? el("ul", { class: "why" }, wonL.slice().sort((a, b) => b.gain - a.gain).slice(0, 5).map(x =>
+      el("li", {}, el("b", {}, fmtDT(x.time) + ": "), betWhy(x)))) : null,
+    el("p", { class: "muted small" }, "Counts the most recent 250 moves.")) : null;
   // recent moves
-  const moves = (d.trades || []).slice(0, 8);
+  const moves = (d.trades || []).slice(0, isEvent ? 12 : 8);
   const movesBox = el("section", { class: "panel" }, el("h3", {}, "Recent moves, explained"),
     moves.length ? el("ul", { class: "why" }, moves.map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))) : el("p", { class: "muted" }, "No trades yet."));
   const learn = el("section", { class: "panel learnbox" }, el("h3", {}, "Learn from this bot"),
     el("p", {}, ...(LEARN_BY_BOT[c.id] || ["Tap any dotted word to learn what it means."]).flatMap(x => typeof x === "string" ? [x] : [term(x[0], x[1])])));
   document.getElementById("bot-profile").replaceChildren(hero, el("div", { class: "bot-grid" },
     // What it owns and its latest moves come first (that's what visitors come for); the settings and the change log are folded.
-    el("div", {}, ...[pickBox, nowBox, movesBox, chartBox, optBox, strategy, thinking, overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
+    el("div", {}, ...[pickBox, nowBox, betsBox, movesBox, chartBox, optBox, strategy, thinking, overTime].filter(Boolean)), el("div", {}, ...[stressBox].filter(Boolean), learn, changes)));
 }
 // One option, in plain words plus a payoff picture: what it is worth at expiry for each possible price of the
 // stock or fund it is based on, with today's price, the strike and the break-even marked.
