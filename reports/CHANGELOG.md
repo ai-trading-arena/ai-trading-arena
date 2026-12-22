@@ -1,6 +1,13 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Review fix: when Claude's Pick has no fresh pick (a missed night, or a broken file), the bot now keeps what it holds and skips trading for the day with the warning "Claude's Pick held: no fresh pick". Before, it sold everything into the S&P 500 and bought it back the next night, paying costs and short-term tax twice. Only a bot that holds nothing yet starts in the S&P 500.
+- 2026-12-22: Safer League checks: the recipe checker now reads the recipe and the roster from files (`--json-file`, `--roster-file`), so text from a family member's message never goes into a shell command.
+- 2026-12-22: Nightly session now checks the last day's updates every night and puts a "Needs a look" verdict in its summary, so the owner's notification shows it; the Friday post to the Control room stays.
+- 2026-12-22: The Claude sessions now only use private pages the owner owns, and stop and report if two match, instead of picking any page with the right title.
+- 2026-12-22: Proposal decisions are now mirrored into research/PROPOSALS.md (id, title, status, date, shipped note) when the builder acts on them, so approvals survive if the Control room page is lost.
+- 2026-12-22: New docs/RUNBOOK.md: what to do when a tick fails, a state file is lost, the scheduled session stops, a release must be rolled back, the private-words guard blocks a publish, a season rule must change, or Alpaca or Kalshi is down.
+- 2026-12-22: Backtest skill wording fixed: official numbers use the generic tax setting, as everything public does.
 - 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
 - 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
