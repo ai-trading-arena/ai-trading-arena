@@ -5,12 +5,12 @@ import { openQuick } from "./leaderboard.js";
 export const LESSONS = [
   ["📈", "The yardstick", "S&P 500", "Most professional investors fail to beat simply owning the whole market. Every bot here is measured against it.", "sp500"],
   ["🧮", "After-tax is what counts", "after tax", "Quick gains are taxed like a paycheck. A 10% win can shrink to about 6% after tax, so the arena scores what you'd keep.", "cautious"],
-  ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Aggressive: big swings, frequent crashes.", "moonshot"],
+  ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Aggressive: big swings both ways.", "moonshot"],
   ["🎢", "3x funds leak in choppy markets", "leveraged ETF", "A fund that moves 3x a day doesn't give 3x over a month. Up 10%, down 10% loses money, and 3x makes it worse.", "aggressive"],
   ["🪂", "Safety nets", "safety net", "A stop-loss sells after a set drop. It prevents disasters but can sell right before a bounce.", "steady"],
   ["🐋", "Do insiders know more?", "insider buying", "Company bosses must report their own trades. When several buy at once, is it a signal? Whale Watcher tests it.", "whale"],
-  ["🔮", "Prices are probabilities", "prediction market", "In a prediction market a 30¢ contract means a 30% chance. Betting big on coin flips usually ends in a bust.", "crystal"],
-  ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot will need them to have any shot at $1 million.", "moonshot"],
+  ["🔮", "Prices are probabilities", "prediction market", "In a prediction market a 30¢ contract means a 30% chance. If the crowd is right on average, fees make betting a slow loser. Crystal Ball tests whether bold bets can beat that.", "crystal"],
+  ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot buys call options because they are its only real shot at $1 million.", "moonshot"],
   ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Claude's Pick can't: judgment changes with the news. Which wins?", "claude"],
 ];
 // Daily quiz (new feature, Dec 21): three questions a day, built from the live race and the bots' rules, the same for
@@ -97,3 +97,13 @@ export function renderGlossary() {
   if (box) box.replaceChildren(...Object.entries(GLOSSARY).map(([k, v]) => el("div", { class: "gl" }, el("dt", {}, k.charAt(0).toUpperCase() + k.slice(1)), el("dd", {}, v))));
 }
 
+
+// About tab, "The competitors": each bot's own "strategy" line from config/personalities.json, so the About tab says
+// what the bots do today (it used to be hand-written here and fell behind strategy changes).
+export function renderAboutBots() {
+  const box = document.getElementById("about-bots"), pers = state.summary.personalities || {};
+  const s = state.summary.seasons.find(x => x.mode === "official") || state.summary.seasons[0];
+  if (!box || !s) return;
+  box.replaceChildren(...s.competitors.filter(c => pers[c.id] && (pers[c.id].strategy || pers[c.id].bio)).map(c =>
+    el("li", {}, el("strong", {}, c.name.replace(" (buy & hold)", "") + ":"), " ", pers[c.id].strategy || pers[c.id].bio)));
+}

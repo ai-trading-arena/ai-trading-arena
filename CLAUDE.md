@@ -9,6 +9,7 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - **Private-words guard**: the `PRIVATE_WORDS` secret lists real names, schools and towns. `arena/privacy.py` blocks any publish or commit that contains one. Never weaken it, and never print a matched word.
 - Never change season rules, starting cash, fees, margin, tax logic or the scoring formula unless the owner asks directly.
 - **Strategy autonomy (owner, Dec 20; reconfirmed Dec 21 as the single rule for every skill and doc):** change any Claude-owned bot's strategy, big or small, without asking, as long as it chases that bot's goal, stays inside its charter (`config/charters.json`) and stays simulation-only. Keep bots distinct: never move two bots onto the same approach (`python -m arena.overlap` must show no pair above 50%). Backtest first, log every change and its reason in `reports/CHANGELOG.md`.
+- Update the text users read (bot pages, Learn cards, reports/bot_notes.json, config/personalities.json) in the same commit as any strategy change.
 - **Cadence (owner-accepted):** rule-based bots are tuned weekly on Friday night, each setting moving at most 25% a week inside `_limits` in `config/strategies.json`; structural changes ship when a backtest supports them, never as a reaction to one bad day. Claude's Pick is decided nightly. The S&P 500 benchmark never changes.
 - No em dashes in user-facing text (dashboard, reports, cards, docs).
 - Commit after each finished unit of work so a usage limit never loses work. Push to `main` (no PRs for this repo).

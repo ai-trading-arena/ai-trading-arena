@@ -194,8 +194,9 @@ export function renderHealth() {
 export const goalOdds = c => ((state.summary.odds || {}).bots || {})[c.id];
 export function oddsBar(c) {
   const o = goalOdds(c);
-  // Crystal Ball's odds aren't backtested, so plain words, no bar (a bar would read as progress).
-  if (c.strategy === "crystal") return el("p", { class: "odds small muted" }, "Its odds can't be tested on past prices. Even if every bet were fair, its best chance would be about 1 in 5.");
+  // Crystal Ball's past prices cover only a few months, too few to measure its odds: plain words, no bar
+  // (a bar would read as progress). 1 in 5 is the bold-play ceiling for fair bets: $100,000 to $500,000.
+  if (c.strategy === "crystal") return el("p", { class: "odds small muted" }, "Only a few months of past prices exist, too few to measure its odds. Even if every bet were fair, its best chance would be about 1 in 5.");
   if (!o) return null;
   const p = o.p;
   return el("div", { class: "odds", title: `Based on ${o.n || "past"} historical stretches of ${state.summary.odds.days_left} trading days` },

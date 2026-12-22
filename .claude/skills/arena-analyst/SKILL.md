@@ -38,11 +38,27 @@ description: Write the AI Trading Arena daily report after the US market close f
 - Run `STORE_DIR=../store python -m arena.overlap`: no two bots may overlap more than 50%. If they do, pull the one
   that drifted back toward its own charter.
 - Log every change and its reason in `reports/CHANGELOG.md`, and mention it in the report in plain words.
+- Update the words users read for every bot you changed, in the tuning commit (checklist below). Friday is also
+  when `thoughts` in `reports/bot_notes.json` get their weekly refresh for every bot.
 
-## Keep the bot profiles current (dashboard Bots tab)
-- Every strategy change: append `{date, bot, what, why}` to `reports/changes.json` (plain words, kid friendly).
-- `reports/bot_notes.json`: refresh that bot's `thoughts` (how it's doing vs its goal and the S&P 500) and
-  `testing_next` (what you'll test for it next), with `updated` = today. No em dashes.
+## Update the words users read (same commit as the strategy change)
+A strategy change (tuning, a new engine, a fix that changes trades, or research that ends in "no change") is not
+done until everything visitors read about that bot says what it does now. In the same commit:
+- [ ] `config/personalities.json`: the bot's `strategy` (how it trades today, shown on its profile and the About
+      tab) and `bio` (cards and the family card).
+- [ ] `reports/bot_notes.json`: `thoughts` (how it's doing vs its goal and the S&P 500), `testing_next` (what is
+      next; drop anything already done), `updated` = today. Also after research that changed nothing.
+- [ ] `reports/changes.json`: append `{date, bot, what, why}` (plain words, kid friendly).
+- [ ] `config/charters.json` `core` and `may_use`: only when the owner changed the charter itself.
+- [ ] Dashboard wording that names the bot: `dashboard/js/bots.js` (`LEARN_BY_BOT`, `SETTING_NAMES` for a new
+      setting, the Moonshot options box), `dashboard/js/learn.js` (`LESSONS`, quiz), `dashboard/js/predictions.js`
+      (Crystal Ball), `dashboard/js/leaderboard.js` (`oddsBar`), `dashboard/js/ui.js` (`REASONS`, `why()`),
+      `dashboard/index.html` (About tab), and `arena/site.py` if a new setting should show on the profile.
+- [ ] Docs: the competitor table in `docs/ARCHITECTURE.md`, and `README.md` if it describes the bot.
+- [ ] No backtest dollar figures or percentages in these texts unless pulled from data (they change nightly; the
+      Bots tab shows them from `data/backtest/results.json`). A setting's number in the text must match the setting.
+- [ ] `python -m pytest -q tests/test_strategy_text.py` passes, and the bot's profile looks right at phone width
+      (`CHROMIUM_PATH=... python scripts/ui_smoke.py`). No em dashes.
 
 ## League ideas (last week of each month, and before Jan 4)
 For each League player, write 2 or 3 ideas for their next monthly change into `reports/league_ideas.json`

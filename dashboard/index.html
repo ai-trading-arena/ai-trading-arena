@@ -106,19 +106,11 @@
     <section id="tab-about" class="tab" hidden>
       <div class="panel prose">
         <h2>How it works</h2>
-        <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and once a day rebalances to what its strategy wants. Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
+        <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and makes the trades each strategy calls for (most bots decide once a day; Crystal Ball looks for bets all day). Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
         <h3>The competitors</h3>
-        <ul>
-          <li><strong>Moonshot:</strong> puts half its money into call options on the hottest stock or fund. Options can multiply in value or expire worthless; it's the only bot with a real (tiny) shot at $1 million.</li>
-          <li><strong>Aggressive:</strong> swing trades 3x funds, buying sharp dips while the long trend is still up and selling on the bounce days later.</li>
-          <li><strong>Steady:</strong> rides whatever is climbing fastest among stock and sector funds, with a little extra push from borrowed money.</li>
-          <li><strong>Cautious:</strong> spreads its risk evenly across stocks, bonds, gold and steady sectors, never more than 60% in one fund, and tucks its goal away safely once it gets there.</li>
-          <li><strong>Whale Watcher</strong>: buys stocks where company insiders are making big purchases, using public SEC filings.</li>
-          <li><strong>Crystal Ball</strong>: trades prediction markets on every topic except violence, crime and death, with pretend money.</li>
-          <li><strong>Claude's Pick:</strong> no fixed rules. Each night Claude reads the market and chooses the portfolio itself, and explains why. Plain code then makes the trades.</li>
-          <li><strong>S&amp;P 500:</strong> the yardstick. Buys the index fund once and holds.</li>
-        </ul>
-        <p>Every bot is backtested fairly (built on 2014 to 2019, checked on 2020 onward) and races whatever the results say. Most of these goals are wildly ambitious, and that's the point: to see what AI can really do.</p>
+        <!-- Filled from config/personalities.json ("strategy"), so it always says what each bot does today. -->
+        <ul id="about-bots"></ul>
+        <p>Every rule-based bot is backtested fairly (stock bots built on 2014 to 2019 and checked on 2020 onward; Crystal Ball on the few months of prediction-market prices that exist) and races whatever the results say. Most of these goals are wildly ambitious, and that's the point: to see what AI can really do.</p>
         <p>Each bot has its own style (its "charter"): convexity bets, swing trading, trend following, diversified allocation, following insiders, prediction markets, or pure judgment. Claude may rework any bot's strategy at any time, big changes included, as long as it stays in that bot's style and keeps chasing that bot's goal. Rule-based bots are retuned on Friday nights; Claude's Pick is decided every night. Every change is logged with the reason why.</p>
         <h3>What makes it realistic</h3>
         <ul>
@@ -169,7 +161,7 @@
         <h3>Lessons so far</h3>
         <ul>
           <li>In 12 years of backtests, plain buy-and-hold made money more often than any bot. Beating it is the real test.</li>
-          <li>The best bots reached their goals in only about 1 past three-month window in 10, and Moonshot reached $1 million in about 1 in 30 from 2014 to 2019 (far fewer since). The goals are there to see how AI behaves when the target is nearly impossible.</li>
+          <li>The best bots reached their goals in only about 1 past three-month window in 10, and Moonshot reached $1 million in only a few windows out of a hundred (the Bots tab has the latest numbers). The goals are there to see how AI behaves when the target is nearly impossible.</li>
           <li>Being honest about costs, taxes and look-ahead bias changes the results a lot. Most "amazing" strategies online skip those.</li>
         </ul>
       </div>

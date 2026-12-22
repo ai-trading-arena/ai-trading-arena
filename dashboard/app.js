@@ -7,7 +7,7 @@ import { el, getJSON, state, visibleRaces } from "./js/ui.js";
 import { drawCurve } from "./js/charts.js";
 import { route, showTab, tabHints, tabsA11y } from "./js/router.js";
 import { renderHeadline, renderHealth, renderIntro, renderReport, renderRivals, selectSeason } from "./js/leaderboard.js";
-import { renderGlossary } from "./js/learn.js";
+import { renderAboutBots, renderGlossary } from "./js/learn.js";
 // ---------------------------------------------------------------- boot
 async function boot() {
   try {
@@ -36,6 +36,7 @@ async function boot() {
   renderReport();
   renderHeadline();
   renderGlossary();
+  renderAboutBots();
   tabHints();
   tabsA11y();
   renderIntro();

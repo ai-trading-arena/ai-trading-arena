@@ -20,4 +20,7 @@ description: Entry point for the scheduled nightly Claude session of the AI Trad
 
 4d. **Every night:** read the "Calendar" list in the Roadmap section of `research/BACKLOG.md`. For anything due today or tomorrow, do it if it is Claude's work, or put a one-line reminder for the owner at the top of the run summary if it is the owner's (for example "Entries close Saturday: update FAMILY_LEAGUE and run the roster check"). Tick items off when done.
 5. Budget: the owner is on the Claude Pro plan. Read summaries, not raw ledgers or price files. Keep each step tight. If a usage limit is hit, stop cleanly: everything must already be committed.
+5a. **Any strategy change or research result tonight** (research, tuning, builder): the commit that changes a bot also
+   updates what visitors read about it (the checklist "Update the words users read" in `arena-builder`;
+   `tests/test_strategy_text.py` fails if a bot named in a CHANGELOG line has older notes).
 6. End by appending one line per thing you did to `reports/CHANGELOG.md` (date, what, why) and pushing.
