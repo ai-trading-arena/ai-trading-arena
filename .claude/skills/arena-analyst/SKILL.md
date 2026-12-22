@@ -16,7 +16,7 @@ description: Write the AI Trading Arena daily report after the US market close f
    - **Costs and taxes:** fees, slippage, interest, tax owed.
    - **What we learned today:** one honest takeaway.
    - **Watch tomorrow:** one line per bot.
-3. Bounded tuning: you may change numeric params in `config/strategies.json` only within ±20% of the season-start value, at most 2 params per bot per week, never the benchmark. Log every change in `reports/CHANGELOG.md` with the reason. Structural changes go to `arena-reviewer` as proposals.
+3. Tuning follows the one rule in CLAUDE.md ("Strategy autonomy" and "Cadence", owner reconfirmed Dec 21): only on Fridays (see below), never the benchmark, and every change logged in `reports/CHANGELOG.md` with the reason. Big and structural changes to Claude-owned bots are Claude's call when a backtest supports them and they stay inside the bot's charter; they don't need a proposal. Changes to season rules, fees, margin, taxes or scoring always do (the season freeze test enforces that).
 4. Commit and push. The next tick publishes the report to the dashboard.
 
 ## Privacy

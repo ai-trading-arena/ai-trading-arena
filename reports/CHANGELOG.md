@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
 - 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
 - 2026-12-21: Review fix: up and down streaks now break on any real down or up day; only truly flat days (under 0.01%) are skipped. Before, moves under 0.5% were ignored, so streaks ran through real losing days.

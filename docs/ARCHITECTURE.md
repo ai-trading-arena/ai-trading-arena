@@ -387,7 +387,7 @@ competitor (kept friendly) and a family leaderboard.
 ## 11. Decisions made (Dec 20)
 1. Public repo, in a neutral organization, with the hardening in section 9.
 2. Scheduled Claude sessions: nightly (11:43 PM ET) and early-morning backlog (5:17 AM ET).
-3. Mid-season: Claude tunes parameters within bounds; structural changes need the owner's approval.
+3. Mid-season: Claude tunes and restructures Claude-owned bots on its own (owner, Dec 20, reconfirmed Dec 21): inside each bot's charter, backtested first, weekly on Fridays, each setting at most 25% a week inside `_limits`, logged in the changelog. Season rules, fees, margin, taxes and scoring need the owner's approval (enforced by the season freeze test).
 4. Alpaca paper account set up; its keys read market data only.
 5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
 6. Public numbers use a generic tax setting (not the household's real one).

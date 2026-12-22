@@ -88,7 +88,7 @@ Fixed Dec 21: stale-price exits and margin-call crash on unquoted holdings; Whal
 Before Jan 4 (most valuable first):
 1. [x] **Run ticks from a `live` branch that only passing CI moves forward** (done Dec 21, owner approved) (architecture risk 1: pushes go straight to the code ticks run). Owner decision: it changes how releases reach the bots.
 2. [x] **Season-freeze test:** done Dec 21 (arena/freeze.py, config/frozen.json; season rules enforced in arena/step.py). fail if money, fee, margin, tax or scoring config changes while a season is live, unless an owner-approved flag is set. Enforce season rules (allow_options, max_gross) in code, not only labels.
-3. [ ] **One tuning rule:** arena-analyst, ARCHITECTURE section 11 and CLAUDE.md disagree on weekly limits and who approves structural changes. Owner to confirm; then make all three say the same and enforce the 25%-a-week limit in a test.
+3. [x] **One tuning rule:** owner chose Dec 21: big changes allowed (CLAUDE.md rule); skill and doc aligned. arena-analyst, ARCHITECTURE section 11 and CLAUDE.md disagree on weekly limits and who approves structural changes. Owner to confirm; then make all three say the same and enforce the 25%-a-week limit in a test.
 4. [ ] **Nightly health:** run `arena.health 1` every night and put "Needs a look" in the run summary (owner gets the notification).
 5. [x] **Quote age:** done Dec 21. ignore Alpaca last trades older than ~30 minutes (thin stocks) and use Yahoo instead.
 6. [ ] **Final score from official closes** on Apr 2 in the nightly job, with a fallback if no tick lands after 4 PM.
