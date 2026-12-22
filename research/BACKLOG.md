@@ -144,7 +144,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Monthly (1st):** Mix lab prices refresh; start a fresh worker session if the old one is slow or confused (owner re-points the scheduled tasks); data branch size check; re-run the security reviews if a lot changed.
 
 ### Before Jan 4 (build now)
-- [ ] **Roster check workflow:** after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
+- [x] **Roster check workflow** (done Dec 22, Actions "Roster check"): after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
 - [ ] **New League symbols:** if a family recipe needs a symbol outside config/universe.json, add it (universe, symbol_info, price history) before Jan 4.
 - [ ] **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
 

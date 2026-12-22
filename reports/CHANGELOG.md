@@ -83,3 +83,6 @@
 - 2026-12-21: Steady regime filters tested (VIX, breadth, stops): no change kept; optional knobs added with defaults that keep current behavior. See research/05-steady-regime.md.
 - 2026-12-21: Moonshot gets an options engine (60% in 15% OTM 30-day calls on its momentum leader). First backtest hits of $1M: 1.5% of windows 2014-2019. Broker fix: options now count as holdings in rebalancing.
 - 2026-12-22: Moonshot bold-play sizing (research 02): the call-option slice is sized on each roll by distance to the goal (75% at the start, shrinking to a 10% floor near $1M). Hits of $1M: 3.8% to 5.0% of windows 2014-2019, 0.9% to 2.1% since 2020; lost half 60% to 70%. Structural change; see research/02-moonshot-bold-sizing.md.
+- 2026-12-22: Claude's Pick for Dec 22 unchanged (bought on the first practice day; trading again would only add costs).
+- 2026-12-22: Review: four proposals in the Control room (Claude's Pick diary, Moonshot bet size on the site, a bold-play Learn card, a morning trading-started check). Nightly health "Needs a look" for Dec 21 was a false alarm: the run log began after the close, and the data branch shows updates every 15 minutes all day.
+- 2026-12-22: The League page standings refreshed from the practice run's Dec 21 close (all roster players loaded).
