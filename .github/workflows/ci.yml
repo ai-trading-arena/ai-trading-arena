@@ -31,9 +31,17 @@ jobs:
       - name: Private-words guard
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          BEFORE: ${{ github.event.before }}
         run: |
           python -m arena.privacy .
-          git log -20 --format='%an%n%ae%n%B' | python -m arena.privacy -
+          # Only the commits in this push (a word in an old message, which can't be rewritten on main, must not
+          # keep every later run red); the last 20 when the range is unknown (first push, pull requests).
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..HEAD"
+          else
+            range="-20"
+          fi
+          git log $range --format='%an%n%ae%n%B' | python -m arena.privacy -
 
   # The bots run code from the `live` branch. After every check above passes on main, move live forward to the
   # tested commit (fast-forward only: a slower, older run never moves it back), then redeploy the website from it.

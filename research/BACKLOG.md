@@ -118,5 +118,5 @@ During or after the season:
 - [x] Heartbeat does nothing outside market days and hours (a late start can't tick all night).
 - [x] Opening-day check moved to 10:20 AM ET (first decisions are saved by then).
 - [ ] Watch: the heartbeat has never started on time on a market morning as of Dec 22; check Dec 22-31 mornings.
-- [ ] A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
+- [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
 - [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
