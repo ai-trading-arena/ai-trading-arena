@@ -7,6 +7,7 @@ not new code.
 from __future__ import annotations
 
 import json
+import sys
 import os
 import re
 from datetime import datetime, timedelta
@@ -48,7 +49,16 @@ def is_public(s: dict) -> bool:
 def load(season_id: str) -> dict:
     s = json.loads((SEASON_DIR / f"{season_id}.json").read_text())
     if s.get("roster_secret"):
-        s["competitors"] = {**s["competitors"], **private_roster(s["roster_secret"])}
+        try:
+            roster = private_roster(s["roster_secret"])
+        except (ValueError, TypeError, AttributeError) as e:
+            # A typo in the roster secret must not stop every bot (opening-day audit, Dec 22): the League's
+            # players sit out until it is fixed, and the run log says so. Never print the secret itself.
+            print(f"::warning::{s['roster_secret']} secret could not be read ({type(e).__name__}): "
+                  f"its players sit out until it is fixed", file=sys.stderr)
+            roster = {}
+            s["roster_error"] = type(e).__name__
+        s["competitors"] = {**s["competitors"], **roster}
     s["start_dt"] = datetime.fromisoformat(s["start"])
     s["end_dt"] = datetime.fromisoformat(s["end"])
     return s

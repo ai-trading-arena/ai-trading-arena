@@ -159,7 +159,8 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
     practice = not any(c.get("started") for c in off["competitors"])
     race = next((s for s in seasons if s["id"] == "rehearsal"), off) if practice else off
     started = [c for c in race["competitors"] if c.get("started")]
-    month = now.strftime("%B")
+    # The card goes out on the first Saturday of a month and reviews the month that just ended.
+    month = (now.replace(day=1) - timedelta(days=1)).strftime("%B")
     tag = f"AI Trading Arena: {'practice run' if practice else race['name']}"
     title = f"{month} in review"
     if not started:

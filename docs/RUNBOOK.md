@@ -72,3 +72,11 @@ simulated money; nothing on this page can move real money.
   update: prediction-market data problem". The other bots are not affected.
 - **Nothing to do.** Both recover on their own at a later update. The nightly health check says "Needs a look"
   when Alpaca was down; if Crystal Ball keeps skipping for days, check the `kalshi.yml` run logs in Actions.
+
+## Opening week checklist (owner, from the Dec 22 readiness audit)
+
+- **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough.
+- **Jan 2 or 3 (entries close Jan 2):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day.
+- **Jan 3 evening:** check the latest CI run on main is green (the bots run the last version that passed). No risky changes after Jan 2.
+- **Jan 4 about 9:15 AM ET:** Actions, then "Market-day heartbeat", then "Run workflow" as a backup. Harmless if one is already running.
+- **Jan 4 after about 8:40 PM ET:** the nightly run should have saved the practice runs' official final results ("Official final results" step).

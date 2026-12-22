@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "41 14 * * 6"   # Saturday 9:41 AM ET (winter), before the 10 AM Shortcut
+    - cron: "41 13 * * 6"   # Saturday 9:41 AM ET (summer time, from Mar 14); in winter an early extra run, harmless
 permissions:
   contents: write
   actions: write

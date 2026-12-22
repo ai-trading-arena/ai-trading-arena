@@ -109,3 +109,14 @@ During or after the season:
 
 - [ ] **25%-a-week rule now tested** (arena/tuning.py, Dec 21): the Friday tuning must run `python -m arena.tuning snapshot` after its changes; check the first Friday (Dec 26) that it does.
 - [ ] **Backtest repeatability:** set order made official results vary slightly between runs; nightly now sets PYTHONHASHSEED=0. A code fix (sorted iteration where sets drive trades) would make local runs repeatable too.
+
+## Opening-day readiness audit (Dec 22): verdict GO if the heartbeat proves itself before Jan 4
+
+- [x] Every tick starts a heartbeat when none is running in market hours (tick.yml keepalive job).
+- [x] A typo in the FAMILY_LEAGUE secret no longer stops every bot (season.load catches it; League players sit out).
+- [x] Family card: extra Saturday cron for summer time (from Mar 14); work card reviews the previous month.
+- [x] Heartbeat does nothing outside market days and hours (a late start can't tick all night).
+- [x] Opening-day check moved to 10:20 AM ET (first decisions are saved by then).
+- [ ] Watch: the heartbeat has never started on time on a market morning as of Dec 22; check Dec 22-31 mornings.
+- [ ] A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
+- [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.

@@ -28,6 +28,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           # Stop at 21:50 UTC (4:50 PM EST / 5:50 PM EDT) or after about 5h45m, whichever comes first.
+          # Market days only (Mon-Fri, 12:00-21:50 UTC): a heartbeat GitHub starts hours late must not tick all night.
+          dow=$(date -u +%u); hm=$(date -u +%H%M)
+          if [ "$dow" -gt 5 ] || [ "$hm" -lt 1200 ] || [ "$hm" -ge 2150 ]; then echo "Outside market hours: nothing to do."; exit 0; fi
           deadline=$(( $(date -u +%s) + 345*60 ))
           close=$(date -u -d "21:50" +%s)
           [ "$close" -lt "$deadline" ] && deadline=$close

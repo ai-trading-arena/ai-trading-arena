@@ -80,3 +80,24 @@ jobs:
     environment: { name: github-pages }
     steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # GitHub skips many scheduled runs (Dec 21: 3 of ~60 ticks started on schedule). Any tick that does start, during
+  # market hours, makes sure a heartbeat is running; the heartbeat then starts a tick every 15 minutes itself.
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Start the market-day heartbeat if none is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          dow=$(date -u +%u); hm=$(date -u +%H%M)
+          if [ "$dow" -gt 5 ] || [ "$hm" -lt 1200 ] || [ "$hm" -ge 2130 ]; then echo "Outside market hours."; exit 0; fi
+          busy=$(gh api "repos/$REPO/actions/workflows/heartbeat.yml/runs?per_page=10" \
+                   --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length')
+          if [ "${busy:-0}" -gt 0 ]; then echo "A heartbeat is already running."; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main && echo "Started a heartbeat."
+
