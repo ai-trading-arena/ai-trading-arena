@@ -14,7 +14,9 @@ def test_dashboard_code_budget():
     # The page's code is the app.js entry plus its ES modules in dashboard/js/ (split by tab, Dec 22): budget the total.
     code = [ROOT / "dashboard" / "app.js", *sorted((ROOT / "dashboard" / "js").glob("*.js"))]
     total = sum(f.stat().st_size for f in code)
-    assert total < 160 * KB, f"dashboard code is {total // KB} KB, over the 160 KB budget"
+    # Raised from 160 to 180 KB on Dec 22 for the owner-requested bot insights, bet timeline and moves feed
+    # (169.5 KB raw, 54 KB as GitHub Pages serves it compressed). Raise it again only for features, never for bloat.
+    assert total < 180 * KB, f"dashboard code is {total // KB} KB, over the 180 KB budget"
     assert (ROOT / "dashboard" / "style.css").stat().st_size < 60 * KB
 
 
