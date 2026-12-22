@@ -48,7 +48,7 @@
   "margin": "none: contracts are fully paid",
   "api_base": "https://api.elections.kalshi.com/trade-api/v2",
   "strategy": {
-    "_doc": "Goal-seeking bold play: stake just enough on near-coin-flip markets that one win reaches the goal, capped by cash and by what each market could realistically absorb. Stops betting once the after-tax goal is reached.",
+    "_doc": "Goal-seeking bold play: stake just enough on near-coin-flip markets that the open bets together would reach the goal if they all win (the gap is split across open bets), capped by cash and by what each market could realistically absorb. Stops betting once the after-tax goal is reached.",
     "decide_after_hour_et": 10,
     "min_hours_to_close": 6,
     "max_days_to_close": 7,
