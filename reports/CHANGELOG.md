@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Website fixes for phones: goals, finish flags and the race explainer stay visible; chart text is readable; the value chart opens on the leader and the S&P 500; every trade says why in its bot's own words; near-ties read "$99.9K" and "about even with the S&P 500"; wide tables become small cards or scroll with an edge shadow; the Bots tab folds its settings and change log; The League recipe tool shows the bots in their own table.
 - 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
 - 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
