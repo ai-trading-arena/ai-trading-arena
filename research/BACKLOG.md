@@ -161,6 +161,8 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - **Season 2 decisions for the owner:** new goals or bots; an official head-to-head with Team Gemini (shared scoreboard format, compare odds); whether family players can use plain-English "prompt agents" decided nightly by Claude (like Claude's Pick); whether late entries may join; whether to enforce the entries deadline in code.
 - **Housekeeping:** bump pinned actions and dependencies (re-lock), Python version, review the backlog's open items, refresh docs/ARCHITECTURE.md section 12 with what the season taught us.
 
+- [ ] **Whale Watcher data upgrade** (from research/W2-whale-watcher-signals.md, Dec 22: no setting beat the current rule; the picks trail SPY since 2020): parse officer titles (CEO, CFO) from the Form 4 XML, add market cap, and get prices for small and delisted cluster stocks (only 19 to 31% have prices now). Re-run the W2 pick study on the better data before changing the bot.
+
 ### Long-term ideas (not planned)
 - Alerts for big moments (rejected Dec 21; revisit if the owner wants them).
 - Learn tab lessons tied to the week's real events (Fed day, earnings).
