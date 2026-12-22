@@ -118,3 +118,17 @@ def test_streak(tmp_path, monkeypatch):
     vals = [100000, 101000, 100800, 101500, 101504, 102200]
     store.append("s", "c", "equity", [{"t": f"2027-01-0{i + 4}T15:00:00-05:00", "after_tax": v} for i, v in enumerate(vals)])
     assert site._streak("s", "c") == {"dir": "up", "days": 2}
+
+
+def test_intraday_low_stop_fills_at_stop_level_research_only():
+    """backtest --intraday-stops: a day low through the stop sells at the stop level; off by default."""
+    from arena.broker import Account
+    a = Account(100_000)
+    a.trade("SPY", 100, 500.0, "2027-01-04T09:30:00")
+    a.mark({"SPY": 500.0}, "2027-01-04T16:00:00")
+    assert not a.check_stops({"SPY": 495.0}, 0.10, "2027-01-05T09:30:00")                       # open: no stop
+    assert not a.check_stops({"SPY": 495.0}, 0.10, "2027-01-05T12:00:00", lows={"SPY": 455.0})  # low above 450
+    fills = a.check_stops({"SPY": 495.0}, 0.10, "2027-01-05T12:00:00", lows={"SPY": 440.0})
+    assert len(fills) == 1 and a.qty("SPY") == 0
+    t = a.s["trades"][-1]
+    assert t["ref"] == 450.0 and t["price"] < 450.0 and "intraday low" in t["reason"]

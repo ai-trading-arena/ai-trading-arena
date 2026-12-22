@@ -314,8 +314,10 @@ class Account:
         return [f for f in fills if f]
 
     def check_stops(self, prices: dict, stop: float, when: str, meta: dict | None = None, basis: str = "trailing",
-                    skip: tuple = ()) -> list:
-        """Sell anything that fell `stop` below its high (trailing) or below what was paid (purchase)."""
+                    skip: tuple = (), lows: dict | None = None) -> list:
+        """Sell anything that fell `stop` below its high (trailing) or below what was paid (purchase).
+        `lows` (research only, backtest --intraday-stops): trigger on the day's low instead and fill at the stop
+        level (or at `prices` if that is already lower), approximating a stop watched all day."""
         fills = []
         for sym, q in list(self.positions().items()):
             if " " in sym or sym in skip:
@@ -327,12 +329,17 @@ class Account:
                 label = f"stop {stop:.0%} below purchase"
             else:
                 ref, label = self.s["peaks"].get(sym), f"trailing stop {stop:.0%}"
-            if ref and p and p < ref * (1 - stop):
-                m = (meta or {}).get(sym, {})
-                f = self.trade(sym, -q, p, when, label, m.get("adv"), m.get("vol"))
-                if f:
-                    self.s["stopped"][sym] = when[:10]
-                    fills.append(f)
+            level = ref * (1 - stop) if ref else None
+            trigger = p if lows is None else lows.get(sym)
+            if not (level and p and trigger and trigger < level):
+                continue
+            if lows is not None:
+                p, label = min(p, level), label + " (intraday low)"
+            m = (meta or {}).get(sym, {})
+            f = self.trade(sym, -q, p, when, label, m.get("adv"), m.get("vol"))
+            if f:
+                self.s["stopped"][sym] = when[:10]
+                fills.append(f)
         return fills
 
     def rebalance(self, targets: dict, prices: dict, when: str, band: float, meta: dict | None = None,

@@ -8,6 +8,10 @@ Two views:
     measure how often each portfolio hits its goal, loses half, or blows up
 
 Signals use closes through day t-1; orders fill at day t's open (no look-ahead).
+
+Stops are checked once a day at the open. Research flag --intraday-stops (off by default, never saved) also
+checks them against each day's low after the open and fills at the stop level, to approximate the live tick,
+which checks every 15 minutes (research/11-intraday-stops.md).
 """
 from __future__ import annotations
 
@@ -35,7 +39,7 @@ def _row(df, i) -> dict:
 
 
 class Sim:
-    def __init__(self, panel: Panel, params: dict, rules: dict | None = None):
+    def __init__(self, panel: Panel, params: dict, rules: dict | None = None, intraday_stops: bool = False):
         self.p = panel
         self.params = params
         self.rules = rules   # the season's rules (None: no restrictions), enforced in step.decide
@@ -45,6 +49,7 @@ class Sim:
         self.opens = [_row(panel.open, i) for i in range(len(panel.dates))]
         self.closes = [_row(panel.close, i) for i in range(len(panel.dates))]
         self.day = [d.strftime("%Y-%m-%d") for d in panel.dates]
+        self.lows = [_row(panel.low, i) for i in range(len(panel.dates))] if intraday_stops else None
 
     def meta(self, i, syms) -> dict:
         out = {}
@@ -79,6 +84,8 @@ class Sim:
             step.guard(acct, op, op, when_open, m, p)
             prev = self.day[i - 1] if i > start else None
             step.decide(acct, tgt, op, op, when_open, self.day[i], p, goal, m, band_for(p, self.day[i], prev), self.rules)
+            if self.lows is not None:
+                step.intraday_stops(acct, op, self.lows[i], {**op, **self.closes[i]}, self.day[i] + "T12:00:00", m, p)
             # April 15: pay last year's tax bill out of the account.
             d = date.fromisoformat(self.day[i])
             if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:
@@ -200,6 +207,9 @@ def main(argv: list[str]) -> None:
     panel = load_panel()
     cash = cfg["starting_cash"]
     only = [a for a in argv if not a.startswith("-")]
+    intraday = "--intraday-stops" in argv
+    if intraday:
+        print("research variant: stops also checked against each day's low (results are never saved)")
     out = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "window_days": WINDOW,
            "data_end": panel.dates[-1].strftime("%Y-%m-%d"), "portfolios": {}}
     from . import season as seasons
@@ -234,7 +244,7 @@ def main(argv: list[str]) -> None:
             continue
         if params.get("type") == "insider":
             panel_ins = panel_ins or load_panel(insiders=True)
-        sim = Sim(panel_ins if params.get("type") == "insider" else panel, params, season.get("rules"))
+        sim = Sim(panel_ins if params.get("type") == "insider" else panel, params, season.get("rules"), intraday)
         w_all = windows(sim, pf["goal"], cash)
         w_recent = windows(sim, pf["goal"], cash, since="2020-01-01")
         fr = full_run(sim, cash)
@@ -246,7 +256,7 @@ def main(argv: list[str]) -> None:
               f"wipe={w_all['wipeout']:.1%} profit={w_all['profit']:.1%} median=${w_all['median']:,.0f} "
               f"p90=${w_all['p90']:,.0f} best=${w_all['best']:,.0f} | since2020 hit={hit(w_recent)} "
               f"lose_half={w_recent['lose_half']:.1%} | full CAGR={fr['cagr']:.1%} DD={fr['max_dd']:.1%}")
-    if "--no-save" not in argv:
+    if "--no-save" not in argv and not intraday:
         path = config.DATA_DIR / "backtest" / "results.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out, separators=(",", ":")))

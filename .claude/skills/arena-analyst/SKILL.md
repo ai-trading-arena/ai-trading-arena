@@ -28,6 +28,13 @@ description: Write the AI Trading Arena daily report after the US market close f
 - For each Claude-owned rule-based bot, ask: is it on track for ITS goal? If not, what change inside its charter
   (`config/charters.json`) gives it a better shot? Big changes are allowed (owner, Dec 20); backtest them first.
 - Settings move at most 25% a week and stay inside `_limits` in `config/strategies.json`. Changes take effect Monday.
+  `tests/test_tuning.py` checks the 25% against `config/strategies_week.json` (last Friday's snapshot);
+  `python -m arena.tuning check` lists anything that moved too far.
+- A structural change (a move past 25%, a setting or bot added or removed, a stop turned on or off) needs a backtest
+  and a CHANGELOG line first, then `python -m arena.tuning structural <bot> '<text copied from that CHANGELOG line>'`.
+- Order: make the changes, run the tests, commit; THEN run `python -m arena.tuning snapshot` and commit it
+  ("Tuning snapshot for week of YYYY-MM-DD"). The snapshot clears the structural list and becomes next week's
+  starting point. Only run it on Friday after tuning, never to make a failing test pass.
 - Run `STORE_DIR=../store python -m arena.overlap`: no two bots may overlap more than 50%. If they do, pull the one
   that drifted back toward its own charter.
 - Log every change and its reason in `reports/CHANGELOG.md`, and mention it in the report in plain words.
