@@ -21,6 +21,9 @@ it the next trading day after 9:45 ET. Do this every night from Dec 20 through t
    pick to `history` as `{as_of, targets, reasoning}` (keep the last 60). Validate:
    `python -c "from arena import claude_pick, config; print(claude_pick.problems(claude_pick.load(), config.strategies()['claude']))"`
    must print `[]`.
+4a. A nightly pick needs no other text changes. If Claude's Pick's rules themselves change (`max_weight`,
+   `stale_days`, what it may hold), update its `strategy` line in `config/personalities.json` and its entry in
+   `reports/bot_notes.json` in the same commit (checklist "Update the words users read" in `arena-builder`).
 5. Run `python -m pytest -q`, commit "Claude's Pick for YYYY-MM-DD", push to main.
 
 If anything fails, leave the file alone: after 5 days without a fresh pick the bot keeps what it holds and skips trading (warning "Claude's Pick held: no fresh pick") until a fresh pick arrives. Only a bot that holds nothing yet starts in SPY.

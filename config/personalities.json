@@ -1,43 +1,51 @@
 {
-  "_doc": "Bot personalities for the dashboard and the family card. Kid friendly, no em dashes. The daily analyst writes each bot's diary line to reports/diary/YYYY-MM-DD.json.",
+  "_doc": "Bot personalities for the dashboard and the family card. Kid friendly, no em dashes. 'bio' is the short card line; 'strategy' says how the bot trades today, in plain words (shown on its profile and the About tab). Update 'strategy' and 'bio' in the same commit as any strategy change; tests/test_strategy_text.py checks the numbers against the settings. The daily analyst writes each bot's diary line to reports/diary/YYYY-MM-DD.json.",
   "moonshot": {
     "avatar": "🚀",
     "tagline": "Swings for the fences",
-    "bio": "Puts most of its money into call options on the hottest stock: they can multiply ten times over or go to zero. The only bot with a real (tiny) shot at $1 million."
+    "bio": "Puts a big slice of its money into call options on the hottest stock or fund: they can multiply ten times over or go to zero. The only bot with a real (tiny) shot at $1 million.",
+    "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from $1 million, the more it bets: about 75% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
   },
   "aggressive": {
     "avatar": "🔥",
     "tagline": "Fast and furious",
-    "bio": "Pounces on triple-speed funds right after a sharp drop, while the long trend is still up, and sells on the bounce days later. Aiming for $250,000."
+    "bio": "Pounces on triple-speed funds right after a sharp drop, while the long trend is still up, and sells on the bounce days later. Aiming for $250,000.",
+    "strategy": "Swing trades 3x index funds, up to 3 at a time. When one drops sharply for two days while it is still above its 200-day trend line, it buys, then sells on the bounce or after 10 trading days. In between it waits in the Nasdaq-100 (QQQ). It uses some borrowed money and has no safety net: the quick exit is its protection."
   },
   "steady": {
     "avatar": "🚂",
     "tagline": "Keeps the train on the tracks",
-    "bio": "Rides whatever is climbing fastest among stock and sector funds, with a little extra push. Aiming for $125,000 without derailing."
+    "bio": "Rides whatever is climbing fastest among stock and sector funds, with a little extra push. Aiming for $125,000 without derailing.",
+    "strategy": "Ranks stock, sector, gold and 3x funds by how fast they climbed over the last 1, 3 and 6 months and holds the top 3, with borrowed money up to 2x. When the market's own trend turns down, it moves into gold, long-term bonds or T-bills instead. A 12% safety net sells anything that falls that far from its high."
   },
   "cautious": {
     "avatar": "🐢",
     "tagline": "Slow and steady wins?",
-    "bio": "Balances its risk across stocks, bonds, gold and steady sectors, only holding what's trending up. Once it reaches $110,000 it tucks that away safely and keeps playing with the extra."
+    "bio": "Balances its risk across stocks, bonds, gold and steady sectors, only holding what's trending up. Once it reaches $110,000 it tucks that away safely and keeps playing with the extra.",
+    "strategy": "Every week it holds each fund in its mix (the S&P 500, the Nasdaq-100, small companies, long-term bonds, gold, health care and utilities) that is above its 150-day trend line, sized so each one adds the same risk, with some borrowed money. Never more than 60% in one fund; the rest waits in T-bills. Once it reaches $110,000 after tax, it tucks that away in T-bills and keeps playing with the extra."
   },
   "whale": {
     "avatar": "🐋",
     "tagline": "Follows the big money",
-    "bio": "Copies company bosses who buy big chunks of their own company's stock. If the insiders believe, so does the whale."
+    "bio": "Copies company bosses who buy big chunks of their own company's stock. If the insiders believe, so does the whale. When there's no big insider buying, it holds the S&P 500.",
+    "strategy": "Once a month it reads public SEC filings for stocks where 3 or more company insiders bought $1M+ of their own stock in the last 30 days, and buys up to 8 of them in equal slices (only stocks that trade at least $20M a day). Money it can't place waits in the S&P 500 (SPY). A 25% safety net sells a pick that falls that far from its high."
   },
   "crystal": {
     "avatar": "🔮",
     "tagline": "Sees the future (sometimes)",
-    "bio": "Bets on yes-or-no questions like tomorrow's weather. One lucky streak could reach $500,000. More likely it goes broke."
+    "bio": "Bets on yes-or-no questions, from sports to tomorrow's weather, buying the cheaper side of near coin flips. A lucky streak could reach $500,000; most likely it won't.",
+    "strategy": "From 10 AM to 4 PM ET it scans prediction markets on every topic except violence, crime and death, looking for near coin flips (crowd odds between 35% and 65%) that close within 7 days. It buys the cheaper side and keeps up to 12 bets open, staking just enough that if they all win it reaches $500,000 after tax. No bet is more than 10% of a market's daily trading. Once it reaches the goal, it keeps that safe and bets only the extra."
   },
   "claude": {
     "avatar": "🧠",
     "tagline": "Thinks it through",
-    "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why."
+    "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why.",
+    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Any fund or stock in the arena except options, at most 40% in one holding. If a night's pick is missing, it keeps what it holds instead of trading."
   },
   "sp500": {
     "avatar": "📈",
     "tagline": "The yardstick",
-    "bio": "Buys the 500 biggest US companies once and never trades. Every bot has to beat this to matter."
+    "bio": "Buys the 500 biggest US companies once and never trades. Every bot has to beat this to matter.",
+    "strategy": "Buys SPY, a fund that owns the 500 biggest US companies, at the first opening bell and never trades again. It never changes: it's the yardstick every bot is measured against."
   }
 }

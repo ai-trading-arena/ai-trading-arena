@@ -118,5 +118,17 @@
     "bot": "moonshot",
     "what": "Sizes its option bets by how far it still is from $1,000,000: 75% of the money in options at the start, less as it gets closer, never under 10%.",
     "why": "In tests on past markets this bold-play rule reached $1M more often than a fixed half (5.0% vs 3.8% of seasons in 2014-2019, 2.1% vs 0.9% since 2020), though it also loses half more often."
+  },
+  {
+    "date": "2026-12-22",
+    "bot": "whale",
+    "what": "Tested about a dozen ways to sharpen its insider signal (more insiders, bigger buys, officers only, holding longer, price filters, cash instead of the S&P 500). Kept its current rules.",
+    "why": "Every version that looked better just held more S&P 500; the insider picks themselves trailed it since 2020. Cash instead of the S&P 500 was clearly worse. See research/W2-whale-watcher-signals.md."
+  },
+  {
+    "date": "2026-12-22",
+    "bot": "crystal",
+    "what": "Tested bigger stakes near the deadline, fewer or more open bets, the price band and bet caps. Kept its current rules.",
+    "why": "Nothing clearly helped: results jumped around for tiny changes, which is luck, not an edge, and only about two months of busy markets exist. See research/12-crystal-ball-stakes.md."
   }
 ]

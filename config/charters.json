@@ -68,18 +68,20 @@
       "SPY as filler"
     ],
     "research": [
-      "W1"
+      "W1",
+      "W2"
     ]
   },
   "crystal": {
     "family": "Prediction markets",
     "goal": 500000,
-    "core": "Bets on kid-friendly yes-or-no questions (weather, the economy, science, companies), staking just enough on near coin-flips that a win gets closer to $500,000.",
+    "core": "Bets on yes-or-no prediction markets on any topic except violence, crime and death, buying the cheaper side of near coin flips and staking just enough that winning reaches $500,000; banks the goal when reached.",
     "may_use": [
-      "event contracts in allowed categories"
+      "yes-or-no event contracts (no violence, crime or death)"
     ],
     "research": [
-      "W2"
+      "W2",
+      "12"
     ]
   },
   "claude": {

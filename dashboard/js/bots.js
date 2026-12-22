@@ -36,7 +36,18 @@ export const SETTING_NAMES = {
   lock_in: ["Banks its goal when reached", v => v ? "yes" : "no"], lookback_days: ["Looks back for insider buying", v => v + " days"],
   min_insiders: ["Insiders needed", v => v + " or more"], min_usd: ["Insider buying needed", v => usdK(v)], max_weight: ["Biggest single holding", v => Math.round(v * 100) + "%"],
   stale_days: ["Holds its positions after", v => v + " days without a fresh pick"],
+  // Swing trading (Aggressive), insider filler (Whale Watcher), risk parity (Cautious).
+  slots: ["Swing trades at once", v => "up to " + v], max_hold: ["Longest swing trade", v => v + " trading days"],
+  idle: ["Waits between trades in", v => v], fallback: ["Spare money waits in", v => v], refresh: ["Re-checks its mix", v => v === "weekly" ? "every week" : "every month"],
+  // Options (Moonshot) and prediction bets (Crystal Ball): built by arena/site.py from the real settings.
+  option_slice: ["Money in call options", v => `${Math.round(v[0] * 100)}% at the start, down to ${Math.round(v[1] * 100)}% near the goal`],
+  option_otm: ["Option strike", v => Math.round(v * 100) + "% above today's price"], option_dte: ["Option length", v => "about " + v + " days"],
+  option_roll_dte: ["Swaps for a fresh option", v => v + " days before it expires"],
+  max_positions: ["Most bets open at once", v => v], odds_band: ["Only near coin flips", v => `crowd odds between ${Math.round(v[0] * 100)}% and ${Math.round(v[1] * 100)}%`],
+  max_days_to_close: ["Questions that end within", v => v + " days"], max_share_of_volume: ["Biggest bet in one market", v => Math.round(v * 100) + "% of a day's trading"],
+  scan_hours: ["Looks for bets", v => `${hourET(v[0])} to ${hourET(v[1])} ET`],
 };
+const hourET = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 export const fmtSetting = (k, v) => SETTING_NAMES[k] ? [SETTING_NAMES[k][0], String(SETTING_NAMES[k][1](v))] : null;
 
 export async function renderBots() {
@@ -72,10 +83,13 @@ export async function renderBots() {
       : [`${c.name} would ${st_.pct < 0 ? "lose" : "gain"} about `, el("b", { class: st_.pct < 0 ? "down" : "up" }, `${Math.round(sp * 100)}% (${usd(Math.abs(st_.dollars))})`),
         sp > 0.15 ? ", more than the market itself, because of borrowed money, 3x funds or options." : sp < 0.07 ? ", less than the market, because some of its money is in safer things." : ", about as much as the market."]),
     el("p", { class: "muted small" }, "An estimate from how each holding moved with the S&P 500 over the last year. Real crashes can be worse.")) : null;
-  const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, ch.core || p.bio || ""),
+  // How it trades today (config/personalities.json "strategy", kept in step with the settings by
+  // tests/test_strategy_text.py), then its charter: the style it must stay in while Claude reworks it.
+  const strategy = el("section", { class: "panel" }, el("h3", {}, "The strategy"), el("p", {}, p.strategy || ch.core || p.bio || ""),
     ch.may_use ? el("p", { class: "muted" }, "Allowed to use: ", ch.may_use.join(", ")) : null,
-    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) ? el("details", { class: "more" }, el("summary", {}, "Current settings"),
-      el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))))) : null);
+    Object.keys(info.settings || {}).some(k => SETTING_NAMES[k]) || (ch.core && p.strategy) ? el("details", { class: "more" }, el("summary", {}, "Current settings and charter"),
+      el("dl", { class: "settings" }, Object.entries(info.settings || {}).map(([k, v]) => fmtSetting(k, v)).filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+      ch.core && p.strategy ? el("p", { class: "muted small" }, "Its charter (the style it must keep when Claude reworks it): ", ch.core) : null) : null);
   const thinking = el("section", { class: "panel two-col" },
     el("div", {}, el("h3", {}, "How it's doing"), el("p", {}, notes.thoughts || "No notes yet."), notes.updated ? el("p", { class: "muted small" }, "Claude's read, " + fmtDate(notes.updated + "T12:00:00")) : null, diaryLine(c)),
     el("div", {}, el("h3", {}, "Testing next"), el("p", {}, notes.testing_next || "Nothing planned.")));
@@ -113,7 +127,8 @@ export async function renderBots() {
   // options
   const opts = pos.filter(x => / /.test(x.sym));
   const optBox = c.id === "moonshot" ? el("section", { class: "panel" }, el("h3", {}, "Options, explained"),
-    opts.length ? opts.map(optionCard) : el("p", {}, "No options yet. Moonshot's options engine is being built in the research phase (Dec 24 to 25): it will buy call options on the strongest stocks, which can multiply in value or expire worthless."),
+    opts.length ? opts.map(optionCard) : el("p", {}, c.started ? "No options right now. Moonshot buys call options on its strongest pick, about a month out, and swaps them for fresh ones before they expire. They can multiply in value or expire worthless."
+      : "No options yet. On its first trading day Moonshot buys call options on its strongest pick, about a month out. They can multiply in value or expire worthless."),
     el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
   // changes
   const nCh = (info.changes || []).length;
@@ -172,8 +187,8 @@ export const LEARN_BY_BOT = {
   aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
   steady: ["Steady follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
   cautious: ["Cautious spreads its bets and banks its goal in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
-  whale: ["Whale Watcher copies ", ["insider buying"], ". The test: do company bosses know something the market doesn't?"],
-  crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. Betting big on coin flips usually ends in a bust."],
+  whale: ["Whale Watcher copies ", ["insider buying"], " and parks the rest in the ", ["S&P 500"], ". The test: do company bosses know something the market doesn't?"],
+  crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
   claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };

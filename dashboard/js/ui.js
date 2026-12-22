@@ -181,6 +181,16 @@ export function why(x, c) {
   const nm = symName(x.sym);
   const rs = REASONS[stratOf(c)] || REASONS.other, tw = c && (c.last_targets || {})[x.sym];
   const target = tw > 0.005 ? ` Target: ${Math.round(tw * 100)}% of the account.` : "";
+  // Where a bot parks spare money (Aggressive's waiting fund, Whale Watcher's S&P 500 filler) and Moonshot's option
+  // swaps need their own words: the bot's usual reason would be wrong for them. Read from the bot's real settings.
+  const st = c && c.owner !== "family" ? ((state.summary.bots || {})[c.id] || {}).settings || {} : {};
+  const spare = st.idle || st.fallback;
+  if (spare && x.sym === spare && (r === "entry" || r === "exit")) {
+    const what = st.idle ? "until the next sharp dip" : "because there isn't enough big insider buying to fill every slot";
+    return buy ? `Bought ${nm}: spare money waits here ${what}.${target}` : `Sold ${nm}: it needed the spare money for a new pick.`;
+  }
+  if (r === "exit" && / /.test(x.sym) && c && c.strategy === "moonshot")
+    return `Sold ${nm}: Moonshot swaps its call option for a fresh one on its strongest pick about a week before it expires (or drops it when nothing is climbing).`;
   if (r === "entry") return `Bought ${nm}: ${rs[0]}.${target}`;
   if (r === "exit") return `Sold ${nm}: ${rs[1]}.`;
   if (r === "rebalance") return (buy ? `Added ${nm}: it had shrunk below its share of the mix.` : `Trimmed ${nm}: it had grown past its share of the mix.`) + target;

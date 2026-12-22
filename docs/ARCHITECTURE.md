@@ -13,12 +13,12 @@ money and no real orders, ever.
 
 | Competitor | Goal (after tax) | Personality |
 |---|---|---|
-| Moonshot   | $1,000,000 | Options + max leverage, "bold play" |
+| Moonshot   | $1,000,000 | Real listed call options on its momentum leader, sized by "bold play" (more while far from the goal), plus leveraged momentum |
 | Aggressive | $250,000   | Swing trades 3x ETFs: buys sharp dips in an uptrend, sells on the bounce |
-| Steady     | $125,000   | Momentum ETFs with modest leverage |
-| Cautious   | $110,000   | Diversified trend following (stocks, bonds, gold, steady sectors), banks the goal |
-| Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings) |
-| Crystal Ball | $500,000 | Kid-friendly prediction markets: bold-play bets on near coin-flip Kalshi event contracts (public market data, simulated fills) |
+| Steady     | $125,000   | Momentum: the top 3 climbing ETFs, up to 2x, gold, bonds or T-bills when the market trend turns down |
+| Cautious   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund), banks the goal |
+| Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings), monthly; spare money in SPY |
+| Crystal Ball | $500,000 | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, scanned 10 AM to 4 PM (public market data, simulated fills) |
 | Claude's Pick | none | Portfolio chosen nightly by Claude's judgment, traded by plain code |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
@@ -272,7 +272,7 @@ window is a different problem from "make good returns". The probability-optimal
 answer (Dubins and Savage, "bold play") is to take enough risk that the goal
 becomes reachable, and to stop taking risk the moment it is reached. So every
 competitor gets:
-1. An engine sized to its goal: options and max leverage for Moonshot, scaling down to diversified momentum for Cautious.
+1. An engine sized to its goal: options and max leverage for Moonshot, swing trades for Aggressive, momentum for Steady, risk parity for Cautious.
 2. A **bank-the-goal rule** (owner's change, Dec 20): once after-tax value clears the goal, the goal amount moves to T-bills and stays there, and only the extra above the goal keeps trading with the bot's normal strategy. Crystal Ball does the same with cash: the goal stays put and it bets only the extra.
 
 **Baseline result vs. the S&P 500 (prototype, no options, no lock-in):** the
@@ -401,7 +401,7 @@ month-in-review of the bots only, never The League) is made on the first Saturda
 4. Alpaca paper account set up; its keys read market data only.
 5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
 6. Public numbers use a generic tax setting (not the household's real one).
-7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000).
+7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000; since Dec 21 every topic except violence, crime and death).
 8. The League: any number of players, entries by text to the owner, nicknames only; shown on the public League tab (Dec 21); monthly portfolio changes.
 
 

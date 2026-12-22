@@ -290,6 +290,34 @@ def _weeks(built: list[dict], today=None) -> dict:
     return out
 
 
+def bold_slice(o: dict, goal: float, start: float) -> float:
+    """Moonshot's share of money in call options at the start of a season, by the same formula as
+    strategies.apply_bold_sizing (premium_frac x (needed gain / ref) ** power, clipped to [min, max])."""
+    b = o.get("bold") or {}
+    if not b:
+        return o.get("premium_frac", 0.0)
+    need = max(0.0, goal / start - 1.0)
+    return min(b.get("max", 0.6), max(b.get("min", 0.1), o.get("premium_frac", 0.0) * (need / b.get("ref", 9.0)) ** b.get("power", 0.5)))
+
+
+def _extra_settings(kind: str, p: dict, goal: float | None, start: float) -> dict:
+    """Settings that live outside the flat strategy params, so the bot profile shows what the bot really does:
+    Crystal Ball's betting rules (config/prediction_markets.json) and Moonshot's option rules."""
+    if kind == "crystal":
+        from . import predict
+        st = predict.rules()["strategy"]
+        return {"max_positions": st["max_positions"], "odds_band": [st["price_low"], st["price_high"]],
+                "max_days_to_close": st["max_days_to_close"],
+                "scan_hours": [st["decide_after_hour_et"], st.get("scan_until_hour_et", st["decide_after_hour_et"])],
+                "max_share_of_volume": st["max_share_of_volume"]}
+    o = p.get("options")
+    if isinstance(o, dict) and goal:
+        b = o.get("bold") or {}
+        return {"option_slice": [round(bold_slice(o, goal, start), 4), b.get("min", o.get("premium_frac"))],
+                "option_otm": o.get("otm"), "option_dte": o.get("dte"), "option_roll_dte": o.get("roll_dte")}
+    return {}
+
+
 def _latest_report() -> dict | None:
     files = sorted(REPORTS_DIR.glob("20*.md"))
     if not files:
@@ -450,6 +478,7 @@ def build(tick_report: dict | None = None) -> dict:
     out["bots"] = {}
     for cid, comp in (s1["competitors"].items() if s1 else []):
         params = {k: v for k, v in strat.get(comp["strategy"], {}).items() if not k.startswith("_") and not isinstance(v, (list, dict))}
+        params.update(_extra_settings(comp["strategy"], strat.get(comp["strategy"], {}), comp.get("goal"), s1.get("starting_cash", 100000)))
         out["bots"][cid] = {"charter": {k: v for k, v in charters.get(cid, {}).items()}, "notes": notes.get(cid, {}),
                             "settings": params, "changes": [c for c in changes if c["bot"] in (cid, "all")][-40:][::-1]}
     out["symbols"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "symbol_info.json").read_text()).items() if k != "_doc"}
