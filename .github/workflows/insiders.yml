@@ -51,6 +51,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download insider-data -p recent.csv.gz -D out --clobber || true   # keep the daily feed
+          # Never replace the release with a smaller history (e.g. SEC refused some quarters this run).
+          mkdir -p old && gh release download insider-data -p purchases.csv.gz -D old --clobber || true
+          if [ -f old/purchases.csv.gz ]; then
+            OLD=$(zcat old/purchases.csv.gz | wc -l); NEW=$(zcat out/purchases.csv.gz | wc -l)
+            echo "purchases rows: old $OLD, new $NEW"
+            if [ "$NEW" -lt $(( OLD * 95 / 100 )) ]; then echo "::error::new insider history is smaller than the published one; keeping the old release"; exit 1; fi
+          fi
           gh release delete insider-data --yes --cleanup-tag || true
           gh release create insider-data out/purchases.csv.gz out/prices.tar.gz $(ls out/recent.csv.gz 2>/dev/null) \
             --title "Whale bot data (SEC insider buys)" --notes-file out/SUMMARY.md --latest=false
