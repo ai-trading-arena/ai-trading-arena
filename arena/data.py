@@ -5,8 +5,10 @@ ALPACA_SECRET_KEY are set (real-time), otherwise from Yahoo via yfinance.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -37,25 +39,133 @@ class Panel:
 INSIDER_DIR = config.DATA_DIR / "insiders"   # whale bot data, downloaded from the insider-data release (git-ignored)
 
 
-def load_panel(symbols: list[str] | None = None, calendar: str = "SPY", insiders: bool = False) -> Panel:
-    """Daily history. insiders=True adds every stock in data/insiders/prices (the whale bot's universe)."""
-    syms = symbols or list(config.universe()) + ["^VIX"]
-    frames = {}
+_FIELDS = ("Open", "High", "Low", "Close", "Volume")
+_CACHE_VERSION = 1
+
+
+def _panel_files(syms: list[str], insiders: bool) -> list[tuple[str, Path]]:
+    """(symbol, csv) pairs in the exact order load_panel merges them."""
+    out, seen = [], set()
     for s in syms:
         f = config.HISTORY_DIR / f"{s.replace('^', '_')}.csv"
         if f.exists():
-            frames[s] = pd.read_csv(f, index_col=0, parse_dates=True)
+            out.append((s, f))
+            seen.add(s)
     if insiders and (INSIDER_DIR / "prices").exists():
         for f in sorted((INSIDER_DIR / "prices").glob("*.csv")):
-            if f.stem not in frames:
-                frames[f.stem] = pd.read_csv(f, index_col=0, parse_dates=True)
+            if f.stem not in seen:
+                out.append((f.stem, f))
+                seen.add(f.stem)
+    return out
+
+
+def _build_panel(files: list[tuple[str, Path]], calendar: str) -> Panel:
+    frames = {}
+    for s, f in files:
+        frames[s] = pd.read_csv(f, index_col=0, parse_dates=True)
     cal = frames[calendar].index
     out = {}
-    for field in ("Open", "High", "Low", "Close", "Volume"):
+    for field in _FIELDS:
         df = pd.DataFrame({s: d[field] for s, d in frames.items()})
         # Trade on NYSE days only; crypto prints are sampled on those days.
         out[field.lower()] = df.reindex(cal)
     return Panel(**out)
+
+
+# Panel cache: one numpy .npz per (symbols, calendar, insiders) in data/cache/ (git-ignored), keyed on a hash of
+# every input CSV's name and bytes, so it rebuilds by itself when any file changes and survives a fresh checkout
+# (the tick restores it with actions/cache). Plain arrays only, loaded with allow_pickle=False: a cache file can
+# never run code, and one whose key does not match the inputs is ignored and rewritten.
+def _cache_dir() -> Path:
+    return config.HISTORY_DIR.parent / "cache"
+
+
+def _input_key(files: list[tuple[str, Path]], calendar: str) -> str:
+    h = hashlib.blake2b(digest_size=20)
+    h.update(f"v{_CACHE_VERSION}|pandas {pd.__version__}|numpy {np.__version__}|cal {calendar}".encode())
+    for s, f in files:
+        b = f.read_bytes()
+        h.update(f"|{s}|{f.name}|{len(b)}|".encode())
+        h.update(b)
+    return h.hexdigest()
+
+
+def _cache_path(syms: list[str], calendar: str, insiders: bool) -> Path:
+    tag = hashlib.blake2b("\n".join([calendar, str(insiders), *syms]).encode(), digest_size=8).hexdigest()
+    return _cache_dir() / f"panel-{tag}.npz"
+
+
+def _save_cache(path: Path, key: str, panel: Panel) -> None:
+    first = panel.close
+    arrays = {"key": np.array(key), "index": first.index.asi8, "index_dtype": np.array(str(first.index.dtype)),
+              "index_name": np.array(first.index.name or ""), "columns": np.array(list(first.columns), dtype=str)}
+    for field in _FIELDS:
+        df = getattr(panel, field.lower())
+        # Only cache what round-trips exactly: numeric columns, same index and columns as Close.
+        if (any(d.kind not in "fiub" for d in df.dtypes) or not df.index.equals(first.index)
+                or df.index.dtype != first.index.dtype or not df.columns.equals(first.columns)):
+            return
+        kinds = [str(d) for d in df.dtypes]
+        arrays[f"{field}:dtypes"] = np.array(kinds, dtype=str)
+        for kind in sorted(set(kinds)):   # one 2-D block per column type (e.g. ^VIX volume can be int64)
+            arrays[f"{field}:{kind}"] = df.loc[:, [k == kind for k in kinds]].to_numpy()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "wb") as fh:
+            np.savez(fh, **arrays)
+        os.replace(tmp, path)   # atomic: parallel backtest workers never see half a file
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
+def _load_cache(path: Path, key: str) -> Panel | None:
+    try:
+        with np.load(path, allow_pickle=False) as z:
+            if str(z["key"]) != key:
+                return None
+            idx_name = str(z["index_name"]) or None
+            index = pd.DatetimeIndex(z["index"].astype(str(z["index_dtype"])), name=idx_name)
+            columns = pd.Index([str(c) for c in z["columns"]])
+            out = {}
+            for field in _FIELDS:
+                kinds = [str(k) for k in z[f"{field}:dtypes"]]
+                if len(kinds) != len(columns):
+                    return None
+                blocks = {k: z[f"{field}:{k}"] for k in set(kinds)}
+                if any(b.shape != (len(index), kinds.count(k)) or str(b.dtype) != k for k, b in blocks.items()):
+                    return None
+                if len(blocks) == 1:
+                    out[field.lower()] = pd.DataFrame(next(iter(blocks.values())), index=index, columns=columns)
+                    continue
+                pos = {k: 0 for k in blocks}
+                cols = {}
+                for c, k in zip(columns, kinds):
+                    cols[c] = blocks[k][:, pos[k]]
+                    pos[k] += 1
+                out[field.lower()] = pd.DataFrame(cols, index=index, columns=columns)
+            return Panel(**out)
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def load_panel(symbols: list[str] | None = None, calendar: str = "SPY", insiders: bool = False,
+               cache: bool = True) -> Panel:
+    """Daily history. insiders=True adds every stock in data/insiders/prices (the whale bot's universe).
+
+    cache=True reads and refreshes the data/cache/ copy (same Panel, a few times faster); set
+    ARENA_PANEL_CACHE=0 to turn it off everywhere."""
+    syms = symbols or list(config.universe()) + ["^VIX"]
+    files = _panel_files(syms, insiders)
+    if not cache or os.environ.get("ARENA_PANEL_CACHE", "1") == "0":
+        return _build_panel(files, calendar)
+    key = _input_key(files, calendar)
+    path = _cache_path(syms, calendar, insiders)
+    panel = _load_cache(path, key) if path.exists() else None
+    if panel is None:
+        panel = _build_panel(files, calendar)
+        _save_cache(path, key, panel)
+    return panel
 
 
 # ---------------------------------------------------------------- live quotes
