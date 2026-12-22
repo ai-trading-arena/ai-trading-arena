@@ -19,7 +19,7 @@ different engines.
 | Dec 27 | Aggressive | 08 Leveraged-ETF volatility decay: when holding 3x is rational; exit rules for the swing engine. |
 | Dec 28 | Cautious | 06 + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting). |
 | Dec 29 | Moonshot | 07 Crypto trend and weekend effects as a sleeve. |
-| Dec 30 | Whale Watcher | W1 follow-ups: weight CEO/CFO buys, require buying into a drop, 2 to 3 month holds. |
+| Dec 30 | Whale Watcher | Done early (W2, Dec 22: no change). Free slot: Whale Watcher data upgrade (officer titles, market cap) if time. |
 | Dec 31 | Crystal Ball | W2 review: read its backtest (kalshi-data), tune price band, stake caps and market mix. |
 | Jan 1 | All | 11 Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2. |
 | Jan 2-3 | All | 12 Dress rehearsal; confirm everything resets to $100,000 for Jan 4. |
@@ -35,7 +35,7 @@ different engines.
 - [ ] 08 Aggressive: Leveraged-ETF volatility decay
 - [ ] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting)
 - [ ] 07 Moonshot: Crypto trend and weekend effects as a sleeve
-- [ ] W1 Whale Watcher: follow-ups
+- [x] W1 Whale Watcher: follow-ups (done early, Dec 22: research/W2-whale-watcher-signals.md, no change; next step is better data)
 - [ ] W2 Crystal Ball: review
 - [ ] 11 All: Walk-forward check of every bot's chosen version; `arena
 - [ ] 12 All: Dress rehearsal; confirm everything resets to $100,000 for Jan 4
