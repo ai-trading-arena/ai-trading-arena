@@ -11,7 +11,10 @@ KB = 1024
 
 
 def test_dashboard_code_budget():
-    assert (ROOT / "dashboard" / "app.js").stat().st_size < 160 * KB, "app.js over budget: split it by tab (backlog 17)"
+    # The page's code is the app.js entry plus its ES modules in dashboard/js/ (split by tab, Dec 22): budget the total.
+    code = [ROOT / "dashboard" / "app.js", *sorted((ROOT / "dashboard" / "js").glob("*.js"))]
+    total = sum(f.stat().st_size for f in code)
+    assert total < 160 * KB, f"dashboard code is {total // KB} KB, over the 160 KB budget"
     assert (ROOT / "dashboard" / "style.css").stat().st_size < 60 * KB
 
 
