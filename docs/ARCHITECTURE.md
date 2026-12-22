@@ -101,6 +101,7 @@ flowchart LR
 | `store.py` | Reads and writes state, ledgers, site JSON and the run log on the data branch |
 | `season.py` | Seasons and competitors from `config/seasons/`, plus the private League roster |
 | `site.py` | Builds compact JSON for the dashboard |
+| `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding; Crystal Ball's bet stats, latest market scan and bet timeline), written into the bot's own detail file |
 | Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py` |
 | Other bots | `claude_pick.py` (Claude's Pick), `predict.py` and `kalshi.py` (Crystal Ball) |
 

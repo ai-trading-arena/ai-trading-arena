@@ -202,6 +202,9 @@ export function why(x, c) {
   }
   if (r === "exit" && / /.test(x.sym) && c && c.strategy === "moonshot")
     return `Sold ${nm}: Moonshot swaps its call option for a fresh one on its strongest pick about a week before it expires (or drops it when nothing is climbing).`;
+  // T-bills are where most bots keep money their rules don't put to work, not a pick (Dec 22: read "hottest mover").
+  if (x.sym === "BIL" && (r === "entry" || r === "exit") && !["claude", "family", "sp500"].includes(stratOf(c)))
+    return buy ? `Bought ${nm}: this is where it keeps money its rules aren't using, earning interest.${target}` : `Sold ${nm}: it needed that money for its picks.`;
   if (r === "entry") return `Bought ${nm}: ${rs[0]}.${target}`;
   if (r === "exit") return `Sold ${nm}: ${rs[1]}.`;
   if (r === "rebalance") return (buy ? `Added ${nm}: it had shrunk below its share of the mix.` : `Trimmed ${nm}: it had grown past its share of the mix.`) + target;
@@ -229,6 +232,9 @@ export const GLOSSARY = {
   "backtest": "Running a strategy on past prices to see how it would have done. Useful, but the past never repeats exactly.",
   "S&P 500": "An index of 500 big US companies. Buying it is the simplest way to invest in the whole market.",
   "insider buying": "When a company's own executives buy its stock with their own money. They must report it publicly within 2 business days.",
+  "momentum": "How fast something has been climbing lately. Momentum bots buy the strongest climbers, betting the climb keeps going for a while.",
+  "trend line": "The average price over a long stretch, like the last 150 days. Above it, the long trend is up; below it, down.",
+  "RSI": "Relative strength index: a 0 to 100 gauge of how hard something rose or fell over the last few days. Under 10 means a sharp drop.",
   "prediction market": "A market on a yes-or-no question, like 'Will it snow in Chicago on Friday?'. A contract pays $1 if the answer is yes, so its price is the crowd's guess at the odds.",
 };
 export function term(word, label = word, cls = "") {

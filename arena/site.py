@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from . import config, season as seasons, store
+from . import config, insights, season as seasons, store
 from .backtest import after_tax_value
 from .broker import Account
 
@@ -84,9 +84,14 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["streak"] = _streak(season["id"], cid)
-    detail = {"curve": curve, "trades": store.read_jsonl(season["id"], cid, "trades")[-250:][::-1],
+    all_trades = store.read_jsonl(season["id"], cid, "trades")
+    detail = {"curve": curve, "trades": all_trades[-250:][::-1],
               "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
+    ins = insights.build(comp["strategy"], seasons.strategy_params(comp), acct.s, all_trades,
+                         store.read_jsonl(season["id"], cid, "equity"), start, goal)
+    if ins:
+        detail["insights"] = ins
     return summary, detail
 
 
@@ -181,14 +186,19 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
-    trades = store.read_jsonl(season["id"], cid, "trades")[-250:][::-1]
+    all_trades = store.read_jsonl(season["id"], cid, "trades")
+    ins = insights.build(base["strategy"], {}, st, all_trades, [], start, goal)
+    trades = [dict(t) for t in all_trades[-250:][::-1]]
     for t in trades:
         side = t["sym"].rsplit(":", 1)[1] if ":" in t["sym"] else ""
         if side in ("yes", "no"):
             t["bet"] = side          # which side it took: "no" means it bet the question would NOT happen
         t["sym"] = (t.get("title") or t["sym"]).replace("**", "")[:60]
-    return summary, {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
-                     "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
+    detail = {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
+              "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
+    if ins:
+        detail["insights"] = ins
+    return summary, detail
 
 
 def _day_change(curve: list, now_value: float) -> float | None:
