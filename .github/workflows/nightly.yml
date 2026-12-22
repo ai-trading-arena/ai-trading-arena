@@ -5,8 +5,13 @@ on:
     - cron: "37 1 * * 2-6"   # nightly after the US close (UTC), Tue-Sat; off-peak minute
 permissions:
   contents: write
+# Its own queue, not the ticks' arena-writer group: GitHub keeps one waiting run per group, so a tick queued behind it
+# would cancel a waiting nightly. Running beside a tick is safe: the nightly pushes prices to main, and to data only
+# official finals of a season that has ended, which ticks no longer change once a final is saved. The one overlap (a
+# season's first update after its end writes the provisional final in the same file) is handled in "Save final results";
+# if the nightly pushes first, that one tick fails to save and the next update sees the official final and skips it.
 concurrency:
-  group: arena-writer
+  group: arena-nightly
   cancel-in-progress: false
 jobs:
   fetch:
@@ -59,13 +64,33 @@ jobs:
         run: python -m arena.privacy store
       - name: Save final results
         working-directory: store
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: |
           git config user.name "arena-bot"
           git config user.email "arena-bot@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && exit 0
           git commit -qm "Official final results $(date -u +%Y-%m-%d)"
-          ok=0; for i in 1 2 3 4; do git pull -q --rebase origin data && git push -q origin HEAD:data && ok=1 && break; sleep $((i*5)); done; [ "$ok" = 1 ] || { echo "::error::could not save the final results after several tries"; exit 1; }
+          # A tick can push at the same time (the nightly has its own queue). If a tick changed the same account file
+          # (its provisional final), the rebase stops: drop our commit, take the data branch as it is now and work
+          # out the official finals again on top of it (arena.final is idempotent), then push that.
+          redo() {
+            git rebase --abort 2>/dev/null || true
+            { git fetch -q origin data && git reset -q --hard FETCH_HEAD && git clean -fdq; } || return 1
+            (cd ../livecode && STORE_DIR="$GITHUB_WORKSPACE/store" python -m arena.final) || return 1
+            (cd .. && python -m arena.privacy store) || return 1
+            git add -A
+            git diff --cached --quiet || git commit -qm "Official final results $(date -u +%Y-%m-%d)"
+          }
+          ok=0
+          for i in 1 2 3 4; do
+            if git pull -q --rebase origin data || redo; then
+              git push -q origin HEAD:data && ok=1 && break
+            fi
+            sleep $((i*5))
+          done
+          [ "$ok" = 1 ] || { echo "::error::could not save the final results after several tries"; exit 1; }
       # Public results use the generic tax setting in config/arena.json (owner's
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.
       - name: Official backtest (generic tax setting)

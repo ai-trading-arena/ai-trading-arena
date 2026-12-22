@@ -1,4 +1,5 @@
 """Supply-chain guard: every GitHub Action is pinned to a full commit SHA (a tag can be moved; a SHA can't)."""
+import os
 import re
 from pathlib import Path
 
@@ -124,3 +125,78 @@ def test_security_check_audits_the_lock_files():
     line = next(x for x in script.splitlines() if "pip-audit" in x and not x.lstrip().startswith("#"))
     for lock in LOCKS.values():
         assert lock in line, f"security_check.sh must pip-audit {lock}"
+
+
+def test_no_main_branch_fallbacks():
+    """live has the mode helper, the lock files and the overlay script now: no workflow fetches them from main."""
+    for f in ("heartbeat.yml", "tick.yml", "pages.yml", "family-card.yml"):
+        text = (WF / f).read_text()
+        assert "FETCH_HEAD" not in text and "origin main" not in text, f
+        assert "predates the overlay script" not in text, f
+
+
+def _group(wf: str) -> str:
+    m = re.search(r"^concurrency:\s*\n\s+group:\s*(\S+)", (WF / wf).read_text(), re.M)
+    return m.group(1) if m else ""
+
+
+def test_nightly_and_card_are_not_in_the_ticks_queue():
+    """GitHub keeps one waiting run per concurrency group, so a queued tick would cancel a waiting nightly or card."""
+    assert _group("tick.yml") == "arena-writer"
+    for f in ("nightly.yml", "family-card.yml"):
+        assert _group(f) not in ("", "arena-writer"), f
+    assert _group("nightly.yml") != _group("family-card.yml")
+
+
+def test_nightly_final_save_survives_a_tick_writing_the_same_file(tmp_path):
+    """The nightly no longer queues behind ticks. If a tick pushes a provisional final to the same account file while
+    the nightly saves the official one, the rebase conflicts: the step starts again from the data branch, works the
+    finals out again (fake arena.final here) and pushes, leaving the official final."""
+    import subprocess
+
+    def git(*a, cwd):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True,
+                       capture_output=True)
+
+    origin, ws = tmp_path / "origin.git", tmp_path / "ws"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "data", str(origin)], check=True)
+    seed = tmp_path / "seed"
+    git("init", "-q", "-b", "data", str(seed), cwd=tmp_path)
+    acct = Path("seasons/s1/state/a.json")
+    (seed / acct).parent.mkdir(parents=True)
+    (seed / acct).write_text('{"cash":1}')
+    git("add", "-A", cwd=seed)
+    git("commit", "-qm", "seed", cwd=seed)
+    git("push", "-q", str(origin), "data", cwd=seed)
+    ws.mkdir()
+    git("clone", "-q", "-b", "data", str(origin), "store", cwd=ws)
+    store = ws / "store"
+    # The nightly's official final, not yet saved ...
+    (store / acct).write_text('{"cash":1,"final":"official"}')
+    # ... while a tick pushes its provisional final to the same file.
+    (seed / acct).write_text('{"cash":1,"final":"live"}')
+    git("commit", "-qam", "tick", cwd=seed)
+    git("push", "-q", str(origin), "data", cwd=seed)
+    # Fake code: arena.final rewrites the official final (idempotent), the privacy guard passes.
+    (ws / "livecode" / "arena").mkdir(parents=True)
+    (ws / "livecode" / "arena" / "__init__.py").write_text("")
+    (ws / "livecode" / "arena" / "final.py").write_text(
+        "import os, pathlib\n"
+        "p = pathlib.Path(os.environ['STORE_DIR']) / 'seasons/s1/state/a.json'\n"
+        "p.write_text(p.read_text().replace('\"live\"', '\"official\"'))\n")
+    (ws / "arena").mkdir()
+    (ws / "arena" / "__init__.py").write_text("")
+    (ws / "arena" / "privacy.py").write_text("")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (bindir / "sleep").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "GITHUB_WORKSPACE": str(ws),
+           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+    r = subprocess.run(["bash", "-e", "-c", _step_script("nightly.yml", "Save final results")], cwd=store, env=env,
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    shown = subprocess.run(["git", "show", f"data:{acct}"], cwd=origin, capture_output=True, text=True, check=True)
+    assert shown.stdout == '{"cash":1,"final":"official"}'
+    log = subprocess.run(["git", "log", "--format=%s", "data"], cwd=origin, capture_output=True, text=True).stdout
+    assert log.splitlines()[1] == "tick"      # the tick's commit is kept; the official final goes on top

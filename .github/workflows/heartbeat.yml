@@ -5,6 +5,7 @@ name: Market-day heartbeat
 # checked. scripts/heartbeat_mode.py decides the mode in New York time. A job can run 6 hours at most, so each run
 # hands off to a fresh one when its time or its mode ends. Only one heartbeat runs at a time, and every tick that
 # starts also starts one if none is running (tick.yml, keepalive), so one run getting through is enough.
+# It also starts the nightly job if GitHub hasn't by 02:00 UTC (Tue-Sat).
 # The listed start times are backups. It starts other workflows only (actions: write), reads no secrets and
 # touches no data.
 on:
@@ -41,8 +42,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # live gets the mode helper once CI promotes the commit that added it; until then take it from main.
-          [ -f scripts/heartbeat_mode.py ] || { git fetch -q --depth=1 origin main && git checkout -q FETCH_HEAD -- scripts/heartbeat_mode.py; }
+          # GitHub sometimes starts the nightly job hours late (Dec 22: 07:55 instead of 01:37 UTC), so the heartbeat
+          # backs up its schedule: Tue-Sat after 02:00 UTC (23 minutes of grace for the 01:37 cron, so an on-time
+          # night doesn't run twice), start nightly.yml unless a nightly run was already created since 01:00 UTC
+          # today. Checking the run list makes it safe for any number of heartbeats (only one runs at a time anyway,
+          # and nightly.yml has its own queue). Never fails the heartbeat: an API error is only a warning.
+          nightly_done=""
+          kick_nightly() {
+            local today runs n
+            today=$(date -u +%F)
+            if [ "$nightly_done" = "$today" ]; then return 0; fi
+            case "$(date -u +%u)" in 2|3|4|5|6) ;; *) return 0;; esac
+            if [ "$((10#$(date -u +%H%M)))" -lt 200 ]; then return 0; fi
+            if ! runs=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?per_page=5" 2>/dev/null); then
+              echo "::warning::could not read the nightly runs"; return 0
+            fi
+            if ! n=$(echo "$runs" | jq --arg t "${today}T01:00:00Z" '[.workflow_runs[] | select(.created_at >= $t)] | length' 2>/dev/null); then
+              echo "::warning::could not read the nightly runs"; return 0
+            fi
+            if [ "${n:-0}" -gt 0 ]; then nightly_done=$today; return 0; fi
+            if gh api -X POST "repos/$REPO/actions/workflows/nightly.yml/dispatches" -f ref=main >/dev/null 2>&1; then
+              echo "$(date -u +%H:%M) nightly job had not started today: started it"; nightly_done=$today
+            else
+              echo "::warning::could not start the nightly job"
+            fi
+            return 0
+          }
           # A broken helper must stop here (not loop through failed runs): its output is checked before use.
           out=$(python3 scripts/heartbeat_mode.py) || { echo "::error::heartbeat_mode.py failed"; exit 1; }
           eval "$out"
@@ -55,6 +80,7 @@ jobs:
           deadline=$(( $(date -u +%s) + 345*60 ))
           [ "$until" -lt "$deadline" ] && deadline=$until
           while :; do
+            kick_nightly || true
             gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=main \
               && echo "$(date -u +%H:%M) tick started" || echo "$(date -u +%H:%M) could not start a tick"
             left=$(( deadline - $(date -u +%s) ))
