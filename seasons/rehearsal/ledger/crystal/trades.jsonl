@@ -33,3 +33,8 @@
 {"time":"2026-12-22T14:15:38-05:00","side":"settle","sym":"KXNCAAMBGAME-26DEC22CHSOIUIN-IUIN:no","qty":11688,"price":0.0,"fees":0.0,"gain":-4634.2,"reason":"settled: lost","title":"IU Indy wins"}
 {"time":"2026-12-22T14:15:38-05:00","side":"settle","sym":"KXNCAAMBGAME-26DEC22WKUTULN-TULN:yes","qty":48604,"price":0.0,"fees":0.0,"gain":-22713.87,"reason":"settled: lost","title":"Tulane wins"}
 {"time":"2026-12-22T14:15:38-05:00","side":"buy","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no","qty":72752,"price":0.51,"fees":1272.66,"reason":"bold play","title":"Delaware wins by over 3.5 points"}
+{"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC22DELMOH-DEL:no","qty":30918,"price":1.0,"fees":0.0,"gain":16780.8,"reason":"settled: won","title":"Delaware wins"}
+{"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL3:no","qty":20416,"price":1.0,"fees":0.0,"gain":10259.61,"reason":"settled: won","title":"Delaware wins by over 2.5 points"}
+{"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC22DELMOH-MOH:yes","qty":17291,"price":1.0,"fees":0.0,"gain":9384.72,"reason":"settled: won","title":"Miami (OH) wins"}
+{"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXITASUPERCUPADVANCE-26DEC22INTLAZ-LAZ:yes","qty":11515,"price":1.0,"fees":0.0,"gain":7066.55,"reason":"settled: won","title":"Lazio To Advance (Lazio advances)"}
+{"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no","qty":72752,"price":1.0,"fees":0.0,"gain":34375.82,"reason":"settled: won","title":"Delaware wins by over 3.5 points"}
