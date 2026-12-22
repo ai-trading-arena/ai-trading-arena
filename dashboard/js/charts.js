@@ -342,7 +342,7 @@ export function valueChart(curve, trades, start, goal, c) {
 }
 // What a bot owns, by kind of holding. Each slice is labeled with its name and share (not color alone).
 export const KINDS = [["stock", "Single companies"], ["etf", "Funds"], ["lev_etf", "2x and 3x funds"], ["option", "Options"],
-  ["crypto", "Crypto"], ["event", "Prediction bets"], ["cash", "T-bills (cash)"]];
+  ["crypto", "Crypto"], ["event", "Prediction bets"], ["cash", "T-bills"]];
 export function kindOf(sym) {
   if (/ /.test(sym)) return "option";
   if (/:(yes|no)$/.test(sym)) return "event";
@@ -357,6 +357,12 @@ export function allocationDonut(pos) {
   // Same color for the same kind on every bot.
   const parts = KINDS.map(([k, label], i) => ({ k, label, w: tot[k] || 0, color: SEG[i % SEG.length] })).filter(p => p.w > 0.005);
   if (!parts.length) return null;
+  // Money not in any holding is cash: show it as its own slice, so the ring adds up to the whole account
+  // (without it, 59% in bets and 41% in cash drew one "59%" slice filling the whole circle).
+  const held = parts.reduce((a, b) => a + b.w, 0);
+  if (held < 0.98) parts.push({ k: "idle", label: "Uninvested cash", w: 1 - held, color: "var(--series-ctx)" });
+  // One kind only: a full ring says nothing a sentence can't.
+  if (parts.length === 1) return el("p", { class: "muted" }, `Everything is in ${parts[0].k === "cash" ? "T-bills" : parts[0].label.toLowerCase()} right now.`);
   const sum = parts.reduce((a, b) => a + b.w, 0), R = 52, r = 32, cx = 60, cy = 60;
   let ang = -Math.PI / 2;
   const arcs = parts.map(p => {
