@@ -8,7 +8,9 @@ Workflows run this before publishing the dashboard, saving ledgers or committing
     python -m arena.privacy --redact <folder> ...    # hide matches in generated data, then check again
 
 Exit code 1 if any private word is found. Output names only the file and line,
-never the word itself, because Action logs are public.
+never the word itself, because Action logs are public. File and folder names (relative to each scan
+root) are checked too, since paths are published; a bad name is reported by number only, never by
+path, and --redact fails on one (a name can't be hidden without breaking what reads the file).
 
 --redact is for generated data (the data branch: site JSON, ledgers, run log), so one bad League
 nickname can't stop every bot's trades from being saved. A League player whose nickname holds a
@@ -108,22 +110,65 @@ def _skipped_dir(parts: tuple[str, ...]) -> bool:
     return any(parts[i:i + len(run)] == run for run in SKIP_DIR_RUNS for i in range(len(parts)))
 
 
-def _files(root: Path):
+def _files(root: Path, all_suffixes: bool = False):
     if root.is_file():
         yield root
         return
-    for p in root.rglob("*"):
-        if p.is_file() and not _skipped_dir(p.relative_to(root).parts[:-1]) and p.suffix.lower() not in SKIP_SUFFIXES:
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not _skipped_dir(p.relative_to(root).parts[:-1]) and \
+                (all_suffixes or p.suffix.lower() not in SKIP_SUFFIXES):
             yield p
 
 
+def name_hit(name: str, pat: re.Pattern) -> bool:
+    """A file or folder name holds a private word. _ - . and / count as word breaks, and any case matches."""
+    return any(pat.search(v) for v in views(name.replace("_", " ").replace("/", " ")))
+
+
+def bad_paths(arg: str, pat: re.Pattern) -> list[tuple[int, Path]]:
+    """File and folder names under scan root `arg` (relative to it) that hold a private word, as
+    (path number, shortest matching path). Paths are published too (the data branch, the website), and
+    printing one would leak the word, so callers report only the number. Images and other files whose
+    contents are skipped still count: their names are published all the same."""
+    root = Path(arg)
+    out: dict[Path, int] = {}
+    for n, f in enumerate(_files(root, all_suffixes=True), 1):
+        parts = (f.name,) if root.is_file() else f.relative_to(root).parts
+        for i in range(len(parts)):
+            if name_hit(parts[i], pat):
+                out.setdefault(f if root.is_file() else root.joinpath(*parts[:i + 1]), n)
+                break
+    return sorted((n, p) for p, n in out.items())
+
+
+def _under(f: Path, bad: list[tuple[int, Path]]) -> bool:
+    return any(f == p or p in f.parents for _, p in bad)
+
+
+def path_messages(paths: list[str], pat: re.Pattern) -> list[str]:
+    """One BLOCKED line per bad file or folder name, naming only the scan root and a path number."""
+    return [f"BLOCKED: a file or folder name under {_shown_root(arg)} contains a word from your private list (path #{n})"
+            for arg in paths if arg != "-" for n, _ in bad_paths(arg, pat)]
+
+
+def _shown_root(arg: str) -> str:
+    """The scan root as printed: a single file given as the root is shown by its folder, since its name may be the hit."""
+    p = Path(arg)
+    return str(p.parent) if p.is_file() else arg
+
+
 def scan(paths: list[str], pat: re.Pattern) -> list[str]:
+    """"file:line" for each line that holds a private word. Files under a bad file or folder name are
+    left out here (their path would leak the word); path_messages reports those."""
     hits = []
     for arg in paths:
         if arg == "-":
             hits += [f"<stdin>:{n}" for n in scan_text(sys.stdin.read(), pat)]
             continue
+        bad = bad_paths(arg, pat)
         for f in _files(Path(arg)):
+            if _under(f, bad):
+                continue
             try:
                 text = f.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -253,6 +298,12 @@ class _Redactor:
 
 
 def redact(paths: list[str], pat: re.Pattern) -> int:
+    bad = path_messages(paths, pat)
+    if bad:   # a name can't be hidden without breaking whatever reads that file: change nothing, fail
+        for m in bad:
+            print(m)
+        print("A file or folder name can't be hidden safely. Nothing was changed or published. Rename it.")
+        return 1
     hits = scan(paths, pat)
     if not hits:
         print("private-words guard: clean")
@@ -297,11 +348,17 @@ def main(argv: list[str]) -> int:
             print("--redact works on files and folders, not stdin")
             return 2
         return redact(targets, pat)
-    hits = scan(argv or ["."], pat)
+    targets = argv or ["."]
+    bad = path_messages(targets, pat)
+    hits = scan(targets, pat)
+    for m in bad:
+        print(m)
     for h in hits:
         print(f"BLOCKED: {h} contains a word from your private list")
-    if hits:
-        print("Nothing was published. Change the nickname or text on those lines, then run again.")
+    if hits or bad:
+        print("Nothing was published. Change the nickname or text on those lines" +
+              (", and rename the file or folder (path #N is its place in a sorted list of the files under that folder)"
+               if bad else "") + ", then run again.")
         return 1
     print("private-words guard: clean")
     return 0

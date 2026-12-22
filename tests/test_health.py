@@ -77,3 +77,23 @@ def test_replay_allows_price_rounding_on_cheap_options():
     assert replay._stock(st, trades) == []
     st["cash"] -= 50.0
     assert replay._stock(st, trades) and replay._stock(st, trades)[0].startswith("cash")
+
+
+def test_repeated_warnings_count_days_and_keep_player_ids(monkeypatch):
+    """A warning repeated every tick for a day counts as one day, so it can't crowd out others; League ids stay."""
+    from arena import calendar as cal, health, replay, store
+    runs = [{"t": f"2026-12-21T{10 + k // 4:02d}:{(k % 4) * 15:02d}:00-05:00", "session": "regular",
+             "warnings": ["Claude's Pick held: no fresh pick", "p01 held off trading: no live price for QQQ"]}
+            for k in range(20)]
+    runs += [{"t": f"2026-12-{d}T10:00:00-05:00", "session": "regular", "warnings": [f"no quote for TECL 2027-05-{d} C 116"]}
+             for d in (22, 23)]
+    runs += [{"t": "2026-12-22T11:00:00-05:00", "session": "regular", "warnings": ["p02 held off trading: no live price for QQQ"]}]
+    monkeypatch.setattr(store, "read_runs", lambda months: runs)
+    monkeypatch.setattr(replay, "check", lambda: {})
+    top = health.summary(days=3, now=datetime(2026, 12, 23, 20, 0, tzinfo=cal.ET))["top_warnings"]
+    assert top[0] == {"text": "no quote for TECL # C #", "count": 2, "days": 2}
+    texts = {t["text"]: t for t in top}
+    assert texts["Claude's Pick held: no fresh pick"] == {"text": "Claude's Pick held: no fresh pick", "count": 20, "days": 1}
+    assert texts["p01 held off trading: no live price for QQQ"]["count"] == 20      # ids are not merged into p#
+    assert texts["p02 held off trading: no live price for QQQ"]["count"] == 1
+    assert health.warning_key("p01 waited: 3 days, $12.50") == "p01 waited: # days, $#"
