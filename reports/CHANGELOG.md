@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Code tidy, no behaviour change: the live update (arena/live.py) is split into small named steps (load_states, collect_symbols, fetch_quotes, option_context, plan_for_today, apply_plan, record, run_competitor, publish). Seven dry-run scenarios (two normal days, opening day, no prices, a delayed first trade, an insider-data outage, a stale Claude's Pick, real option quotes) give byte-identical ledgers, state and website files before and after.
 - 2026-12-22: Website code is now split into small files by tab (dashboard/js/: shared helpers, charts, tabs and links, Leaderboard, Bots, Predictions, The League, Learn), loaded as standard browser modules with no build step. Nothing changes for visitors: every tab looks and works the same.
 - 2026-12-22: Faster ticks: the merged price history (about 840 price files) is now kept as one cache file in data/cache and rebuilt by itself whenever any price file changes. Loading it takes about 0.2 s instead of about 4 s here (13 s in Actions); the tick keeps it between runs with the Actions cache. Prices, results and trades are exactly the same (checked by a test).
 - 2026-12-22: Opening-day readiness fixes: every tick starts a heartbeat if none is running in market hours (GitHub skipped most scheduled runs on Dec 21); a typo in the League roster secret no longer stops every bot; the heartbeat does nothing outside market hours; the Saturday card has a summer-time run; the monthly work card reviews the previous month. Owner checklist in docs/RUNBOOK.md.
