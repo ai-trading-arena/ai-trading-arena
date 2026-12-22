@@ -172,7 +172,7 @@ Fixed: heartbeat failure loop (helper output checked; keepalive won't restart a 
 
 Open (minor):
 - [ ] Ticks share the `arena-writer` group with the nightly and the family card; GitHub keeps only one waiting run per group, so a tick queued while the nightly waits can cancel it. Low odds (off-hours ticks are hourly); watch the nightly runs, and give the nightly its own group with a data-branch retry if it ever happens.
-- [ ] arena/final.py: a crypto symbol missing its last-day row keeps the stock day's close while crypto_close_date is set; mark per symbol.
+- [x] arena/final.py: a crypto symbol missing its last-day row keeps the stock day's close while crypto_close_date is set; mark per symbol. Done Dec 22: `crypto_close_dates` per coin, with a test.
 - [ ] A stale Claude's Pick warns on every regular tick that day (by design it retries, so a late pick still trades); collapse repeated warnings in the health log.
 - [ ] Remove the main-branch fallbacks for heartbeat_mode.py and requirements.lock once live has them (now true after promotion).
 - [ ] The private-words guard checks file contents, not file or folder names (all names are ids today).

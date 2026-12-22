@@ -9,7 +9,8 @@ bell, but that update runs on after-hours quotes, and if no update lands in the 
     exactly as the live tick does (`after_tax_value`). The result is marked "source": "official_close".
   - crypto trades every day, so a crypto holding uses its own daily close for the season's last calendar day whose
     bar finished by the end (Sunday Jan 3 for the practice runs), when data/history has it; otherwise the last
-    trading day's close as above. The point then carries "crypto_close_date".
+    trading day's close as above. The point then carries "crypto_close_date", and "crypto_close_dates" says which
+    day priced each coin (a coin missing that day's row keeps the last trading day's close).
   - prediction-market accounts keep the final their own settlement logic wrote; one with no final yet gets one from
     its last update ("source": "last_update").
 
@@ -89,9 +90,9 @@ def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None 
     acct = Account(state=json.loads(json.dumps(st)))
     held = acct.positions()
     px = {k: closes[k] for k in held if not opt.is_option(k) and k in closes}
-    crypto = {}
+    crypto, held_crypto = {}, [k for k in held if not opt.is_option(k) and config.sym_info(k)["class"] == "crypto"]
     if cday and cday != day:
-        crypto = _crypto_closes([k for k in held if config.sym_info(k)["class"] == "crypto"], cday)
+        crypto = _crypto_closes(held_crypto, cday)
         px.update(crypto)
     keys = [k for k in held if opt.is_option(k)]
     if keys:
@@ -107,6 +108,8 @@ def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None 
         del point["unpriced"]
     if crypto:
         point["crypto_close_date"] = cday.isoformat()
+        # Per symbol: a coin missing its last-day row keeps the last trading day's close (review, Dec 22).
+        point["crypto_close_dates"] = {k: (cday if k in crypto else day).isoformat() for k in held_crypto if k in px}
     acct.s["final"] = point
     return acct.to_dict(), point
 

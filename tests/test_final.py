@@ -198,3 +198,25 @@ def test_crypto_falls_back_to_last_trading_day(tmp_path, history, monkeypatch):
     s = _state(tmp_path, "rehearsal", "crypto_fan")
     assert s["last_prices"]["BTC-USD"] == pytest.approx(df.loc["2026-12-31", "Close"])
     assert "crypto_close_date" not in s["final"] and s["final"]["close_date"] == "2026-12-31"
+
+
+def test_crypto_close_date_marked_per_symbol(tmp_path, history, monkeypatch):
+    """One coin has the last calendar day's close and one doesn't: each records the day that priced it."""
+    from arena import final, store as st
+    from arena.broker import Account
+    monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    f = history / "BTC-USD.csv"
+    df = pd.read_csv(f, index_col=0)
+    df.loc["2027-01-03", "Close"] = df.loc["2026-12-31", "Close"] * 1.5
+    df.to_csv(f)
+    g = history / "ETH-USD.csv"
+    eth = pd.read_csv(g, index_col=0)
+    eth.drop(index=[d for d in ("2027-01-01", "2027-01-02", "2027-01-03") if d in eth.index]).to_csv(g)
+    a = Account(100000.0)
+    for sym in ("BTC-USD", "ETH-USD"):
+        px = float(pd.read_csv(history / f"{sym}.csv", index_col=0)["Close"].iloc[-1])
+        a.trade(sym, 30000.0 / px, px, "2026-12-30T10:00:00-05:00", "entry")
+    st.save_state("rehearsal", "crypto_fan", a.to_dict())
+    final.finalize("rehearsal", datetime(2027, 1, 4, 20, 37, tzinfo=final.cal.ET))
+    p = _state(tmp_path, "rehearsal", "crypto_fan")["final"]
+    assert p["crypto_close_dates"] == {"BTC-USD": "2027-01-03", "ETH-USD": "2026-12-31"}

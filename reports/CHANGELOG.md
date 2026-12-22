@@ -86,3 +86,4 @@
 - 2026-12-22: Claude's Pick for Dec 22 unchanged (bought on the first practice day; trading again would only add costs).
 - 2026-12-22: Review: four proposals in the Control room (Claude's Pick diary, Moonshot bet size on the site, a bold-play Learn card, a morning trading-started check). Nightly health "Needs a look" for Dec 21 was a false alarm: the run log began after the close, and the data branch shows updates every 15 minutes all day.
 - 2026-12-22: The League page standings refreshed from the practice run's Dec 21 close (all roster players loaded).
+- 2026-12-22: Official finals record which day priced each coin (`crypto_close_dates`), so a coin missing its last-day price is no longer labelled with the weekend close.
