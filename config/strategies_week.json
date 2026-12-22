@@ -1,0 +1,132 @@
+{
+  "_doc": "Bot settings at the start of this tuning week, written by `python -m arena.tuning snapshot` on Friday after the tuning commit. tests/test_tuning.py fails if a numeric setting in strategies.json moves more than 25% from here (see arena/tuning.py), unless the bot is listed in structural with a date and its CHANGELOG line.",
+  "taken": "2026-12-22",
+  "structural": [],
+  "settings": {
+    "steady": {
+      "top_n": 3,
+      "mom_windows[0]": 21,
+      "mom_windows[1]": 63,
+      "mom_windows[2]": 126,
+      "mom_weights[0]": 0.5,
+      "mom_weights[1]": 0.3,
+      "mom_weights[2]": 0.2,
+      "trend_sma": 150,
+      "vol_target": 0.45,
+      "max_gross": 2.0,
+      "trailing_stop": 0.12,
+      "rebalance_band": 0.05,
+      "lock_in_buffer": 1.01
+    },
+    "aggressive": {
+      "rsi_n": 2,
+      "entry_rsi": 5,
+      "exit_rsi": 70,
+      "exit_sma": 5,
+      "trend_sma": 200,
+      "slots": 3,
+      "max_hold": 10,
+      "max_gross": 1.6,
+      "rebalance_band": 0.05,
+      "trailing_stop": 1.0,
+      "lock_in_buffer": 1.01
+    },
+    "moonshot": {
+      "top_n": 1,
+      "mom_windows[0]": 5,
+      "mom_windows[1]": 10,
+      "mom_windows[2]": 21,
+      "mom_weights[0]": 0.3,
+      "mom_weights[1]": 0.4,
+      "mom_weights[2]": 0.3,
+      "trend_sma": 50,
+      "vol_target": 3.0,
+      "max_gross": 2.0,
+      "trailing_stop": 0.22,
+      "rebalance_band": 0.1,
+      "lock_in_buffer": 1.01,
+      "options.premium_frac": 0.5,
+      "options.otm": 0.15,
+      "options.dte": 30,
+      "options.roll_dte": 7,
+      "options.max_margin_use": 0.85
+    },
+    "cautious": {
+      "trend_sma": 150,
+      "vol_window": 60,
+      "vol_target": 0.45,
+      "max_gross": 1.95,
+      "rebalance_band": 0.05,
+      "trailing_stop": 1.0,
+      "lock_in_buffer": 1.01,
+      "max_weight": 0.6
+    },
+    "sp500": {
+      "holdings.SPY": 0.995,
+      "trailing_stop": 1.0,
+      "rebalance_band": 1.0
+    },
+    "whale": {
+      "lookback_days": 30,
+      "min_insiders": 3,
+      "min_usd": 1000000,
+      "top_n": 8,
+      "min_price": 5,
+      "min_dollar_volume": 20000000,
+      "trailing_stop": 0.25,
+      "rebalance_band": 0.5
+    },
+    "crystal": {},
+    "claude": {
+      "max_weight": 0.4,
+      "stale_days": 5,
+      "rebalance_band": 0.05,
+      "trailing_stop": 1.0
+    },
+    "cautious_momentum_v1": {
+      "top_n": 4,
+      "mom_windows[0]": 21,
+      "mom_windows[1]": 63,
+      "mom_windows[2]": 126,
+      "mom_weights[0]": 0.5,
+      "mom_weights[1]": 0.3,
+      "mom_weights[2]": 0.2,
+      "trend_sma": 150,
+      "vol_target": 0.27,
+      "max_gross": 1.7,
+      "trailing_stop": 0.08,
+      "rebalance_band": 0.05,
+      "lock_in_buffer": 1.01
+    },
+    "aggressive_momentum_v1": {
+      "top_n": 2,
+      "mom_windows[0]": 10,
+      "mom_windows[1]": 21,
+      "mom_windows[2]": 63,
+      "mom_weights[0]": 0.4,
+      "mom_weights[1]": 0.4,
+      "mom_weights[2]": 0.2,
+      "trend_sma": 100,
+      "vol_target": 0.75,
+      "max_gross": 1.6,
+      "trailing_stop": 0.108,
+      "rebalance_band": 0.08,
+      "lock_in_buffer": 1.01
+    },
+    "moonshot_momentum_v1": {
+      "top_n": 1,
+      "mom_windows[0]": 5,
+      "mom_windows[1]": 10,
+      "mom_windows[2]": 21,
+      "mom_weights[0]": 0.3,
+      "mom_weights[1]": 0.4,
+      "mom_weights[2]": 0.3,
+      "trend_sma": 50,
+      "vol_target": 3.0,
+      "max_gross": 2.0,
+      "trailing_stop": 0.22,
+      "rebalance_band": 0.1,
+      "lock_in_buffer": 1.01
+    }
+  }
+}

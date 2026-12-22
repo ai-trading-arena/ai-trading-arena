@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: The weekly 25% rule for bot settings is now checked by a test. config/strategies_week.json holds each bot's settings as of the start of the tuning week (rewritten every Friday after tuning with `python -m arena.tuning snapshot`); a setting that moves further needs a backtested structural change logged here and recorded with `python -m arena.tuning structural`.
 - 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
 - 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
