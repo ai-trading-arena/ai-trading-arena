@@ -54,7 +54,8 @@ Copy everything in the box into the family group chat.
    `python -m arena.recipe --json-file recipe.json --roster-file roster.json` (files, so no quote in a nickname can break the command): a readback, a backtest, how it compares with simply owning the S&P 500, the Nasdaq-100 or gold, and whether it nearly copies someone already in The League.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
+4. After updating the FAMILY_LEAGUE secret, run Actions, "Roster check": it checks ids, nicknames, recipes and the private-words list, names any problem by player id only, and ends with "N players OK" when the roster is clean.
+5. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
    private The League page on claude.ai is just for managing the roster.
 
 ## Privacy: nicknames only

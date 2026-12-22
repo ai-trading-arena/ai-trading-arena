@@ -1,0 +1,245 @@
+"""Roster check: validate the FAMILY_LEAGUE secret right after updating it.
+
+    python -m arena.roster_check                 # reads FAMILY_LEAGUE (and PRIVATE_WORDS, if set)
+    python -m arena.roster_check --store store   # also compares ids with the data branch's accounts
+
+Run from Actions ("Roster check") after every change to the secret. Action logs are public, so every line
+names a player by id (p01, p02 ...) only: never a nickname, a recipe, a symbol or the secret itself.
+Exit code 1 if anything is wrong, 0 when clean.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+from . import config
+from .season import ROSTER_ID, SEASON_DIR
+from .strategies import REBALANCE_CHOICES, check_recipe
+
+SECRET = "FAMILY_LEAGUE"
+SEASONS = ("family-league", "family-practice")   # the seasons that read the roster secret
+MAX_NAME = 30
+
+
+class _DuplicateKey(ValueError):
+    pass
+
+
+def _no_dupes(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise _DuplicateKey(k)
+        out[k] = v
+    return out
+
+
+def season_rules() -> dict:
+    """The strictest rules of the seasons the roster plays in."""
+    allow_options = allow_crypto = True
+    max_gross = 1.0
+    for sid in SEASONS:
+        f = SEASON_DIR / f"{sid}.json"
+        if not f.exists():
+            continue
+        r = json.loads(f.read_text()).get("rules", {})
+        allow_options &= r.get("allow_options", True) is not False
+        allow_crypto &= r.get("allow_crypto", True) is not False
+        caps = [c for c in (r.get("max_gross"), 1.0 if r.get("allow_margin") is False else None) if c is not None]
+        if caps:
+            max_gross = min(max_gross, *caps)
+    return {"allow_options": allow_options, "allow_crypto": allow_crypto, "max_gross": max_gross}
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
+    """Problems with one recipe, worded without its symbols or weights (logs are public)."""
+    if not isinstance(p, dict):
+        return ["params must be a JSON object"]
+    errs = []
+    if p.get("type") != "recipe":
+        errs.append('params "type" must be "recipe"')
+    h = p.get("holdings")
+    if not isinstance(h, dict) or not h:
+        errs.append("needs at least one holding")
+        h = {}
+    bad_w = sum(1 for w in h.values() if not _num(w) or w <= 0)
+    if bad_w:
+        errs.append(f"{bad_w} holding(s) need a positive number as weight")
+    total = sum(w for w in h.values() if _num(w) and w > 0)
+    if total > rules["max_gross"] + 1e-4:
+        errs.append(f"weights add up to more than {rules['max_gross']:.0%} (no borrowing in The League)")
+    opts = [s for s in h if " " in s]
+    if opts and not rules["allow_options"]:
+        errs.append(f"{len(opts)} holding(s) are options, which The League does not allow")
+    unknown = [s for s in h if " " not in s and s not in uni]
+    if unknown:
+        errs.append(f"{len(unknown)} holding(s) not in config/universe.json")
+    if not rules["allow_crypto"]:
+        n = sum(1 for s in h if uni.get(s, {}).get("class") == "crypto")
+        if n:
+            errs.append(f"{n} holding(s) are crypto, which The League does not allow")
+    no_hist = [s for s in h if s in uni and not (history / f"{s.replace('^', '_')}.csv").exists()]
+    if no_hist:
+        errs.append(f"{len(no_hist)} holding(s) have no price history in data/history yet (the nightly job fetches it)")
+    if p.get("rebalance", "never") not in REBALANCE_CHOICES:
+        errs.append(f"rebalance must be one of {', '.join(REBALANCE_CHOICES)}")
+    stop = p.get("trailing_stop", 1.0)
+    if not _num(stop) or not 0.02 <= stop <= 1.0:
+        errs.append("trailing_stop must be a number from 0.02 to 1.0 (1.0 = no stop)")
+    if p.get("stop_basis", "trailing") not in ("trailing", "purchase"):
+        errs.append("stop_basis must be trailing or purchase")
+    if "rebalance_band" in p and (not _num(p["rebalance_band"]) or not 0 < p["rebalance_band"] <= 1):
+        errs.append("rebalance_band must be a number above 0 and at most 1")
+    park = p.get("park_in")
+    if park is not None and park not in uni:
+        errs.append("park_in is not in config/universe.json")
+    if "stay_out_after_stop" in p and not isinstance(p["stay_out_after_stop"], bool):
+        errs.append("stay_out_after_stop must be true or false")
+    if not errs:
+        # Belt and braces: the engine's own recipe check must agree. Its messages name symbols, so count only.
+        try:
+            n = len(check_recipe(p, uni))
+        except (TypeError, ValueError, AttributeError) as e:
+            errs.append(f"the engine's recipe check failed ({type(e).__name__})")
+        else:
+            if n:
+                errs.append(f"fails the engine's recipe check ({n} problem(s))")
+    return errs
+
+
+def existing_ids(store: Path) -> dict[str, list[str]]:
+    """{player id: [seasons where it already has an account]} from the data branch's state files."""
+    out: dict[str, list[str]] = {}
+    for sid in SEASONS:
+        d = store / "seasons" / sid / "state"
+        for f in sorted(d.glob("p*.json")) if d.is_dir() else []:
+            if ROSTER_ID.match(f.stem):
+                out.setdefault(f.stem, []).append(sid)
+    return out
+
+
+def check(raw: str | None, store: Path | None = None, private_words: str | None = None,
+          history: Path | None = None) -> tuple[list[str], list[str], int]:
+    """(problems, notes, players OK). Lines name players by id only."""
+    probs: list[str] = []
+    notes: list[str] = []
+    if not raw or not raw.strip():
+        return [f"{SECRET} is not set or empty"], notes, 0
+    try:
+        doc = json.loads(raw, object_pairs_hook=_no_dupes)
+    except _DuplicateKey as e:
+        k = str(e)
+        what = f"player id {k}" if ROSTER_ID.match(k) else "a key"
+        return [f"{SECRET} lists {what} twice (the engine would silently keep only the last one)"], notes, 0
+    except ValueError as e:
+        # Position only, never the text around it.
+        pos = f" at line {e.lineno}, column {e.colno}" if hasattr(e, "lineno") else ""
+        return [f"{SECRET} is not valid JSON{pos} (look for a trailing comma or a missing quote)"], notes, 0
+    if not isinstance(doc, dict) or not isinstance(doc.get("competitors"), dict):
+        return [f'{SECRET} must look like {{"competitors": {{"p01": {{...}}, ...}}}}'], notes, 0
+    extra = [k for k in doc if k != "competitors"]
+    if extra:
+        notes.append(f"{len(extra)} top-level key(s) besides \"competitors\" are ignored")
+    comps = doc["competitors"]
+    if not comps:
+        probs.append("the roster has no players")
+    uni = config.universe()
+    rules = season_rules()
+    history = history or config.HISTORY_DIR
+    from . import privacy
+    pat = privacy.pattern(privacy.words(private_words)) if private_words else None
+    today = date.today().isoformat()
+    seen_names: dict[str, str] = {}
+    ok = 0
+    for n, (cid, c) in enumerate(comps.items(), 1):
+        if not isinstance(cid, str) or not ROSTER_ID.match(cid):
+            probs.append(f"player #{n}: id must look like p01, p02 (got an id of length {len(cid)})")
+            continue
+        mine: list[str] = []
+        if not isinstance(c, dict):
+            probs.append(f"{cid}: entry must be a JSON object")
+            continue
+        name = c.get("name")
+        if not isinstance(name, str) or not name.strip():
+            mine.append("needs a nickname")
+        elif len(name.strip()) > MAX_NAME:
+            mine.append(f"nickname is longer than {MAX_NAME} characters")
+        elif name != name.strip():
+            mine.append("nickname starts or ends with a space")
+        else:
+            key = name.casefold()
+            if key in seen_names:
+                mine.append(f"has the same nickname as {seen_names[key]}")
+            seen_names.setdefault(key, cid)
+            if ROSTER_ID.match(name.strip().lower()):
+                mine.append("nickname looks like a player id")
+            if pat is not None and privacy._hit(name, pat):
+                mine.append("nickname contains a word from your private list, so the site would show this "
+                            "player by id: change the nickname")
+        if "params" not in c:
+            mine.append("needs params (the recipe)")
+        else:
+            mine += recipe_problems(c["params"], uni, rules, history)
+        if c.get("strategy", "recipe") != "recipe":
+            mine.append('"strategy" must be "recipe" (or left out)')
+        nxt = c.get("next")
+        if nxt is not None:
+            if not isinstance(nxt, dict):
+                mine.append('"next" must be a JSON object with "effective" and "params"')
+            else:
+                eff = nxt.get("effective")
+                try:
+                    if not isinstance(eff, str) or len(eff) != 10:
+                        raise ValueError
+                    date.fromisoformat(eff)
+                except ValueError:
+                    mine.append('"next" needs an "effective" date written YYYY-MM-DD')
+                else:
+                    if eff <= today:
+                        notes.append(f"{cid}: next recipe is already in effect (since {eff})")
+                if "params" not in nxt:
+                    mine.append('"next" needs params (the new recipe)')
+                else:
+                    mine += [f"next recipe: {e}" for e in recipe_problems(nxt["params"], uni, rules, history)]
+        probs += [f"{cid}: {e}" for e in mine]
+        ok += not mine
+    if store is not None:
+        have = existing_ids(store)
+        if not have and not (store / "seasons").is_dir():
+            notes.append("no data branch state found in the store folder: new vs existing ids not checked")
+        for cid in sorted(k for k in comps if isinstance(k, str) and ROSTER_ID.match(k)):
+            if cid in have:
+                notes.append(f"{cid}: existing player (account in {', '.join(have[cid])}); "
+                             "make sure it is still the same person")
+            else:
+                notes.append(f"{cid}: new player (no account yet)")
+        for cid in sorted(set(have) - set(comps)):
+            notes.append(f"{cid}: has an account in {', '.join(have[cid])} but is not in the roster (sits out)")
+    return probs, notes, ok
+
+
+def main(argv: list[str]) -> int:
+    store = Path(argv[argv.index("--store") + 1]) if "--store" in argv else None
+    probs, notes, ok = check(os.environ.get(SECRET), store, os.environ.get("PRIVATE_WORDS") or None)
+    for line in notes:
+        print("NOTE:", line)
+    for line in probs:
+        print("PROBLEM:", line)
+    if probs:
+        print(f"::error::Roster check found {len(probs)} problem(s); {ok} player(s) OK. Fix the {SECRET} secret "
+              "and run this check again.")
+        return 1
+    print(f"{ok} players OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
