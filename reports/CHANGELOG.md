@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Research: the backtest checks stops once a day at the open, the live bots every 15 minutes. Using each day's low as a stand-in, Steady's 12% stop would fire about 7 or 8 times a year instead of about 5, and its goal odds would be about 7.5% instead of 8.4%; Whale Watcher fires about one more stop a year; Moonshot and the example recipes barely change. No settings changed and official results are unchanged; new research flag `python -m arena.backtest --intraday-stops --no-save`. See research/11-intraday-stops.md.
 - 2026-12-22: The weekly 25% rule for bot settings is now checked by a test. config/strategies_week.json holds each bot's settings as of the start of the tuning week (rewritten every Friday after tuning with `python -m arena.tuning snapshot`); a setting that moves further needs a backtested structural change logged here and recorded with `python -m arena.tuning structural`.
 - 2026-12-21: Owner reconfirmed: Claude may make big strategy changes to its bots without asking (inside each charter, backtested, logged). The analyst skill and the architecture doc now say the same as CLAUDE.md; season rules, fees, taxes and scoring still need the owner.
 - 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).

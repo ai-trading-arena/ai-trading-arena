@@ -46,6 +46,15 @@ def guard(acct: Account, marks: dict, px: dict, when: str, meta: dict, p: dict, 
     acct.enforce_margin(margin_px if margin_px is not None else px, when, meta)
 
 
+def intraday_stops(acct: Account, px: dict, lows: dict, park_px: dict, when: str, meta: dict, p: dict) -> list:
+    """Research only (backtest --intraday-stops): after the open, sell anything whose day low crossed its stop,
+    at the stop level, as a stop watched every 15 minutes would have. Parked money buys at `park_px`."""
+    stops = acct.check_stops(px, p.get("trailing_stop", 1.0), when, meta, p.get("stop_basis", "trailing"),
+                             skip=(p["park_in"],) if p.get("park_in") else (), lows=lows)
+    park_proceeds(acct, stops, p, park_px, when, meta)
+    return stops
+
+
 def decide(acct: Account, tgt: dict, px: dict, marks: dict, when: str, day: str, p: dict, goal: float | None,
            meta: dict, band: float, rules: dict | None = None) -> dict:
     """The day's decision: returns the final targets it traded toward. `rules` is the season's rules dict
