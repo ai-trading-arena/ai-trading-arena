@@ -18,6 +18,12 @@ from datetime import date, timedelta
 from . import config, taxes
 
 EPS = 1e-9
+# Decimals kept for quantity and prices in each trades-ledger row (Dec 22). Moonshot buys options at about $0.001 a
+# share by the million shares, so the old 4-decimal prices let the ledger drift dollars from the account's cash.
+# With 10 decimals the ledger rebuilds cash to well under a cent; fees keep 6 decimals (option fees on fractional
+# contracts are not whole cents). Rows carry "dp" so the replay check knows they are precise; older rows have no
+# "dp" and were rounded to 4 decimals (price), 6 (qty) and cents (fees). Pages format these numbers for display.
+LEDGER_DP = 10
 
 
 def _d(s: str) -> date:
@@ -184,8 +190,8 @@ class Account:
             self.s["costs"][k] += v
         self.s["costs"]["slippage"] += abs(qty) * abs(fill - price)
 
-        rec = {"time": when, "sym": sym, "side": side, "qty": round(abs(qty), 6), "price": round(fill, 4),
-               "ref": round(price, 4), "fees": round(fee_total, 2), "reason": reason}
+        rec = {"time": when, "sym": sym, "side": side, "qty": round(abs(qty), LEDGER_DP), "price": round(fill, LEDGER_DP),
+               "ref": round(price, LEDGER_DP), "fees": round(fee_total, 6), "reason": reason, "dp": LEDGER_DP}
         if side == "BUY":
             self.s["cash"] -= notional + fee_total
             cost = (notional + fee_total) / qty
@@ -209,8 +215,8 @@ class Account:
             return None
         if intrinsic > 0.005:
             return self.trade(sym, -q, intrinsic, when, "expired ITM (settled)", forced=True, slip=0.0)
-        rec = {"time": when, "sym": sym, "side": "EXPIRE", "qty": round(q, 6), "price": 0.0, "ref": 0.0,
-               "fees": 0.0, "reason": "expired worthless"}
+        rec = {"time": when, "sym": sym, "side": "EXPIRE", "qty": round(q, LEDGER_DP), "price": 0.0, "ref": 0.0,
+               "fees": 0.0, "reason": "expired worthless", "dp": LEDGER_DP}
         rec["gain"] = round(self._close_lots(sym, q, 0.0, when), 2)
         self.s["lots"].pop(sym, None)
         self.s["peaks"].pop(sym, None)

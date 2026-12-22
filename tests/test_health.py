@@ -77,3 +77,25 @@ def test_replay_allows_price_rounding_on_cheap_options():
     assert replay._stock(st, trades) == []
     st["cash"] -= 50.0
     assert replay._stock(st, trades) and replay._stock(st, trades)[0].startswith("cash")
+
+
+def test_precise_ledger_rows_catch_a_two_dollar_drift():
+    """Rows written since Dec 22 keep 10 decimals and a "dp" tag: a millions-of-shares $0.0012 option trade
+    rebuilds cash to the cent, so a $2 gap is caught (old 4-decimal rows would have hidden it)."""
+    from arena import broker, replay
+    sym = "TECL 2027-05-07 C 116"
+    acct = broker.Account(100000.0)
+    for i in range(40):
+        acct.trade(sym, 2_000_000 + 1234.567 * i, 0.00123456 + 1e-7 * i, f"2026-12-{(i % 9) + 10}T10:00:00",
+                   "entry", slip=0.0137)
+    acct.trade(sym, -acct.qty(sym), 0.0021987, "2026-12-21T10:00:00", "exit", forced=True, slip=0.0137)
+    trades = acct.s["trades"]
+    assert all(t["dp"] == broker.LEDGER_DP for t in trades)
+    st = dict(acct.s)
+    assert replay._stock(st, trades) == []
+    st["cash"] = acct.s["cash"] + 2.0
+    assert replay._stock(st, trades) and replay._stock(st, trades)[0].startswith("cash")
+    # The same trades rounded the old way (no "dp") drift dollars, which only the old allowance forgives.
+    old = [{k: v for k, v in t.items() if k != "dp"} | {"price": round(t["price"], 4), "fees": round(t["fees"], 2)}
+           for t in trades]
+    assert replay._stock(dict(acct.s), old) == []

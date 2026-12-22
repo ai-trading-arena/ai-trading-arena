@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report, rivals,
    headline strip, missed-update banner, final results. */
-import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, pct, pctFine, persona, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, vsSP, why } from "./ui.js";
+import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
@@ -130,7 +130,7 @@ export function openDetail(c) {
         el("div", { class: "hbar" }, el("span", {}, k.replace(/_/g, " ")), el("div", { class: "track" }, el("div", { class: "fill", style: `width:${(v / maxC) * 100}%` })), el("span", {}, usd(v, 2)))));
     body.push(el("h3", {}, "Positions"), c.positions.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["Symbol", "Qty", "Price", "Value", "Weight", "Unrealized"].map(h => el("th", {}, h)))),
-      el("tbody", {}, c.positions.map(p => el("tr", {}, el("td", {}, p.sym), el("td", {}, p.qty), el("td", {}, usd(p.price, 2)), el("td", {}, usd(p.value)),
+      el("tbody", {}, c.positions.map(p => el("tr", {}, el("td", {}, p.sym), el("td", {}, p.qty), el("td", {}, usdPx(p.price)), el("td", {}, usd(p.value)),
         el("td", {}, (p.weight * 100).toFixed(1) + "%"), el("td", { class: p.unrealized >= 0 ? "up" : "down" }, usd(p.unrealized)))))))
       : el("p", { class: "muted" }, "All cash."));
     const d = state.details[state.season.id + "/" + c.id];
@@ -139,8 +139,8 @@ export function openDetail(c) {
       el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))));
     body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
-      el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, x.side), el("td", {}, x.sym), el("td", {}, x.qty),
-        el("td", {}, usd(x.price, 2)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
+      el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, x.side), el("td", {}, x.sym), el("td", {}, qtyFmt(x.qty)),
+        el("td", {}, usdPx(x.price)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
       : el("p", { class: "muted" }, "No trades yet."));
   }
   document.getElementById("detail-body").replaceChildren(...body);

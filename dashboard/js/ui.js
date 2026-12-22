@@ -22,6 +22,10 @@ export function svg(tag, attrs = {}, ...kids) {
   return n;
 }
 export const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+// Trade prices and share counts (Dec 22): the ledger keeps 10 decimals, so pages round here. A price under $1 (a
+// cheap option, $0.0012 a share) shows 3 significant digits instead of "$0.00".
+export const usdPx = v => !v || Math.abs(v) >= 1 ? usd(v || 0, 2) : (v < 0 ? "-$" : "$") + Math.abs(v).toPrecision(3);
+export const qtyFmt = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 export const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 export const pct = (v, d = 1) => Math.abs(v) < 0.5 * 10 ** -(d + 2) ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 // Race lanes: one decimal near the start, rounded toward $100,000 from below, so $99,984 reads "$99.9K", not "$100K".
