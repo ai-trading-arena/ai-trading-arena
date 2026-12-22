@@ -1,6 +1,6 @@
 ---
 name: arena-analyst
-description: Write the AI Trading Arena daily report after the US market close from the live ledgers; on Fridays, tune the rule-based bots within their charters and limits.
+description: Write the AI Trading Arena daily report after the US market close from the live ledgers (the practice run too, before Jan 4); on Fridays, tune the rule-based bots within their charters and limits.
 ---
 
 # Daily analyst
@@ -16,8 +16,27 @@ description: Write the AI Trading Arena daily report after the US market close f
    - **Costs and taxes:** fees, slippage, interest, tax owed.
    - **What we learned today:** one honest takeaway.
    - **Watch tomorrow:** one line per bot.
+   Make it insightful, not a list of numbers: say WHY each bot moved (which holding or bet drove it, from the state's
+   `lots` vs `last_prices`, or the realized rows), tie each move to the bot's rule (`config/strategies.json`), give
+   Crystal Ball's biggest wins and losses with the side it took (YES or NO, from the `settle` rows of its
+   `ledger/crystal/trades.jsonl`, about 40 lines), and Moonshot's option risk (strike vs price, days to expiry).
+   Add an **Odd things and bugs** section when something looks wrong (say it plainly; a real bug also goes into
+   `research/BACKLOG.md`), and run `STORE_DIR=../store python -m arena.health 1`.
+   Format: the site's renderer only knows `#` headings, `- ` bullets, paragraphs and `**bold**`: no tables, no links,
+   and no `**` inside quoted market titles. Name League players by nickname only.
 3. Tuning follows the one rule in CLAUDE.md ("Strategy autonomy" and "Cadence", owner reconfirmed Dec 21): only on Fridays (see below), never the benchmark, and every change logged in `reports/CHANGELOG.md` with the reason. Big and structural changes to Claude-owned bots are Claude's call when a backtest supports them and they stay inside the bot's charter; they don't need a proposal. Changes to season rules, fees, margin, taxes or scoring always do (the season freeze test enforces that).
 4. Commit and push. The next tick publishes the report to the dashboard.
+
+## Practice run (before Jan 4)
+The nightly runs this skill for the practice run on every NYSE trading day before Season 1 (seasons `rehearsal`
+and `family-practice` in `site/summary.json`), first and kept short, so a report never lapses.
+- Same file name (`reports/YYYY-MM-DD.md`, the day traded) and the same sections, but the Headline starts with
+  "Practice day N:" and the first paragraph says plainly that this is the practice run, that nothing counts, and
+  that every account resets to $100,000 when Season 1 and The League start on Jan 4.
+- Lead with what practice is for: anything that traded differently from its charter or looks broken goes in
+  "Odd things and bugs" and the backlog.
+- Friday tuning follows the same cadence as during a season.
+- No report on days the stock market was closed (weekends, Dec 25, Jan 1).
 
 ## Privacy
 - The League shows on the public League tab under nicknames only. Reports may mention players by nickname,

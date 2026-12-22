@@ -151,7 +151,15 @@ export function openDetail(c) {
 // ---------------------------------------------------------------- report + health
 export function renderReport() {
   const r = state.summary.report, box = document.getElementById("report");
-  if (!r) { box.replaceChildren(el("p", { class: "muted" }, "Claude's first daily report appears after the first trading day.")); return; }
+  if (!r) {
+    // No report yet (Dec 22): say when the next one is written. The nightly session writes it around 11:45 PM ET
+    // on trading days (weekdays; market holidays are skipped too, so this can be a day early).
+    const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })), d = new Date(ny);
+    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    const when = d.getDate() === ny.getDate() ? "tonight" : d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) + " night";
+    box.replaceChildren(el("p", { class: "muted" }, `No report yet. Claude writes one after each trading day, around 11:45 PM ET; the next one is due ${when}.`));
+    return;
+  }
   box.replaceChildren(el("p", { class: "muted" }, "Report for " + r.date), ...markdown(r.markdown));
 }
 
