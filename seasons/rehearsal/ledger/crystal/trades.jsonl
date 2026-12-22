@@ -10,3 +10,8 @@
 {"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC25GBCHI-CHI4:no","qty":2108,"price":0.51,"fees":36.88,"reason":"bold play","title":"Chicago wins by over 3.5 points?"}
 {"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC24HOUPHI-HOU8:yes","qty":1529,"price":0.48,"fees":26.72,"reason":"bold play","title":"Houston wins by over 7.5 points?"}
 {"time":"2026-12-21T15:17:51-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC25BUFDEN-BUF4:yes","qty":1354,"price":0.47,"fees":23.61,"reason":"bold play","title":"Buffalo wins by over 3.5 points?"}
+{"time":"2026-12-22T00:00:20-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC21NEKC-KC11:yes","qty":53459,"price":0.0,"fees":0.0,"gain":-28199.25,"reason":"settled: lost","title":"Kansas City wins by over 10.5 points?"}
+{"time":"2026-12-22T00:00:20-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC21NEKC-KC10:no","qty":24061,"price":1.0,"fees":0.0,"gain":12332.77,"reason":"settled: won","title":"Kansas City wins by over 9.5 points?"}
+{"time":"2026-12-22T00:00:20-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC21NEKC-KC8:no","qty":2402,"price":1.0,"fees":0.0,"gain":1327.92,"reason":"settled: won","title":"Kansas City wins by over 7.5 points?"}
+{"time":"2026-12-22T00:00:20-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC21NEKC-KC14:yes","qty":2306,"price":0.0,"fees":0.0,"gain":-1077.66,"reason":"settled: lost","title":"Kansas City wins by over 13.5 points?"}
+{"time":"2026-12-22T00:00:20-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC21NEKC-KC15:yes","qty":2117,"price":0.0,"fees":0.0,"gain":-882.37,"reason":"settled: lost","title":"Kansas City wins by over 14.5 points?"}
