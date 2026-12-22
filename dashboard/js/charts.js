@@ -297,16 +297,18 @@ export function compareChart(series, start) {
   const pts = series.map(([c, cv]) => [c, (cv || []).map(p => [Date.parse(p[0]), p[2] / start - 1])]).filter(([, p]) => p.length > 1);
   if (pts.length < 2) return el("p", { class: "muted small" }, "Not enough history to compare yet.");
   const xs = pts.flatMap(([, p]) => p.map(q => q[0])), ys = pts.flatMap(([, p]) => p.map(q => q[1])).concat([0]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs); let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * 0.1 || 0.005; lo -= pad; hi += pad;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs); let lo = Math.min(...ys), hi = Math.max(...ys);
+  const pad = Math.max((hi - lo) * 0.1, (0.02 - (hi - lo)) / 2); lo -= pad; hi += pad;   // at least 2% tall, so axis labels differ
   const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
-  const cols = ["var(--series-1)", "var(--series-3)"], dash = ["", "6 4"];
+  const cols = pts.map(([c], i) => c.benchmark ? "var(--series-0)" : ["var(--series-1)", "var(--series-3)"][i]), dash = ["", "6 4"];   // the S&P 500 stays gray
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": pts.map(([c, p]) => `${c.name} ${pct(p[p.length - 1][1])}`).join(" vs ") });
   for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, pct(v)));
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }));
   pts.forEach(([c, p], i) => root.append(svg("path", { d: p.map((q, k) => (k ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join(""), fill: "none", stroke: cols[i], "stroke-width": 2.5, "stroke-dasharray": dash[i] })));
-  const lead = [...pts].sort((a, b) => b[1][b[1].length - 1][1] - a[1][a[1].length - 1][1])[0][0];
+  const last = pts.map(([, p]) => p[p.length - 1][1]), even = Math.abs(last[0] - last[1]) < 0.0005;   // same when rounded to 0.1%
+  const lead = pts[last[0] >= last[1] ? 0 : 1][0];
   return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`))),
-    el("p", { class: "small" }, el("b", {}, `${lead.name} is ahead.`)));
+    el("p", { class: "small" }, el("b", {}, even ? "About even so far." : `${lead.name} is ahead.`)));
 }
 export function valueChart(curve, trades, start, goal, c) {
   const W = chartW(), H = 220, m = { l: 64, r: 10, t: 10, b: 22 };

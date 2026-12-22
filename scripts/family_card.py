@@ -4,7 +4,8 @@
     python scripts/family_card.py <site_dir> <out_dir> --work    # monthly card for sharing at work: bots only
 
 Writes <out_dir>/latest.html, latest.png, latest.txt and an archived copy per week. Before Season 1
-starts it makes a "Meet the bots" preview; after that, "Week N in the Arena". Rendering uses
+starts it makes a "Meet the bots" preview; after that, "Week N in the Arena", and on the Saturday closest to
+the season's midpoint a "Halfway there" recap. Rendering uses
 Playwright (installed in the workflow). Public numbers only: bots, never The League entries.
 """
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import html
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 LEARN = [
@@ -45,13 +46,52 @@ def lane(v: float, goal: float | None, start: float = 100_000) -> float:
     return 25 + 75 * min(1.0, (v - start) / ((goal or start * 1.5) - start))
 
 
-def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
+def halfway_saturday(season: dict) -> date:
+    """The Saturday closest to the middle of a season (Season 1, Jan 4 to Apr 2: Feb 20). A tie goes to the earlier one."""
+    a, b = (datetime.fromisoformat(season[k]).date() for k in ("start", "end"))
+    mid = a + (b - a) / 2
+    after = mid + timedelta(days=(5 - mid.weekday()) % 7)
+    before = after - timedelta(days=7)
+    return before if (mid - before) <= (after - mid) else after
+
+
+def halfway(summary: dict, off: dict, started: list[dict], pers: dict) -> tuple[str, str]:
+    """Halfway recap (Dec 22): the biggest mover, the award race leaders and each bot's distance to its goal.
+    The standings rows and The League top 3 come from the weekly card around it."""
+    e = html.escape
+    bots = [c for c in started if not c.get("benchmark")]
+    bench = next((c for c in started if c.get("benchmark")), None)
+    mover = max(bots, key=lambda c: abs(c["return_pct"]), default=None)
+    out, d0 = "", datetime.fromisoformat(off["start"])
+    since = f"{d0.strftime('%b')} {d0.day}"
+    if mover:
+        vs = (f' The S&amp;P 500 is at {signed(bench["return_pct"])}.' if bench else "")
+        out += (f'<div class="b"><b>🚀 Biggest mover since {since}</b><p>{e(pers.get(mover["id"], {}).get("avatar", ""))} {e(mover["name"])} '
+                f'{"climbed" if mover["return_pct"] >= 0 else "fell"} {signed(mover["return_pct"])[1:] if mover["return_pct"] else "0.0%"} '
+                f'after tax, the biggest swing of any bot.{vs}</p></div>')
+    goals = []
+    for c in sorted((c for c in bots if c.get("goal")), key=lambda c: -c["goal"]):
+        gap = c["goal"] - c["after_tax"]
+        goals.append(f'{e(c["name"])}: {"goal reached!" if gap <= 0 else "$" + format(round(gap), ",") + " to go"}')
+    if goals:
+        out += f'<div class="b"><b>🏁 Distance to each goal</b><p>{"&nbsp;· ".join(goals)}</p></div>'
+    race = off.get("award_race") or []
+    if race:
+        out += ('<div class="b"><b>🏅 Award race: leading right now</b><p>' + "&nbsp;&nbsp;".join(
+            f'{e(a["emoji"])} {e(a["award"])}: {e(a["name"].replace(" (buy & hold)", ""))}' for a in race[:5]) + "</p></div>")
+    lead = max(bots, key=lambda c: c["after_tax"], default=None)
+    caption = (f"Halfway there in the AI Trading Arena: {lead['name']} leads at {signed(lead['return_pct'])}. Pretend money, real prices."
+               if lead else "Halfway there in the AI Trading Arena. Pretend money, real prices.")
+    return out, caption
+
+
+def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) -> tuple[str, str, str]:
     seasons = summary["seasons"]
     off = next(s for s in seasons if s["mode"] == "official")
     pers = summary.get("personalities", {})
     started = [c for c in off["competitors"] if c.get("started")]
     e = html.escape
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
     learn = LEARN[now.isocalendar()[1] % len(LEARN)]
     head = (summary.get("report") or {}).get("markdown", "")
     headline = next((l[9:].strip() for l in head.splitlines() if l.startswith("Headline:")), "")
@@ -97,11 +137,15 @@ def build(summary: dict, site_dir: Path, url: str) -> tuple[str, str, str]:
                  f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
         # Coming up this week (Dec 21): the next Fed decision or inflation report within 7 days.
         ev = next((x for x in summary.get("events") or [] if x["date"] <= (now + timedelta(days=7)).date().isoformat()), None)
-        if ev:
+        if ev and title != "Halfway there":   # the recap card needs the room
             d = datetime.fromisoformat(ev["date"])
             extra += (f'<div class="b"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
                       f'{"Interest-rate news can swing every bot." if ev["kind"] == "fed" else "Inflation news can move stocks and bonds."}</p></div>')
         caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {signed(best['return_pct'])}. Pretend money, real prices."
+        if now.date() == halfway_saturday(off):   # the midpoint week's card is a recap instead
+            tag, title = f"{off['name'].split(':')[0]} · week {week}", "Halfway there"
+            extra, caption = halfway(summary, off, started, pers)
+            headline = ""   # the recap is the story this week, and it needs the room
     # The League: top players by nickname (public, nicknames only; the private-words guard checks the card).
     lg = next((s for s in seasons if s["id"] == "family-league"), None)
     if lg:

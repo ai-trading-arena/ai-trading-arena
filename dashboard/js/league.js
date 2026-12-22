@@ -1,7 +1,7 @@
 /* The League tab (nicknames only) and Try your own recipe. */
 import { el, fmtDate, getJSON, nyDate, pct, pctFine, raceSwitch, stack, state, symInfo, term, usd, visibleRaces } from "./ui.js";
-import { renderRace, sparkline } from "./charts.js";
-import { weeksPanel } from "./leaderboard.js";
+import { compareChart, renderRace, sparkline } from "./charts.js";
+import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // ---------------------------------------------------------------- try your own recipe (owner-approved, Dec 21)
 // A quick, in-browser guide: how a mix of funds did in every 13-week stretch since 2014, from weekly closes, before
 // taxes and trading costs, next to simply owning the S&P 500, the Nasdaq-100 or gold. Nothing is saved or sent.
@@ -108,6 +108,30 @@ export function tryRecipePanel() {
   return box;
 }
 
+// Head-to-head (new, Dec 22): any two players, or a player and the S&P 500, as % change on one chart.
+// Curves come from the per-player detail files renderFamily already loaded for the race replay.
+export function leagueCompare(season) {
+  const short = c => ({ ...c, name: c.benchmark ? "S&P 500" : c.name });
+  const pool = season.competitors.filter(c => c.started && (state.details[season.id + "/" + c.id] || {}).curve?.length > 1).map(short);
+  if (pool.length < 2 || !pool.some(c => !c.benchmark)) return null;
+  const players = pool.filter(c => !c.benchmark).sort((a, b) => b.after_tax - a.after_tax);
+  const bench = pool.find(c => c.benchmark);
+  let a = players[0].id, b = bench ? bench.id : players[1].id;
+  const out = el("div", { class: "cmp-out", "aria-live": "polite" });
+  const draw = () => {
+    const ca = pool.find(c => c.id === a), cb = pool.find(c => c.id === b);
+    out.replaceChildren(a === b ? el("p", { class: "muted small" }, "Pick two different names to compare.")
+      : compareChart([[ca, state.details[season.id + "/" + a].curve], [cb, state.details[season.id + "/" + b].curve]], season.starting_cash));
+  };
+  const pick = (id, label, val, set) => [el("label", { for: id, class: "small" }, label),
+    el("select", { id, onchange: e => { set(e.target.value); draw(); } },
+      [...players, ...(bench ? [bench] : [])].map(c => el("option", { value: c.id, selected: c.id === val }, c.name)))];
+  draw();
+  return el("section", { class: "panel" }, el("h2", {}, "⚔️ Head-to-head"),
+    el("p", { class: "muted small" }, "Pick two players, or a player and the S&P 500, to see both on one chart as % change since the start, after tax."),
+    el("div", { class: "cmp lg-cmp" }, ...pick("lg-cmp-a", "Compare ", a, v => { a = v; }), ...pick("lg-cmp-b", " with ", b, v => { b = v; })),
+    out);
+}
 // ---------------------------------------------------------------- family league (public, nicknames only)
 // "Entries close" reminder (backlog, Dec 21): shown on The League tab until the official League's deadline passes.
 export function entriesBanner() {
@@ -149,7 +173,7 @@ export async function renderFamily() {
         el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts Jan 4"}`),
         el("p", {}, `🤖 Best AI bot: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts Jan 4"}`))),
     raceBox,
-    ...[weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
+    ...[leagueCompare(live), awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
       el("div", { class: "value" }, usd(c.after_tax)),

@@ -322,7 +322,8 @@ def _combined_views(built: list[dict]) -> list[dict]:
             continue
         main, fam = by_id[cv["with"]], by_id[s["id"]]
         comps = list(main["competitors"]) + [c for c in fam["competitors"] if not c["benchmark"]]
-        views.append({**main, "id": cv["id"], "name": cv["name"], "mode": "combined", "competitors": comps})
+        views.append({**{k: v for k, v in main.items() if k != "award_race"}, "id": cv["id"], "name": cv["name"], "mode": "combined",
+                      "competitors": comps})
     return views
 
 
@@ -347,8 +348,9 @@ def recipe_prices() -> dict:
     return out
 
 
-def awards(season: dict, comps: list[dict]) -> list[dict]:
-    """End-of-season awards (owner-approved, Dec 21): the stories a podium misses. One winner each, from the ledgers."""
+def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
+    """End-of-season awards (owner-approved, Dec 21): the stories a podium misses. One winner each, from the ledgers.
+    With live=True (award race, Dec 22): the same awards for a season still running, worded as "so far"."""
     players = [c for c in comps if c.get("started") and not c.get("benchmark") and not c.get("pending")]
     if not players:
         return []
@@ -380,12 +382,12 @@ def awards(season: dict, comps: list[dict]) -> list[dict]:
         if up > 0.02:
             out.append({"emoji": "🔄", "award": "Biggest comeback", "name": who, "detail": f"climbed {up:.0%} from its low of ${low:,.0f}"})
     calm = min(players, key=lambda c: (c.get("n_trades", 0), -c["after_tax"]))
-    out.append({"emoji": "🧘", "award": "Most patient", "name": calm["name"], "detail": f"only {calm.get('n_trades', 0)} trade{'' if calm.get('n_trades', 0) == 1 else 's'} all season"})
+    out.append({"emoji": "🧘", "award": "Most patient", "name": calm["name"], "detail": f"only {calm.get('n_trades', 0)} trade{'' if calm.get('n_trades', 0) == 1 else 's'} {'so far' if live else 'all season'}"})
     if bench:
         near = min(players, key=lambda c: abs(c["after_tax"] - bench["after_tax"]))
         out.append({"emoji": "📈", "award": "Closest to the S&P 500", "name": near["name"],
-                    "detail": "finished level with it" if abs(near["after_tax"] - bench["after_tax"]) < 1 else
-                    f"finished ${abs(near['after_tax'] - bench['after_tax']):,.0f} {'ahead of' if near['after_tax'] >= bench['after_tax'] else 'behind'} it"})
+                    "detail": ("level with it right now" if live else "finished level with it") if abs(near["after_tax"] - bench["after_tax"]) < 1 else
+                    f"{'' if live else 'finished '}${abs(near['after_tax'] - bench['after_tax']):,.0f} {'ahead of' if near['after_tax'] >= bench['after_tax'] else 'behind'} it{' right now' if live else ''}"})
     return out
 
 
@@ -418,6 +420,10 @@ def build(tick_report: dict | None = None) -> dict:
             entry["entries_close"] = s["rules"]["entries_close"]
         if status == "finished":
             entry["awards"] = awards(s, comps)
+        elif status == "live":   # award race (Dec 22): who is leading each award right now
+            race = awards(s, comps, live=True)
+            if race:
+                entry["award_race"] = race
         out["seasons"].append(entry)
     out["seasons"] += _combined_views(out["seasons"])
     rp = recipe_prices()

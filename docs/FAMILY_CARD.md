@@ -21,6 +21,8 @@ so that one tap stays yours.
 
 On Saturday at 10 AM you get a notification. Tap it, check the card, and tap **Send**.
 
+Halfway through a season (Feb 20 for Season 1) that week's card is a "Halfway there" recap instead: standings, the biggest mover, distance to each goal, the award race and The League top 3.
+
 ## Try it now
 
 Open the card address above in Safari to see this week's card. In the Shortcut, tap the play button to run it once.

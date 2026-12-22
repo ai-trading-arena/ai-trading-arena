@@ -28,6 +28,7 @@ export async function selectSeason(id) {
   renderRace();
   renderCards();
   renderWeeks();
+  renderAwardRace();
   renderMoves();
   const comps = state.season.competitors.filter(c => c.started);
   await Promise.all(comps.map(async c => {
@@ -320,6 +321,20 @@ export function weeksPanel(season, title) {
             el("span", { class: "small " + (v >= 0 ? "up" : "down") }, pct(v)))))));
     })));
   return box;
+}
+// Award race (new, Dec 22): who is leading each end-of-season award right now, while the season runs.
+export function renderAwardRace() {
+  const box = document.getElementById("awardrace"), panel = awardRacePanel(state.season);
+  box.hidden = !panel;
+  if (panel) box.replaceChildren(...panel.childNodes);
+}
+export function awardRacePanel(season) {
+  const list = season.status === "live" ? season.award_race || [] : [];
+  if (!list.length) return null;
+  return el("section", { class: "panel awards award-race" }, el("h2", {}, "🏅 Award race: leading right now"),
+    el("p", { class: "muted small" }, "The awards handed out when the season ends, and who would win each one today."),
+    el("ul", {}, list.map(a => el("li", {}, el("span", { class: "aw-emoji", "aria-hidden": "true" }, a.emoji),
+      el("div", {}, el("b", {}, `${a.award}: ${a.name.replace(" (buy & hold)", "")}`), el("div", { class: "muted small" }, a.detail))))));
 }
 export function renderMoves() {
   const rows = groupMoves((state.summary.moves || {})[state.season.id] || []).slice(0, 15);
