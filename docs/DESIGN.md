@@ -102,8 +102,8 @@ Ask first: how often will someone see it?
 
 - No third-party scripts, fonts, images or CDNs. The Content-Security-Policy in `index.html` blocks them; keep it that
   way.
-- Build the DOM with `el()` and text nodes; never `innerHTML` with data (market titles and filings are untrusted text).
-- Data files stay small (summary under about 100 KB); details load per bot on demand.
+- Build the DOM with `el()` (in `dashboard/js/ui.js`) and text nodes; never `innerHTML` with data (market titles and filings are untrusted text).
+- Data files stay small (`summary.json` under its 150 KB budget, about 55 KB now; `tests/test_budgets.py`); details load per bot on demand.
 - No layout reads (`getBoundingClientRect`, `offsetWidth`) inside render loops; use CSS grid and flex.
 
 ## Review checklist (before pushing a dashboard change)

@@ -13,7 +13,7 @@ Want your own copy, with your own bots, scoreboard and settings? It takes about
 ## Steps
 
 1. **Copy the repo.** On this repo's page, click **Fork**. Choose your account (or your organization).
-   **Uncheck "Copy the main branch only"** (the scoreboard needs the `data` branch too), then click **Create fork**.
+   **Uncheck "Copy the main branch only"** (the bots need the `live` and `data` branches too), then click **Create fork**.
 2. **Turn on the automation.** In your copy, click the **Actions** tab, then the green
    **I understand my workflows, go ahead and enable them** button.
 3. **Turn on the website.** **Settings**, then **Pages**. Under Build and deployment, set **Source** to **GitHub Actions**.
