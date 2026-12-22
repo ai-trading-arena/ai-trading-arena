@@ -52,6 +52,8 @@ def check_url(url: str) -> str:
     host = u.netloc.lower()
     if host in FORBIDDEN_HOSTS or any(p in u.path.lower() for p in FORBIDDEN_PATH_PARTS):
         raise SafetyViolation(f"refusing a call to a trading endpoint: {url}")
+    if u.scheme != "https":
+        raise SafetyViolation(f"only https is allowed (keys and contact details must never travel in clear text): {u.scheme}")
     if host not in ALLOWED_HOSTS:
         raise SafetyViolation(f"host not on the market-data allowlist: {host}")
     return url

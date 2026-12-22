@@ -102,8 +102,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          busy=$(gh api "repos/$REPO/actions/workflows/heartbeat.yml/runs?per_page=10" \
-                   --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length')
+          # Never fail the tick for this (a failed keepalive would mark a good tick red and email the owner).
+          # It doesn't restart a heartbeat whose last run failed within the hour, so a broken heartbeat can't loop.
+          runs=$(gh api "repos/$REPO/actions/workflows/heartbeat.yml/runs?per_page=10" 2>/dev/null) || { echo "::warning::could not read heartbeat runs"; exit 0; }
+          busy=$(echo "$runs" | jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length')
           if [ "${busy:-0}" -gt 0 ]; then echo "A heartbeat is already running."; exit 0; fi
-          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main && echo "Started a heartbeat."
+          recent_fail=$(echo "$runs" | jq --arg t "$(date -u -d '-60 min' +%Y-%m-%dT%H:%M:%SZ)" '[.workflow_runs[] | select(.conclusion=="failure" and .updated_at > $t)] | length')
+          if [ "${recent_fail:-0}" -gt 0 ]; then echo "::warning::the heartbeat failed in the last hour; not restarting it automatically"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main >/dev/null 2>&1 \
+            && echo "Started a heartbeat." || echo "::warning::could not start a heartbeat (is it disabled?)"
 

@@ -145,14 +145,18 @@ def main() -> None:
         print("No usable markets: refusing to publish an empty release (the old one stays).")
         sys.exit(1)
     # Add to the history instead of replacing it (Dec 21: an all-topics run overwrote the earlier topics' rows).
-    # Earlier rows come from the current release (downloaded into data/kalshi by the workflow) and the one-time
-    # seed in data/kalshi_seed; a row for the same market and day from this run wins.
-    new_rows = len(df)
-    for prev in (ROOT / "data" / "kalshi_seed" / "kalshi_daily.csv.gz", ROOT / "data" / "kalshi" / "kalshi_daily.csv.gz"):
+    # Earlier rows come from the current release (downloaded into data/kalshi by the workflow); a row for the same market and day from this run wins.
+    new_rows, prev_rows = len(df), 0
+    for prev in (ROOT / "data" / "kalshi" / "kalshi_daily.csv.gz",):
         if prev.exists() and prev.stat().st_size > 64:
-            df = pd.concat([pd.read_csv(prev), df], ignore_index=True)
+            old = pd.read_csv(prev)
+            prev_rows = len(old)
+            df = pd.concat([old, df], ignore_index=True)
     if len(df):
         df = df.drop_duplicates(subset=["date", "ticker"], keep="last").sort_values(["date", "ticker"])
+    if not PROBE and len(df) < prev_rows:
+        print(f"History would shrink ({prev_rows:,} to {len(df):,} rows): refusing to publish (the old one stays).")
+        sys.exit(1)
     print(f"this run: {new_rows:,} rows; history after merging: {len(df):,} rows, {df['ticker'].nunique() if len(df) else 0:,} markets")
     df.to_csv(OUT / "kalshi_daily.csv.gz", index=False)
     (OUT / "SUMMARY.md").write_text(

@@ -46,16 +46,21 @@ def is_public(s: dict) -> bool:
     return s.get("public", True)
 
 
+_WARNED: set = set()
+
+
 def load(season_id: str) -> dict:
     s = json.loads((SEASON_DIR / f"{season_id}.json").read_text())
     if s.get("roster_secret"):
         try:
             roster = private_roster(s["roster_secret"])
-        except (ValueError, TypeError, AttributeError) as e:
+        except (ValueError, TypeError, AttributeError, KeyError) as e:
             # A typo in the roster secret must not stop every bot (opening-day audit, Dec 22): the League's
             # players sit out until it is fixed, and the run log says so. Never print the secret itself.
-            print(f"::warning::{s['roster_secret']} secret could not be read ({type(e).__name__}): "
-                  f"its players sit out until it is fixed", file=sys.stderr)
+            if s["roster_secret"] not in _WARNED:   # once per run, not on every load
+                _WARNED.add(s["roster_secret"])
+                print(f"::warning::{s['roster_secret']} secret could not be read ({type(e).__name__}): "
+                      f"its players sit out until it is fixed", file=sys.stderr)
             roster = {}
             s["roster_error"] = type(e).__name__
         s["competitors"] = {**s["competitors"], **roster}

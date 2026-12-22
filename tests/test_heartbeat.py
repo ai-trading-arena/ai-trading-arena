@@ -82,5 +82,6 @@ def test_keepalive_runs_at_any_hour():
     """Every tick that starts makes sure some heartbeat runs, whatever the time (no market-hours check left)."""
     from tests.test_workflows import _step_script as step
     script = step("tick.yml", "Start the heartbeat if none is running")
-    assert "date" not in script
+    assert "%H%M" not in script and "%u" not in script     # no market-hours window left
     assert "heartbeat.yml/dispatches" in script
+    assert "failed in the last hour" in script             # a heartbeat that keeps failing isn't restarted in a loop

@@ -175,18 +175,21 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
     beat = sum(1 for c in bots if bench and c["after_tax"] > bench["after_tax"])
     score = (f"{beat} of {len(bots)} AI bots {'is' if beat == 1 else 'are'} beating the S&amp;P 500 after taxes and trading costs"
              + (f" (S&amp;P 500 {signed(bench['return_pct'])})." if bench else "."))
-    since = now.replace(day=1).strftime("%Y-%m-%d")
-    changes = [(cid, c) for cid, b in (summary.get("bots") or {}).items() for c in b.get("changes", []) if c.get("date", "") >= since]
+    first = now.replace(day=1)                                   # the card reviews the month that just ended
+    since = (first - timedelta(days=1)).replace(day=1).strftime("%Y-%m-%d")
+    until = first.strftime("%Y-%m-%d")
+    changes = [(cid, c) for cid, b in (summary.get("bots") or {}).items() for c in b.get("changes", [])
+               if since <= c.get("date", "") < until]
     names = {c["id"]: c["name"] for c in race["competitors"]}
     if changes:
         newest = max(c.get("date", "") for _, c in changes)
         cid, last = min(((i, c) for i, c in changes if c.get("date") == newest), key=lambda x: len(x[1]["what"]))
         first = last["what"].split(". ")[0].rstrip(".")
         first = first + "." if len(first) <= 120 else first[:117].rsplit(" ", 1)[0] + "…"
-        changed = (f"Claude changed {len(changes)} thing{'s' if len(changes) != 1 else ''} in the bots this month, each backtested first. "
+        changed = (f"Claude changed {len(changes)} thing{'s' if len(changes) != 1 else ''} in the bots last month, each backtested first. "
                    f"For example, {e(names.get(cid, cid))}: {e(first)}")
     else:
-        changed = "No strategy changes this month."
+        changed = "No strategy changes last month."
     extra = (f'<div class="b"><b>📊 Scorecard</b><p>{score} Leader: {e(ranked[0]["name"])} at {signed(ranked[0]["return_pct"])}.</p></div>'
              f'<div class="b"><b>🔧 What the AI changed</b><p>{changed}</p></div>'
              f'<div class="b"><b>🧱 How it works</b><p>Plain code trades fictional $100,000 accounts every 15 minutes at real prices, with real fees, '

@@ -347,6 +347,9 @@ def tick(now: datetime | None = None) -> dict:
     sess = cal.session(now)
     active = seasons.active(now)
     report = {"time": now.isoformat(timespec="seconds"), "session": sess, "seasons": [], "warnings": []}
+    for s in active:   # a typo in the League secret: its players sit out, and the site's health line says why
+        if s.get("roster_error"):
+            report["warnings"].append(f"{s['name']}: the player list (roster secret) could not be read, so its players sat out this update")
     if not active:
         report["warnings"].append("no active season")
         # Logged like any tick (season walk, Dec 22): without the line, arena.health counted every market day

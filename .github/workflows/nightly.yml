@@ -43,9 +43,16 @@ jobs:
       # A finished season's final result: every account valued at the official closes of its last trading day
       # (the live tick's after-hours final is only provisional). After the whale
       # data step, so Whale Watcher's stocks have their closes too. Does nothing until a season has ended.
+      # Finals write the bots' saved state, so they run the code CI approved (the live branch), with tonight's
+      # fresh prices from this checkout (release gate, security review Dec 22).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: live, path: livecode, persist-credentials: false }
       - name: Official final results
-        env: { STORE_DIR: store }
-        run: python -m arena.final
+        run: |
+          rm -rf livecode/data/history livecode/data/insiders
+          ln -s "$PWD/data/history" livecode/data/history
+          if [ -d data/insiders ]; then ln -s "$PWD/data/insiders" livecode/data/insiders; fi
+          cd livecode && STORE_DIR="$GITHUB_WORKSPACE/store" python -m arena.final
       - name: Private-words guard (final results)
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

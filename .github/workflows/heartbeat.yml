@@ -43,7 +43,13 @@ jobs:
         run: |
           # live gets the mode helper once CI promotes the commit that added it; until then take it from main.
           [ -f scripts/heartbeat_mode.py ] || { git fetch -q --depth=1 origin main && git checkout -q FETCH_HEAD -- scripts/heartbeat_mode.py; }
-          eval "$(python3 scripts/heartbeat_mode.py)"
+          # A broken helper must stop here (not loop through failed runs): its output is checked before use.
+          out=$(python3 scripts/heartbeat_mode.py) || { echo "::error::heartbeat_mode.py failed"; exit 1; }
+          eval "$out"
+          case "${mode:-}:${interval:-}:${until:-}" in
+            market:900:[0-9]*|offhours:3600:[0-9]*|off*:3600:[0-9]*) ;;
+            *) echo "::error::heartbeat_mode.py gave an unexpected answer"; exit 1;;
+          esac
           echo "Mode: $mode, a tick every $((interval / 60)) min until $(date -u -d "@$until" +%H:%MZ)."
           # Stop when this mode ends or after about 5h45m, whichever comes first.
           deadline=$(( $(date -u +%s) + 345*60 ))

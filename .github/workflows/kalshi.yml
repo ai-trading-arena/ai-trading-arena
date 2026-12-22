@@ -30,7 +30,15 @@ jobs:
       - run: pip install --require-hashes -r requirements.lock
       - name: Current history (each run adds to it)
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: scripts/get_kalshi_data.sh
+        run: |
+          # If a history exists but can't be downloaded, stop: publishing this run alone would wipe it.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/kalshi-data" >/dev/null 2>&1; then
+            mkdir -p data/kalshi
+            gh release download kalshi-data -R "$GITHUB_REPOSITORY" -D data/kalshi --clobber
+            test -s data/kalshi/kalshi_daily.csv.gz || { echo "::error::the existing history did not download"; exit 1; }
+          else
+            echo "No history yet: this run starts it."
+          fi
       - name: Fetch settled markets and daily prices
         env:
           MAX_MINUTES: ${{ inputs.probe && '4' || inputs.max_minutes || '240' }}
