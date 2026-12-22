@@ -178,3 +178,4 @@ Open (minor):
 - [ ] The private-words guard checks file contents, not file or folder names (all names are ids today).
 
 - [ ] **Nightly data job starts late:** GitHub started it at 07:55 UTC on Dec 22 instead of 01:37 (6 hours late), so new prices, odds and official finals land in the early morning. Harmless now; on Jan 4 night it would delay the practice runs' official finals. Fix: the off-hours heartbeat dispatches nightly.yml once after 01:30 UTC if no nightly run has started that day.
+- [ ] **Ledger precision for cheap options:** the ledger rounds prices to 4 decimals, so a $0.0012 option bought by the millions of shares makes the replay check drift by dollars (the worker widened its tolerance to the exact rounding bound on Dec 22, which is correct). Better: store option prices with 6 to 8 decimals in broker.trade's record, then tighten replay again.
