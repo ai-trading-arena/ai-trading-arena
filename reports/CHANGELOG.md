@@ -1,6 +1,12 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
+- 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
+- 2026-12-21: Review fix: up and down streaks now break on any real down or up day; only truly flat days (under 0.01%) are skipped. Before, moves under 0.5% were ignored, so streaks ran through real losing days.
+- 2026-12-21: Review fix: the weekly health check expects fewer updates on early-close days (14 on a 1 PM close like Dec 24, 26 on a full day), so those days no longer count as thin.
+- 2026-12-21: Review fix: live options that expire today now settle only once the market opens at 9:30 AM ET, not at midnight on after-hours prices; after expiry day they always settle. The backtest already settled at the open; its results are unchanged.
+- 2026-12-21: Review fix: a Claude's Pick file with a missing or non-number weight no longer crashes every update; it is reported as a problem and the bot holds the S&P 500, as with a stale pick.
 - 2026-12-21: Fresh code review fixes: a holding with no live price is no longer "exited" at yesterday's price in a rebalance, and a margin call no longer crashes the tick on one (both left alone instead); Whale Watcher waits instead of selling every pick into SPY when the insider-data download fails; the dashboard showed every sell as a buy (ledger sides are uppercase), now fixed in the explanations, moves feed and chart markers. Backtest results unchanged.
 - 2026-12-21: Learn tab: "Inflation report days" card (since 2025 the S&P 500 moved 0.87% on CPI days vs 0.73% on others; marked as an early read, 23 reports).
 - 2026-12-21: Family card shows a "Coming up" box when a Fed decision or inflation report is within a week; About tab timeline updated with the evening's features.

@@ -592,32 +592,33 @@ function lanePos(v, start, goal) {
   if (v <= start) return Math.max(0, (v / start) * RACE_START);
   return RACE_START + (100 - RACE_START) * Math.min(1, (v - start) / ((goal || start * 1.5) - start));
 }
-function replayDays() {
+// Both take the season being drawn: the League tab draws its own season, not the bots' one in state.season.
+function replayDays(s = state.season) {
   const days = new Set();
-  for (const c of state.season.competitors.filter(c => c.started)) {
-    const d = state.details[state.season.id + "/" + c.id];
+  for (const c of s.competitors.filter(c => c.started)) {
+    const d = state.details[s.id + "/" + c.id];
     for (const p of (d && d.curve) || []) days.add(p[0].slice(0, 10));
   }
   return [...days].sort();
 }
-function valueOn(c, day) {
+function valueOn(c, day, s = state.season) {
   if (!day) return c.after_tax;
-  const d = state.details[state.season.id + "/" + c.id], pts = (d && d.curve) || [];
-  let v = c.started ? state.season.starting_cash : c.after_tax;
+  const d = state.details[s.id + "/" + c.id], pts = (d && d.curve) || [];
+  let v = c.started ? s.starting_cash : c.after_tax;
   for (const p of pts) { if (p[0].slice(0, 10) <= day) v = p[2]; else break; }
   return v;
 }
 function renderRace(s = state.season, box = document.getElementById("race")) {
   const anyStarted = s.competitors.some(c => c.started);
-  const days = anyStarted ? replayDays() : [];
+  const days = anyStarted ? replayDays(s) : [];
   if (state.replay && state.replay.season !== s.id) state.replay = null;
   const lanesBox = el("div", { class: "lanes" });
   const drawLanes = day => {
     const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
-    const spRet = bench ? valueOn(bench, day) / start - 1 : null;
-    const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day) - valueOn(a, day));
+    const spRet = bench ? valueOn(bench, day, s) / start - 1 : null;
+    const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
     lanesBox.replaceChildren(...lanes.map(c => {
-      const v = valueOn(c, day), pos = lanePos(v, start, c.goal), m = markOf(c);
+      const v = valueOn(c, day, s), pos = lanePos(v, start, c.goal), m = markOf(c);
       const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
       const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
       return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
@@ -956,7 +957,7 @@ async function renderFamily() {
   const bench = live.competitors.find(c => c.benchmark);
   const off = state.summary.seasons.find(s => s.mode === "official");
   const bestBot = off ? off.competitors.filter(c => c.started && !c.benchmark).sort((a, b) => b.after_tax - a.after_tax)[0] : null;
-  for (const c of players.filter(c => c.started)) {
+  for (const c of live.competitors.filter(c => c.started)) {   // the S&P 500 too, for the race replay's gray tick
     const k = live.id + "/" + c.id;
     if (!state.details[k]) { try { state.details[k] = await getJSON(`data/${c.detail || k + ".json"}`); } catch { state.details[k] = { curve: [], trades: [] }; } }
   }

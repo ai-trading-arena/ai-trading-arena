@@ -148,7 +148,8 @@ def _streak(season_id: str, cid: str) -> dict | None:
     v = [days[d] for d in sorted(days)]
     if len(v) < 3:
         return None
-    ch = [b - a for a, b in zip(v, v[1:]) if abs(b - a) > 0.005 * a]   # ignore flat days (cash, weekends for crypto)
+    # Skip only truly flat days (all cash, weekends for crypto): any real move up or down, however small, counts.
+    ch = [b - a for a, b in zip(v, v[1:]) if abs(b - a) > 0.0001 * abs(a)]
     if not ch:
         return None
     up, n = ch[-1] > 0, 0
@@ -455,7 +456,7 @@ def build(tick_report: dict | None = None) -> dict:
         from . import claude_pick
         pk = claude_pick.load()
         out["claude_pick"] = {"as_of": pk["as_of"], "reasoning": pk["reasoning"], "targets": pk["targets"]}
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         pass
     store.write_site("summary.json", out)
     bt = _backtest()

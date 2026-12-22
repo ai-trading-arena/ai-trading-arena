@@ -53,6 +53,21 @@ A11Y = """(sel) => {
 }"""
 
 
+def league_replay_problems(page) -> list[str]:
+    """The League race replays the League's own days: rewound to its first day, the players show that day's values,
+    not a flat $100,000 each (which is what reading the bots' season instead of the League's looked like)."""
+    sel = "#tab-family .replay input"
+    if not page.locator(sel).count():
+        return []
+    page.eval_on_selector(sel, "e => { e.value = 0; e.dispatchEvent(new Event('input')); }")
+    labels = page.eval_on_selector_all("#tab-family .lane:not(.pending)", "es => es.map(e => e.getAttribute('aria-label'))")
+    page.eval_on_selector(sel, "e => { e.value = e.max; e.dispatchEvent(new Event('input')); }")
+    players = [x for x in labels if not x.startswith("S&P 500")]
+    if players and all(x.endswith(": $100,000 after tax") for x in players):
+        return ["League replay shows every player at $100,000 on its first day (wrong season's dates)"]
+    return []
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -118,6 +133,8 @@ def main(out_dir: str = "out/ui") -> int:
                                             + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
                         if season:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
+                        if tab == "family" and not season:
+                            problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
         b.close()
