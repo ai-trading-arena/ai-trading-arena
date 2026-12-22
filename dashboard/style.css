@@ -428,6 +428,8 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .awards ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .awards li { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
 .aw-emoji { font-size: 22px; line-height: 1; }
+/* Award race while a season runs: the same list, a little tighter */
+.award-race ul { gap: 6px; } .award-race li { padding: 8px 10px; } .award-race .aw-emoji { font-size: 18px; }
 /* Try your own recipe (League tab) */
 .try-rows { display: grid; gap: 8px; margin: 10px 0 4px; }
 .try-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto auto; gap: 8px; align-items: center; }
@@ -459,6 +461,7 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .wbar.neg > span { background: var(--down); }
 .wk-bars .wbar { width: 100%; margin: 0; } .wk-bars .wbar > span { background: var(--up); } .wk-bars .wbar.neg > span { background: var(--down); }
 .cmp { margin-top: 12px; } .cmp select { font: inherit; font-size: 16px; min-height: 44px; margin-left: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.lg-cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; } .lg-cmp select { min-width: 0; max-width: 100%; }
 .cmp-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; } .cmp-key i { display: inline-block; width: 18px; }
 
 /* ---- UX review fixes (Dec 22): phones first ---- */

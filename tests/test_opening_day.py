@@ -49,3 +49,8 @@ def test_opening_day_switchover(tmp_path, monkeypatch):
     assert all(a["name"] and a["detail"] for a in practice["awards"])
     s1 = next(x for x in summary["seasons"] if x["id"] == "season-1")
     assert s1["status"] == "live" and "awards" not in s1
+    # Award race (Dec 22): the same awards while the season runs, worded for now, not "all season".
+    race = {a["award"]: a for a in s1["award_race"]}
+    assert "Most patient" in race and "so far" in race["Most patient"]["detail"]
+    assert all(a["name"] and a["detail"] and "finished" not in a["detail"] for a in s1["award_race"])
+    assert not any("award_race" in x for x in summary["seasons"] if x["mode"] == "combined")

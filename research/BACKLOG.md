@@ -153,7 +153,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - **Nightly:** Claude's Pick, daily report, health one-liner, League page standings refresh.
 - **Monthly:** League change window; Mix lab prices; option model calibration; Crystal Ball track record vs crowd odds (is it beating the crowd or just lucky?); review costs (Actions minutes stay free only while the repo is public).
 - **Watch for outside changes:** Kalshi API (probe run monthly: `kalshi.yml` with probe), Alpaca option feed, yfinance breaking, bls.gov/federalreserve.gov page changes (calendar keeps old dates and warns), GitHub runner or action deprecations (Dependabot bumps the `.txt` inputs; regenerate the locks with pip-compile).
-- **Mid-season extras (nice to have):** a halfway recap card (week 6), "leading for an award" on the site, a League head-to-head view like the bots' one.
+- [x] **Mid-season extras (nice to have):** a halfway recap card (built Dec 22: the Saturday closest to the midpoint, Feb 20 for Season 1), "leading for an award" on the site (the award race on the Leaderboard and The League tab), a League head-to-head view like the bots' one.
 
 ### Season end and after (April)
 - Official finals and awards (built; verify on the day). Archive Season 1 (keep it visible as finished results; move big ledgers to a release if the data branch grows).
