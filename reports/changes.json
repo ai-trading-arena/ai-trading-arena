@@ -112,5 +112,11 @@
     "bot": "crystal",
     "what": "Bets on every topic, including sports and politics, but never on violence, crime or death.",
     "why": "Owner's decision: open more markets so it finds more bets; keep violence, crime and death out because kids follow the site."
+  },
+  {
+    "date": "2026-12-21",
+    "bot": "moonshot",
+    "what": "Sizes its option bets by how far it still is from $1,000,000: 75% of the money in options at the start, less as it gets closer, never under 10%.",
+    "why": "In tests on past markets this bold-play rule reached $1M more often than a fixed half (5.0% vs 3.8% of seasons in 2014-2019, 2.1% vs 0.9% since 2020), though it also loses half more often."
   }
 ]

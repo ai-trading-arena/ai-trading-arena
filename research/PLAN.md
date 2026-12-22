@@ -27,10 +27,10 @@ different engines.
 ## Checklist (tick as done)
 
 - [x] 09 Cautious (done Dec 21, research/09-cautious-risk-parity.md): Volatility-targeted diversified allocation (stocks, bonds, gold, T-bills), risk parity vs fixed mixes; banks the goal
-- [ ] 04 Steady: Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing
+- [x] 04 Steady: Time-series trend following across stock, sector, bond and gold ETFs; volatility-managed sizing (tested Dec 21 inside research/09: rejected, Steady keeps momentum)
 - [x] 03 Aggressive: Swing trading on leveraged ETFs (done Dec 21, research/03-aggressive-swing.md)
 - [x] 01 Moonshot: Options convexity (done Dec 21, research/01-moonshot-options.md)
-- [ ] 02 Moonshot: Bold-play sizing with options
+- [x] 02 Moonshot: Bold-play sizing with options (done Dec 21, research/02-moonshot-bold-sizing.md)
 - [x] 05 Steady: Regime detection for the trend engine (Dec 21, no change kept; research/05-steady-regime.md)
 - [ ] 08 Aggressive: Leveraged-ETF volatility decay
 - [ ] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting)

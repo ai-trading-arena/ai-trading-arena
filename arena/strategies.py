@@ -101,6 +101,30 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
     return out
 
 
+def apply_bold_sizing(targets: dict, after_tax_value: float, goal: float | None, p: dict) -> dict:
+    """Bold play for the options slice (research 02, Dec 21): on roll days, size the call-option slice by how far
+    the account still is from its goal. Far away: bet the full slice; close: bet less, since a smaller win is enough.
+    Optional `options.bold` = {"ref": 9.0, "power": 0.5, "min": 0.1, "max": 0.6}: slice = premium_frac *
+    (needed gain / ref) ** power, clipped to [min, max]. Off when `bold` is missing."""
+    from .options import is_option
+    b = (p.get("options") or {}).get("bold")
+    if not (b and goal and after_tax_value > 0 and targets.get("_roll")):
+        return targets
+    opts = [k for k in targets if not k.startswith("_") and is_option(k)]
+    if len(opts) != 1:
+        return targets
+    k = opts[0]
+    pf = targets[k]
+    need = max(0.0, goal / after_tax_value - 1.0)
+    new = min(b.get("max", 0.6), max(b.get("min", 0.1), p["options"].get("premium_frac", pf)
+                                     * (need / b.get("ref", 9.0)) ** b.get("power", 0.5)))
+    rest = 1.0 - pf
+    f = (1.0 - new) / rest if rest > 1e-9 else 0.0
+    out = {s: (w if s.startswith("_") else w * f) for s, w in targets.items()}
+    out[k] = new
+    return out
+
+
 def _momentum(panel: Panel, p: dict) -> list[dict]:
     f = features(panel, p)
     return [targets_at(f, i, p) for i in range(len(panel.dates))]

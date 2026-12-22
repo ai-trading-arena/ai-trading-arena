@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from . import config
 from .broker import Account
-from .strategies import apply_exits, apply_lock_in, park_proceeds
+from .strategies import apply_bold_sizing, apply_exits, apply_lock_in, park_proceeds
 
 NO_RULES: dict = {}   # default: nothing restricted (backtests run before a season was picked)
 
@@ -60,7 +60,9 @@ def decide(acct: Account, tgt: dict, px: dict, marks: dict, when: str, day: str,
     """The day's decision: returns the final targets it traded toward. `rules` is the season's rules dict
     (None means no restrictions)."""
     from .backtest import after_tax_value
-    locked = apply_lock_in(tgt, after_tax_value(acct)[0], goal, p, acct.equity())
+    atv = after_tax_value(acct)[0]
+    tgt = apply_bold_sizing(tgt, atv, goal, p)
+    locked = apply_lock_in(tgt, atv, goal, p, acct.equity())
     acct.s["locked_in"] = locked is not tgt
     tgt = apply_exits(locked, acct.s, p, day)
     if "_roll" in tgt:
