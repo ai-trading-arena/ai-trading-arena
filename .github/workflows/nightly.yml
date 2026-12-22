@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: data, path: store, persist-credentials: false }
+        with: { ref: data, path: store }   # credentials kept: the official final results are pushed to data below
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements.lock
@@ -40,6 +40,25 @@ jobs:
               echo "::warning::SEC insider filings fetch failed; keeping the filings we already have"
             fi
           fi
+      # A finished season's final result: every account valued at the official closes of its last trading day
+      # (the live tick's after-hours final is only provisional). After the whale
+      # data step, so Whale Watcher's stocks have their closes too. Does nothing until a season has ended.
+      - name: Official final results
+        env: { STORE_DIR: store }
+        run: python -m arena.final
+      - name: Private-words guard (final results)
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python -m arena.privacy store
+      - name: Save final results
+        working-directory: store
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "Official final results $(date -u +%Y-%m-%d)"
+          ok=0; for i in 1 2 3 4; do git pull -q --rebase origin data && git push -q origin HEAD:data && ok=1 && break; sleep $((i*5)); done; [ "$ok" = 1 ] || { echo "::error::could not save the final results after several tries"; exit 1; }
       # Public results use the generic tax setting in config/arena.json (owner's
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.
       - name: Official backtest (generic tax setting)

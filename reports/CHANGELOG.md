@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-22: Review fix: a season's final result now comes from the official closing prices of its last trading day (Dec 31 for the practice runs), written by the nightly job. The after-hours final from the live update is only provisional, and a season gets a final even if no update ran after the final bell. Scoring itself is unchanged.
 - 2026-12-22: Review fix: when Claude's Pick has no fresh pick (a missed night, or a broken file), the bot now keeps what it holds and skips trading for the day with the warning "Claude's Pick held: no fresh pick". Before, it sold everything into the S&P 500 and bought it back the next night, paying costs and short-term tax twice. Only a bot that holds nothing yet starts in the S&P 500.
 - 2026-12-22: Safer League checks: the recipe checker now reads the recipe and the roster from files (`--json-file`, `--roster-file`), so text from a family member's message never goes into a shell command.
 - 2026-12-22: Nightly session now checks the last day's updates every night and puts a "Needs a look" verdict in its summary, so the owner's notification shows it; the Friday post to the Control room stays.

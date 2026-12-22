@@ -92,7 +92,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     at, tax = acct.after_tax()
     point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2), "tax": tax["total"]}
     if ended:
-        acct.s["final"] = point
+        acct.s["final"] = {**point, "source": "live"}   # kept by arena.final (settlement decides)
     new_trades = acct.s["trades"][n_trades:]
     store.append(s["id"], cid, "trades", new_trades)
     store.append(s["id"], cid, "equity", [point])
@@ -266,7 +266,7 @@ def tick(now: datetime | None = None) -> dict:
             point = {"t": ts, "equity": round(acct.equity(), 2), "after_tax": round(at, 2),
                      "cash": round(acct.cash, 2), "tax": tax["total"]}
             if ended:
-                acct.s["final"] = point
+                acct.s["final"] = {**point, "source": "live"}   # provisional: arena.final replaces it with official closes
             new_trades = acct.s["trades"][n_trades:]
             store.append(s["id"], cid, "trades", new_trades)
             store.append(s["id"], cid, "equity", [point])

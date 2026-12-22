@@ -1,0 +1,146 @@
+"""Official final results (architecture review, Dec 22): a season's final value comes from the official closes of its
+last trading day, not from whichever after-hours update happened to run after the final bell. The practice runs end
+Sunday Jan 3 2027 at 23:59, so their last trading day is Thursday Dec 31 (Jan 1 is a holiday)."""
+import json
+import shutil
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+PRACTICE = ("rehearsal", "family-practice")
+DAYS = ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]
+BUMP = 1.03   # Dec 31 closes sit 3% above the last real close, so an official final is easy to tell apart
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    """data/history copied and extended through Dec 31 2026 (crypto through Jan 3), so the test never depends on
+    tonight's real prices."""
+    from arena import config
+    h = tmp_path / "history"
+    shutil.copytree(config.HISTORY_DIR, h)
+    for f in h.glob("*.csv"):
+        df = pd.read_csv(f, index_col=0)
+        last = df.iloc[-1]
+        crypto = f.stem.endswith("-USD")
+        days = pd.date_range("2026-12-22", "2027-01-03").strftime("%Y-%m-%d").tolist() if crypto else DAYS
+        rows = []
+        for d in days:
+            if d in df.index:
+                continue
+            r = last.copy()
+            if d >= "2026-12-31":
+                for c in ("Open", "High", "Low", "Close"):
+                    r[c] = last[c] * BUMP
+            rows.append(r.rename(d))
+        if rows:
+            df = pd.concat([df, pd.DataFrame(rows)])
+            df.index.name = "Date"
+            df.to_csv(f)
+    monkeypatch.setattr(config, "HISTORY_DIR", h)
+    return h
+
+
+def _state(store: Path, sid: str, cid: str) -> dict:
+    return json.loads((store / "seasons" / sid / "state" / f"{cid}.json").read_text())
+
+
+def _snapshot(store: Path) -> dict:
+    return {p: p.read_bytes() for p in sorted((store / "seasons").rglob("*.json"))}
+
+
+def test_last_trading_day():
+    from arena import final, season
+    assert final.last_trading_day(season.load("rehearsal")["end_dt"]) == date(2026, 12, 31)
+    assert final.last_trading_day(season.load("season-1")["end_dt"]) == date(2027, 4, 2)
+    assert final.last_trading_day(datetime.fromisoformat("2027-04-02T12:00:00-04:00")) == date(2027, 4, 1)
+
+
+def test_official_final_replaces_after_hours_one(tmp_path, history, monkeypatch):
+    import dry_run
+    store = tmp_path / "store"
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    # A trading day, then a late Sunday-night update after the final bell writes the provisional (live) finals.
+    dry_run.run(str(store), times=[datetime(2026, 12, 30, 10, 0), datetime(2027, 1, 3, 23, 59, 30)])
+    from arena import final, season
+    for sid in PRACTICE:
+        for cid in season.competitors(season.load(sid)):
+            assert _state(store, sid, cid)["final"]["source"] == "live", (sid, cid)
+    # Before the end nothing changes; Season 1 hasn't ended, so it is never touched.
+    before = _snapshot(store)
+    assert final.finalize("rehearsal", datetime(2027, 1, 3, 12, 0, tzinfo=final.cal.ET)) == {}
+    assert _snapshot(store) == before
+    res = final.finalize_all(datetime(2027, 1, 4, 20, 37, tzinfo=final.cal.ET))
+    assert res["season-1"] == {}
+    from arena.backtest import after_tax_value
+    from arena.broker import Account
+    closes = pd.read_csv(history / "SPY.csv", index_col=0)["Close"]
+    for sid in PRACTICE:
+        for cid in season.competitors(season.load(sid)):
+            st = _state(store, sid, cid)
+            f = st["final"]
+            if st.get("kind") == "event":
+                assert f["source"] == "live", (sid, cid)            # prediction markets settle their own way
+                continue
+            assert f["source"] == "official_close" and f["close_date"] == "2026-12-31", (sid, cid, f)
+            assert f["t"] == "2026-12-31T16:00:00-05:00" and not f.get("unpriced"), (sid, cid, f)
+            # Same after-tax arithmetic as the live tick, at the Dec 31 closes.
+            assert abs(after_tax_value(Account(state=st))[0] - f["after_tax"]) < 0.01, (sid, cid)
+    spy = _state(store, "rehearsal", "sp500")
+    assert spy["last_prices"]["SPY"] == pytest.approx(closes["2026-12-31"])
+    # Running again changes nothing.
+    snap = _snapshot(store)
+    final.finalize_all(datetime(2027, 1, 5, 20, 37, tzinfo=final.cal.ET))
+    assert _snapshot(store) == snap
+    # The dashboard's final results and awards still build from it.
+    from arena import site
+
+    class Jan5(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            t = datetime(2027, 1, 5, 10, 0, tzinfo=final.cal.ET)
+            return t if tz is None else t.astimezone(tz)
+    monkeypatch.setattr(site, "datetime", Jan5)
+    site.build(None)
+    summary = json.loads((store / "site" / "summary.json").read_text())
+    practice = next(x for x in summary["seasons"] if x["id"] == "rehearsal")
+    assert practice["status"] == "finished" and practice["awards"]
+    by_id = {c["id"]: c for c in practice["competitors"] if c.get("started")}
+    assert by_id["sp500"]["final"]["source"] == "official_close"
+    assert by_id["sp500"]["after_tax"] == pytest.approx(by_id["sp500"]["final"]["after_tax"], abs=0.01)
+
+
+def test_final_without_any_update_after_the_bell(tmp_path, history, monkeypatch):
+    import dry_run
+    store = tmp_path / "store"
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    dry_run.run(str(store), times=[datetime(2026, 12, 30, 10, 0), datetime(2026, 12, 31, 10, 0)])
+    from arena import final, season
+    for sid in PRACTICE:
+        for cid in season.competitors(season.load(sid)):
+            assert not _state(store, sid, cid).get("final")
+    final.finalize_all(datetime(2027, 1, 4, 20, 37, tzinfo=final.cal.ET))
+    for sid in PRACTICE:
+        for cid in season.competitors(season.load(sid)):
+            st = _state(store, sid, cid)
+            want = "last_update" if st.get("kind") == "event" else "official_close"
+            assert st["final"]["source"] == want, (sid, cid, st["final"])
+    snap = _snapshot(store)
+    final.finalize_all(datetime(2027, 1, 4, 21, 0, tzinfo=final.cal.ET))
+    assert _snapshot(store) == snap
+
+
+def test_waits_for_the_closes(tmp_path, monkeypatch):
+    """If data/history doesn't have the last trading day yet, nothing is written and a later night tries again."""
+    from arena import final, store as st
+    monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    st.save_state("rehearsal", "sp500", {"schema": 1, "cash": 100000.0, "lots": {}, "realized": [], "trades": [], "last_prices": {}})
+    monkeypatch.setattr(final, "_closes", lambda day: None)
+    before = _snapshot(tmp_path)
+    assert "_waiting" in final.finalize("rehearsal", datetime(2027, 1, 4, 20, 37, tzinfo=final.cal.ET))
+    assert _snapshot(tmp_path) == before
