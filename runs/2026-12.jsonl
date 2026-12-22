@@ -26,3 +26,4 @@
 {"t":"2026-12-22T10:15:57-05:00","session":"regular","seconds":21.9,"source":"alpaca+yahoo","trades":0,"warnings":[],"options":{"rehearsal/moonshot":{"listed":469,"market_priced":0,"model_priced":1,"model_gap_median":-0.424,"model_gap_n":2}}}
 {"t":"2026-12-22T10:30:51-05:00","session":"regular","seconds":19.2,"source":"alpaca+yahoo","trades":0,"warnings":[],"options":{"rehearsal/moonshot":{"listed":469,"market_priced":0,"model_priced":1,"model_gap_median":null,"model_gap_n":0}}}
 {"t":"2026-12-22T10:45:52-05:00","session":"regular","seconds":19.6,"source":"alpaca","trades":0,"warnings":[],"options":{"rehearsal/moonshot":{"listed":469,"market_priced":0,"model_priced":1,"model_gap_median":null,"model_gap_n":0}}}
+{"t":"2026-12-22T11:00:56-05:00","session":"regular","seconds":21.3,"source":"alpaca","trades":0,"warnings":[],"options":{"rehearsal/moonshot":{"listed":470,"market_priced":0,"model_priced":1,"model_gap_median":-0.447,"model_gap_n":1}}}
