@@ -34,6 +34,13 @@ jobs:
       - name: Whale bot data
         env: { GH_TOKEN: "${{ github.token }}" }
         run: scripts/get_insider_data.sh
+      # Merged price history as one file (data/cache, plain arrays, never pickle); arena/data.py checks its own
+      # content key and rebuilds it if any price file differs, so a stale or missing cache only costs time.
+      - name: Price panel cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/cache
+          key: panel-${{ hashFiles('data/history/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
       - name: Tick
         env:
           STORE_DIR: store
