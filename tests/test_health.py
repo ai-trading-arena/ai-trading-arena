@@ -44,3 +44,23 @@ def test_bot_of_the_week(tmp_path, monkeypatch):
     built = json.loads((tmp_path / "site" / "summary.json").read_text())["seasons"]
     w = site._weeks([s for s in built if s["id"] == "rehearsal"], today=date(2026, 12, 29))["rehearsal"]
     assert [r["week"] for r in w] == ["2026-12-21"] and w[0]["winner"] != "sp500" and "sp500" in w[0]["changes"]
+
+
+def test_early_close_days_expect_fewer_ticks(monkeypatch):
+    """Dec 24 closes at 1 PM, so 14 ticks is a full day there, not a thin one, and coverage counts 14, not 26."""
+    from datetime import date, time, timedelta
+    from arena import calendar as cal, health, replay, store
+    assert health.expected_ticks(date(2026, 12, 23)) == 26 and health.expected_ticks(date(2026, 12, 24)) == 14
+
+    def day(d, close):
+        t, out = datetime.combine(d, time(9, 30), tzinfo=cal.ET), []
+        while t.time() < close:
+            out.append({"t": t.isoformat(), "session": "regular"})
+            t += timedelta(minutes=15)
+        return out
+    runs = day(date(2026, 12, 23), time(16, 0)) + day(date(2026, 12, 24), time(13, 0))
+    monkeypatch.setattr(store, "read_runs", lambda months: runs)
+    monkeypatch.setattr(replay, "check", lambda: {})
+    h = health.summary(days=2, now=datetime(2026, 12, 24, 20, 0, tzinfo=cal.ET))
+    assert h["expected_market_ticks"] == 40 and h["market_ticks"] == 40 and h["coverage"] == 1.0
+    assert h["thin_days"] == [] and h["verdict"].startswith("Healthy")

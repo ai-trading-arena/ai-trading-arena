@@ -114,3 +114,7 @@ def test_streak(tmp_path, monkeypatch):
     vals = [100000, 101000, 100000, 99000, 99000, 98000]
     store.append("s", "b", "equity", [{"t": f"2027-01-0{i + 4}T15:00:00-05:00", "after_tax": v} for i, v in enumerate(vals)])
     assert site._streak("s", "b") == {"dir": "down", "days": 3}
+    # A small real down day (0.2%) breaks an up streak; a flat day (under 0.01%) is skipped.
+    vals = [100000, 101000, 100800, 101500, 101504, 102200]
+    store.append("s", "c", "equity", [{"t": f"2027-01-0{i + 4}T15:00:00-05:00", "after_tax": v} for i, v in enumerate(vals)])
+    assert site._streak("s", "c") == {"dir": "up", "days": 2}

@@ -19,11 +19,22 @@ def load() -> dict:
     return json.loads(PATH.read_text())
 
 
+def _weight_ok(w) -> bool:
+    return isinstance(w, (int, float)) and not isinstance(w, bool) and w == w and abs(w) != float("inf")
+
+
 def problems(pick: dict, p: dict) -> list[str]:
+    if not isinstance(pick, dict):
+        return ["the pick is not a JSON object"]
     uni, t = config.universe(), pick.get("targets") or {}
+    if not isinstance(t, dict):
+        return ["targets is not a list of symbol weights"]
     errs = [f"{s} is not in the universe" for s in t if s not in uni]
-    errs += [f"{s} weight {w} is outside 0 to {p['max_weight']}" for s, w in t.items() if not (0 <= w <= p["max_weight"])]
-    if sum(t.values()) > 1.0001:
+    bad = [s for s, w in t.items() if not _weight_ok(w)]
+    errs += [f"{s} weight {t[s]!r} is not a number" for s in bad]
+    errs += [f"{s} weight {w} is outside 0 to {p['max_weight']}" for s, w in t.items()
+             if s not in bad and not (0 <= w <= p["max_weight"])]
+    if not bad and sum(t.values()) > 1.0001:
         errs.append("weights add up to more than 100%")
     if not pick.get("reasoning"):
         errs.append("missing reasoning")
@@ -31,11 +42,15 @@ def problems(pick: dict, p: dict) -> list[str]:
 
 
 def targets(p: dict, today: date | None = None) -> dict:
+    """The pick's weights, or SPY if the file is missing, malformed, invalid or stale. Never raises: the live tick
+    calls this outside any try, so a bad pick must not stop the tick for every competitor."""
     try:
         pick = load()
+        if problems(pick, p):
+            return {"SPY": 0.99}
         stale = ((today or date.today()) - date.fromisoformat(pick["as_of"])).days > p.get("stale_days", 5)
-        if problems(pick, p) or stale:
+        if stale:
             return {"SPY": 0.99}
         return {s: float(w) for s, w in pick["targets"].items() if w > 0}
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {"SPY": 0.99}

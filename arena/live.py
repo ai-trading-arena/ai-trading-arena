@@ -197,7 +197,7 @@ def tick(now: datetime | None = None) -> dict:
                 from . import options as opt
                 opt_tgt = _strategy_targets(panel, p)
                 v20 = {k: float(v) for k, v in panel.vol().iloc[-1].items() if v == v}
-                opt.settle_expired(acct, quotes, now.date(), ts)
+                opt.settle_expired(acct, quotes, now.date(), ts, now=now)
                 opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), p.get("options", {}))
                 held = {k for k in acct.positions() if opt.is_option(k)}
                 # Real listed contracts and their bid/ask where Alpaca has them; the model fills any gap (Dec 21).

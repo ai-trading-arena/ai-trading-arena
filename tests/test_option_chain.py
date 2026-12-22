@@ -27,3 +27,33 @@ def test_no_keys_means_no_chain(monkeypatch):
     from arena import data
     monkeypatch.delenv("ALPACA_API_KEY", raising=False)
     assert data.option_chain("NUGT", date(2027, 1, 1), date(2027, 2, 1), 100.0) == {}
+
+
+def test_live_settles_on_expiry_day_only_after_the_open():
+    """The live tick runs overnight: an option expiring Friday must not be cashed out at 00:11 Friday on after-hours
+    prices. The backtest (no clock time) still settles at the open of the expiry day."""
+    from datetime import datetime
+    from arena import options as o
+    from arena.calendar import ET
+
+    class Acct:
+        def __init__(self):
+            self.done = []
+
+        def positions(self):
+            return {"NUGT 2027-01-22 C 100": 100.0, "BIL": 10.0}
+
+        def expire(self, sym, intrinsic, when):
+            self.done.append((sym, intrinsic))
+            return {"sym": sym}
+
+    under, fri = {"NUGT": 110.0}, date(2027, 1, 22)
+    for now, settles in [(datetime(2027, 1, 22, 0, 11, tzinfo=ET), False), (datetime(2027, 1, 22, 9, 29, tzinfo=ET), False),
+                         (datetime(2027, 1, 22, 9, 30, tzinfo=ET), True), (datetime(2027, 1, 22, 17, 0, tzinfo=ET), True),
+                         (datetime(2027, 1, 23, 0, 11, tzinfo=ET), True), (datetime(2027, 1, 21, 15, 0, tzinfo=ET), False)]:
+        a = Acct()
+        o.settle_expired(a, under, now.date(), now.isoformat(), now=now)
+        assert bool(a.done) == settles, now
+    a = Acct()
+    o.settle_expired(a, under, fri, "2027-01-22T09:30:00")   # backtest: settles on the expiry day
+    assert a.done == [("NUGT 2027-01-22 C 100", 10.0)]

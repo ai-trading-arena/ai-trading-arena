@@ -30,10 +30,15 @@ jobs:
         run: |
           scripts/get_insider_data.sh
           scripts/get_kalshi_data.sh
+          # The recent SEC filings are best-effort: if SEC is down, warn and carry on so the backtest, odds and
+          # price commit below still run (Whale Watcher keeps the filings it already has).
           if [ -n "$SEC_CONTACT" ] && [ -f data/insiders/purchases.csv.gz ]; then
-            python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz
-            gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
-            if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY"; fi
+            if python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz; then
+              gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload the recent SEC filings"
+              if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload insider stock prices"; fi
+            else
+              echo "::warning::SEC insider filings fetch failed; keeping the filings we already have"
+            fi
           fi
       # Public results use the generic tax setting in config/arena.json (owner's
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.

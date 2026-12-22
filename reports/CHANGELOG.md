@@ -1,6 +1,12 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-21: Review fix: if the recent SEC insider filings can't be fetched, the nightly job warns and keeps going, so the backtest, goal odds and prices still update (before, the whole nightly was skipped).
+- 2026-12-21: Review fix: on The League tab, the race replay now uses The League's own days and values (it used the bots' season, so every player showed $100,000).
+- 2026-12-21: Review fix: up and down streaks now break on any real down or up day; only truly flat days (under 0.01%) are skipped. Before, moves under 0.5% were ignored, so streaks ran through real losing days.
+- 2026-12-21: Review fix: the weekly health check expects fewer updates on early-close days (14 on a 1 PM close like Dec 24, 26 on a full day), so those days no longer count as thin.
+- 2026-12-21: Review fix: live options that expire today now settle only once the market opens at 9:30 AM ET, not at midnight on after-hours prices; after expiry day they always settle. The backtest already settled at the open; its results are unchanged.
+- 2026-12-21: Review fix: a Claude's Pick file with a missing or non-number weight no longer crashes every update; it is reported as a problem and the bot holds the S&P 500, as with a stale pick.
 - 2026-12-21: Safer data downloads: every redirect is now checked against the allowed-hosts list (at most 3 hops), and API keys and the contact address are dropped if a redirect goes to a different host. Alpaca's last trade is no longer used as a live price when it is more than 30 minutes old (Yahoo fills in instead).
 - 2026-12-21: Season rules now protected in code. The money rules (fees, margin, tax, each season's rules, cash, scoring and dates) are fingerprinted in config/frozen.json, and a test fails if they change during a live season (or the week before one starts) without `python -m arena.freeze --approve 'reason'`. Season rules (no options, no crypto, no margin, gross limit) are now enforced in the shared trading step for live and backtest alike; today's backtest results are unchanged.
 - 2026-12-21: Private-words guard tightened: it now also reads names hidden by JSON or web-page escaping (an accent saved as \u00e9, an apostrophe saved as &#x27;), ignores accents, case and odd letter widths, and checks text files, program code and workflows too (in code a hit must start with a capital letter). Only pictures, lock files and big downloaded market data are skipped. Still never prints the word.

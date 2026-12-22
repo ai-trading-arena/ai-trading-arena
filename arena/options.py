@@ -11,7 +11,7 @@ uses real option-chain bid/ask quotes (see arena/live.py).
 from __future__ import annotations
 
 import math
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 RATE = 0.04
 
@@ -93,12 +93,20 @@ def price_options(syms, under: dict, vol20: dict, today: date) -> dict:
     return out
 
 
-def settle_expired(acct, under: dict, today: date, when: str) -> list:
-    """Expire held options on or after their expiry date at intrinsic value."""
+SETTLE_FROM = time(9, 30)   # live: on expiry day, settle only once the regular session has opened
+
+
+def settle_expired(acct, under: dict, today: date, when: str, now: datetime | None = None) -> list:
+    """Expire held options on or after their expiry date at intrinsic value.
+
+    The backtest passes no `now` and settles at the open of the expiry day. The live tick passes its ET clock time:
+    it runs overnight too, and an option must not be cashed out at 00:11 on expiry day from after-hours prices, so
+    on the expiry day itself it settles only from 9:30 AM ET on. After the expiry day it always settles."""
     done = []
     for s in [x for x in acct.positions() if is_option(x)]:
         u, exp, kind, K = parse(s)
-        if today >= exp and under.get(u):
+        due = today > exp or (today == exp and (now is None or now.time() >= SETTLE_FROM))
+        if due and under.get(u):
             S = under[u]
             intrinsic = max(0.0, S - K) if kind == "C" else max(0.0, K - S)
             f = acct.expire(s, intrinsic, when)

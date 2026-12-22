@@ -80,6 +80,24 @@ def test_claude_pick_validates_and_falls_back():
     assert claude_pick.problems({"targets": {"NOPE": 0.5, "SPY": 0.9}, "reasoning": "x"}, p)
 
 
+def test_malformed_claude_pick_falls_back_instead_of_crashing(monkeypatch):
+    """A null or text weight used to raise TypeError, and the tick calls targets() outside any try, so every tick
+    crashed. Now it is reported as a problem and the bot holds SPY, like a missing or stale pick."""
+    from datetime import date
+    from arena import claude_pick
+    p = config.strategies()["claude"]
+    good = claude_pick.load()
+    for bad_targets in ({**good["targets"], "SPY": None}, {**good["targets"], "SPY": "0.3"}, ["SPY"],
+                        {**good["targets"], "SPY": float("nan")}, {**good["targets"], "SPY": True}):
+        pick = {**good, "targets": bad_targets}
+        assert claude_pick.problems(pick, p), bad_targets
+        monkeypatch.setattr(claude_pick, "load", lambda pick=pick: pick)
+        assert claude_pick.targets(p, date.fromisoformat(good["as_of"])) == {"SPY": 0.99}
+    for broken in ([], {**good, "as_of": None}, {**good, "as_of": "soon"}):
+        monkeypatch.setattr(claude_pick, "load", lambda b=broken: b)
+        assert claude_pick.targets(p) == {"SPY": 0.99}
+
+
 def test_bank_the_goal_keeps_trading_the_extra():
     from arena.strategies import apply_lock_in
     p = {"lock_in": True, "lock_in_buffer": 1.0}
