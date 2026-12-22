@@ -106,6 +106,12 @@ def walk(tmp_path, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     hist = History(tmp_path / "history", cal)
     monkeypatch.setattr(config, "HISTORY_DIR", hist.root)
+    # Same run everywhere: ignore a local copy of the insider data (CI has none; with it, every simulated
+    # day reloads ~840 extra price files and the walk takes 8 minutes instead of 1 to 2).
+    from arena import data as _data, strategies as _strategies
+    monkeypatch.setattr(_data, "INSIDER_DIR", tmp_path / "no-insiders")
+    monkeypatch.setattr(_strategies, "_PURCHASES", None, raising=False)
+    monkeypatch.setenv("ARENA_PANEL_CACHE", "0")
     clock = {"now": _et(2026, 12, 31, 9, 0)}
 
     class Clock(datetime):
