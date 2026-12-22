@@ -9,6 +9,14 @@ Status is one of: open, approved, rejected, done.
 
 | id | title | status | decided | shipped |
 |----|-------|--------|---------|---------|
+| P-20261221-1 | A "try your own recipe" page for the family | done | 2026-12-21 | League tab |
+| P-20261221-2 | Phone alerts for big moments | rejected | 2026-12-21 | |
+| P-20261221-3 | End-of-season awards | done | 2026-12-21 | awards on the site |
+| P-20261221-4 | Ask Claude about my mix, in plain English | done | 2026-12-21 | Mix lab page |
+| P-20261222-1 | Claude's Pick diary | open | | |
+| P-20261222-2 | Show Moonshot's bet size and why | open | | |
+| P-20261222-3 | Learn card: why Moonshot bets more when it's far behind | open | | |
+| P-20261222-4 | Morning check that trading started, Dec 22 to Jan 8 | open | | |
 
 ## Waiting for a decision (used only when no page tool was available)
 
