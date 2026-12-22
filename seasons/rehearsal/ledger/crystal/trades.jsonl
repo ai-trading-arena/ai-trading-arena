@@ -24,3 +24,5 @@
 {"time":"2026-12-22T10:00:50-05:00","side":"buy","sym":"KXNCAAMBGAME-26DEC22CHSOIUIN-IUIN:no","qty":11688,"price":0.38,"fees":192.76,"reason":"bold play","title":"IU Indy wins"}
 {"time":"2026-12-22T10:00:50-05:00","side":"buy","sym":"KXITASUPERCUPADVANCE-26DEC22INTLAZ-LAZ:yes","qty":11515,"price":0.37,"fees":187.9,"reason":"bold play","title":"Lazio To Advance (Lazio advances)"}
 {"time":"2026-12-22T10:00:50-05:00","side":"buy","sym":"KXINDSLTOTAL-26DEC22GOAMOH-4:no","qty":10785,"price":0.45,"fees":186.86,"reason":"bold play","title":"Will over 3.5 goals be scored? (Over 3.5 goals scored)"}
+{"time":"2026-12-22T11:16:07-05:00","side":"settle","sym":"KXINDSLTOTAL-26DEC22GOAMOH-4:no","qty":10785,"price":1.0,"fees":0.0,"gain":5744.89,"reason":"settled: won","title":"Will over 3.5 goals be scored? (Over 3.5 goals scored)"}
+{"time":"2026-12-22T11:16:07-05:00","side":"buy","sym":"KXNBAGAME-26DEC22DALGSW-DAL:yes","qty":10939,"price":0.43,"fees":187.69,"reason":"bold play","title":"Dallas wins"}
