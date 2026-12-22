@@ -89,20 +89,23 @@ Before Jan 4 (most valuable first):
 1. [x] **Run ticks from a `live` branch that only passing CI moves forward** (done Dec 21, owner approved) (architecture risk 1: pushes go straight to the code ticks run). Owner decision: it changes how releases reach the bots.
 2. [x] **Season-freeze test:** done Dec 21 (arena/freeze.py, config/frozen.json; season rules enforced in arena/step.py). fail if money, fee, margin, tax or scoring config changes while a season is live, unless an owner-approved flag is set. Enforce season rules (allow_options, max_gross) in code, not only labels.
 3. [x] **One tuning rule:** owner chose Dec 21: big changes allowed (CLAUDE.md rule); skill and doc aligned. arena-analyst, ARCHITECTURE section 11 and CLAUDE.md disagree on weekly limits and who approves structural changes. Owner to confirm; then make all three say the same and enforce the 25%-a-week limit in a test.
-4. [ ] **Nightly health:** run `arena.health 1` every night and put "Needs a look" in the run summary (owner gets the notification).
+4. [x] **Nightly health:** done Dec 21 (arena-nightly step 4a). run `arena.health 1` every night and put "Needs a look" in the run summary (owner gets the notification).
 5. [x] **Quote age:** done Dec 21. ignore Alpaca last trades older than ~30 minutes (thin stocks) and use Yahoo instead.
-6. [ ] **Final score from official closes** on Apr 2 in the nightly job, with a fallback if no tick lands after 4 PM.
-7. [ ] **Recovery runbook** (one page): restore a state file with arena.replay, re-point the worker session, roll back a release.
+6. [x] **Final score from official closes** done Dec 21 (arena/final.py in the nightly job). on Apr 2 in the nightly job, with a fallback if no tick lands after 4 PM.
+7. [x] **Recovery runbook** done Dec 21 (docs/RUNBOOK.md). (one page): restore a state file with arena.replay, re-point the worker session, roll back a release.
 8. [x] **Security: follow redirects safely.** done Dec 21 (safety.safe_get). check_url only checks the first URL; requests follows redirects with custom headers (Alpaca keys, the contact User-Agent). Check every hop or disable redirects.
 9. [x] **Security: private-words guard** hardened Dec 21 (escapes decoded, code and .txt scanned). Still true: the real list only exists in CI. misses names written escaped (JSON \u00e9, HTML &#x27;) and skips .py/.js/.txt files (family card caption); the pre-push check is a no-op in Claude sessions (no secret there), so only CI catches real names, after the push.
 
 During or after the season:
-- [ ] Redact (opaque ids) instead of halting every bot when the privacy guard trips on a nickname.
-- [ ] Nicknames in warnings reach the public Action log before the guard runs; filter warnings for private seasons too.
-- [ ] Hash-locked requirements; `persist-credentials: false` on checkouts that don't push.
-- [ ] Skills find private pages by title only: pin the Control room and League page slugs (in a secret or the worker's prompt, not the public repo).
-- [ ] arena-backtest skill still says "real tax profile"; arena-season builds a shell command from family text (use a file).
+- [x] Done Dec 21: Redact (opaque ids) instead of halting every bot when the privacy guard trips on a nickname.
+- [x] Done Dec 21: Nicknames in warnings reach the public Action log before the guard runs; filter warnings for private seasons too.
+- [x] Done Dec 21: Hash-locked requirements; `persist-credentials: false` on checkouts that don't push.
+- [x] Done Dec 21 (owner-only match in skills; slugs sent to the worker session): Skills find private pages by title only: pin the Control room and League page slugs (in a secret or the worker's prompt, not the public repo).
+- [x] Done Dec 21: arena-backtest skill still says "real tax profile"; arena-season builds a shell command from family text (use a file).
 - [x] Fixed Dec 21: League replay slider, nightly SEC failure, option expiry timing, malformed Claude's Pick, early-close days, streaks. Was: League tab replay slider uses the bots' season; nightly SEC fetch failure skips the whole nightly commit; options settle at midnight on expiry day (backtest settles at the open); a malformed Claude's Pick crashes ticks (TypeError); early-close days flagged as thin; streaks skip small down days.
-- [ ] Backtest checks stops once a day (live every 15 minutes): report the gap. Kalshi fills ignore order-book depth.
-- [ ] A stale Claude's Pick dumps everything into SPY; hold current positions instead.
-- [ ] Split live.tick and app.js; mirror Control room approvals into research/PROPOSALS.md; start a fresh worker session monthly.
+- [x] Measured Dec 21 (research/11-intraday-stops.md; optional --intraday-stops flag). Open decision: publish goal odds for stopped bots from the day-low variant. Was: Backtest checks stops once a day (live every 15 minutes): report the gap. Kalshi fills ignore order-book depth.
+- [x] Done Dec 21: A stale Claude's Pick dumps everything into SPY; hold current positions instead.
+- [ ] Split live.tick and app.js; start a fresh worker session monthly. (Approvals mirror into research/PROPOSALS.md: done Dec 21.)
+
+- [ ] **25%-a-week rule now tested** (arena/tuning.py, Dec 21): the Friday tuning must run `python -m arena.tuning snapshot` after its changes; check the first Friday (Dec 26) that it does.
+- [ ] **Backtest repeatability:** set order made official results vary slightly between runs; nightly now sets PYTHONHASHSEED=0. A code fix (sorted iteration where sets drive trades) would make local runs repeatable too.

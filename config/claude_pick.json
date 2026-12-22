@@ -1,5 +1,5 @@
 {
-  "_doc": "Claude's Pick: the portfolio Claude chooses by judgment. The nightly Claude session rewrites this file (skill arena-pick); the trading tick only executes it. Rules: symbols from config/universe.json, weights 0 to max_weight each, total 100% or less (rest is cash), no options. If the file is invalid or more than 5 days old, the bot holds SPY.",
+  "_doc": "Claude's Pick: the portfolio Claude chooses by judgment. The nightly Claude session rewrites this file (skill arena-pick); the trading tick only executes it. Rules: symbols from config/universe.json, weights 0 to max_weight each, total 100% or less (rest is cash), no options. If the file is invalid or more than 5 days old, the bot keeps what it holds (on its very first day, with nothing held, it buys SPY).",
   "as_of": "2026-12-20",
   "reasoning": "Stocks have slipped about 6% over three months and the Fed just raised rates, so I'm keeping a quarter in T-bills, which pay more when rates rise, and leaning on healthcare and utilities, which held up while the rest of the market fell. I still own the whole market plus some tech, which bounced this month, so a year-end rally won't leave me behind. I'm skipping gold: it has dropped 16% in three months.",
   "targets": {"SPY": 0.30, "QQQ": 0.15, "XLV": 0.15, "XLU": 0.15, "BIL": 0.25},

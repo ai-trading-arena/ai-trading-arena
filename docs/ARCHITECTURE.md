@@ -329,7 +329,7 @@ the two scheduled tasks at it (claude.ai, Routines). Trading itself never depend
 - **Never visible:** API keys and your tax profile (GitHub Secrets, encrypted, not exposed to forks or pull requests), and the Control Room (private claude.ai page).
 - **Future competitors:** use nicknames on the public dashboard.
 - **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; Issues and Projects are off (no public comments); no secrets in code.
-- **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked, and anything containing one is blocked (`arena/privacy.py`).
+- **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked (`arena/privacy.py`), including JSON- and HTML-escaped forms and code files. In ticks, the website and the family card a match is hidden first (a League player shows by id, other text becomes "(hidden)") and checked again; if anything is still left, the website keeps its last version and the bots' trades are still saved. See docs/RUNBOOK.md for what to do when it trips.
 - **Tax privacy:** everything public uses a generic tax setting, so after-tax numbers can't hint at the household's bracket.
 - **The League:** roster in the `FAMILY_LEAGUE` secret, opaque ids in the public ledgers, nicknames only on the League tab.
 - **Secrets in use:** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (market data only), `PRIVATE_WORDS`, `SEC_CONTACT`, `FAMILY_LEAGUE` (once family joins). `TAX_PROFILE` is kept but no longer used.
@@ -414,6 +414,8 @@ Owner's ask: "clean yet robust, with the right logs and automations." Two days o
 6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`), loaded as `type="module"`; no bundler. Status: open, after Season 1 starts (no risky UI moves in opening week).
 7. **The site cannot yet be rebuilt from ledgers alone.** `site.build` reads state files, which are derived from ledgers; if a state file were lost, the season could not be replayed. Fix: `python -m arena.replay` rebuilds every account's holdings and cash from `trades.jsonl` and compares them with the state file; it runs inside the weekly health check. Status: done Dec 21 (all live accounts match).
 8. **Season pickers and percent formatting are duplicated** between `app.js` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
+
+**When something breaks:** docs/RUNBOOK.md (failed ticks or CI, lost state, the worker session, rollbacks, the private-words guard, mid-season rule changes, data outages).
 
 **Release gate (owner-approved Dec 21, after a fresh architecture review):** ticks, the family card and the website check out the `live` branch, which the `promote` job in `ci.yml` fast-forwards to a `main` commit only after tests, the security scans, the website check and the private-words guard pass on it. A broken push to `main` now stops at CI instead of stopping the bots. Content that isn't code (data/history, data/backtest, data/events.json, config/claude_pick.json, reports/) is overlaid from `main` by `scripts/overlay_content.sh`, because the nightly data commit is made with the workflow token and doesn't trigger CI.
 

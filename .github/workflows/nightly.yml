@@ -62,6 +62,7 @@ jobs:
       # Public results use the generic tax setting in config/arena.json (owner's
       # decision, Dec 20): real after-tax numbers could hint at the household's bracket.
       - name: Official backtest (generic tax setting)
+        env: { PYTHONHASHSEED: "0" }   # repeatable results: set order otherwise varies between runs
         run: python -m arena.backtest
       - name: Odds to reach each goal from here
         env: { STORE_DIR: store }
