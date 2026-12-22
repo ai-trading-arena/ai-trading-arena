@@ -177,7 +177,7 @@ def league_names(paths: list[str]) -> dict[str, str]:
 class _Redactor:
     def __init__(self, pat: re.Pattern, names: dict[str, str]):
         self.pat = pat
-        # Only nicknames that hold a private word are swapped; longest first so "Ann Lee" beats "Ann".
+        # Only nicknames that hold a private word are swapped; longest first, so a two-word nickname is swapped before its first word.
         self.swap = sorted(((n, cid) for n, cid in names.items() if n and _hit(n, pat)), key=lambda x: -len(x[0]))
         self.swapped: set[str] = set()
         self.hidden = 0
