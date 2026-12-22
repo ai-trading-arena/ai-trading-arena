@@ -30,3 +30,6 @@
 {"time":"2026-12-22T11:30:58-05:00","side":"buy","sym":"KXNCAAWBGAME-26DEC22MASSLNE-MASSL:no","qty":19640,"price":0.44,"fees":338.76,"reason":"bold play","title":"UMass Lowell wins"}
 {"time":"2026-12-22T13:16:01-05:00","side":"settle","sym":"KXNCAAWBGAME-26DEC22MASSLNE-MASSL:no","qty":19640,"price":1.0,"fees":0.0,"gain":10659.64,"reason":"settled: won","title":"UMass Lowell wins"}
 {"time":"2026-12-22T13:16:01-05:00","side":"buy","sym":"KXNCAAMBGAME-26DEC22WKUTULN-TULN:yes","qty":48604,"price":0.45,"fees":842.07,"reason":"bold play","title":"Tulane wins"}
+{"time":"2026-12-22T14:15:38-05:00","side":"settle","sym":"KXNCAAMBGAME-26DEC22CHSOIUIN-IUIN:no","qty":11688,"price":0.0,"fees":0.0,"gain":-4634.2,"reason":"settled: lost","title":"IU Indy wins"}
+{"time":"2026-12-22T14:15:38-05:00","side":"settle","sym":"KXNCAAMBGAME-26DEC22WKUTULN-TULN:yes","qty":48604,"price":0.0,"fees":0.0,"gain":-22713.87,"reason":"settled: lost","title":"Tulane wins"}
+{"time":"2026-12-22T14:15:38-05:00","side":"buy","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no","qty":72752,"price":0.51,"fees":1272.66,"reason":"bold play","title":"Delaware wins by over 3.5 points"}
