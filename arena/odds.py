@@ -5,6 +5,11 @@ season and ask how often the bot's own strategy grew money by at least what it s
 (goal / current value after tax). Before the season this equals its backtest hit rate.
 Writes data/backtest/odds.json for the dashboard.
 
+Bots with a trailing stop are replayed with stops also checked against each day's low (the backtest's
+--intraday-stops variant), because the live tick checks stops every 15 minutes, not just at the open: checking only
+at the open made Steady's odds about a point too high (research/11-intraday-stops.md, Dec 22). The official
+backtest (results.json) still checks stops at the open only; only these odds use the day low.
+
     STORE_DIR=store python -m arena.odds
 """
 from __future__ import annotations
@@ -28,6 +33,22 @@ def trading_days_left(s: dict, now: datetime) -> int:
     return int(max(5, min(63, days)))
 
 
+def has_stop(p: dict) -> bool:
+    """True if the strategy has a trailing (or below-purchase) stop: those odds check stops against the day's low."""
+    return p.get("trailing_stop", 1.0) < 1.0
+
+
+def goal_odds(panel, p: dict, rules: dict | None, need: float, left: int, step: int = 5,
+              intraday: bool | None = None) -> dict:
+    """Share of past `left`-day stretches in which the strategy grew money by at least `need` times, after tax.
+    Same rules as live, including banking the goal, scaled to what it still needs. `intraday` (default: whether
+    the bot has a stop) checks stops against each day's low too; False is the open-only check, for comparison."""
+    intraday = has_stop(p) if intraday is None else intraday
+    w = windows(Sim(panel, p, rules, intraday_stops=intraday), 100_000 * need, 100_000, step=step, length=left)["windows"]
+    mult = np.array([x["after_tax"] / 100_000 for x in w])
+    return {"p": round(float(np.mean(mult >= need)), 4), "need": round(need - 1, 4), "n": len(w), "intraday_stops": intraday}
+
+
 def odds_season(now: datetime) -> dict:
     """The bots' official season that is live now, or else the next one (the last one once all have ended)."""
     official = [x for x in seasons.all_seasons() if x.get("mode") == "official"]
@@ -45,7 +66,9 @@ def main() -> None:
     left = trading_days_left(s, now)
     strat = config.strategies()
     panel, panel_ins = load_panel(), None
-    out = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "season": s["id"], "days_left": left, "bots": {}}
+    # "stops": how stops were checked in these replays ("day_low" for bots with a stop, see goal_odds).
+    out = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "season": s["id"], "days_left": left,
+           "stops": "day_low", "bots": {}}
     for cid, comp in seasons.competitors(s).items():
         goal, p = comp.get("goal"), strat[comp["strategy"]]
         if not goal or p.get("type") in ("prediction", "claude_pick", "buy_hold"):
@@ -58,11 +81,11 @@ def main() -> None:
         if p.get("type") == "insider":
             panel_ins = panel_ins or load_panel(insiders=True)
         need = goal / value
-        # Same rules as live, including banking the goal, scaled to what it still needs.
-        w = windows(Sim(panel_ins if p.get("type") == "insider" else panel, p, s.get("rules")), 100_000 * need, 100_000, step=5, length=left)["windows"]
-        mult = np.array([x["after_tax"] / 100_000 for x in w])
-        out["bots"][cid] = {"p": round(float(np.mean(mult >= need)), 4), "need": round(need - 1, 4), "value": round(value, 2), "n": len(w)}
-        print(f"{cid}: {out['bots'][cid]['p']:.1%} chance to grow {need - 1:+.1%} in {left} trading days")
+        o = goal_odds(panel_ins if p.get("type") == "insider" else panel, p, s.get("rules"), need, left)
+        out["bots"][cid] = {"p": o["p"], "need": o["need"], "value": round(value, 2), "n": o["n"],
+                            "intraday_stops": o["intraday_stops"]}
+        how = "stops checked at the day low" if o["intraday_stops"] else "no stop"
+        print(f"{cid}: {o['p']:.1%} chance to grow {need - 1:+.1%} in {left} trading days ({how})")
     path = config.DATA_DIR / "backtest" / "odds.json"
     path.write_text(json.dumps(out, separators=(",", ":")))
     print(f"done in {time.time() - t0:.0f}s")

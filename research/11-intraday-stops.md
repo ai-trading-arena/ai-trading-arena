@@ -50,3 +50,25 @@ touched, and the official backtest still uses the open-only check. Two options f
 publish goal odds from the "day low" variant for bots with a stop, or (a live change) check stops only at the open
 and close so live matches the backtest. A tighter stop would make the gap bigger; Steady's next Friday tuning
 should look at its stop with `--intraday-stops` as well as without.
+
+## Decision (Dec 22): goal odds use the day low
+
+The published "chance to reach its goal from here" (`arena/odds.py`, written nightly to `data/backtest/odds.json`)
+now replays every bot that has a stop with stops also checked against each day's low, the same option as
+`--intraday-stops` (`Sim(..., intraday_stops=True)`). Bots without a stop are replayed exactly as before. The
+official backtest (`results.json`: hit rates, medians, full runs on the Bots tab) still checks stops at the open
+only, so its headline numbers do not change. odds.json says so: `"stops": "day_low"` at the top and
+`"intraday_stops": true/false` per bot. Same format otherwise, so the website needed no change.
+
+Odds for season 1 before the start (63 trading days, $100,000, 598 stretches, generic tax setting):
+
+| Bot | Stop | Odds, open only (before) | Odds, day low (now) |
+|---|---|---|---|
+| Steady (+25%) | 12% trailing | 8.4% | 7.5% |
+| Moonshot (+900%) | 22% trailing (not on options) | 2.2% | 2.0% |
+| Aggressive (+150%) | none | 0.0% | 0.0% (unchanged) |
+| Cautious (+10%) | none | 9.5% | 9.5% (unchanged) |
+
+Whale Watcher has no goal and Claude's Pick and Crystal Ball have no replayable odds, so they have none here. The
+odds come out the same with any hash seed (checked with three). Still an estimate: the day low is a stand-in for the
+live 15-minute check, and the caveats above still apply.

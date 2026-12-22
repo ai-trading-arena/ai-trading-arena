@@ -152,3 +152,26 @@ def test_rebalance_order_never_depends_on_set_order():
     assert len(outs) == 1, outs
     syms = [s for s, _ in json.loads(outs.pop())]
     assert syms == sorted(syms)
+
+
+def test_goal_odds_check_stops_at_the_day_low():
+    """Published goal odds replay bots with a stop using the day low (the live tick checks every 15 minutes), so on
+    a fund that dips hard during the day and recovers by the close, a bot with a stop gets odds no higher than with
+    the open-only check; a bot without a stop is replayed as before (research/11-intraday-stops.md, Dec 22)."""
+    import numpy as np
+    import pandas as pd
+    from arena import odds
+    from arena.data import Panel
+    days = pd.bdate_range("2020-01-02", periods=300)
+    spy = 100 * 1.003 ** np.arange(300)                         # steady climb, open = close
+    low = spy * np.where(np.arange(300) % 7 == 3, 0.85, 0.995)   # a 15% dip inside every 7th day
+    frame = lambda a, b: pd.DataFrame({"SPY": a, "BIL": b}, index=days)
+    bil = np.full(300, 90.0)
+    panel = Panel(frame(spy, bil), frame(spy, bil), frame(low, bil), frame(spy, bil), frame(np.full(300, 1e8), np.full(300, 1e8)))
+    p = {"type": "buy_hold", "holdings": {"SPY": 0.995}, "trailing_stop": 0.10, "rebalance_band": 1.0}
+    with_stop = odds.goal_odds(panel, p, None, 1.04, 20, step=3)
+    assert with_stop["intraday_stops"] and with_stop["n"] > 0
+    open_only = odds.goal_odds(panel, p, None, 1.04, 20, step=3, intraday=False)
+    assert with_stop["p"] <= open_only["p"] and with_stop["p"] < open_only["p"]   # no higher; here strictly lower
+    no_stop = odds.goal_odds(panel, {**p, "trailing_stop": 1.0}, None, 1.04, 20, step=3)
+    assert not no_stop["intraday_stops"] and no_stop["p"] == open_only["p"]
