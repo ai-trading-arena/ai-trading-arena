@@ -84,3 +84,7 @@ Adopted (`max_bets_per_event` 1, `max_share_per_event` 0.35 in `config/predictio
 it already holds is skipped and counted as "same game as a bet it already holds" in the scan record shown on its
 page. If bigger bets are wanted to chase the goal, the honest lever is the stake on one bet (research 12's "fewer,
 bigger bets"), not stacking markets of one game; re-test that once more months of prices exist.
+
+## Dec 23: cap lowered to 25% (owner's Season 1 rule)
+
+The owner chose a 25% cap per game for Season 1 (Control room P-20261223-3). Re-run on today's Kalshi history (101 days, Aug 15 to Dec 21): 35%, 25% and 10% give identical results on 91-day (6 windows, median $102,547, goal hit 0%), 35-day (14) and 21-day (16) windows, because per-market liquidity limits keep every backtest bet under 10% of the account. So the backtest can't price the cap; it only binds live, where markets are busier. `max_share_per_event` is now 0.25.

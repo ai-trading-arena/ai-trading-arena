@@ -43,6 +43,11 @@ def history(tmp_path, monkeypatch):
             df.index.name = "Date"
             df.to_csv(f)
     monkeypatch.setattr(config, "HISTORY_DIR", h)
+    # Whale Watcher's picks come from the insider data; a local copy (git-ignored, absent in CI) would pick stocks
+    # the copied history has no prices for. Same isolation as test_opening_week.
+    from arena import data as _data, strategies as _strategies
+    monkeypatch.setattr(_data, "INSIDER_DIR", tmp_path / "no-insiders")
+    monkeypatch.setattr(_strategies, "_PURCHASES", None, raising=False)
     return h
 
 

@@ -19,7 +19,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261222-4 | Morning check that trading started, Dec 22 to Jan 8 | done | 2026-12-22 | 9:55 AM ET fix-it check, market days to Jan 8 |
 | P-20261223-1 | Practice wrap-up before the reset | open | | |
 | P-20261223-2 | Show how much Crystal Ball has riding on each game | open | | |
-| P-20261223-3 | Decide: a cap on any single Crystal Ball bet for Season 1? | open | | |
+| P-20261223-3 | Decide: a cap on any single Crystal Ball bet for Season 1? | done | 2026-12-23 | Owner chose 25% per game; max_share_per_event 0.25 (backtest: no difference, cap binds only live) |
 
 ## Waiting for a decision (used only when no page tool was available)
 

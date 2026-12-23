@@ -59,7 +59,7 @@
     "max_share_of_volume": 0.1,
     "max_positions": 12,
     "max_bets_per_event": 1,
-    "max_share_per_event": 0.35,
+    "max_share_per_event": 0.25,
     "min_stake": 100,
     "slippage": 0.01,
     "scan_seconds": 120,
