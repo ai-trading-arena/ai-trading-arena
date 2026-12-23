@@ -142,5 +142,11 @@
     "bot": "crystal",
     "what": "Now makes one bet per game or event and never puts more than 35% of its money on one game. It can no longer bet both ways on the same game.",
     "why": "In practice it bet YES and NO on two point-spread lines of one football game (they can't both win, so it just paid fees twice) and put over 80% of its money on four bets about one college game. In past markets the new rule cut the worst cases a lot (worst 35-day stretch $102,006 instead of $70,237) but gave up lucky goal hits that came from stacking two bets on one election. See research/13-crystal-ball-one-game.md."
+  },
+  {
+    "date": "2026-12-23",
+    "bot": "whale",
+    "what": "Tested its rules again on fuller price data (almost every insider-bought stock now has prices): lower and higher trading filters, company size, CEO and CFO buys, buys that are big for the company's size, ignoring investment funds, price floors and caps per stock. Kept its current rules.",
+    "why": "None beat both the current rule and the S&P 500 in past markets. With the fuller data its insider picks trailed the S&P 500 since 2020, and taking in more small companies made it worse, not better. See research/W4-whale-watcher-full-prices.md."
   }
 ]
