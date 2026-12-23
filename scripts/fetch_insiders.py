@@ -1,11 +1,15 @@
 """Whale bot data: insider open-market purchases (SEC Form 4) plus prices for the stocks they bought.
 
-Runs in GitHub Actions (sec.gov and Yahoo are reachable there; Claude's sandbox can't reach them).
+Runs in GitHub Actions (sec.gov, Yahoo and Alpaca are reachable there; Claude's sandbox can't reach them).
+Prices: Yahoo first; stocks Yahoo can't price (small and delisted ones, mostly) come from Alpaca's read-only
+market-data API when ALPACA_API_KEY / ALPACA_SECRET_KEY are set (owner approved Dec 23, P-20261223-5; see
+alpaca_prices). price_sources.csv in prices.tar.gz says which source priced each stock.
 Output goes to a GitHub Release named `insider-data`, not into git history, because the price
 files for a few hundred stocks would bloat every clone:
   out/purchases.csv.gz   one row per insider purchase filing: filed, ticker, owner, role, value,
                          then (added Dec 22, empty when unknown) title, issuer_cik, price, shares_out, mcap
-  out/prices.tar.gz      daily OHLCV (.csv) for every stock that ever had a big insider-buying cluster
+  out/prices.tar.gz      daily OHLCV (.csv) for every stock that ever had a big insider-buying cluster, plus
+                         price_sources.csv (symbol,source: yahoo or alpaca) next to the prices/ folder
   out/SUMMARY.md         what was fetched (used as the release notes, so sessions can read it)
 
 Source: SEC "Insider Transactions Data Sets" (quarterly, Form 3/4/5, since 2006).
@@ -44,7 +48,7 @@ import sys
 import tarfile
 import time
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -262,19 +266,26 @@ def whales(p: pd.DataFrame) -> list[str]:
     return out
 
 
+def with_recent(p: pd.DataFrame) -> pd.DataFrame:
+    """The quarterly purchases plus the daily feed (data/insiders/recent.csv.gz) when it is there."""
+    rec = ROOT / "data" / "insiders" / "recent.csv.gz"
+    if rec.exists():
+        r = pd.read_csv(rec, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str})
+        p = pd.concat([p, drop_implausible(r.reindex(columns=COLUMNS), "recent (rebuild)")])
+    return p
+
+
 def price_tickers(p: pd.DataFrame) -> list[str]:
     """Stocks the full rebuild fetches prices for: clusters in the quarterly data AND in the daily feed
     (data/insiders/recent.csv.gz). The quarterly data ends months back, so before Dec 23 a rebuild threw away
     the prices the nightly job had fetched for this month's new clusters (Dec 22: 13 of 18, PAM among them),
     and the bot could not buy them until the next nightly run fetched them again."""
-    rec = ROOT / "data" / "insiders" / "recent.csv.gz"
-    if rec.exists():
-        r = pd.read_csv(rec, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str})
-        p = pd.concat([p, drop_implausible(r.reindex(columns=COLUMNS), "recent (rebuild)")])
-    return sorted(set(whales(p)))
+    return sorted(set(whales(with_recent(p))))
 
 
 def prices(tickers: list[str], dest: Path) -> list[str]:
+    """Yahoo daily history (Open/High/Low/Close/Volume; split-adjusted, not dividend-adjusted, like
+    data/history) for these stocks, one csv each. Returns the ones it priced."""
     import yfinance as yf
     dest.mkdir(parents=True, exist_ok=True)
     got = []
@@ -293,6 +304,194 @@ def prices(tickers: list[str], dest: Path) -> list[str]:
                 got.append(t)
         time.sleep(1)
     return got
+
+
+# ---------------------------------------------------------------- Alpaca fallback (owner approved Dec 23, P-20261223-5)
+# Yahoo has dropped most small and delisted cluster stocks (19 to 31% of clusters had prices before Dec 23).
+# Alpaca's market-data API (read-only, data.alpaca.markets through arena.safety.safe_get; never a trading
+# endpoint) keeps history for delisted symbols since 2016. Choices, so the files match the Yahoo ones:
+#   adjustment=split  Yahoo's Close with auto_adjust=False is split-adjusted but not dividend-adjusted.
+#   feed=sip          all US exchanges. The free plan serves SIP history older than 15 minutes; the request
+#                     ends yesterday. IEX is NOT used as a fallback: its volume is a few percent of all
+#                     trading, so whale_picks' $20M daily-dollar-volume filter would wrongly drop the stock.
+#   asof=<date>       the symbol's last filing date in the SEC data: Alpaca maps the symbol to the company that
+#                     had it that day (later renames included), so a reused ticker gets the right company and a
+#                     delisted one still resolves. Symbols sharing a date go in one request (up to 50).
+# Missing keys or any error mean Yahoo only, as before, with a warning; the job never fails over Alpaca.
+ALPACA_BARS = "https://data.alpaca.markets/v2/stocks/bars"
+ALPACA_MIN_GAP_S = 60 / 180     # free plan allows 200 requests a minute; stay under it
+ALPACA_BUDGET_S = 45 * 60       # stop filling after this long (the job's limit is 5 hours)
+ALPACA_BATCH = 50
+ALPACA_MAX_ERRORS = 10          # give up after this many failed requests in one run
+SOURCES_FILE = "price_sources.csv"   # symbol,source (yahoo or alpaca); outside prices/ so the panel never reads it
+
+
+def _alpaca_headers() -> dict | None:
+    from arena.data import _alpaca_headers as hdr   # the same key handling as live quotes and the nightly
+    return hdr()
+
+
+def plausible_bars(d: pd.DataFrame) -> pd.DataFrame:
+    """Drop bars that can't be real daily prices: missing or non-positive open/high/low/close, high below low,
+    a close outside the day's range, a price above INSIDER_MAX_PRICE (the purchase filter's per-share bound) or
+    negative volume. Same duplicate-day rule as the panel: the last copy wins."""
+    from arena.strategies import INSIDER_MAX_PRICE
+    px = d[["Open", "High", "Low", "Close"]].apply(pd.to_numeric, errors="coerce")
+    v = pd.to_numeric(d["Volume"], errors="coerce").fillna(0)
+    ok = (px > 0).all(axis=1) & (px["High"] >= px["Low"]) & (px["Close"] <= px["High"] * 1.0001) \
+        & (px["Close"] >= px["Low"] * 0.9999) & (px.max(axis=1) <= INSIDER_MAX_PRICE) & (v >= 0)
+    out = px[ok].assign(Volume=v[ok].round().astype("int64"))
+    return out[~out.index.duplicated(keep="last")].sort_index()
+
+
+def _bars_frame(bars: list[dict]) -> pd.DataFrame | None:
+    from arena import calendar as cal
+    recs = []
+    for b in bars:
+        try:
+            day = pd.Timestamp(b["t"]).tz_convert(cal.ET).date()
+            recs.append((pd.Timestamp(day), b["o"], b["h"], b["l"], b["c"], b.get("v") or 0))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not recs:
+        return None
+    d = pd.DataFrame([r[1:] for r in recs], index=pd.DatetimeIndex([r[0] for r in recs], name="Date"),
+                     columns=["Open", "High", "Low", "Close", "Volume"])
+    d = plausible_bars(d[d.index >= pd.Timestamp(f"{FIRST_YEAR + 1}-01-01")])
+    return d if len(d) > 20 else None
+
+
+def alpaca_prices(tickers: list[str], dest: Path, asof: dict | None = None, *, clock=time.monotonic,
+                  sleep=time.sleep, budget_s: float = ALPACA_BUDGET_S) -> tuple[list[str], str]:
+    """Daily bars from Alpaca for stocks Yahoo couldn't price, written like the Yahoo files.
+    Returns (symbols priced, a one-line status for SUMMARY.md). Never raises."""
+    hdr = _alpaca_headers()
+    if not hdr:
+        return [], "not used (no ALPACA_API_KEY / ALPACA_SECRET_KEY)"
+    if not tickers:
+        return [], "nothing to fill"
+    dest.mkdir(parents=True, exist_ok=True)
+    asof = asof or {}
+    groups: dict[str, list[str]] = {}
+    for t in sorted(set(tickers)):
+        groups.setdefault(str(asof.get(t) or ""), []).append(t)
+    end = (date.today() - timedelta(days=1)).isoformat()
+    got: list[str] = []
+    state = {"last": None, "requests": 0, "errors": 0}
+    start = clock()
+
+    class Stop(Exception):
+        pass
+
+    def get(params: dict):
+        for _ in range(4):
+            if clock() - start > budget_s:
+                raise Stop(f"time budget ({budget_s / 60:.0f} min) reached")
+            if state["last"] is not None:
+                wait = state["last"] + ALPACA_MIN_GAP_S - clock()
+                if wait > 0:
+                    sleep(wait)
+            state["last"] = clock()
+            state["requests"] += 1
+            r = safe_get(ALPACA_BARS, headers=hdr, params=params, timeout=60)
+            if r.status_code != 429:
+                return r
+            try:
+                pause = float((getattr(r, "headers", None) or {}).get("Retry-After") or 15)
+            except (TypeError, ValueError):
+                pause = 15.0
+            sleep(min(60.0, max(1.0, pause)))
+        return r
+
+    def fetch(chunk: list[str], key: str) -> None:
+        # Alpaca writes share classes with a dot (BRK.B); the SEC data and the price files use a dash.
+        q = {t.replace("-", "."): t for t in chunk}
+        rows: dict[str, list] = {}
+        token = None
+        while True:
+            params = {"symbols": ",".join(q), "timeframe": "1Day", "start": f"{FIRST_YEAR + 1}-01-01",
+                      "end": end, "adjustment": "split", "feed": "sip", "limit": 10000,
+                      **({"asof": key} if key else {}), **({"page_token": token} if token else {})}
+            r = get(params)
+            if r.status_code in (401, 403):
+                raise Stop(f"stopped: HTTP {r.status_code} (keys refused or SIP history not allowed; IEX-only "
+                           "volume would wrongly fail the $20M trading filter, so it is not used)")
+            if r.status_code == 400 and len(chunk) > 1:
+                for t in chunk:     # one symbol Alpaca can't read spoils the batch: ask one at a time
+                    fetch([t], key)
+                return
+            if r.status_code in (400, 404, 422):   # a symbol Alpaca doesn't know: no prices, not an outage
+                return
+            if r.status_code != 200:
+                state["errors"] += 1
+                print(f"::warning::Alpaca bars: HTTP {r.status_code} for {len(chunk)} symbol(s)")
+                if state["errors"] >= ALPACA_MAX_ERRORS:
+                    raise Stop(f"stopped after {state['errors']} failed requests")
+                return
+            js = r.json()
+            for sym, bars in (js.get("bars") or {}).items():
+                if sym in q:
+                    rows.setdefault(q[sym], []).extend(bars or [])
+            token = js.get("next_page_token")
+            if not token:
+                break
+        for t, bars in rows.items():
+            d = _bars_frame(bars)
+            if d is not None:
+                d.round(4).to_csv(dest / f"{t}.csv")
+                got.append(t)
+
+    status = "sip feed, split-adjusted"
+    try:
+        for key in sorted(groups):
+            syms = groups[key]
+            for i in range(0, len(syms), ALPACA_BATCH):
+                fetch(syms[i:i + ALPACA_BATCH], key)
+    except Stop as e:
+        status = str(e)
+        print(f"::warning::Alpaca price fill {status}; the rest stay Yahoo-only")
+    except Exception as e:   # never fail the job over the fallback
+        status = f"stopped early ({type(e).__name__})"
+        print(f"::warning::Alpaca price fill {status}; the rest stay Yahoo-only")
+    return sorted(set(got)), f"{status}; {state['requests']} requests"
+
+
+def build_prices(tickers: list[str], dest: Path, asof: dict | None = None) -> tuple[dict[str, str], str]:
+    """Yahoo first, then Alpaca for what Yahoo missed. Returns ({symbol: "yahoo" | "alpaca" | "none"},
+    Alpaca status line)."""
+    src = {t: "none" for t in tickers}
+    yahoo = prices(tickers, dest) if tickers else []
+    src.update({t: "yahoo" for t in yahoo})
+    miss = [t for t in tickers if src[t] == "none"]
+    alp, status = alpaca_prices(miss, dest, asof)
+    src.update({t: "alpaca" for t in alp if t in src})
+    return src, status
+
+
+def source_counts(src: dict[str, str]) -> str:
+    n = pd.Series(list(src.values()), dtype=str).value_counts()
+    return ", ".join(f"{label} {int(n.get(k, 0)):,}" for k, label in (("yahoo", "Yahoo"), ("alpaca", "Alpaca"), ("none", "none")))
+
+
+def save_sources(src: dict[str, str], path: Path, old: Path | None = None) -> None:
+    """symbol,source for every priced stock (stocks with no source are left out). Keeps `old` rows for
+    stocks not in `src` (the daily feed adds a few new stocks to the full rebuild's list)."""
+    rows = {}
+    if old is not None and old.exists():
+        try:
+            o = pd.read_csv(old, dtype=str)
+            rows.update(dict(zip(o["symbol"], o["source"])))
+        except (OSError, ValueError, KeyError, pd.errors.EmptyDataError):
+            pass
+    rows.update({k: v for k, v in src.items() if v != "none"})
+    pd.DataFrame(sorted(rows.items()), columns=["symbol", "source"]).to_csv(path, index=False)
+
+
+def last_filed(p: pd.DataFrame) -> dict[str, str]:
+    """Each ticker's latest filing date (the date Alpaca resolves the symbol on)."""
+    if not len(p):
+        return {}
+    return p.assign(filed=pd.to_datetime(p["filed"]).dt.strftime("%Y-%m-%d")).groupby("ticker")["filed"].max().to_dict()
 
 
 # ---------------------------------------------------------------- recent filings (daily)
@@ -347,7 +546,6 @@ def parse_form4(text: str, filed: str) -> dict | None:
 
 
 def recent(s: requests.Session, days: int) -> pd.DataFrame:
-    from datetime import timedelta
     rows, seen = [], set()
     for k in range(days, -1, -1):
         d = date.today() - timedelta(days=k)
@@ -402,11 +600,15 @@ def main_recent(days: int) -> None:
     prices_dir = ROOT / "data" / "insiders" / "prices"
     if prices_dir.exists():
         need = [t for t in whales(allr) if not (prices_dir / f"{t}.csv").exists()]
-        got = prices(need, prices_dir) if need else []
+        src, status = build_prices(need, prices_dir, last_filed(allr)) if need else ({}, "nothing to fill")
+        got = [t for t, v in src.items() if v != "none"]
         if got:
+            sources = OUT / SOURCES_FILE
+            save_sources(src, sources, old=ROOT / "data" / "insiders" / SOURCES_FILE)
             with tarfile.open(OUT / "prices.tar.gz", "w:gz") as tar:
                 tar.add(prices_dir, arcname="prices")
-        print(f"new whale stocks: {len(need)}, prices fetched: {len(got)}")
+                tar.add(sources, arcname=SOURCES_FILE)
+        print(f"new whale stocks: {len(need)}, prices fetched: {len(got)} ({source_counts(src)}; Alpaca: {status})")
 
 
 def main() -> None:
@@ -431,9 +633,13 @@ def main() -> None:
     p = drop_implausible(p, "quarterly")
     p.to_csv(OUT / "purchases.csv.gz", index=False)
     w = price_tickers(p)
-    got = prices(w, OUT / "prices")
+    src, alpaca_status = build_prices(w, OUT / "prices", last_filed(with_recent(p)))
+    (OUT / "prices").mkdir(parents=True, exist_ok=True)
+    got = [t for t, v in src.items() if v != "none"]
+    save_sources(src, OUT / SOURCES_FILE)
     with tarfile.open(OUT / "prices.tar.gz", "w:gz") as tar:
         tar.add(OUT / "prices", arcname="prices")
+        tar.add(OUT / SOURCES_FILE, arcname=SOURCES_FILE)
     (OUT / "SUMMARY.md").write_text(
         f"Insider purchase filings: {len(p):,} ({p['filed'].min()} to {p['filed'].max()})\n\n"
         f"Quarters not published yet or missing: {', '.join(missing) or 'none'}"
@@ -447,6 +653,7 @@ def main() -> None:
         f"Whale-cluster stocks (2+ insiders, $1M+ within {CLUSTER_DAYS} days, at least once,"
         f" quarterly data plus the daily feed): {len(w):,}\n\n"
         f"Price history fetched: {len(got):,} stocks\n\n"
+        f"prices: {source_counts(src)} (Alpaca: {alpaca_status}; per stock in {SOURCES_FILE})\n\n"
         f"Built {today.isoformat()} by scripts/fetch_insiders.py\n")
     print((OUT / "SUMMARY.md").read_text())
 

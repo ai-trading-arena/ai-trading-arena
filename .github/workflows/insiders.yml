@@ -5,6 +5,9 @@ name: Whale bot data (SEC insider buys)
 # patterns each, 0.2 s apart) plus ONE bulk companyfacts.zip (about 1 to 2 GB, streamed to disk and deleted;
 # shares outstanding for market cap), all on www.sec.gov with the SEC_CONTACT User-Agent, far under SEC's
 # 10 requests a second. purchases.csv.gz keeps its five columns and adds title, issuer_cik, price, shares_out, mcap.
+# Prices: Yahoo first; the full rebuild fills stocks Yahoo can't price (small and delisted ones) from Alpaca's
+# read-only market data (data.alpaca.markets, under 200 requests a minute, at most 45 min; owner approved Dec 23,
+# P-20261223-5). No keys or an Alpaca error means Yahoo only, as before. SUMMARY.md counts each source.
 on:
   workflow_dispatch:
     inputs:
@@ -45,6 +48,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}       # read-only market data; owner approved Dec 23 (P-20261223-5)
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: |
           # The daily feed first, so the rebuilt prices also cover this month's new clusters (Dec 23).
           mkdir -p data/insiders

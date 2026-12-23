@@ -143,7 +143,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds. A late scheduled run skips itself if the heartbeat already started tonight's run (`once` job) | 11 to 13 min |
 | `pages.yml` | When the dashboard, engine, config, backtests or reports change on main (and after the family card). The nightly's own commit uses the workflow token, which starts no push workflows, so new backtests and odds show up at the next tick | ~1 min |
 | `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
-| `insiders.yml` | Quarterly, or on demand: SEC insider purchases (with officer title and market cap at filing time) + prices, published as the `insider-data` release | ~15 to 20 min |
+| `insiders.yml` | Quarterly, or on demand: SEC insider purchases (with officer title and market cap at filing time) + prices (Yahoo, then Alpaca's read-only market data for stocks Yahoo lacks, owner approved Dec 23), published as the `insider-data` release | ~15 to 20 min |
 | `kalshi.yml` | Monthly, or on demand: settled Kalshi markets for Crystal Ball's backtest, published as the `kalshi-data` release | hours (5.5 h limit) |
 | `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard; then `promote` moves `live` to the tested `main` commit | a few min |
 | `roster-check.yml` | By hand, right after updating the `FAMILY_LEAGUE` secret: checks ids, nicknames, recipes, League rules and private words, naming problems by player id only | ~1 min |
