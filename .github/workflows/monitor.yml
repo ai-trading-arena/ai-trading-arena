@@ -1,0 +1,92 @@
+name: Arena monitor
+# Every hour: is everything OK right now? (arena/monitor.py: trading updates on time, every bot made its decision,
+# Crystal Ball's bets settle, books match the ledgers, prices, Claude's Pick, the website, data releases, the
+# latest runs of the other workflows). Read-only: it pushes nothing and holds no secrets.
+# It fails only on a real problem (a FAIL line), so GitHub emails the owner, and at most once a day for the same
+# set of problems (a small cache entry remembers today's alert). WARN lines show in the run's summary only.
+# Scheduled runs are triggered as the owner, so their failure emails reach the owner; a run started by another
+# workflow (as github-actions) would not email anyone. GitHub skips some scheduled runs: the watchdog covers the gaps.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "26 * * * *"   # hourly, off-peak minute
+permissions:
+  contents: read
+  actions: read     # the run list
+  pages: read       # the website's address
+concurrency:
+  group: arena-monitor
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: live, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: data, path: store, persist-credentials: false }
+      - name: Code from live (passed CI), content from main
+        run: |
+          scripts/overlay_content.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      # The check itself is standard library only: nothing to install.
+      - name: Gather the run list, the data releases and the public website's data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p out
+          # The newest few runs of each workflow (one list of all runs would miss the nightly on a busy day).
+          for wf in tick heartbeat nightly family-card pages ci kalshi insiders codeql roster-check; do
+            gh api "repos/$REPO/actions/workflows/$wf.yml/runs?per_page=5" > "out/runs-$wf.json" || rm -f "out/runs-$wf.json"
+          done
+          if ls out/runs-*.json >/dev/null 2>&1; then
+            jq -s '{workflow_runs: [.[].workflow_runs[]]}' out/runs-*.json > out/runs.json || rm -f out/runs.json
+          fi
+          gh api "repos/$REPO/releases?per_page=20" > out/releases.json || rm -f out/releases.json
+          url=$(gh api "repos/$REPO/pages" --jq .html_url 2>/dev/null) || url=""
+          if [ -n "$url" ]; then curl -fsS -m 30 "${url%/}/data/summary.json" -o out/site.json || rm -f out/site.json; fi
+      - name: Check
+        id: check
+        env: { STORE_DIR: store }
+        run: |
+          if [ ! -f arena/monitor.py ]; then echo "::notice::the live branch has no monitor yet (waiting for CI to promote it)"; exit 0; fi
+          args=()
+          for f in runs releases site; do [ -s "out/$f.json" ] && args+=("--$f" "out/$f.json"); done
+          set +e
+          python -m arena.monitor "${args[@]}" --json out/monitor.json --fail-key out/fail_key.txt > out/status.txt
+          code=$?
+          set -e
+          cat out/status.txt
+          { echo '```'; cat out/status.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # 0 = OK or WARN only, 1 = a FAIL; anything else means the check itself broke, which is worth an email too.
+          if [ "$code" != 0 ] && [ "$code" != 1 ]; then echo "::error::the monitor itself failed (exit $code)"; exit 1; fi
+          [ -f out/fail_key.txt ] || { echo "::error::the monitor itself failed"; exit 1; }
+          echo "key=$(cat out/fail_key.txt)" >> "$GITHUB_OUTPUT"
+      - name: Already alerted today for these problems?
+        id: seen
+        if: steps.check.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/fail_key.txt
+          key: monitor-alert-${{ steps.check.outputs.key }}
+          lookup-only: true
+      - name: Remember this alert
+        if: steps.check.outputs.key != '' && steps.seen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/fail_key.txt
+          key: monitor-alert-${{ steps.check.outputs.key }}
+      - name: Alert
+        if: steps.check.outputs.key != ''
+        env: { SEEN: "${{ steps.seen.outputs.cache-hit }}" }
+        run: |
+          if [ "$SEEN" = "true" ]; then
+            echo "::warning::Same problems as an earlier alert today: not emailing again."
+            exit 0
+          fi
+          head -1 out/status.txt
+          grep '^FAIL' out/status.txt | while IFS= read -r line; do echo "::error::$line"; done
+          exit 1
