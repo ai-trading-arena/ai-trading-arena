@@ -116,14 +116,52 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["streak"] = _streak(season["id"], cid)
     all_trades = store.read_jsonl(season["id"], cid, "trades")
-    detail = {"curve": curve, "trades": all_trades[-250:][::-1],
+    equity = store.read_jsonl(season["id"], cid, "equity")
+    params = seasons.strategy_params(comp)
+    shown = all_trades[-250:][::-1]
+    if comp["strategy"] == "moonshot":
+        shown = _note_bets(season["id"], cid, params, all_trades, equity, start, goal, shown, summary)
+    detail = {"curve": curve, "trades": shown,
               "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
               "realized": acct.s["realized"][-250:][::-1]}
-    ins = insights.build(comp["strategy"], seasons.strategy_params(comp), acct.s, all_trades,
-                         store.read_jsonl(season["id"], cid, "equity"), start, goal)
+    ins = insights.build(comp["strategy"], params, acct.s, all_trades, equity, start, goal)
     if ins:
         detail["insights"] = ins
+    if comp["strategy"] == "claude":
+        diary = _pick_diary(season, equity, start)
+        if diary:
+            detail["diary"] = diary
     return summary, detail
+
+
+_BET_NOTES: dict = {}   # (season id, bot id) -> {(time, sym): "Options bet: ..."}, for the Latest moves feed
+
+
+def _note_bets(sid: str, cid: str, params: dict, trades: list, equity: list, start: float, goal, shown: list,
+               summary: dict) -> list:
+    """Moonshot's option buys get a plain line with the bet size and why (P-20261222-2), in its own file and in
+    the summary's moves feed; the summary also gets its latest bet for the Learn card."""
+    try:
+        bets = insights.option_bets(params, trades, equity, start, goal)
+    except (ValueError, KeyError, TypeError, ZeroDivisionError):
+        return shown
+    low = ((params.get("options") or {}).get("bold") or {}).get("min", 0.1)
+    notes = {(t["time"], t["sym"]): insights.bet_words(f, goal, low, short=True, spent=sp) for t, f, sp in bets}
+    _BET_NOTES[(sid, cid)] = notes
+    if bets:
+        summary["option_bet"] = {"frac": bets[-1][1], "spent": bets[-1][2], "date": bets[-1][0]["time"][:10]}
+    return [{**t, "note": notes[(t["time"], t["sym"])]} if (t["time"], t["sym"]) in notes else t for t in shown]
+
+
+def _pick_diary(season: dict, equity: list, start: float) -> list:
+    """Claude's Pick diary (P-20261222-1), from the pick history Claude keeps in config/claude_pick.json."""
+    try:
+        from . import claude_pick
+        pk = claude_pick.load()
+        bench = next((k for k, c in season["competitors"].items() if c.get("benchmark")), None)
+        return insights.pick_diary(pk, equity, start, store.read_jsonl(season["id"], bench, "equity") if bench else None)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
 
 
 _BETA: dict = {}
@@ -288,7 +326,7 @@ def _fed_days(kind: str = "fed") -> dict | None:
             "big_fed": round(float((on > 0.01).mean()), 3), "big_other": round(float((off > 0.01).mean()), 3)}
 
 
-MOVE_KEYS = ("time", "side", "sym", "qty", "price", "reason", "gain", "bet")
+MOVE_KEYS = ("time", "side", "sym", "qty", "price", "reason", "gain", "bet", "note")
 
 
 def _move(t: dict, bot: str) -> dict:
@@ -317,7 +355,9 @@ def _moves(built: list[dict], per_bot: int = 15, days: int = 14, total: int = 12
         per = {cid: store.read_jsonl(s["id"], cid, "trades")[-keep:] for cid in ids}
         when = {id(t): datetime.fromisoformat(t["time"]) for ts in per.values() for t in ts}
         cut = max(when.values()) - timedelta(days=days) if when else None
-        rows = [_move(t, cid) for cid, ts in per.items() for t in ts if when[id(t)] >= cut]
+        notes = {cid: _BET_NOTES.get((s["id"], cid), {}) for cid in ids}
+        rows = [_move({**t, "note": notes[cid].get((t["time"], t["sym"]))}, cid)
+                for cid, ts in per.items() for t in ts if when[id(t)] >= cut]
         out[s["id"]] = sorted(rows, key=lambda t: t["time"], reverse=True)
     return out
 
@@ -368,13 +408,11 @@ def _weeks(built: list[dict], today=None) -> dict:
 
 
 def bold_slice(o: dict, goal: float, start: float) -> float:
-    """Moonshot's share of money in call options at the start of a season, by the same formula as
-    strategies.apply_bold_sizing (premium_frac x (needed gain / ref) ** power, clipped to [min, max])."""
-    b = o.get("bold") or {}
-    if not b:
-        return o.get("premium_frac", 0.0)
-    need = max(0.0, goal / start - 1.0)
-    return min(b.get("max", 0.6), max(b.get("min", 0.1), o.get("premium_frac", 0.0) * (need / b.get("ref", 9.0)) ** b.get("power", 0.5)))
+    """Moonshot's share of money in call options at the start of a season: strategies.bold_fraction, the formula
+    the trading step uses."""
+    from .strategies import bold_fraction
+    f = bold_fraction(o, start, goal, 0.0)
+    return o.get("premium_frac", 0.0) if f is None else f
 
 
 def _extra_settings(kind: str, p: dict, goal: float | None, start: float) -> dict:
@@ -541,6 +579,7 @@ def build(tick_report: dict | None = None) -> dict:
         public_ids = {s["id"] for s in seasons.all_seasons() if seasons.is_public(s)}
         tick_report = {**tick_report, "seasons": [r for r in tick_report.get("seasons", []) if r["id"] in public_ids]}
     out = {"generated": now.isoformat(timespec="seconds"), "tick": tick_report, "seasons": []}
+    _BET_NOTES.clear()
     for s in seasons.all_seasons():
         if not seasons.is_public(s):
             continue  # private leagues are never published
@@ -578,6 +617,8 @@ def build(tick_report: dict | None = None) -> dict:
     out["fed_days"] = _fed_days()
     out["cpi_days"] = _fed_days("cpi")   # past and coming Fed and CPI days, for chart markers
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
+    from . import coinflip
+    out["coin_lesson"] = coinflip.lesson()   # the Learn card on bold bets (P-20261222-3)
     out["weeks"] = _weeks([x for x in out["seasons"] if x.get("mode") != "combined"])
     odds = _load_optional(config.DATA_DIR / "backtest" / "odds.json", None)
     if odds is not None:

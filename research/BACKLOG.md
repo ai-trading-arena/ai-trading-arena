@@ -210,6 +210,8 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 9. [ ] **Backtest odds for every team** (generalizes the open "Rivals: compare backtest odds" item) once their backtest files are public.
 10. [x] **Tests:** the website check serves two fake rival scoreboards (artificial names only) so the three-team layout, a broken scoreboard and a missing team are all checked on phone and desktop.
 
+- [x] Decided Dec 23 (owner: skip): tracking Congress members' disclosed trades (NANC/GOP funds or parsing filings). Research: post-2012 evidence shows no edge after the 45-day delay; don't propose again unless the owner asks.
+
 ## Practice findings (Dec 22 daily report, reports/2026-12-22.md)
 
 - [x] **Crystal Ball: one game is one bet.** Done Dec 22: one bet per game, at most 35% of the account on one game (research/13-crystal-ball-one-game.md). It treats every market alone, so it bet both sides of one game (Kansas City "wins by over 10.5" YES and "over 9.5" NO on Dec 21, which can never both win; Houston "over 6.5" NO and "over 7.5" YES open now) and put about $70,600, over 80% of its money, on four markets that all hinged on Delaware vs Miami (OH). Group markets by Kalshi event (the game), allow one side per game, and cap the stake per game. Strategy change inside its charter: backtest first (arena/predict_backtest.py), update the words users read in the same commit.

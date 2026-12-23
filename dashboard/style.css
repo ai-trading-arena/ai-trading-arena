@@ -572,3 +572,10 @@ details.allhist[open] > summary::before { content: "▾"; }
 details.allhist > summary h2 { display: inline; margin: 0; font-size: 15px; }
 details.allhist > div { margin-top: 12px; }
 .lane-val { white-space: nowrap; min-width: 0; }
+/* Claude's Pick diary (P-20261222-1) */
+.pick-diary { list-style: none; margin: 8px 0; padding: 0; }
+.pick-diary li { padding: 10px 0; border-top: 1px solid var(--border); }
+.pick-diary li:first-child { border-top: 0; padding-top: 2px; }
+.pick-diary h4 { margin: 0 0 6px; font-size: 14px; }
+.pick-diary p { margin: 6px 0 0; text-wrap: pretty; }
+.pick-diary b { font-variant-numeric: tabular-nums; }

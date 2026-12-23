@@ -1,5 +1,5 @@
 /* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
-import { SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
+import { SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, fmtWDay, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
 import { allocationBar, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash, showTab } from "./router.js";
 import { renderMoves } from "./leaderboard.js";
@@ -143,7 +143,8 @@ export async function renderBots() {
     (d.curve || []).length > 1 ? drawdownBox(d.curve, s.starting_cash) : null,
     (d.curve || []).length > 1 ? compareBox(s, c, bots) : null);
   const pk = state.summary.claude_pick;
-  const pickBox = c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${fmtDate(pk.as_of + "T12:00:00")})`), el("p", {}, pk.reasoning)) : null;
+  const pickBox = c.strategy === "claude" && (d.diary || []).length ? pickDiary(d.diary)
+    : c.strategy === "claude" && pk ? el("section", { class: "panel pick" }, el("h3", {}, `Claude's latest call (${fmtDate(pk.as_of + "T12:00:00")})`), el("p", {}, pk.reasoning)) : null;
   // holdings now
   const isEvent = c.strategy === "crystal";
   const pos = c.positions || [];
@@ -204,6 +205,40 @@ export async function renderBots() {
     el("div", {}, ...[pickBox, nowBox, insightsBox(c, d, info.settings), isEvent ? overTime : null, movesBox, chartBox, optBox, strategy, thinking, isEvent ? null : overTime].filter(Boolean)), el("div", {}, ...[stressBox, myHistory(c)].filter(Boolean), learn, changes)));
   if (!state.backtest) getJSON("data/backtest.json").then(b => { state.backtest = b; if (state.botPick === c.id) renderBots(); }).catch(() => {});
 }
+// Claude's Pick diary (P-20261222-1): a card per night, newest first, from the pick history Claude keeps (built by
+// arena/insights.py pick_diary into the bot's own file). Five at first, five more per tap.
+function pickDiary(rows) {
+  const tot = {};
+  for (const r of rows) for (const [s, w] of Object.entries(r.w)) tot[s] = (tot[s] || 0) + w;
+  const order = Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
+  const col = s => s === "cash" ? "var(--series-ctx)" : SEG[order.indexOf(s) % SEG.length];
+  const nm = s => s === "cash" ? "Cash" : s === "BIL" ? "T-bills (BIL)" : `${(symInfo(s) || [s])[0]} (${s})`;
+  const move = v => el("b", { class: Math.abs(v) < 0.00005 ? "" : v > 0 ? "up" : "down" }, pctFine(v));   // .up/.down add the arrow
+  const card = r => {
+    const mix = Object.entries(r.w).sort((a, b) => b[1] - a[1]), cash = 1 - mix.reduce((a, [, w]) => a + w, 0);
+    if (cash > 0.005) mix.push(["cash", cash]);
+    const day = fmtWDay(r.day + "T12:00:00");
+    return el("li", {}, el("h4", {}, `${fmtWDay(r.d + "T12:00:00")} night`),
+      el("div", { class: "hbarstack", role: "img", "aria-label": mix.map(([s, w]) => `${nm(s)} ${Math.round(w * 100)}%`).join(", ") },
+        mix.map(([s, w]) => el("span", { title: `${nm(s)} ${Math.round(w * 100)}%`, style: `width:${w * 100}%;background:${col(s)}` }))),
+      el("div", { class: "legend" }, mix.map(([s, w]) => el("span", {}, el("span", { class: "swatch", style: `background:${col(s)}` }), `${nm(s)} ${Math.round(w * 100)}%`))),
+      el("p", {}, r.why),
+      el("p", { class: "small" }, `Next trading day (${day}): `, r.chg == null ? el("span", { class: "muted" }, "not known yet") : [move(r.chg),
+        r.sp != null ? el("span", { class: "muted" }, " vs the S&P 500 ", pctFine(r.sp)) : null]));
+  };
+  let n = 5;
+  const list = el("ol", { class: "pick-diary" }), more = el("button", { type: "button", class: "pill" });
+  const draw = () => {
+    list.replaceChildren(...rows.slice(0, n).map(card));
+    more.hidden = rows.length <= n;
+    more.textContent = `Show more (${rows.length - n} older)`;
+  };
+  more.addEventListener("click", () => { n += 5; draw(); });
+  draw();
+  return el("section", { class: "panel pick" }, el("h3", {}, "Claude's diary"),
+    el("p", { class: "muted small" }, "One card per night: what Claude picked, why, and how the bot did the next trading day."),
+    list, more);
+}
 // Crystal Ball's bets in one sentence, not a chart (P2-3).
 function betSummary(c, pos) {
   const stake = pos.reduce((a, p) => a + (p.value - (p.unrealized || 0)), 0), worth = pos.reduce((a, p) => a + p.value, 0);
@@ -259,7 +294,7 @@ export const LEARN_BY_BOT = {
   cautious: ["Cautious spreads its bets and banks its goal in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
   whale: ["Whale Watcher copies ", ["insider buying"], " and parks the rest in the ", ["S&P 500"], ". The test: do company bosses know something the market doesn't?"],
   crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
-  claude: ["Claude's Pick is pure judgment, no fixed rules. Compare its reasoning with what actually happened the next week."],
+  claude: ["Claude's Pick is pure judgment, no fixed rules. Its diary puts each night's reasoning next to what happened the next day: does good-sounding reasoning win?"],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
 export function holdTable(rows) {

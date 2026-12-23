@@ -186,7 +186,12 @@ export function betWhy(x) {
   if (r === "settled: lost") return el("span", {}, el("span", { class: "down" }, `Lost ${usd(Math.abs(g))}`), `: it bet ${betSide(x)} and was wrong. Those contracts paid nothing.`);
   return x.reason || "";
 }
+// A move's own note from the site build (Moonshot's options bet size and why, P-20261222-2) follows its reason.
 export function why(x, c) {
+  const w = whyText(x, c);
+  return x.note ? (typeof w === "string" ? `${w} ${x.note}` : el("span", {}, w, " ", x.note)) : w;
+}
+function whyText(x, c) {
   const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
