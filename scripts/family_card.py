@@ -37,7 +37,19 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b{background:#132538;border-radius:10px;padding:9px 11px;border:1px solid #233a52}
 .b b{display:block;font-size:12px;margin-bottom:3px;color:#ffc94d}.b p{font-size:11px;color:#c8d4e0;line-height:1.35}
 .bio{display:grid;grid-template-columns:28px 1fr;gap:6px;font-size:11.5px;line-height:1.3;color:#c8d4e0}.bio span{font-size:18px}.bio b{color:#fff}
-.f{margin-top:auto;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}"""
+.f{flex-shrink:0;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}
+.m{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+.tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:21px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
+.tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}"""
+# The footer (scoreboard address and the pretend-money line) is pinned below the content box and never moves.
+# If the content is too tall (rehearsal, Dec 23: the Jan 2 card was 61px over), the page fits itself before the
+# screenshot: tighter spacing first, then it drops optional boxes in data-drop order (1 Coming up, 2 headline,
+# 3 Learn, 4 practice run), then clamps the bot bios to two lines, then one. Never the standings or the footer.
+FIT = """<script>(function(){var b=document.body,m=document.querySelector('.m'),over=function(){return m.scrollHeight>m.clientHeight+1};
+function fit(){b.classList.remove('tight','tighter','tightest');document.querySelectorAll('[data-drop]').forEach(function(e){e.style.display=''});
+if(over()){b.classList.add('tight');var ds=[].slice.call(document.querySelectorAll('[data-drop]')).sort(function(x,y){return x.dataset.drop-y.dataset.drop});
+for(var i=0;i<ds.length&&over();i++){ds[i].style.display='none'}if(over())b.classList.add('tighter');if(over())b.classList.add('tightest')}b.dataset.fit=over()?'over':'ok'}
+fit();if(document.fonts)document.fonts.ready.then(fit)})()</script>"""
 
 
 RACE_START = 25     # % of the longest lane where the start line sits, as on the site
@@ -69,6 +81,16 @@ def lane_html(geo: tuple[float, float, float], goal: bool) -> str:
     ln, fill, sl = geo
     return (f'<span class="t" style="width:{ln:.1f}%"><i style="width:{fill:.1f}%"></i>'
             f'<span class="s" style="left:{sl:.1f}%"></span>{"<b>🏁</b>" if goal else ""}</span>')
+
+
+def week_winner(weeks: list[dict], byid: dict) -> tuple[str, float] | None:
+    """The last finished week's best mover among competitors that have traded in the run (rehearsal, Dec 23: a player
+    added late sits at $100,000 with no trades and would beat anyone slightly down). None if nobody qualifies."""
+    if not weeks:
+        return None
+    ch = {k: v for k, v in weeks[-1]["changes"].items()
+          if k in byid and byid[k].get("n_trades") and not byid[k].get("benchmark")}
+    return max(ch.items(), key=lambda kv: kv[1]) if ch else None
 
 
 def halfway_saturday(season: dict) -> date:
@@ -142,8 +164,8 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
         # Bot of the week (Dec 21): the winner of the last finished week, if there is one.
         wk = (summary.get("weeks") or {}).get(off["id"]) or []
         byid = {c["id"]: c for c in off["competitors"]}
-        botw = (f' Bot of the week: {e(byid[wk[-1]["winner"]]["name"])} {signed(wk[-1]["changes"][wk[-1]["winner"]])}.'
-                if wk and wk[-1]["winner"] in byid else "")
+        win = week_winner(wk, byid)
+        botw = f' Bot of the week: {e(byid[win[0]]["name"])} {signed(win[1])}.' if win else ""
         plays = []
         for c in started:
             try:
@@ -160,12 +182,12 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
                  f'<div class="b"><b>🎯 Play of the week</b><p>' +
                  (f'Best: {e(good[1])} made ${good[0]:,.0f} on {e(good[2][:40])}. Worst: {e(bad[1])} lost ${-bad[0]:,.0f} on {e(bad[2][:40])}.' if good and bad and bad[0] < 0
                   else "Quiet week: no big wins or losses closed yet.") + "</p></div></div>"
-                 f'<div class="b"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
+                 f'<div class="b" data-drop="3"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>')
         # Coming up this week (Dec 21): the next Fed decision or inflation report within 7 days.
         ev = next((x for x in summary.get("events") or [] if x["date"] <= (now + timedelta(days=7)).date().isoformat()), None)
         if ev and title != "Halfway there":   # the recap card needs the room
             d = datetime.fromisoformat(ev["date"])
-            extra += (f'<div class="b"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
+            extra += (f'<div class="b" data-drop="1"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
                       f'{"Interest-rate news can swing every bot." if ev["kind"] == "fed" else "Inflation news can move stocks and bonds."}</p></div>')
         caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {signed(best['return_pct'])}. Pretend money, real prices."
         if now.date() == halfway_saturday(off):   # the midpoint week's card is a recap instead
@@ -182,9 +204,9 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
             rows = "".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}&nbsp;&nbsp;' for i, c in enumerate(live_p[:3]))
             lw = (summary.get("weeks") or {}).get(lg["id"]) or []
             pbyid = {c["id"]: c for c in players}
-            if lw and lw[-1]["winner"] in pbyid:
-                rows += f'· Player of the week: {e(pbyid[lw[-1]["winner"]]["name"])} {signed(lw[-1]["changes"][lw[-1]["winner"]])}'
-
+            pw = week_winner(lw, pbyid)
+            if pw:
+                rows += f'· Player of the week: {e(pbyid[pw[0]]["name"])} {signed(pw[1])}'
             extra += f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{rows}</p></div>'
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
@@ -199,24 +221,26 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
     if reh and not any(c.get("started") for s in seasons if s.get("mode") == "official" for c in s["competitors"]):
         bots = sorted([c for c in reh["competitors"] if c.get("started") and not c.get("benchmark")], key=lambda c: -c["after_tax"])
         sp = next((c for c in reh["competitors"] if c.get("benchmark") and c.get("started")), None)
-        fam = sorted([c for c in (fp or {}).get("competitors", []) if c.get("started") and not c.get("benchmark")], key=lambda c: -c["after_tax"])
+        # Players who joined late (Jan 2) sit at $100,000 with no trades: they'd outrank anyone slightly down.
+        fam = sorted([c for c in (fp or {}).get("competitors", []) if c.get("started") and not c.get("benchmark") and c.get("n_trades")],
+                     key=lambda c: -c["after_tax"])
         if bots:
             import re
             # Room on the card: the practice results replace the "How it works" box (the Learn box stays).
             extra = re.sub(r'<div class="two"><div class="b"><b>How it works</b>.*?</div><div class="b">(<b>Learn.*?</p>)</div></div>',
-                           r'<div class="b">\1</div>', extra, count=1, flags=re.S)
+                           r'<div class="b" data-drop="3">\1</div>', extra, count=1, flags=re.S)
             medals = ["🥇", "🥈", "🥉"]
             line = (f'Bots: {e(bots[0]["name"])} leads at {signed(bots[0]["return_pct"])}, '
                     f'{e(bots[-1]["name"])} trails at {signed(bots[-1]["return_pct"])}'
                     + (f' (S&amp;P 500 {signed(sp["return_pct"])})' if sp else "") + ".")
             if fam:
                 line += " League: " + "&nbsp;&nbsp;".join(f'{medals[i]} {e(c["name"])} {signed(c["return_pct"])}' for i, c in enumerate(fam[:3]))
-            extra += f'<div class="b"><b>🏁 Practice run so far (scores reset Jan 4)</b><p>{line}</p></div>'
-    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
+            extra += f'<div class="b" data-drop="4"><b>🏁 Practice run so far (scores reset Jan 4)</b><p>{line}</p></div>'
+    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c"><div class="m">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
-            + (f'<div class="hl">{e(headline)}</div>' if headline else "") +
-            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}'
-            f'<div class="f">Live scoreboard<span>{e(url)}</span>Pretend money. No real trades. Not investment advice.</div></div></body></html>')
+            + (f'<div class="hl" data-drop="2">{e(headline)}</div>' if headline else "") +
+            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}</div>'
+            f'<div class="f">Live scoreboard<span>{e(url)}</span>Pretend money. No real trades. Not investment advice.</div></div>{FIT}</body></html>')
     stamp = now.strftime("%Y-%m-%d")
     return page, caption, stamp
 
@@ -266,10 +290,10 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
              f'<div class="b"><b>🧱 How it works</b><p>Plain code trades fictional $100,000 accounts every 15 minutes at real prices, with real fees, '
              f'margin and taxes. Claude researches, backtests and tunes the strategies each night, and never places a trade. '
              f'The site\'s About tab explains how it was built.</p></div>')
-    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c">'
+    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c"><div class="m">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
-            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}'
-            f'<div class="f">Live scoreboard<span>{e(url)}</span>Simulated money. No real trades. Not investment advice.</div></div></body></html>')
+            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}</div>'
+            f'<div class="f">Live scoreboard<span>{e(url)}</span>Simulated money. No real trades. Not investment advice.</div></div>{FIT}</body></html>')
     caption = (f"{month} in the AI Trading Arena: {beat} of {len(bots)} AI bots {'is' if beat == 1 else 'are'} beating the S&P 500 after costs. "
                f"Simulated money, real prices. {url}")
     return page, caption, now.strftime("%Y-%m")
@@ -288,6 +312,7 @@ def render(html_path: Path, png_path: Path) -> None:
         b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
         pg = b.new_page(viewport={"width": 540, "height": 675}, device_scale_factor=2)
         pg.goto(html_path.resolve().as_uri())
+        pg.wait_for_function("document.body.dataset.fit", timeout=10_000)   # the page has fitted itself above the footer
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(png_path))
         b.close()
