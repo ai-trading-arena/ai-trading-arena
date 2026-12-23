@@ -1,0 +1,55 @@
+"""Nightly price download: fill a stock day the full history left out (Dec 23, 2026)."""
+import importlib.util
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def fh(monkeypatch):
+    pytest.importorskip("yfinance")
+    spec = importlib.util.spec_from_file_location("fetch_history", ROOT / "scripts" / "fetch_history.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _bars(days):
+    idx = pd.DatetimeIndex([pd.Timestamp(d) for d in days])
+    return pd.DataFrame({"Open": 1.0, "High": 1.0, "Low": 1.0, "Close": [float(i + 1) for i in range(len(days))],
+                         "Volume": 10}, index=idx)
+
+
+def test_last_closed_day(fh):
+    et = fh.cal.ET
+    assert str(fh.last_closed_day(datetime(2026, 12, 23, 4, 0, tzinfo=et))) == "2026-12-22"
+    assert str(fh.last_closed_day(datetime(2026, 12, 22, 16, 30, tzinfo=et))) == "2026-12-21"   # under an hour
+    assert str(fh.last_closed_day(datetime(2026, 12, 26, 12, 0, tzinfo=et))) == "2026-12-24"   # Christmas, early close
+
+
+def test_fill_adds_only_missing_finished_days(fh, monkeypatch):
+    full = _bars(["2026-12-18", "2026-12-21"])
+    short = _bars(["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"])
+    short.index = short.index.tz_localize("America/New_York")
+    monkeypatch.setattr(fh.yf, "Ticker", lambda s: type("T", (), {"history": lambda self, **k: short})())
+    out = fh.fill_recent("SPY", full, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET))
+    assert [d.strftime("%Y-%m-%d") for d in out.index] == ["2026-12-18", "2026-12-21", "2026-12-22"]   # not the 23rd
+
+
+def test_fill_leaves_current_history_alone(fh, monkeypatch):
+    full = _bars(["2026-12-21", "2026-12-22"])
+    monkeypatch.setattr(fh.yf, "Ticker", lambda s: (_ for _ in ()).throw(AssertionError("no extra call")))
+    assert fh.fill_recent("SPY", full, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET)) is full
+
+
+def test_fill_survives_a_failed_short_history(fh, monkeypatch):
+    full = _bars(["2026-12-21"])
+    def boom(s):
+        raise ConnectionError("down")
+    monkeypatch.setattr(fh.yf, "Ticker", boom)
+    assert fh.fill_recent("SPY", full, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET)) is full
