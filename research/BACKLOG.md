@@ -123,6 +123,8 @@ During or after the season:
 
 - [ ] **Tax-aware execution for Cautious** (from research 06, Dec 22): sell the highest-cost lots first, avoid wash sales on weekly rebalances, and harvest losses before a short-term gain is booked. Backtest after tax before adopting.
 
+- [ ] **Missing Dec 22 stock prices** (found Dec 23): Yahoo's full and 5-day histories both end Dec 21 for every stock, 12+ hours after the close, while crypto is current; the nightly now fills a missing day from the 5-day history (8df3a3b), which did not help this time. If Yahoo never publishes Dec 22, fill finished days from Alpaca daily bars instead. That needs the Alpaca keys in the nightly workflow (today only the tick has them): owner decision.
+
 ## Roadmap: what the project will need (written Dec 22, for the rest of Season 1 and after)
 
 The nightly session checks the **Calendar** below every night and does (or reminds the owner of) anything due that day.
