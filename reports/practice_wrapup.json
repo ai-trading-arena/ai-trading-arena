@@ -31,5 +31,5 @@
     "crystal": "Treats every question about one game as one bet: one side per game, at most 25% of its money on a game (the owner's Season 1 rule).",
     "claude": "No change to how it picks. If a night's pick is ever missing, it now keeps what it holds instead of selling everything."
   },
-  "league": "The League's recipes ran just as written, and practice didn't change any of them. Entries for The League closed on Jan 2."
+  "league": "The League's recipes ran just as written, and practice didn't change any of them. Entries for The League close on Saturday, Jan 2."
 }
