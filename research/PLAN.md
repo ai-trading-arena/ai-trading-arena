@@ -5,8 +5,8 @@ charter in `config/charters.json`, so no two bots run the same approach. One top
 Each produces `research/NN-topic.md` and, if it holds up out of sample, becomes that bot's strategy (no approval
 needed). From Jan 4 each bot evolves from its starting point inside its charter.
 
-Today four bots share one momentum engine with different settings. The tracks below replace that with four
-different engines.
+Since Dec 21 each rule-based bot has its own engine. Research notes are numbered from 14 on from now (01 to 13 are
+taken, and some note numbers differ from the topic numbers below).
 
 | Night | Bot | Topic |
 |---|---|---|
@@ -20,7 +20,7 @@ different engines.
 | Dec 28 | Cautious | 06 + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting). |
 | Dec 29 | Moonshot | 07 Crypto trend and weekend effects as a sleeve. |
 | Dec 30 | Whale Watcher | Done early (W2, Dec 22: no change). Free slot: Whale Watcher data upgrade (officer titles, market cap) if time. |
-| Dec 31 | Crystal Ball | W2 review: read its backtest (kalshi-data), tune price band, stake caps and market mix. |
+| Dec 31 | Crystal Ball | CB1 review: read its backtest (kalshi-data), tune price band, stake caps and market mix. |
 | Jan 1 | All | 11 Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2. |
 | Jan 2-3 | All | 12 Dress rehearsal; confirm everything resets to $100,000 for Jan 4. |
 
@@ -32,12 +32,12 @@ different engines.
 - [x] 01 Moonshot: Options convexity (done Dec 21, research/01-moonshot-options.md)
 - [x] 02 Moonshot: Bold-play sizing with options (done Dec 21, research/02-moonshot-bold-sizing.md)
 - [x] 05 Steady: Regime detection for the trend engine (Dec 21, no change kept; research/05-steady-regime.md)
-- [ ] 08 Aggressive: Leveraged-ETF volatility decay
+- [x] 08 Aggressive: Leveraged-ETF volatility decay (done early, Dec 21: research/08-aggressive-goal-reach.md tested holding a 3x fund while waiting for a dip; no change)
 - [ ] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting)
 - [ ] 07 Moonshot: Crypto trend and weekend effects as a sleeve
-- [x] W1 Whale Watcher: follow-ups (done early, Dec 22: research/W2-whale-watcher-signals.md, no change; next step is better data)
-- [ ] W2 Crystal Ball: review
-- [ ] 11 All: Walk-forward check of every bot's chosen version; `arena
+- [x] W1 Whale Watcher: follow-ups (done early, Dec 22: research/W2-whale-watcher-signals.md, no change; the data upgrade followed in research/W3-whale-watcher-titles-size.md)
+- [x] CB1 Crystal Ball: review (done early, Dec 22: research/12-crystal-ball-stakes.md, no change; research/13-crystal-ball-one-game.md, one bet per game adopted)
+- [ ] 11 All: Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2
 - [ ] 12 All: Dress rehearsal; confirm everything resets to $100,000 for Jan 4
 
 ## Done
@@ -73,16 +73,3 @@ different engines.
     vs exiting early. Report P(goal), P(bust), median, all after fees and tax, against the S&P 500.
   - **It joins Season 1 on Jan 4 win or lose** (owner, Dec 20). Ship a working version by Jan 2; report results
     honestly. Go live by giving "crystal" a strategy and removing its `"pending"` line in both season files.
-
-- [ ] 01 Options convexity: rolling OTM calls on the momentum leader (moneyness, DTE, roll rules). Needs options support in the backtest Sim (see BACKLOG).
-- [ ] 02 Goal-seeking sizing: bold play, CPPI/ratchet, lock-in thresholds
-- [ ] 03 Short-term mean reversion on leveraged ETFs (RSI(2), IBS, Connors)
-- [ ] 04 Time-series vs cross-sectional momentum; volatility-managed momentum
-- [ ] 05 Regime detection: VIX term structure, breadth, trend ensembles
-- [ ] 06 Calendar and event effects: overnight drift, turn of month, pre-FOMC drift, earnings drift
-- [ ] 07 Crypto trend and weekend effects
-- [ ] 08 Leveraged-ETF volatility decay: when holding 3x is rational
-- [ ] 09 Ensembles and meta-allocation; Kelly fractions
-- [ ] 10 Tax-aware execution: lot selection, wash-sale avoidance, loss harvesting
-- [ ] 11 Walk-forward selection of Season 1 configs; freeze Jan 2
-- [ ] 12 Dress rehearsal checklist Jan 3; confirm reset to $100,000 for Jan 4

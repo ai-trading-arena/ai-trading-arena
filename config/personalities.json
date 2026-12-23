@@ -40,7 +40,7 @@
     "avatar": "🧠",
     "tagline": "Thinks it through",
     "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why.",
-    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Any fund or stock in the arena except options, at most 40% in one holding. If a night's pick is missing, it keeps what it holds instead of trading."
+    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Any fund or stock in the arena except options, at most 40% in one holding. If no new pick arrives for more than 5 days, it keeps what it holds instead of trading."
   },
   "sp500": {
     "avatar": "📈",

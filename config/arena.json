@@ -31,7 +31,7 @@
     "pdt_min_equity": 25000
   },
   "tax": {
-    "_doc": "Short-term gains are taxed as ordinary income on top of base income. 2026 brackets until 2027 tables are loaded. The household's real profile is NOT stored here: it comes from the TAX_PROFILE secret (JSON) at runtime.",
+    "_doc": "Short-term gains are taxed as ordinary income on top of base income. 2026 brackets until 2027 tables are loaded. These are the generic numbers every public result uses (owner, Dec 20). The household's real profile is not stored anywhere in the repo, and the TAX_PROFILE secret is passed to no workflow; don't wire it in.",
     "filing_status": "mfj",
     "base_taxable_income": 200000,
     "base_magi": 200000,

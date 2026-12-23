@@ -7,7 +7,7 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 
 Copy everything in the box into the family group chat.
 
-> 🏁 **Join the AI Trading Arena The League!**
+> 🏁 **Join The League at the AI Trading Arena!**
 >
 > You get **$100,000 of pretend money** to invest from **Jan 4 to Apr 2**. You race each other, the AI bots and
 > the S&P 500. No real money, no real trades, no app or account needed. Just text me back.
@@ -33,7 +33,7 @@ Copy everything in the box into the family group chat.
 > won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
 >
 > Entries close **Jan 2**. Changed your mind later? You can send a new portfolio once a month: it switches on the
-> first trading day of the next month (Feb 1 or Mar 1). Results show on the family scoreboard and the Saturday
+> first trading day of the next month (Feb 1 or Mar 1). Results show on the website's The League tab and the Saturday
 > card in this chat. 🔮🐋🚀
 
 ## What Claude does with each reply
@@ -54,7 +54,7 @@ Copy everything in the box into the family group chat.
    `python -m arena.recipe --json-file recipe.json --roster-file roster.json` (files, so no quote in a nickname can break the command): a readback, a backtest, how it compares with simply owning the S&P 500, the Nasdaq-100 or gold, and whether it nearly copies someone already in The League.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
 3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. After updating the FAMILY_LEAGUE secret, run Actions, "Roster check": it checks ids, nicknames, recipes and the private-words list, names any problem by player id only, and ends with "N players OK" when the roster is clean.
+4. Before the owner pastes the secret, Claude can check the roster locally: write it to a scratch file outside the repo and run `FAMILY_LEAGUE="$(cat <scratch>/league.json)" python -m arena.roster_check` (prints "N players OK"). After updating the FAMILY_LEAGUE secret, run Actions, "Roster check": it checks ids, nicknames, recipes and the private-words list, names any problem by player id only, and ends with "N players OK" when the roster is clean.
 5. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
    private The League page on claude.ai is just for managing the roster.
 

@@ -15,6 +15,7 @@ backtest (results.json) still checks stops at the open only; only these odds use
 from __future__ import annotations
 
 import json
+import sys
 import time
 import warnings
 from datetime import datetime
@@ -92,4 +93,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(__doc__)  # usage only: never run the job or rewrite odds.json
+    else:
+        main()
