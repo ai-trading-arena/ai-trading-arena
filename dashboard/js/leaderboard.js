@@ -358,14 +358,15 @@ export function groupMoves(list) {
     const last = out[out.length - 1];
     if (last && last.bot === t.bot && last.time.slice(0, 16) === t.time.slice(0, 16) && last.reason === t.reason && ["entry", "rebalance", "exit"].includes(t.reason)) {
       last.syms.push(t.sym);
+      if (t.note) last.note = t.note;   // Moonshot's options bet line stays with its group
     } else out.push({ ...t, syms: [t.sym] });
   }
   return out;
 }
 export function whyGroup(g, c) {
   if (g.syms.length < 2) return why(g, c);
-  const names = g.syms.map(symName).join(", "), r = REASONS[stratOf(c)] || REASONS.other;
-  return g.reason === "entry" ? `Bought ${names}: ${r[2]}.` : g.reason === "exit" ? `Sold ${names}: ${r[3]}.` : `Rebalanced ${names} back to its target mix.`;
+  const names = g.syms.map(symName).join(", "), r = REASONS[stratOf(c)] || REASONS.other, note = g.note ? " " + g.note : "";
+  return (g.reason === "entry" ? `Bought ${names}: ${r[2]}.` : g.reason === "exit" ? `Sold ${names}: ${r[3]}.` : `Rebalanced ${names} back to its target mix.`) + note;
 }
 // Bot of the week (new, Dec 21): who won each finished week, newest first, with everyone's week as small bars.
 export function renderWeeks() {

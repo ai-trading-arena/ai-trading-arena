@@ -104,6 +104,18 @@ def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: 
     return out
 
 
+def bold_fraction(o: dict, after_tax_value: float, goal: float | None, default: float | None = None) -> float | None:
+    """The bold-play options share for an account worth `after_tax_value` chasing `goal`: premium_frac x
+    (needed gain / ref) ** power, clipped to [min, max]. None when `o` has no `bold` rule. The trading step
+    (apply_bold_sizing) and the site's "Options bet" lines both use this one formula."""
+    b = (o or {}).get("bold")
+    if not (b and goal and after_tax_value > 0):
+        return None
+    need = max(0.0, goal / after_tax_value - 1.0)
+    return min(b.get("max", 0.6), max(b.get("min", 0.1), o.get("premium_frac", default)
+                                      * (need / b.get("ref", 9.0)) ** b.get("power", 0.5)))
+
+
 def apply_bold_sizing(targets: dict, after_tax_value: float, goal: float | None, p: dict) -> dict:
     """Bold play for the options slice (research 02, Dec 21): on roll days, size the call-option slice by how far
     the account still is from its goal. Far away: bet the full slice; close: bet less, since a smaller win is enough.
@@ -118,9 +130,7 @@ def apply_bold_sizing(targets: dict, after_tax_value: float, goal: float | None,
         return targets
     k = opts[0]
     pf = targets[k]
-    need = max(0.0, goal / after_tax_value - 1.0)
-    new = min(b.get("max", 0.6), max(b.get("min", 0.1), p["options"].get("premium_frac", pf)
-                                     * (need / b.get("ref", 9.0)) ** b.get("power", 0.5)))
+    new = bold_fraction(p["options"], after_tax_value, goal, pf)
     rest = 1.0 - pf
     f = (1.0 - new) / rest if rest > 1e-9 else 0.0
     out = {s: (w if s.startswith("_") else w * f) for s, w in targets.items()}

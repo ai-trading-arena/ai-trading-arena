@@ -1,5 +1,5 @@
 /* The Learn tab: lessons, the daily quiz and the glossary list. */
-import { GLOSSARY, el, state, term, usd } from "./ui.js";
+import { GLOSSARY, el, fmtDate, state, term, usd } from "./ui.js";
 import { openQuick } from "./leaderboard.js";
 // ---------------------------------------------------------------- learn hub
 export const LESSONS = [
@@ -13,6 +13,32 @@ export const LESSONS = [
   ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot buys call options because they are its only real shot at $1 million.", "moonshot"],
   ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Claude's Pick can't: judgment changes with the news. Which wins?", "claude"],
 ];
+// Why Moonshot bets more when it's far behind (P-20261222-3): exact coin-flip odds from arena/coinflip.py
+// (summary.coin_lesson) and Moonshot's real options bet from the site build (P-20261222-2).
+const odds = x => x >= 0.01 ? `about ${Math.round(x * 100)} times in 100 (${(x * 100).toFixed(1)}%)` : `about ${Math.round(x * 10000)} times in 10,000 (${(x * 100).toFixed(2)}%)`;
+export function moonshotBet() {
+  const live = state.summary.seasons.filter(x => ["official", "rehearsal"].includes(x.mode));
+  const m = live.map(x => x.competitors.find(c => c.id === "moonshot" && c.started && c.option_bet)).find(Boolean);
+  const st = ((state.summary.bots || {}).moonshot || {}).settings || {}, sl = st.option_slice;
+  return { bet: m ? m.option_bet : null, start: sl ? sl[0] : null, low: sl ? sl[1] : null, goal: m ? m.goal : null };
+}
+function boldCard(byId) {
+  const L = state.summary.coin_lesson;
+  if (!L) return null;
+  const b = moonshotBet(), goal = b.goal || (byId.moonshot || {}).goal, pc = v => Math.round(v * 100) + "%";
+  const cash = (state.summary.seasons.find(x => x.mode === "official") || {}).starting_cash || 100000;
+  const cut = b.bet && b.bet.spent != null && b.bet.frac - b.bet.spent >= 0.03 ? ` (a limit on borrowed money cut what it spent to ${pc(b.bet.spent)})` : "";
+  const now = b.bet ? `Its latest options bet (${fmtDate(b.bet.date + "T12:00:00")}) was ${pc(b.bet.frac)} of its money${cut}.`
+    : b.start != null ? `It starts the race with ${pc(b.start)} of its money in options.` : "";
+  return el("article", { class: "lesson" }, el("div", { class: "lesson-ic" }, "🪙"), el("h3", {}, "Why Moonshot bets more when it's far behind"),
+    el("p", {}, `Say you have $${L.start} and need $${L.goal}, betting on coin flips you win ${Math.round(L.p * 100)}% of the time (the house keeps a small edge, like fees). Two plans:`),
+    el("ul", { class: "why" }, el("li", {}, el("b", {}, "Many small bets"), ` ($1 a flip): reaches $${L.goal} ${odds(L.timid)}.`),
+      el("li", {}, el("b", {}, "A few big bets"), ` (everything, or just what it still needs): ${odds(L.bold)}.`)),
+    el("p", {}, `Every flip costs a little on average, so the more flips a plan needs, the more the edge eats it. Even on a fair coin, where both plans win ${pc(L.fair)} of the time, $1 bets take about ${L.fair_flips} flips on average, and a game with a deadline doesn't last that long.`),
+    goal ? el("p", {}, `Moonshot needs to turn ${usd(cash)} into ${usd(goal)} in 3 months, so it plays bold. ${now}${b.low != null ? ` As it gets closer to the goal, the bet shrinks, never under ${pc(b.low)}.` : ""}`) : null,
+    el("p", { class: "small muted" }, "This is math for a game with a far-off goal and a deadline. It is not how to invest real money: there, big bets usually lose it."),
+    el("p", { class: "small" }, term("option", "Definition"), byId.moonshot ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId.moonshot) }, `Watch ${byId.moonshot.name} →`)) : null));
+}
 // Daily quiz (new feature, Dec 21): three questions a day, built from the live race and the bots' rules, the same for
 // every visitor that day. Score and streak stay in this browser only.
 export function quizQuestions() {
@@ -39,6 +65,10 @@ export function quizQuestions() {
   }
   if (byId.moonshot && byId.moonshot.goal) qs.push({ q: "Moonshot's goal is to turn $100,000 into how much in 3 months?",
     ...pick(byId.moonshot.goal >= 1e6 ? `$${+(byId.moonshot.goal / 1e6).toFixed(1)} million` : `$${Math.round(byId.moonshot.goal / 1000)}K`, ["$250K", "$500K", "$2 million", "$125K", "$1 million"]), why: "A huge goal needs huge risk: Moonshot uses options and borrowed money, so it can also crash." });
+  const L = state.summary.coin_lesson;
+  if (byId.moonshot && L) qs.push({ q: "Moonshot is far from its goal. Why does it put a big share of its money in options?",
+    ...pick("With a far goal and a deadline, a few big bets have the better chance", ["Big bets are safer", "Options can't lose money", "It's the best way to invest real money"]),
+    why: `On a coin you win ${Math.round(L.p * 100)}% of the time, $1 bets turn $${L.start} into $${L.goal} only ${(L.timid * 100).toFixed(2)}% of the time; bold bets do it ${(L.bold * 100).toFixed(1)}%. That's math for a game, not how to invest real money.` });
   if (byId.crystal) qs.push({ q: "What does Crystal Ball bet on?", ...pick("Yes-or-no questions about future events", ["Gold and silver", "Bitcoin", "What company insiders buy"]),
     why: "Prediction markets: each contract pays $1 if the answer is yes. It never bets on violence, crime or death." });
   if (byId.whale) qs.push({ q: "Whale Watcher copies the trades of whom?", ...pick("Company insiders buying their own stock", ["Famous celebrities", "Other bots", "Random picks"]),
@@ -87,9 +117,13 @@ export function renderLearn() {
   const cpiCard = cd ? el("article", { class: "lesson" }, el("div", { class: "lesson-ic" }, "🧾"), el("h3", {}, "Inflation report days"),
     el("p", {}, `Once a month the government reports how fast prices are rising (the CPI). On those ${cd.n} days since ${cd.since}, the S&P 500 moved ${(cd.avg_fed * 100).toFixed(2)}% on average, versus ${(cd.avg_other * 100).toFixed(2)}% on other days.`),
     el("p", { class: "small muted" }, cd.n < 40 ? "An early read: too few reports yet to be sure." : "From this site's own price history.")) : null;
-  document.getElementById("learn").replaceChildren(quizPanel(), ...[fedCard, cpiCard].filter(Boolean), ...LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
+  const lessons = LESSONS.map(([ic, t, word, body, bot]) => el("article", { class: "lesson" },
     el("div", { class: "lesson-ic" }, ic), el("h3", {}, t), el("p", {}, body),
-    el("p", { class: "small" }, term(word, "Definition"), byId[bot] ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId[bot]) }, `Watch ${byId[bot].name} →`)) : null))));
+    el("p", { class: "small" }, term(word, "Definition"), byId[bot] ? el("span", {}, " · ", el("button", { class: "linkbtn", onclick: () => openQuick(byId[bot]) }, `Watch ${byId[bot].name} →`)) : null)));
+  // The coin-flip card sits right after the options card it builds on.
+  const at = LESSONS.findIndex(x => x[2] === "option") + 1;
+  lessons.splice(at || lessons.length, 0, boldCard(byId));
+  document.getElementById("learn").replaceChildren(quizPanel(), ...[fedCard, cpiCard, ...lessons].filter(Boolean));
 }
 
 export function renderGlossary() {

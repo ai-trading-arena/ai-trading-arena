@@ -103,7 +103,7 @@ flowchart LR
 | `season.py` | Seasons and competitors from `config/seasons/`, plus the private League roster |
 | `site.py` | Builds compact JSON for the dashboard |
 | `rivals.py` | Rival arenas' public scoreboards (`config/rivals.json`, up to 3, `*.github.io` only), fetched by the tick and Pages into the site's `rivals.json`; visitors' browsers never call another site |
-| `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding; Crystal Ball's bet stats, latest market scan and bet timeline), written into the bot's own detail file |
+| `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding, Moonshot's options bet size and why; Crystal Ball's bet stats, latest market scan and bet timeline) and Claude's Pick's diary (each night's pick with the next trading day's result), written into the bot's own detail file. `coinflip.py`: exact coin-flip odds for the Learn card on bold bets |
 | Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `monitor.py` (is everything OK right now), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py`, `roster_check.py` (League roster), `calendar.py` (NYSE days), `config.py` (config loader) |
 | Other bots | `claude_pick.py` (Claude's Pick), `predict.py`, `kalshi.py` and `predict_backtest.py` (Crystal Ball) |
 

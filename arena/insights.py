@@ -275,7 +275,133 @@ def _steady(p: dict, st: dict, pos: dict) -> list[str]:
     return _momentum_lines(p, "growth funds")
 
 
-def _moonshot(p: dict, st: dict, pos: dict) -> list[str]:
+# ---------------------------------------------------------------- Claude's Pick diary (P-20261222-1)
+
+
+def _next_trading_day(d: date) -> date:
+    d += timedelta(days=1)
+    while not cal.is_trading_day(d):
+        d += timedelta(days=1)
+    return d
+
+
+def day_move(equity: list[dict], day: date, start_cash: float, now: datetime | None = None) -> float | None:
+    """After-tax change on one trading day: from the last point before its 9:30 AM open (the starting cash when the
+    race began that day) to its last point by 30 minutes after the close. None while the day isn't over, when it
+    has no points, or when the race began after it."""
+    now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
+    close = datetime.combine(day, cal.close_time(day), cal.ET)
+    if now < close or not equity:
+        return None
+    opening = datetime.combine(day, time(9, 30), cal.ET)
+    pts = [(_et(q["t"]), float(q.get("after_tax", q.get("equity", 0)))) for q in equity]
+    before = [v for t, v in pts if t < opening]
+    during = [v for t, v in pts if opening <= t <= close + timedelta(minutes=30)]
+    if not during:
+        return None
+    if before:
+        base = before[-1]
+    elif min(t for t, _ in pts).date() == day:
+        base = float(start_cash)
+    else:
+        return None
+    return round(during[-1] / base - 1, 5) if base else None
+
+
+def pick_diary(pick: dict, equity: list[dict], start_cash: float, bench: list[dict] | None = None,
+               now: datetime | None = None, limit: int = 60) -> list[dict]:
+    """Claude's Pick diary: one entry per nightly pick, newest first, with the mix, the reason and how the bot (and
+    the S&P 500) did the next trading day, from the equity ledgers. Picks made before the race began are left out."""
+    seen, rows = set(), []
+    for e in [pick, *reversed(pick.get("history") or [])]:
+        d = e.get("as_of") if isinstance(e, dict) else None
+        if not d or d in seen or not isinstance(e.get("targets"), dict):
+            continue
+        seen.add(d)
+        rows.append(e)
+    rows.sort(key=lambda e: e["as_of"], reverse=True)
+    first = min((_et(q["t"]).date() for q in equity), default=None)
+    out = []
+    for e in rows[:limit]:
+        nxt = _next_trading_day(date.fromisoformat(e["as_of"]))
+        if first and nxt < first:
+            continue
+        row = {"d": e["as_of"], "w": {k: round(float(v), 4) for k, v in e["targets"].items() if float(v) > 0},
+               "why": str(e.get("reasoning", "")), "day": nxt.isoformat(), "chg": day_move(equity, nxt, start_cash, now)}
+        if bench:
+            row["sp"] = day_move(bench, nxt, start_cash, now)
+        out.append(row)
+    return out
+
+
+# ---------------------------------------------------------------- Moonshot's options bet (P-20261222-2)
+
+
+def _et(t: str) -> datetime:
+    dt = datetime.fromisoformat(str(t))
+    return dt.replace(tzinfo=cal.ET) if dt.tzinfo is None else dt.astimezone(cal.ET)
+
+
+def option_bets(p: dict, trades: list[dict], equity: list[dict], start_cash: float, goal: float | None) -> list[tuple[dict, float, float]]:
+    """(trade, rule's share, share spent) for each call option Moonshot bought. The rule's share is
+    strategies.bold_fraction (the formula the trading step uses) at the after-tax value just before the buy (the
+    starting cash before the first point); the share spent is what the buy cost over the account's value then,
+    which is lower when the account's borrowing limit scaled the whole mix down."""
+    from .options import is_option
+    from .strategies import bold_fraction
+    o = p.get("options") or {}
+    if not (o.get("bold") and goal):
+        return []
+    pts = sorted(((_et(q["t"]), float(q.get("after_tax", q.get("equity", 0))), float(q.get("equity", q.get("after_tax", 0))))
+                  for q in equity), key=lambda x: x[0])
+    out, j, val, eq = [], 0, float(start_cash), float(start_cash)
+    buys = [t for t in trades if str(t.get("side", "")).upper() == "BUY" and is_option(t.get("sym", ""))]
+    for t in sorted(buys, key=lambda t: _et(t["time"])):
+        when = _et(t["time"])
+        while j < len(pts) and pts[j][0] < when:
+            _, val, eq = pts[j]
+            j += 1
+        f = bold_fraction(o, val, goal)
+        if f is not None:
+            spent = float(t.get("qty", 0)) * float(t.get("price", 0)) / eq if eq > 0 else f
+            out.append((t, round(f, 4), round(spent, 4)))
+    return out
+
+
+def bet_words(frac: float, goal: float, low: float, short: bool = False, lead: str = "Options bet", when: str = "",
+              spent: float | None = None) -> str:
+    """Moonshot's options bet in plain words. `short` is the Latest moves line; the long form is its profile's."""
+    pct = f"{frac * 100:.0f}%"
+    if frac <= low + 0.005:
+        why, brief = f"it's close to its {_money(goal)} goal, so this is its smallest bet", "close to the goal, so it bets the least"
+    elif frac >= 0.5:
+        why, brief = f"it's far from its {_money(goal)} goal", "far from the goal, so it bets big"
+    else:
+        why, brief = f"it's getting closer to its {_money(goal)} goal", "closer to the goal, so it bets less"
+    cut = (f" It spent {spent * 100:.0f}%: a limit on borrowed money scaled its whole mix down."
+           if spent is not None and frac - spent >= 0.03 else "")
+    if short:
+        return f"Options bet: {pct} of its money ({brief}).{cut}"
+    return f"{lead}: {pct} of its money{when}, because {why}; the bet shrinks as it gets closer, never under {low * 100:.0f}%.{cut}"
+
+
+def _bet_line(p: dict, st: dict, goal: float | None, bets: list[tuple[dict, float]], now_value: float | None = None) -> str | None:
+    """The bet at its latest option buy, or what it would bet now when it holds none (P-20261222-2)."""
+    from .strategies import bold_fraction
+    o = p.get("options") or {}
+    b = o.get("bold")
+    if not (b and goal):
+        return None
+    low = b.get("min", 0.1)
+    held = any(" " in s for s in (st.get("lots") or {}))
+    if held and bets:
+        t, f, spent = bets[-1]
+        return bet_words(f, goal, low, when=f" when it bought this option on {_md(_day(t['time']))}", spent=spent)
+    f = bold_fraction(o, now_value or _equity(st), goal)
+    return None if f is None else bet_words(f, goal, low, lead="Next options bet")
+
+
+def _moonshot(p: dict, st: dict, pos: dict, bet: str | None = None) -> list[str]:
     from . import options as opt
     out = []
     eq = _equity(st)
@@ -291,9 +417,11 @@ def _moonshot(p: dict, st: dict, pos: dict) -> list[str]:
             out.append(f"Its {u} call option pays off only above ${k:g} at expiry. {u} is at {_money(s_px)} now, so it needs to "
                        + (f"climb {need * 100:.0f}% in {days} days (it expires {exp:%b} {exp.day})." if need > 0 else
                           f"stay above ${k:g} for {days} more days (it is already {-need * 100:.0f}% above).")
-                       + (f" That option is {val / eq * 100:.0f}% of the account." if eq else ""))
+                       + (f" That option is {val / eq * 100:.0f}% of the account now." if eq else ""))
     if not out:
         out.append("No call option right now. It buys one on its strongest climber when it next swaps.")
+    if bet:
+        out[-1] += " " + bet
     return out + _momentum_lines(p, "fast movers")[:2]
 
 
@@ -430,19 +558,22 @@ def _sp500(p: dict, st: dict, pos: dict, trades: list[dict]) -> list[str]:
             "Every other bot is measured against this line: if a bot can't beat it, its trading isn't helping."]
 
 
-def decides(strategy: str, p: dict, st: dict, trades: list[dict]) -> list[str]:
+def decides(strategy: str, p: dict, st: dict, trades: list[dict], bet: str | None = None) -> list[str]:
     pos = {s: _qty(l) for s, l in (st.get("lots") or {}).items() if abs(_qty(l)) > 1e-9}
-    fn = {"steady": _steady, "moonshot": _moonshot, "aggressive": _aggressive, "cautious": _cautious,
+    fn = {"steady": _steady, "aggressive": _aggressive, "cautious": _cautious,
           "whale": _whale, "claude": _claude}.get(strategy)
     try:
         if strategy == "sp500":
             return _sp500(p, st, pos, trades)
+        if strategy == "moonshot":
+            return _moonshot(p, st, pos, bet)
         return fn(p, st, pos) if fn else []
     except (OSError, ValueError, KeyError, TypeError, IndexError, ZeroDivisionError):
         return []      # an insight never stops the site from building
 
 
-def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity: list[dict], start_cash: float) -> dict:
+def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity: list[dict], start_cash: float,
+                   goal: float | None = None) -> dict:
     """Every stock-style bot: best and worst holdings, what moved it today and this week, trade extremes, pace."""
     out: dict = {"kind": "stocks"}
     gains = symbol_gains(st)
@@ -465,7 +596,14 @@ def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity:
         out["hold"] = hold_days(trades, st.get("lots") or {}, _day(equity[-1]["t"]))
     out["trades"] = trade_extremes(st.get("realized", []))
     out["pace"] = trade_pace(trades, equity)
-    lines = decides(strategy, p, st, trades)
+    bet = None
+    if strategy == "moonshot":
+        try:
+            now = float(equity[-1].get("after_tax", equity[-1].get("equity", 0))) if equity else None
+            bet = _bet_line(p, st, goal, option_bets(p, trades, equity, start_cash, goal), now)
+        except (ValueError, KeyError, TypeError, ZeroDivisionError):
+            bet = None
+    lines = decides(strategy, p, st, trades, bet)
     if lines:
         out["decides"] = lines
     return out
@@ -620,6 +758,6 @@ def build(strategy: str, params: dict, st: dict, trades: list[dict], equity: lis
         if st.get("kind") == "event":
             from . import predict
             return crystal_insights(st, trades, predict.rules(), goal)
-        return stock_insights(strategy, params, st, trades, equity, start_cash)
+        return stock_insights(strategy, params, st, trades, equity, start_cash, goal)
     except (OSError, ValueError, KeyError, TypeError, IndexError, ZeroDivisionError):
         return None
