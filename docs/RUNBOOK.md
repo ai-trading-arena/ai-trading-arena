@@ -77,7 +77,8 @@ simulated money; nothing on this page can move real money.
 
 - **One check for everything:** `python -m arena.monitor` (with `STORE_DIR=../store`) prints one line per part of the
   arena, worst first. **FAIL** means something is broken now (bots not trading, data not updating). **WARN** means
-  worth a look today; most fix themselves within the hour. **OK** is fine. It checks: when the last trading update
+  worth a look today; most fix themselves within the hour. **OK** is fine. It checks: the nightly health verdict for the
+  last 24 hours, the newest save on the data branch (3 hours in market hours, 6 otherwise), when the last trading update
   ran, that every bot made today's decision (a green tick can still trade nothing), Crystal Ball's skipped scans and
   unsettled bets, that every account matches its trade ledger, official final results once a season ends, the
   website's data, the price history, the event calendar, the backtest, Claude's Pick, the changelog (are the
@@ -86,6 +87,11 @@ simulated money; nothing on this page can move real money.
 - **An email "Arena monitor failed"** means at least one FAIL. Open the run: its summary lists every line. You get
   one email a day for the same set of problems, a new one if a different problem appears.
 - **What to do, by line:**
+  - *Health check (last 24 hours): Needs a look*: the same verdict the nightly session reads; the line says why
+    (missed or slow updates, Alpaca down, accounts that don't match their ledgers).
+  - *Data branch: nothing saved for ...*: ticks aren't saving: section (a).
+  - *Crystal Ball: skipped N of its M scans today*: Kalshi trouble, section (g). Nothing to do unless it lasts days.
+  - *Nightly job: no successful run since ...*: Actions, "Nightly data and backtest", Run workflow.
   - *Trading updates: the last one ran ... ago*: Actions, "Market-day heartbeat", Run workflow. Then section (a).
   - *Bots that missed a whole day's decision*: the bot sat out a full trading day. The latest update's warnings say
     why (no price, no fresh pick, insider data). Usually Claude fixes it the next night; if it is The League, check

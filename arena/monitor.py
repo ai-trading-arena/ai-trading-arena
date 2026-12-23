@@ -125,12 +125,13 @@ class Checks:
         held = [w for w in ws if " held off trading" in w or " waited:" in w or " held: no fresh pick" in w]
         if held:
             self.add(WARN, "held", "Bots sitting out at the latest update: " + "; ".join(held[:4]) + ".")
-        recent = [r for r in rows if self.now - _dt(r["t"]) <= timedelta(hours=2)
-                  and 10 <= _dt(r["t"]).astimezone(cal.ET).hour < 16]
-        skipped = [r for r in recent if any(w.startswith("Crystal Ball skipped") for w in r.get("warnings") or [])]
-        if len(recent) >= 2 and len(skipped) == len(recent):
-            self.add(WARN, "kalshi", f"Crystal Ball: skipped all {len(recent)} updates of the last 2 hours "
-                                     "(prediction-market data problem; Kalshi may be down).")
+        # Crystal Ball's scans today (10 AM to 4 PM ET, every day): more than half skipped means Kalshi trouble.
+        scans = [r for r in rows if _dt(r["t"]).astimezone(cal.ET).date() == self.today
+                 and 10 <= _dt(r["t"]).astimezone(cal.ET).hour < 16]
+        skipped = [r for r in scans if any(w.startswith("Crystal Ball skipped") for w in r.get("warnings") or [])]
+        if len(scans) >= 2 and len(skipped) * 2 > len(scans):
+            self.add(FAIL, "kalshi", f"Crystal Ball: skipped {len(skipped)} of its {len(scans)} scans today "
+                                     "(prediction-market data problem; Kalshi may be down; RUNBOOK section g).")
         if (last.get("seconds") or 0) > 240:
             self.add(WARN, "slow", f"Trading updates: the latest one took {last['seconds']:.0f} seconds (the limit is 8 minutes).")
         self.last_tick = last
@@ -215,6 +216,49 @@ class Checks:
                 self.add(lvl, f"final:{sid}", f"Final results: {sid} ended {_ago(self.now - end)} ago but "
                          f"{len(missing)} accounts have no official final yet (the nightly job's Official final results step).")
 
+    def data_branch(self) -> None:
+        """The newest commit on the data branch: every tick that changes anything commits, so a stale branch means
+        ticks aren't saving (or not running at all)."""
+        import subprocess
+        try:
+            out = subprocess.run(["git", "-C", str(self.store), "log", "-1", "--format=%cI"],
+                                 capture_output=True, text=True, timeout=30, check=True).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return   # not a git checkout (a test store, a copied folder): the run-log check still covers ticks
+        t = _dt(out)
+        if not t:
+            return
+        age = self.now - t
+        market = cal.is_trading_day(self.today) and time(9, 30) <= self.now.time() <= time(16, 15)
+        limit = timedelta(hours=3 if market else 6)
+        if age > limit:
+            self.add(FAIL, "data_commit", f"Data branch: nothing saved for {_ago(age)} (limit {limit.seconds // 3600} hours"
+                     f"{' in market hours' if market else ''}). Ticks are failing to save or not running (RUNBOOK section a).")
+
+    def health(self) -> None:
+        """The run-log health check for the last day, the same one the nightly session reads (arena.health)."""
+        from . import health
+        h = health.summary(1, self.now)
+        v = h.get("verdict", "")
+        if v.startswith("Needs a look"):
+            self.add(FAIL, "health", "Health check (last 24 hours): " + v + ".")
+
+    def nightly(self) -> None:
+        """A successful 'Nightly data and backtest' run since the last weekday evening's (it runs 8:37 PM ET Mon-Fri)."""
+        if self.runs is None:
+            return
+        # The latest weekday evening whose run should be done by 4 AM ET the next morning (GitHub can start it hours late).
+        d = self.today
+        while not (d.weekday() < 5 and self.now >= datetime.combine(d + timedelta(days=1), time(4, 0), cal.ET)):
+            d -= timedelta(days=1)
+        due = datetime.combine(d, time(19, 0), cal.ET)
+        runs = self.runs.get("workflow_runs", []) if isinstance(self.runs, dict) else []
+        ok = [r for r in runs if (r.get("path") or "").endswith("nightly.yml") and r.get("conclusion") == "success"
+              and _dt(r.get("created_at")) and _dt(r["created_at"]) >= due]
+        if not ok:
+            self.add(FAIL, "nightly", f"Nightly job: no successful 'Nightly data and backtest' run since {d:%a %b %d} evening "
+                     "(Actions, Nightly data and backtest, Run workflow).")
+
     # ---- the website ----
     def website(self) -> None:
         last = getattr(self, "last_tick", None)
@@ -224,7 +268,7 @@ class Checks:
         bt = _dt((built.get("tick") or {}).get("time"))
         lt = _dt(last["t"])
         if bt and lt and lt - bt > timedelta(minutes=20):
-            self.add(WARN, "site_data", f"Website data: the latest update ({lt:%H:%M} ET) did not rebuild it; it still shows {bt.astimezone(cal.ET):%b %d %H:%M} ET "
+            self.add(FAIL if lt - bt > timedelta(hours=1) else WARN, "site_data", f"Website data: the latest update ({lt:%H:%M} ET) did not rebuild it; it still shows {bt.astimezone(cal.ET):%b %d %H:%M} ET "
                                         "(usually the private-words guard holding the site back).")
         if self.site is None:
             return
@@ -233,7 +277,7 @@ class Checks:
             self.add(WARN, "site_live", "Website: could not read the public site's data.")
             return
         lag = lt - pt
-        lvl = FAIL if lag > timedelta(hours=3) else WARN if lag > timedelta(minutes=45) else OK
+        lvl = FAIL if lag > timedelta(hours=1) else WARN if lag > timedelta(minutes=30) else OK
         self.add(lvl, "site_live", f"Website: shows the update of {pt.astimezone(cal.ET):%b %d %H:%M} ET"
                  + (f", {_ago(lag)} behind the latest one (the deploy step may be failing)." if lvl != OK else ", the latest one."))
 
@@ -287,13 +331,16 @@ class Checks:
             self.add(FAIL, "pick", "Claude's Pick: the pick has no valid date, so the bot holds.")
             return
         stale = p.get("stale_days", 5)
-        lvl = FAIL if age >= stale else WARN if age >= 2 else OK
+        # Trading days since the night it was made (a Friday pick is fresh all weekend and Monday).
+        d0 = date.fromisoformat(pick["as_of"])
+        tdays = sum(cal.is_trading_day(d0 + timedelta(days=k)) for k in range(1, age + 1))
+        lvl = FAIL if age >= stale or tdays > 2 else WARN if age >= 2 and tdays >= 2 else OK
         msg = f"Claude's Pick: made for {pick['as_of']}"
         if lvl == OK:
             self.add(OK, "pick", msg + ".")
         else:
             self.add(lvl, "pick", msg + f", {age} days ago: the nightly Claude session has missed "
-                     + ("enough nights that the bot now holds." if lvl == FAIL else "at least one night (RUNBOOK section c)."))
+                     + (f"{tdays} trading days' worth of nights (the bot holds after {stale} days)." if lvl == FAIL else "at least one night (RUNBOOK section c)."))
 
     def changelog(self) -> None:
         import re
@@ -364,7 +411,7 @@ class Checks:
             self.add(WARN, "kalshi_data", "Crystal Ball history (kalshi-data release): missing or over 40 days old; only its backtest uses it.")
 
     def run(self) -> list[dict]:
-        for step in (self.ticks, self.decisions, self.finals, self.website, self.content, self.actions, self.data_releases):
+        for step in (self.ticks, self.data_branch, self.health, self.decisions, self.finals, self.website, self.nightly, self.content, self.actions, self.data_releases):
             try:
                 step()
             except Exception as e:   # a broken check is itself a finding, never a crash

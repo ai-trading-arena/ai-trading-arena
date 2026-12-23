@@ -103,7 +103,7 @@ def test_crystal_ball_outage_and_stuck_settlement(arena):
     _w(store / "seasons" / "rehearsal" / "ledger" / "qxball" / "trades.jsonl",
        json.dumps({"time": "2026-12-20T10:00:00-05:00", "side": "buy", "sym": "KXQX-1:yes", "qty": 10, "price": 0.5, "fees": 0.0}) + "\n")
     lv = _levels(_run(root))
-    assert lv["kalshi"] == "WARN" and lv["unsettled"] == "WARN" and "ledger" not in lv
+    assert lv["kalshi"] == "FAIL" and lv["unsettled"] == "WARN" and "ledger" not in lv
 
 
 def test_ledger_drift_fails(arena):
@@ -138,7 +138,11 @@ def test_website_lag(arena):
     t_old = (NOW - timedelta(hours=4)).isoformat()
     _w(store / "site" / "summary.json", {"tick": {"time": t_old}})
     lv = _levels(_run(root, site={"tick": {"time": t_old}}))
-    assert lv["site_data"] == "WARN" and lv["site_live"] == "FAIL"
+    assert lv["site_data"] == "FAIL" and lv["site_live"] == "FAIL"
+    t_mid = (NOW - timedelta(minutes=45)).isoformat()
+    _w(store / "site" / "summary.json", {"tick": {"time": t_mid}})
+    lv = _levels(_run(root, site={"tick": {"time": t_mid}}))
+    assert lv["site_data"] == "WARN" and lv["site_live"] == "WARN"
     fresh = (NOW - timedelta(minutes=8)).isoformat()
     assert _levels(_run(root, site={"tick": {"time": fresh}}))["site_live"] == "OK"
 
@@ -153,7 +157,7 @@ def test_actions_runs_and_releases(arena):
     runs = {"workflow_runs": [
         _run_row("tick.yml", "failure", "2026-12-22T18:50:00Z"),
         _run_row("tick.yml", "success", "2026-12-22T18:30:00Z"),
-        _run_row("nightly.yml", "success", "2026-12-22T01:40:00Z"),
+        _run_row("nightly.yml", "success", "2026-12-22T01:40:00Z"),   # Monday evening's run (8:40 PM ET)
         _run_row("heartbeat.yml", None, "2026-12-22T14:00:00Z", status="in_progress"),
         _run_row("ci.yml", "failure", "2026-12-22T18:00:00Z"),
     ]}
@@ -249,3 +253,59 @@ def test_ended_season_needs_official_finals(arena):
         st["final"] = {"source": "official_close"} if st.get("kind") != "event" else {"source": "last_update"}
         f.write_text(json.dumps(st))
     assert "final:rehearsal" not in _levels(_run(root, later))
+
+
+def test_crystal_ball_half_the_scans_skipped(arena):
+    store, root = arena
+    with (store / "runs" / "2026-12.jsonl").open("w") as f:
+        for h, bad in ((10, True), (11, False), (12, True), (13, False)):
+            f.write(json.dumps({"t": datetime(2026, 12, 22, h, 5, tzinfo=cal.ET).isoformat(),
+                                "warnings": ["Crystal Ball skipped this update: prediction-market data problem (Qx)"] if bad else []}) + "\n")
+    assert "kalshi" not in _levels(_run(root))          # exactly half: not more than half
+    with (store / "runs" / "2026-12.jsonl").open("a") as f:
+        f.write(json.dumps({"t": datetime(2026, 12, 22, 13, 50, tzinfo=cal.ET).isoformat(),
+                            "warnings": ["Crystal Ball skipped this update: prediction-market data problem (Qx)"]}) + "\n")
+    assert _levels(_run(root))["kalshi"] == "FAIL"
+
+
+def test_pick_older_than_two_trading_days(arena):
+    root = arena[1]
+    _w(root / "config" / "claude_pick.json", {"as_of": "2026-12-18", "reasoning": "Qx.", "targets": {"SPY": 0.4}})
+    # Made Friday night: Monday and Tuesday are 2 trading days, still a WARN; Wednesday is the 3rd: FAIL.
+    assert _levels(_run(root))["pick"] == "WARN"
+    assert _levels(_run(root, datetime(2026, 12, 23, 9, 0, tzinfo=cal.ET)))["pick"] == "FAIL"
+    _w(root / "config" / "claude_pick.json", {"as_of": "2026-12-19", "reasoning": "Qx.", "targets": {"SPY": 0.4}})
+    assert _levels(_run(root, datetime(2026, 12, 21, 14, 0, tzinfo=cal.ET)))["pick"] == "OK"   # Saturday's, on Monday
+
+
+def test_no_successful_nightly_since_last_weekday(arena):
+    root = arena[1]
+    hb = _run_row("heartbeat.yml", None, "2026-12-22T19:00:00Z", status="in_progress")
+    # Tuesday 2 PM: Monday evening's run is due; one that failed doesn't count.
+    runs = {"workflow_runs": [hb, _run_row("nightly.yml", "failure", "2026-12-22T01:40:00Z")]}
+    assert _levels(_run(root, runs=runs))["nightly"] == "FAIL"
+    runs["workflow_runs"].append(_run_row("nightly.yml", "success", "2026-12-22T07:55:00Z"))   # started late, fine
+    assert "nightly" not in _levels(_run(root, runs=runs))
+    # Monday morning: Friday evening's run counts (none run on the weekend).
+    mon = datetime(2026, 12, 28, 9, 0, tzinfo=cal.ET)
+    fri = {"workflow_runs": [hb, _run_row("nightly.yml", "success", "2026-12-26T01:40:00Z")]}
+    assert "nightly" not in _levels(_run(root, mon, runs=fri))
+
+
+def test_data_branch_commit_age(arena):
+    import os
+    import subprocess
+    store, root = arena
+    env = {**os.environ, "GIT_AUTHOR_NAME": "qx", "GIT_AUTHOR_EMAIL": "qx@example.invalid", "GIT_COMMITTER_NAME": "qx",
+           "GIT_COMMITTER_EMAIL": "qx@example.invalid", "GIT_COMMITTER_DATE": (NOW - timedelta(hours=4)).isoformat()}
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "tick"]):
+        subprocess.run(["git", "-C", str(store), *cmd], check=True, env=env, capture_output=True)
+    assert _levels(_run(root))["data_commit"] == "FAIL"                                          # 4 h in market hours
+    assert "data_commit" not in _levels(_run(root, datetime(2026, 12, 22, 12, 30, tzinfo=cal.ET)))   # 2.5 h: fine
+
+
+def test_health_needs_a_look_fails(arena, monkeypatch):
+    from arena import health
+    monkeypatch.setattr(health, "summary", lambda days, now=None: {"verdict": "Needs a look: 3 of 26 market-hour updates ran"})
+    res = _run(arena[1])
+    assert _levels(res)["health"] == "FAIL" and "3 of 26" in monitor.text(res)
