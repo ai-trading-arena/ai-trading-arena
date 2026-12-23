@@ -8,26 +8,11 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from . import config, insights, season as seasons, store
+from . import config, insights, rivals, season as seasons, store
 from .backtest import after_tax_value
 from .broker import Account
 
 REPORTS_DIR = config.ROOT / "reports"
-
-
-def _rivals(path) -> tuple[list[dict], str]:
-    """Rival arenas from config/rivals.json (up to 3): name, https scoreboard address, optional slot map, and the team
-    score rule ("average" by default, "best" or "total")."""
-    cfg = json.loads(path.read_text()) if path.exists() else {}
-    out = []
-    for r in cfg.get("rivals", [])[:3]:
-        url = str(r.get("scoreboard_url") or "")
-        if not url.startswith("https://"):
-            continue
-        slots = {str(k)[:30]: str(v)[:30] for k, v in (r.get("slots") or {}).items()} if isinstance(r.get("slots"), dict) else {}
-        out.append({"name": str(r.get("name") or "Rival")[:20], "scoreboard_url": url, **({"slots": slots} if slots else {})})
-    rule = cfg.get("team_score", "average")
-    return out, rule if rule in ("average", "best", "total") else "average"
 
 
 def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
@@ -521,7 +506,8 @@ def build(tick_report: dict | None = None) -> dict:
     odds_f = config.DATA_DIR / "backtest" / "odds.json"
     if odds_f.exists():
         out["odds"] = json.loads(odds_f.read_text())
-    out["rivals"], out["rivals_rule"] = _rivals(config.CONFIG_DIR / "rivals.json")
+    rv, out["rivals_rule"] = rivals.load_config(config.CONFIG_DIR / "rivals.json")
+    out["rivals"] = [{"name": r["name"]} for r in rv]   # their scoreboards are fetched here, into rivals.json
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
     notes = json.loads((REPORTS_DIR / "bot_notes.json").read_text()) if (REPORTS_DIR / "bot_notes.json").exists() else {}
     changes = json.loads((REPORTS_DIR / "changes.json").read_text()) if (REPORTS_DIR / "changes.json").exists() else []
@@ -546,6 +532,7 @@ def build(tick_report: dict | None = None) -> dict:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     store.write_site("summary.json", out)
+    rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     bt = _backtest()
     if bt:
         store.write_site("backtest.json", bt)
