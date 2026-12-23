@@ -47,6 +47,7 @@ export const SETTING_NAMES = {
   option_roll_dte: ["Swaps for a fresh option", v => v + " days before it expires"],
   max_positions: ["Most bets open at once", v => v], odds_band: ["Only near coin flips", v => `crowd odds between ${Math.round(v[0] * 100)}% and ${Math.round(v[1] * 100)}%`],
   max_days_to_close: ["Questions that end within", v => v + " days"], max_share_of_volume: ["Biggest bet in one market", v => Math.round(v * 100) + "% of a day's trading"],
+  max_share_per_event: ["Most on one game", v => `one bet per game, at most ${Math.round(v * 100)}% of its account`],
   scan_hours: ["Looks for bets", v => `${hourET(v[0])} to ${hourET(v[1])} ET`],
 };
 const hourET = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;

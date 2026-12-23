@@ -55,7 +55,7 @@ function reasons(st) {
     too_soon: "end too soon (within hours)", too_late: `end more than ${st.max_days_to_close || 7} days away`,
     lopsided: `were too lopsided (crowd odds outside ${Math.round(b[0] * 100)}% to ${Math.round(b[1] * 100)}%)`,
     wide_spread: "had buyers and sellers too far apart on price", thin: "had too little trading",
-    held: "already had its bet", full: `came after it already had ${st.max_positions || 12} bets open`,
+    held: "already had its bet", same_game: "were on the same game or event as a bet it already holds", full: `came after it already had ${st.max_positions || 12} bets open`,
     covered: "weren't needed: its open bets already cover the goal", no_cash: "came after its cash ran out",
     too_small: "would have been bets too small to place",
   };

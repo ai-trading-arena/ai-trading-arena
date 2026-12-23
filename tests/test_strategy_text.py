@@ -90,6 +90,7 @@ def number_rules() -> list[tuple[str, str, object]]:
         ("crystal", r"(\d+) (AM|PM) to (\d+) (AM|PM)",
          (*_hour(st["decide_after_hour_et"]), *_hour(st.get("scan_until_hour_et", st["decide_after_hour_et"])))),
         ("crystal", r"more than (\d+)% of a market", _pct(st["max_share_of_volume"])),
+        ("crystal", r"(\d+)% of (?:its|the) account on one game", _pct(st.get("max_share_per_event", 0))),
         ("moonshot", r"(\d+)% above (?:today's|the current) price", _pct(o.get("otm", 0))),
         ("moonshot", r"(\d+) days out", o.get("dte")),
         ("moonshot", r"(\d+)% of its money in options at the start", _pct(bold_slice(o, BOTS["moonshot"]["goal"], START))),

@@ -575,6 +575,9 @@ def crystal_rules(r: dict, goal: float | None) -> list[str]:
         + f", but never more than {s['max_share_of_volume'] * 100:.0f}% of a market's daily trading or less than {_money(s['min_stake'])}.",
         f"At most {s['max_positions']} bets open at once, one per question. It looks for new ones from "
         f"{s['decide_after_hour_et'] % 12 or 12} AM to {s.get('scan_until_hour_et', 16) % 12 or 12} PM Eastern.",
+        *([f"One bet per game or event: never two markets on the same game (like its winner and its point spread), so it "
+           f"can't bet both ways on one game, and never more than {s['max_share_per_event'] * 100:.0f}% of its account on one game."]
+          if s.get("max_bets_per_event") == 1 and s.get("max_share_per_event") else []),
         "Never questions about violence, crime or death, whatever the odds.",
     ]
 

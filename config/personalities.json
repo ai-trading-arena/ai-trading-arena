@@ -34,7 +34,7 @@
     "avatar": "🔮",
     "tagline": "Sees the future (sometimes)",
     "bio": "Bets on yes-or-no questions, from sports to tomorrow's weather, buying the cheaper side of near coin flips. A lucky streak could reach $500,000; most likely it won't.",
-    "strategy": "From 10 AM to 4 PM ET it scans prediction markets on every topic except violence, crime and death, looking for near coin flips (crowd odds between 35% and 65%) that close within 7 days. It buys the cheaper side and keeps up to 12 bets open, staking just enough that if they all win it reaches $500,000 after tax. No bet is more than 10% of a market's daily trading. Once it reaches the goal, it keeps that safe and bets only the extra."
+    "strategy": "From 10 AM to 4 PM ET it scans prediction markets on every topic except violence, crime and death, looking for near coin flips (crowd odds between 35% and 65%) that close within 7 days. It buys the cheaper side and keeps up to 12 bets open, staking just enough that if they all win it reaches $500,000 after tax. No bet is more than 10% of a market's daily trading. It makes one bet per game or event, so it never bets both ways on one game, and never puts more than 35% of its account on one game. Once it reaches the goal, it keeps that safe and bets only the extra."
   },
   "claude": {
     "avatar": "🧠",

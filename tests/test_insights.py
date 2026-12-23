@@ -121,4 +121,4 @@ def test_crystal_insights_wins_losses_longshots_movers_and_record():
     assert {t["topic"]: t["bets"] for t in x["topics"]} == {"Sports": 3, "Weather": 1}
     tl = x["timeline"]
     assert [b["status"] for b in tl] == ["won", "lost", "won", "open"] and tl[-1]["close"].startswith("2027-01-07")
-    assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 7
+    assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 8
