@@ -190,6 +190,26 @@ Open (minor):
 - [x] **Nightly data job starts late:** GitHub started it at 07:55 UTC on Dec 22 instead of 01:37 (6 hours late), so new prices, odds and official finals land in the early morning. Harmless now; on Jan 4 night it would delay the practice runs' official finals. Fix: the off-hours heartbeat dispatches nightly.yml once after 01:30 UTC if no nightly run has started that day. Done Dec 22: the heartbeat checks after 02:00 UTC instead (23 minutes of grace so an on-time 01:37 cron doesn't run twice), in tests/test_heartbeat.py.
 - [x] Done Dec 22 (10-decimal trade records, strict replay): **Ledger precision for cheap options:** the ledger rounds prices to 4 decimals, so a $0.0012 option bought by the millions of shares makes the replay check drift by dollars (the worker widened its tolerance to the exact rounding bound on Dec 22, which is correct). Better: store option prices with 6 to 8 decimals in broker.trade's record, then tighten replay again.
 
+## Three-way rivalry (planned Dec 23, only if a second rival arena joins)
+Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemini. Names stay out of the repo: use the team nickname the owner picks (like "Gemini"). Today's Rivals panel loads up to 3 scoreboards but only ever draws the first two (us vs them, one rope).
+
+**Owner decisions first (nothing below starts without them):**
+- [ ] The new team's nickname and its public scoreboard address (a GitHub Pages site with `data/summary.json`).
+- [ ] How a team scores: average of its bots' returns (today's rule), its best bot, or total value. Pick one for both rivalries.
+- [ ] Which of its bots count: same slots as ours (if it forks this code) or a hand-made pairing by style and goal.
+
+**Build (about one session, in this order):**
+1. [ ] **Add the team** to `config/rivals.json`. The page's security rules already allow any `*.github.io` address; anything else needs a one-line CSP change.
+2. [ ] **Read any scoreboard safely:** check the new team's `summary.json` against the fields we use, and adapt or skip a different shape instead of breaking the panel. Keep treating their text as data: plain fields, short names, numbers as numbers.
+3. [ ] **Three-team face-off:** replace the two-sided rope with a podium (1st, 2nd, 3rd by the chosen team score), each team's return and best bot, and one line on who leads and by how much. Phone first.
+4. [ ] **Bot vs bot for three:** each slot shows three short bars with the leader crowned; bots with no match in a team are listed under "Only on Team X". Optional slot mapping in `rivals.json` (`"slots": {"their_id": "our_id"}`) for a team that named its bots differently.
+5. [ ] **Fair start dates:** if the teams started on different days, compare returns from the latest common start and say so in one line.
+6. [ ] **One team down:** if a scoreboard can't load, show the other two and a "couldn't reach Team X" note, never an empty panel.
+7. [ ] **Combined leaderboard:** the "every bot, one leaderboard" table already merges teams; add team colors and a team filter.
+8. [ ] **Family card:** a one-line "Rivals this week: 1st ..., 2nd ..., 3rd ..." strip on Saturdays, run through the private-words guard like everything else.
+9. [ ] **Backtest odds for every team** (generalizes the open "Rivals: compare backtest odds" item) once their backtest files are public.
+10. [ ] **Tests:** the website check serves two fake rival scoreboards (artificial names only) so the three-team layout, a broken scoreboard and a missing team are all checked on phone and desktop.
+
 ## Practice findings (Dec 22 daily report, reports/2026-12-22.md)
 
 - [ ] **Crystal Ball: one game is one bet.** It treats every market alone, so it bet both sides of one game (Kansas City "wins by over 10.5" YES and "over 9.5" NO on Dec 21, which can never both win; Houston "over 6.5" NO and "over 7.5" YES open now) and put about $70,600, over 80% of its money, on four markets that all hinged on Delaware vs Miami (OH). Group markets by Kalshi event (the game), allow one side per game, and cap the stake per game. Strategy change inside its charter: backtest first (arena/predict_backtest.py), update the words users read in the same commit.
