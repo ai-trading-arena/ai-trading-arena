@@ -16,9 +16,9 @@
     "testing_next": "Weekly Friday tuning within its limits. Next research aims at fewer bad stretches rather than more goal hits."
   },
   "cautious": {
-    "updated": "2026-12-22",
-    "thoughts": "Now its own bot: a risk-balanced mix instead of Steady's momentum engine, never more than 60% in one fund. It makes money more often than before, but reaches $110,000 less often. Distinct and steady was the trade.",
-    "testing_next": "Selling its most expensive shares first and other tax-smart trades, since a turn-of-month boost tested on Dec 22 changed almost nothing."
+    "updated": "2026-12-23",
+    "thoughts": "Now its own bot: a risk-balanced mix instead of Steady's momentum engine, never more than 60% in one fund. It makes money more often than before, but reaches $110,000 less often. Tax-smart trading tested on Dec 23 saved nothing in a season, because the score counts every share as sold at the end anyway.",
+    "testing_next": "Whether leaning a little more or less into stocks around big market events helps it reach $110,000."
   },
   "whale": {
     "updated": "2026-12-23",
