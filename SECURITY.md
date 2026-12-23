@@ -10,6 +10,7 @@ rather than a public issue. Don't include personal information in a report.
 - Simulation only: brokerage order and account addresses are blocked in code (`arena/safety.py`) and by tests.
 - Least-privilege GitHub Actions: each job gets only the permissions it needs; fork pull requests need approval
   and never see secrets; no `pull_request_target` workflows.
+- The release check (`live-data-check` in `ci.yml`) gets the same secrets as the trading tick, and only on pushes to `main`: it checks the data branch out read-only, without credentials, has `contents: read` only, and never commits or pushes. Inside `scripts/tick_update.sh` (shared with the tick) the update never sees `PRIVATE_WORDS` and the guard never sees the League roster or the market-data keys. Its log shows what a tick's log shows; private League accounts appear by id only.
 - `scripts/security_check.sh` runs before every push: dependency CVEs, a Python security linter (bandit), the
   simulation-only safety tests, a secret-pattern scan and the private-words guard.
 - Dependencies locked: `requirements*.txt` list the packages we ask for, and `requirements*.lock` pin every

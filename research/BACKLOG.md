@@ -219,6 +219,8 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 
 - [x] Decided Dec 23 (owner: skip): tracking Congress members' disclosed trades (NANC/GOP funds or parsing filings). Research: post-2012 evidence shows no edge after the 45-day delay; don't propose again unless the owner asks.
 
+- [x] Done Dec 23: **Release check on a copy of the real data (after the Dec 23 outage).** A guard change passed CI on fixtures and then failed every tick for 30 minutes on the real data. CI's `live-data-check` now runs one full update with the candidate code on a copy of the data branch (scripts/release_check.py, sharing scripts/tick_update.sh with the tick) and `promote` waits for it; outside outages only warn. RUNBOOK (j). Follow-up: once `live` has scripts/tick_update.sh, drop the inline fallback in tick.yml's "Tick and private-words guard" step.
+
 ## Practice findings (Dec 22 daily report, reports/2026-12-22.md)
 
 - [x] **Crystal Ball: one game is one bet.** Done Dec 22: one bet per game, at most 35% of the account on one game (research/13-crystal-ball-one-game.md). It treats every market alone, so it bet both sides of one game (Kansas City "wins by over 10.5" YES and "over 9.5" NO on Dec 21, which can never both win; Houston "over 6.5" NO and "over 7.5" YES open now) and put about $70,600, over 80% of its money, on four markets that all hinged on Delaware vs Miami (OH). Group markets by Kalshi event (the game), allow one side per game, and cap the stake per game. Strategy change inside its charter: backtest first (arena/predict_backtest.py), update the words users read in the same commit.
