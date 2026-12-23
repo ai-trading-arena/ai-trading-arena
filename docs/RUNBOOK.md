@@ -73,6 +73,36 @@ simulated money; nothing on this page can move real money.
 - **Nothing to do.** Both recover on their own at a later update. The nightly health check says "Needs a look"
   when Alpaca was down; if Crystal Ball keeps skipping for days, check the `kalshi.yml` run logs in Actions.
 
+## (h) Monitoring: what the alerts mean
+
+- **One check for everything:** `python -m arena.monitor` (with `STORE_DIR=../store`) prints one line per part of the
+  arena, worst first. **FAIL** means something is broken now (bots not trading, data not updating). **WARN** means
+  worth a look today; most fix themselves within the hour. **OK** is fine. It checks: when the last trading update
+  ran, that every bot made today's decision (a green tick can still trade nothing), Crystal Ball's skipped scans and
+  unsettled bets, that every account matches its trade ledger, official final results once a season ends, the
+  website's data, the price history, the event calendar, the backtest, Claude's Pick, the changelog (are the
+  Claude sessions running), and, given the run and release lists, the latest run of each workflow and the data releases.
+- **Who runs it:** the `Arena monitor` workflow every hour (GitHub skips some), and the hourly watchdog session.
+- **An email "Arena monitor failed"** means at least one FAIL. Open the run: its summary lists every line. You get
+  one email a day for the same set of problems, a new one if a different problem appears.
+- **What to do, by line:**
+  - *Trading updates: the last one ran ... ago*: Actions, "Market-day heartbeat", Run workflow. Then section (a).
+  - *Bots that missed a whole day's decision*: the bot sat out a full trading day. The latest update's warnings say
+    why (no price, no fresh pick, insider data). Usually Claude fixes it the next night; if it is The League, check
+    the FAMILY_LEAGUE secret (section e and the roster check).
+  - *The League: the player list could not be read*: update FAMILY_LEAGUE with the League page's
+    "Copy secret value" button, then run "Roster check".
+  - *Books: accounts no longer match their trade ledgers*: section (b).
+  - *Price history* or *Actions: the latest 'Nightly data and backtest' run failed*: Actions, "Nightly data and
+    backtest", Run workflow. If it fails again, the watchdog session looks at the log.
+  - *Claude's Pick ... missed ... nights* or *Claude sessions: nothing logged*: the scheduled Claude session is
+    not running: section (c). Trading carries on; Claude's Pick holds what it has.
+  - *Website: ... behind*: the site didn't redeploy. Actions, "Publish dashboard", Run workflow.
+  - *Final results: ... no official final yet*: Actions, "Nightly data and backtest", Run workflow (it saves them).
+  - *Whale Watcher data* or *Crystal Ball history*: Actions, the matching data workflow, Run workflow.
+  - *Family card: no successful run this Saturday*: Actions, "Family card (Saturday)", Run workflow.
+- **Nothing here can move money.** The monitor only reads.
+
 ## Opening week checklist (owner, from the Dec 22 readiness audit)
 
 - **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal.

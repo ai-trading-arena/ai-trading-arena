@@ -102,7 +102,7 @@ flowchart LR
 | `season.py` | Seasons and competitors from `config/seasons/`, plus the private League roster |
 | `site.py` | Builds compact JSON for the dashboard |
 | `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding; Crystal Ball's bet stats, latest market scan and bet timeline), written into the bot's own detail file |
-| Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py` |
+| Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `monitor.py` (is everything OK right now), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py` |
 | Other bots | `claude_pick.py` (Claude's Pick), `predict.py` and `kalshi.py` (Crystal Ball) |
 
 All of these are built and running. The backtest runs every bot over every 63-day window since 2014, with
@@ -145,6 +145,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | `kalshi.yml` | Monthly, or on demand: settled Kalshi markets for Crystal Ball's backtest, published as the `kalshi-data` release | hours (5.5 h limit) |
 | `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard; then `promote` moves `live` to the tested `main` commit | a few min |
 | `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |
+| `monitor.yml` | Hourly: `python -m arena.monitor` (is everything OK right now: updates on time, every bot decided today, bets settling, books match ledgers, prices, Claude's Pick, website, data releases, other workflows' latest runs). Read-only; fails (so GitHub emails the owner) only on a FAIL, once a day per set of problems | under 1 min |
 
 Ticks serialize through a concurrency group, so two runs never write state at
 the same time. GitHub's scheduler can be late by a few minutes; the engine
