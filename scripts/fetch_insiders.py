@@ -53,6 +53,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from arena.safety import safe_get  # noqa: E402  (refuses anything but the read-only data hosts)
+from arena.strategies import NOT_TICKERS, TICKER_RE, implausible_purchases  # noqa: E402  (one rule for both)
 
 OUT = ROOT / "out"
 URLS = [  # SEC has moved these files before; try each pattern, record what answered in SUMMARY.md
@@ -70,7 +71,16 @@ SHARES_MAX_AGE_DAYS = 400      # ignore a shares-outstanding figure older than t
 FIRST_YEAR = 2013               # one year of warm-up before the 2014 backtest start
 WHALE_CLUSTER_USD = 1_000_000   # a stock qualifies once 2+ insiders bought $1M+ within 30 days
 CLUSTER_DAYS = 30
-NOT_TICKERS = {"NONE", "NA", "N-A", "NULL", "TBD", "PRIVATE"}   # filings for companies with no listed stock
+DROPPED: dict[str, int] = {}   # implausible rows left out, per source (SUMMARY.md and the log)
+
+
+def drop_implausible(df: pd.DataFrame, source: str) -> pd.DataFrame:
+    """Leave out rows that can't be a real purchase of a listed stock (arena.strategies.implausible_purchases:
+    bad or NONE ticker, over $5B, over $1M a share, more shares than the company had). Counted, never printed
+    row by row."""
+    bad = implausible_purchases(df) if len(df) else pd.Series(False, index=df.index)
+    DROPPED[source] = DROPPED.get(source, 0) + int(bad.sum())
+    return df[~bad]
 
 
 def session() -> requests.Session:
@@ -165,7 +175,7 @@ def parse_quarter(z: zipfile.ZipFile) -> pd.DataFrame:
     df["mcap"] = float("nan")
     df["filed"] = _date(df["FILING_DATE"]).dt.strftime("%Y-%m-%d")
     df["ticker"] = df["ISSUERTRADINGSYMBOL"].str.upper().str.strip().str.replace(".", "-", regex=False)
-    df = df[df["ticker"].str.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", na=False) & ~df["ticker"].isin(NOT_TICKERS)
+    df = df[df["ticker"].str.fullmatch(TICKER_RE, na=False) & ~df["ticker"].isin(NOT_TICKERS)
             & (df["value"] > 0) & df["filed"].notna()]
     return df.rename(columns={"RPTOWNERCIK": "owner", "RPTOWNER_RELATIONSHIP": "role"})[COLUMNS]
 
@@ -252,6 +262,18 @@ def whales(p: pd.DataFrame) -> list[str]:
     return out
 
 
+def price_tickers(p: pd.DataFrame) -> list[str]:
+    """Stocks the full rebuild fetches prices for: clusters in the quarterly data AND in the daily feed
+    (data/insiders/recent.csv.gz). The quarterly data ends months back, so before Dec 23 a rebuild threw away
+    the prices the nightly job had fetched for this month's new clusters (Dec 22: 13 of 18, PAM among them),
+    and the bot could not buy them until the next nightly run fetched them again."""
+    rec = ROOT / "data" / "insiders" / "recent.csv.gz"
+    if rec.exists():
+        r = pd.read_csv(rec, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str})
+        p = pd.concat([p, drop_implausible(r.reindex(columns=COLUMNS), "recent (rebuild)")])
+    return sorted(set(whales(p)))
+
+
 def prices(tickers: list[str], dest: Path) -> list[str]:
     import yfinance as yf
     dest.mkdir(parents=True, exist_ok=True)
@@ -277,8 +299,19 @@ def prices(tickers: list[str], dest: Path) -> list[str]:
 # The quarterly data sets arrive months late. For live trading, read each day's
 # Form 4 filings straight from EDGAR's daily index and keep open-market purchases.
 def _x(block: str, tag: str) -> str | None:
-    m = re.search(rf"<{tag}>\s*(?:<value>)?\s*([^<]*?)\s*(?:</value>)?\s*</{tag}>", block, re.S)
-    return m.group(1).strip() if m else None
+    """Text of the first <tag>, or of its <value> child. Form 4s often put a footnote next to the value
+    (<transactionPricePerShare><value>12.5</value><footnoteId id="F1"/></...>, e.g. a weighted average
+    price); before Dec 23 that made the field unreadable and the purchase was silently skipped."""
+    m = re.search(rf"<{tag}(?:\s[^>]*)?>(.*?)</{tag}>", block, re.S)
+    if not m:
+        return None
+    v = re.search(r"<value>(.*?)</value>", m.group(1), re.S)
+    return html.unescape(v.group(1) if v else re.sub(r"<[^>]*>", "", m.group(1))).strip()
+
+
+def _num(s: str | None) -> float:
+    """A Form 4 number ("1,250" or "12.50"); ValueError/TypeError when missing or not a number."""
+    return float(s.replace(",", "").replace("$", "").strip())
 
 
 def parse_form4(text: str, filed: str) -> dict | None:
@@ -292,13 +325,15 @@ def parse_form4(text: str, filed: str) -> dict | None:
         if _x(tx, "transactionCode") != "P" or _x(tx, "transactionAcquiredDisposedCode") != "A":
             continue
         try:
-            n, px = float(_x(tx, "transactionShares")), float(_x(tx, "transactionPricePerShare"))
-        except (TypeError, ValueError):
+            n, px = _num(_x(tx, "transactionShares")), _num(_x(tx, "transactionPricePerShare"))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if not (n > 0 and px > 0):
             continue
         total += n * px
         shares += n
     ticker = (_x(xml, "issuerTradingSymbol") or "").upper().replace(".", "-")
-    if total <= 0 or not re.fullmatch(r"[A-Z][A-Z0-9-]{0,6}", ticker) or ticker in NOT_TICKERS:
+    if total <= 0 or not re.fullmatch(TICKER_RE, ticker) or ticker in NOT_TICKERS:
         return None
     roles = [r for r, t in (("Director", "isDirector"), ("Officer", "isOfficer"), ("TenPercentOwner", "isTenPercentOwner"))
              if (_x(xml, t) or "").lower() in ("1", "true")]
@@ -339,16 +374,30 @@ def recent(s: requests.Session, days: int) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
+def merge_recent(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """The daily feed after a fetch: a filing fetched again replaces its earlier copy (same day, stock and
+    buyer), so a re-run after a parsing fix (Dec 23: footnoted prices) corrects values instead of adding a
+    second, different row next to the old one. Old files lack the extra columns."""
+    key = ["filed", "ticker", "owner"]
+    def keys(d):
+        return pd.Series(list(zip(*(d[c].astype(str) for c in key))), index=d.index, dtype=object)
+    if len(old) and len(new):
+        old = old[~keys(old).isin(set(keys(new)))]
+    return pd.concat([old, new]).reindex(columns=COLUMNS).drop_duplicates(BASE_COLUMNS)
+
+
 def main_recent(days: int) -> None:
     """Append the last `days` days of purchases to out/recent.csv.gz (keeping earlier rows from data/insiders)."""
     OUT.mkdir(exist_ok=True)
     new = recent(session(), days)
     old_f = ROOT / "data" / "insiders" / "recent.csv.gz"
-    old = pd.read_csv(old_f, dtype={"owner": str, "title": str, "issuer_cik": str}) if old_f.exists() else new.iloc[0:0]
-    allr = pd.concat([old, new]).reindex(columns=COLUMNS).drop_duplicates(BASE_COLUMNS)  # old files lack the extras
-    allr = allr[~allr["ticker"].isin(NOT_TICKERS)].sort_values(["filed", "ticker"])
+    old = (pd.read_csv(old_f, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str})
+           if old_f.exists() else new.iloc[0:0])
+    allr = merge_recent(old, new)
+    allr = drop_implausible(allr, "recent").sort_values(["filed", "ticker"])
     allr.to_csv(OUT / "recent.csv.gz", index=False)
-    print(f"recent purchases: {len(allr):,} rows, {allr['filed'].min()} to {allr['filed'].max()}")
+    print(f"recent purchases: {len(allr):,} rows, {allr['filed'].min()} to {allr['filed'].max()}"
+          f" ({DROPPED['recent']} implausible rows left out)")
     # New whale stocks need price history too, or the bot can't size or buy them.
     prices_dir = ROOT / "data" / "insiders" / "prices"
     if prices_dir.exists():
@@ -379,8 +428,9 @@ def main() -> None:
     facts, fetched = companyfacts(s, p["issuer_cik"].dropna().unique())
     if facts is not None:
         p = add_market_cap(p, facts)
+    p = drop_implausible(p, "quarterly")
     p.to_csv(OUT / "purchases.csv.gz", index=False)
-    w = whales(p)
+    w = price_tickers(p)
     got = prices(w, OUT / "prices")
     with tarfile.open(OUT / "prices.tar.gz", "w:gz") as tar:
         tar.add(OUT / "prices", arcname="prices")
@@ -392,7 +442,10 @@ def main() -> None:
         f" ({', '.join(f'{k} {v:,}' for k, v in p['title'].fillna('').replace('', 'none').value_counts().items())})\n\n"
         f"Market cap at filing time: {p['mcap'].notna().mean():.0%} of filings"
         f" (company facts download: {fetched})\n\n"
-        f"Whale-cluster stocks (2+ insiders, $1M+ within {CLUSTER_DAYS} days, at least once): {len(w):,}\n\n"
+        f"Implausible rows left out (bad ticker, over $5B, over $1M a share, more shares than outstanding):"
+        f" {DROPPED.get('quarterly', 0):,}\n\n"
+        f"Whale-cluster stocks (2+ insiders, $1M+ within {CLUSTER_DAYS} days, at least once,"
+        f" quarterly data plus the daily feed): {len(w):,}\n\n"
         f"Price history fetched: {len(got):,} stocks\n\n"
         f"Built {today.isoformat()} by scripts/fetch_insiders.py\n")
     print((OUT / "SUMMARY.md").read_text())

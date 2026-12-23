@@ -41,7 +41,12 @@ from .strategies import band_for, latest_targets
 DECISION_TIME = time(9, 45)
 
 
-def _strategy_targets(panel, params: dict) -> dict:
+def _strategy_targets(panel, params: dict, today=None) -> dict:
+    # Whale Watcher picks a new month's stocks on that month's first trading day, before the price history
+    # has a bar for it (Dec 23; strategies._insider_latest).
+    if today is not None and params.get("type") == "insider":
+        from .strategies import _insider_latest
+        return _insider_latest(panel, params, today)
     return latest_targets(panel, params)
 
 
@@ -129,7 +134,7 @@ def load_states(active: list) -> dict:
     return {(s["id"], cid): store.load_state(s["id"], cid) for s in active for cid in seasons.competitors(s)}
 
 
-def collect_symbols(active: list, panel, states: dict) -> list:
+def collect_symbols(active: list, panel, states: dict, today=None) -> list:
     """Everything any competitor might touch, for one batched quote request."""
     syms = {"SPY", "BIL"}
     for s in active:
@@ -137,7 +142,7 @@ def collect_symbols(active: list, panel, states: dict) -> list:
             p = seasons.strategy_params(comp)
             syms |= _pool_syms(p) | set(p.get("holdings", {}))
             if p.get("type") in ("insider", "claude_pick"):
-                syms |= set(_strategy_targets(panel, p))   # this month's whale picks need live quotes too
+                syms |= set(_strategy_targets(panel, p, today))   # this month's whale picks need live quotes too
             st = states[(s["id"], cid)]
             if st and st.get("kind") != "event":
                 syms |= set(Account(state=st).positions())
@@ -202,7 +207,7 @@ def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dic
     Pick with no fresh pick, Whale Watcher without insider data, or most of the plan without a live price."""
     if not (t.regular and t.now.time() >= DECISION_TIME and acct.s.get("last_decision") != t.today):
         return None, None
-    tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(t.panel, p)
+    tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(t.panel, p, t.now.date())
     if p.get("type") == "claude_pick":
         # A stale or broken pick means hold: selling everything into SPY and buying it back the
         # next night would pay two rounds of costs and short-term tax (review, Dec 22).
@@ -504,7 +509,7 @@ def tick(now: datetime | None = None) -> dict:
         report["warnings"].append(f"price history is stale (last bar {last_bar})")
 
     states = load_states(active)
-    syms = collect_symbols(active, panel, states)
+    syms = collect_symbols(active, panel, states, now.date())
     regular = sess == "regular"
     quotes, tradable = fetch_quotes(syms, regular, report)
     t = Tick(now=now, regular=regular, panel=panel, quotes=quotes, tradable=tradable, report=report)

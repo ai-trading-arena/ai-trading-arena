@@ -43,8 +43,13 @@ jobs:
       - name: Fetch insider filings and prices
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:
+          GH_TOKEN: ${{ github.token }}
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
-        run: python scripts/fetch_insiders.py
+        run: |
+          # The daily feed first, so the rebuilt prices also cover this month's new clusters (Dec 23).
+          mkdir -p data/insiders
+          gh release download insider-data -p recent.csv.gz -D data/insiders --clobber -R "$GITHUB_REPOSITORY" || true
+          python scripts/fetch_insiders.py
       - name: Publish release
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:
