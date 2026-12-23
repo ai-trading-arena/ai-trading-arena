@@ -33,7 +33,11 @@ def test_recipe_prices_key_follows_file_contents(tmp_path, monkeypatch):
 
 
 def test_kalshi_series_list_fetched_once_a_day(tmp_path, monkeypatch):
-    monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    monkeypatch.setenv("STORE_DIR", str(tmp_path / "store"))
+    monkeypatch.setenv("KALSHI_CACHE_DIR", str(tmp_path / "cache"))
+    old = tmp_path / "store" / "cache" / "kalshi_series.json"   # a copy left in the store from before Dec 23
+    old.parent.mkdir(parents=True)
+    old.write_text("{}")
     calls = []
 
     class FakeKalshi:
@@ -48,6 +52,7 @@ def test_kalshi_series_list_fetched_once_a_day(tmp_path, monkeypatch):
     live._kalshi_series(FakeKalshi, ["Climate and Weather"], "2026-12-23")   # other categories: fetch again
     live._kalshi_series(FakeKalshi, "all", "2026-12-24")                     # next day: fetch again
     assert len(calls) == 3
+    assert not old.exists() and (tmp_path / "cache" / "kalshi_series.json").exists()   # out of the data branch
 
 
 def test_kalshi_seconds_in_run_log(tmp_path, monkeypatch):

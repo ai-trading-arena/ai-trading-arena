@@ -357,6 +357,7 @@ def test_crystal_ball_skips_its_scan_when_time_is_short(day1, monkeypatch):
 def test_kalshi_series_list_cached_for_the_day(tmp_path, monkeypatch):
     from arena import live
     monkeypatch.setenv("STORE_DIR", str(tmp_path))
+    monkeypatch.setenv("KALSHI_CACHE_DIR", str(tmp_path / "kc"))
     calls = []
 
     class K:
@@ -369,7 +370,7 @@ def test_kalshi_series_list_cached_for_the_day(tmp_path, monkeypatch):
     live._series_today(K, ["Climate and Weather"], "2026-12-22")   # other categories: fetched again
     live._series_today(K, "all", "2026-12-23")                     # a new day: fetched again
     assert len(calls) == 3
-    (tmp_path / "cache" / "kalshi_series.json").write_text("{broken")
+    (tmp_path / "kc" / "kalshi_series.json").write_text("{broken")
     assert live._series_today(K, "all", "2026-12-23") and len(calls) == 4
 
 

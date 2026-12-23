@@ -426,10 +426,20 @@ SCAN_RESERVE_S = 45   # tick time kept back from the Kalshi scan for the bots af
 
 
 def _series_today(kalshi, categories, today: str) -> dict:
-    """Kalshi's series list (ticker -> category), fetched once a day and kept in store/cache/kalshi_series.json:
+    """Kalshi's series list (ticker -> category), fetched once a day and kept in data/cache/kalshi_series.json:
     it barely changes, and fetching it every tick cost requests and time (review S3, Dec 23). A missing or
-    unreadable cache just means one fresh fetch."""
-    f = store.root() / "cache" / "kalshi_series.json"
+    unreadable cache just means one fresh fetch. The cache stays out of the store (data branch): it is Kalshi's
+    raw list, nothing the site shows, and in the store the private-words guard blocked every tick on a word in
+    it (Dec 23). An old copy left in the store is removed."""
+    import os
+    from pathlib import Path
+    f = Path(os.environ.get("KALSHI_CACHE_DIR") or (config.DATA_DIR / "cache")) / "kalshi_series.json"
+    old = store.root() / KALSHI_SERIES_CACHE
+    if old.exists() and old.resolve() != f.resolve():
+        try:
+            old.unlink()
+        except OSError:
+            pass
     try:
         c = json.loads(f.read_text())
         if c.get("date") == today and c.get("categories") == categories and isinstance(c.get("series"), dict) and c["series"]:
@@ -451,7 +461,7 @@ def _note_kalshi_seconds(report: dict, seconds: float) -> None:
     report["kalshi_seconds"] = round(report.get("kalshi_seconds", 0.0) + seconds, 1)
 
 
-KALSHI_SERIES_CACHE = "cache/kalshi_series.json"   # in the store (data branch), refreshed once a day
+KALSHI_SERIES_CACHE = "cache/kalshi_series.json"   # where the store used to keep it; removed on sight (Dec 23)
 
 
 def _save_scan(acct, tally: dict, today: str, ts: str) -> None:
