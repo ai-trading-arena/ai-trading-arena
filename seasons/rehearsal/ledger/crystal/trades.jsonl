@@ -39,3 +39,10 @@
 {"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXITASUPERCUPADVANCE-26DEC22INTLAZ-LAZ:yes","qty":11515,"price":1.0,"fees":0.0,"gain":7066.55,"reason":"settled: won","title":"Lazio To Advance (Lazio advances)"}
 {"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no","qty":72752,"price":1.0,"fees":0.0,"gain":34375.82,"reason":"settled: won","title":"Delaware wins by over 3.5 points"}
 {"time":"2026-12-23T01:36:21-05:00","side":"settle","sym":"KXNBAGAME-26DEC22DALGSW-DAL:yes","qty":10939,"price":1.0,"fees":0.0,"gain":6047.54,"reason":"settled: won","title":"Dallas wins"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC27CLEBAL-BAL3:no","qty":32281,"price":0.5,"fees":564.92,"reason":"bold play","title":"Baltimore wins by over 2.5 points?"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC25LARSEA-SEA4:yes","qty":19604,"price":0.5,"fees":343.07,"reason":"bold play","title":"Seattle wins by over 3.5 points?"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC23ULLJVST-ULL:no","qty":17881,"price":0.4,"fees":300.41,"reason":"bold play","title":"Louisiana wins"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNFLGAME-26DEC27SFKC-SF:no","qty":16930,"price":0.4,"fees":284.43,"reason":"bold play","title":"San Francisco wins"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXITFMATCH-26DEC23OLSNOR-OLS:yes","qty":14373,"price":0.37,"fees":234.53,"reason":"bold play","title":"(hidden)"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNFLGAME-26DEC27NENYJ-NE:yes","qty":12131,"price":0.47,"fees":211.53,"reason":"bold play","title":"New England wins"}
+{"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXBTCD-26DEC2317-T46999.99:yes","qty":11125,"price":0.37,"fees":181.53,"reason":"bold play","title":"Bitcoin price on Dec 23, 2026? ($47,000 or above)"}
