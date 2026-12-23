@@ -11,6 +11,7 @@ that three ways:
 """
 from __future__ import annotations
 
+import re
 import sys
 from urllib.parse import urljoin, urlparse
 
@@ -47,18 +48,23 @@ class SafetyViolation(RuntimeError):
     pass
 
 
-def check_url(url: str) -> str:
+def check_url(url: str, rival_hosts: frozenset = frozenset()) -> str:
+    """`rival_hosts`: exact rival scoreboard hosts from config/rivals.json, read-only. Only GitHub Pages sites
+    (<name>.github.io) qualify; they can't take orders, and a redirect to any other host is still refused."""
     u = urlparse(url)
     host = u.netloc.lower()
     if host in FORBIDDEN_HOSTS or any(p in u.path.lower() for p in FORBIDDEN_PATH_PARTS):
         raise SafetyViolation(f"refusing a call to a trading endpoint: {url}")
     if u.scheme != "https":
         raise SafetyViolation(f"only https is allowed (keys and contact details must never travel in clear text): {u.scheme}")
+    if host in rival_hosts and RIVAL_HOST.fullmatch(host):
+        return url
     if host not in ALLOWED_HOSTS:
         raise SafetyViolation(f"host not on the market-data allowlist: {host}")
     return url
 
 
+RIVAL_HOST = re.compile(r"[a-z0-9][a-z0-9-]{0,38}\.github\.io")
 MAX_REDIRECTS = 3
 # Headers that must never follow a redirect to a different host: Alpaca market-data keys, and the
 # User-Agent (it can carry the data contact the SEC and BLS ask for).
@@ -66,7 +72,7 @@ _PRIVATE_HEADERS = ("APCA-API-KEY-ID", "APCA-API-SECRET-KEY", "Authorization", "
 _GENERIC_UA = "ai-trading-arena/1.0"
 
 
-def safe_get(url: str, session=None, **kwargs):
+def safe_get(url: str, session=None, rival_hosts: frozenset = frozenset(), **kwargs):
     """requests GET that checks every URL, the first and each redirect, against the allowlist above.
 
     requests follows redirects on its own and carries custom headers along, so a redirect could take
@@ -80,7 +86,7 @@ def safe_get(url: str, session=None, **kwargs):
 
     getter = session.get if session is not None else requests.get
     kwargs.pop("allow_redirects", None)
-    first_host = urlparse(check_url(url)).netloc.lower()
+    first_host = urlparse(check_url(url, rival_hosts)).netloc.lower()
     headers = dict(kwargs.pop("headers", None) or {})
     for hop in range(MAX_REDIRECTS + 1):
         r = getter(url, headers=headers, allow_redirects=False, **kwargs)
@@ -90,7 +96,7 @@ def safe_get(url: str, session=None, **kwargs):
         r.close()
         if hop == MAX_REDIRECTS:
             raise SafetyViolation(f"too many redirects (more than {MAX_REDIRECTS}) from {urlparse(url).netloc}")
-        url = check_url(urljoin(url, loc))
+        url = check_url(urljoin(url, loc), rival_hosts)
         kwargs.pop("params", None)
         if urlparse(url).netloc.lower() != first_host:
             lower = {h.lower() for h in _PRIVATE_HEADERS}

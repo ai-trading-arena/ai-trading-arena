@@ -6,7 +6,8 @@
 import { el, getJSON, state, visibleRaces } from "./js/ui.js";
 import { drawCurve } from "./js/charts.js";
 import { route, showTab, tabHints, tabsA11y } from "./js/router.js";
-import { renderHeadline, renderHealth, renderIntro, renderReport, renderRivals, selectSeason } from "./js/leaderboard.js";
+import { renderHeadline, renderHealth, renderIntro, renderReport, selectSeason } from "./js/leaderboard.js";
+import { renderRivals } from "./js/rivals.js";
 import { renderAboutBots, renderGlossary } from "./js/learn.js";
 // ---------------------------------------------------------------- boot
 async function boot() {

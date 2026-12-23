@@ -422,6 +422,23 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .mu-side.win b { color: var(--text-primary); } .mu-side:not(.win) b { font-weight: 600; }
 @media (max-width: 600px) { .mu { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 8px; padding: 9px 10px; } }
 @media (prefers-reduced-motion: reduce) { .rope span, .knot { transition: none; } }
+/* Three or more teams: a podium (2nd, 1st, 3rd), per-slot bars, team dots. */
+.team-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; flex: none; }
+.team-tag { white-space: nowrap; }
+.pod { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 8px; }
+.pod-step { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; text-align: center; justify-items: center; }
+.pod-team { font-size: clamp(15px, 3.6vw, 20px); overflow-wrap: anywhere; } .pod-team .team-dot { box-shadow: 0 0 0 2px #fff; }
+.pod-score { font-size: clamp(18px, 4.6vw, 28px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.pod-step small { opacity: .8; font-size: 12px; overflow-wrap: anywhere; }
+.pod-block { display: grid; place-content: center; gap: 2px; width: 100%; margin-top: 6px; border-radius: 10px 10px 0 0; background: rgba(255,255,255,.14); font-weight: 800; height: 46px; }
+.pod-block span { font-size: 22px; } .p1 .pod-block { height: 84px; background: rgba(255,211,77,.3); } .p2 .pod-block { height: 64px; }
+.mu3 { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; } .mu3 > b { font-size: 14px; }
+.mu3 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mu3 li { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) 4.2em; gap: 8px; align-items: center; font-size: 13px; }
+.mu3 li.win { font-weight: 700; } .mb-team { overflow-wrap: anywhere; } .mb-v { text-align: right; font-variant-numeric: tabular-nums; }
+.mb { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--text-secondary) 14%, transparent); }
+.mb::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-secondary); }
+.mb i { position: absolute; top: 0; height: 100%; border-radius: 999px; }
 /* Options explained: payoff picture. Lines differ by dash pattern and label, not color alone. */
 .optcard { margin: 6px 0 12px; } .payoff { width: 100%; height: auto; max-width: 640px; display: block; margin: 8px 0 4px; }
 .pay-line { fill: none; stroke: var(--accent); stroke-width: 3; }

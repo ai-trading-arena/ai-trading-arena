@@ -31,6 +31,7 @@ jobs:
       - name: Rebuild site data with the current code (nothing is pushed)
         env:
           STORE_DIR: store
+          RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
           FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
         run: python -m arena.site
       - name: Assemble site

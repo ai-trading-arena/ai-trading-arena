@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import re
 import shutil
 import sys
 import tempfile
 import threading
+from urllib.parse import urlunsplit
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +70,103 @@ def league_replay_problems(page) -> list[str]:
     return []
 
 
+def fake_rivals(site: Path) -> dict:
+    """Fake rival teams (artificial names only), built the way the workflows build data/rivals.json: each fake
+    scoreboard goes through arena.rivals.sanitize and fair_start, only the network fetch is skipped.
+    Qxteam started with us and names one bot differently (mapped back with "slots") plus a bot only it has, and one
+    return arrives as a string; Zyteam started two days earlier (so the page compares from the common start) and
+    lacks one of our bots. Wvteam is unreachable."""
+    from arena import rivals
+    reh = next(x for x in json.loads((site / "data" / "summary.json").read_text())["seasons"] if x["id"] == "rehearsal")
+    bots = [c for c in reh["competitors"] if not c.get("pending")]
+    teams, curves = {}, {}
+    for k, (team, start) in enumerate((("Qxteam", reh["start"]), ("Zyteam", "2026-12-19T09:30:00-05:00"))):
+        comps = []
+        for j, c in enumerate(bots[: len(bots) - k]):
+            r = 0.0 if c.get("benchmark") else round(((j * 7 + k * 5) % 11 - 5) / 300, 4)
+            cid = "rocket" if (team, c["id"]) == ("Qxteam", "moonshot") else c["id"]
+            comps.append({"id": cid, "name": f"{team[:2]} {c['name']}"[:40], "benchmark": bool(c.get("benchmark")),
+                          "after_tax": round(100000 * (1 + r), 2), "return_pct": str(r) if j == 2 else r,
+                          "detail": f"rehearsal/{cid}.json", "started": True})
+            curves[f"{team}/rehearsal/{cid}.json"] = {"curve": [["2026-12-19T16:00:00-05:00", 100000, 100000],
+                ["2026-12-20T16:00:00-05:00", 101000, 101000], ["2026-12-22T16:00:00-05:00", 0, comps[-1]["after_tax"]]]}
+        if team == "Qxteam":
+            comps.append({"id": "qxonly", "name": "Qx Lonely", "after_tax": 100500, "return_pct": 0.005, "started": True})
+        t = rivals.sanitize({"seasons": [{"id": "rehearsal", "mode": "rehearsal", "start": start, "starting_cash": 100000, "competitors": comps}]},
+                            {"rocket": "moonshot"} if team == "Qxteam" else None, official=False)
+        t.update(name=team, fetched_at=reh["start"], _base=team + "/", _host="")
+        teams[team] = t
+    rivals.fair_start(list(teams.values()), reh["start"][:10], get=lambda u, host: curves[u])
+    for t in teams.values():
+        t.pop("_base"), t.pop("_host")
+        for b in t["bots"]:
+            b.pop("detail", None)
+    # A team whose Season 1 has started while ours shows the practice run: named plainly, never "fair start".
+    teams["Sxteam"] = {**json.loads(json.dumps(teams["Qxteam"])), "name": "Sxteam", "official": True, "start": "2026-12-19"}
+    # Not sanitized (as if a bad file got through): the page must still cope, never crash or show Infinity.
+    teams["Hostile"] = {"name": "Hostile", "start": "2026-12-21", "starting_cash": 100000, "bots": [
+        {"id": "__proto__", "name": "Hx Proto", "r": 0.01, "at": 101000}, {"id": "constructor", "name": "Hx Ctor", "r": 0.02, "at": 102000},
+        {"id": "toString", "slot": "__proto__", "name": "Hx Str", "r": 0.03, "at": 103000}, {"id": "bad id!", "name": "Hx Bad", "r": 0.5},
+        {"id": "huge", "name": "Hx Huge", "r": 1e300}, {"id": "word", "name": "Hx Word", "r": "0.1"}]}
+    teams["Broke"] = {"name": "Broke", "start": "2026-12-21", "starting_cash": 0, "bots": [{"id": "steady", "name": "Bk Steady", "r": 0.1, "at": 5}]}
+    return teams
+
+
+# Rivals panel scenarios: (teams, team score rule, text that must show, CSS selector that must exist).
+RIVAL_CASES = {
+    "one": (["Qxteam"], "average", "Bot vs bot", ".vs .rope"),
+    "three": (["Qxteam", "Zyteam"], "average", "Only on Team", ".pod .p3"),
+    "one-down": (["Qxteam", "Wvteam"], "average", "Couldn't reach Team Wvteam", ".vs .rope"),
+    "three-down": (["Qxteam", "Zyteam", "Wvteam"], "best", "Couldn't reach Team Wvteam", ".pod .p3"),
+    "mismatch": (["Zyteam", "Sxteam"], "total", "Not the same run", ".pod .p3"),
+    "hostile": (["Hostile", "Broke"], "average", "Team Broke's scoreboard isn't in a shape", ".vs .rope"),
+}
+
+
+def rivals_problems(page, site: Path, url: str, tag: str, out: Path, teams: dict) -> list[str]:
+    """Load the Leaderboard with each set of fake rivals and check the Rivals panel."""
+    f, rf = site / "data" / "summary.json", site / "data" / "rivals.json"
+    original, original_r, problems = f.read_text(), rf.read_text(), []
+    try:
+        for case, (names, rule, must, sel) in RIVAL_CASES.items():
+            summ = json.loads(original)
+            summ["rivals"], summ["rivals_rule"] = [{"name": n} for n in names], rule
+            f.write_text(json.dumps(summ))
+            rf.write_text(json.dumps({"rule": rule, "teams": [teams.get(n, {"name": n, "error": "down"}) for n in names]}))
+            page.goto(url)
+            page.wait_for_function("() => { const r = document.querySelector('#rivals'); return r && !/Loading/.test(r.innerText) && r.innerText.length > 40; }", timeout=8000)
+            page.wait_for_timeout(300)
+            text = page.inner_text("#rivals")
+            where = f"{tag}/rivals-{case}"
+            if must not in text or not page.locator(f"#rivals {sel}").count():
+                problems.append(f"{where}: expected '{must}' and {sel}")
+            if case == "mismatch" and "Fair start" in text:
+                problems.append(f"{where}: a fair start across different runs")
+            if case == "three" and "Fair start" not in text:
+                problems.append(f"{where}: no fair-start line although Zyteam started earlier")
+            bad = re.search(r"\b(undefined|NaN|null|Infinity)\b", text)
+            if bad:
+                problems.append(f"{where}: shows '{bad.group(1)}'")
+            for issue in page.evaluate(A11Y, "#rivals-wrap"):
+                problems.append(f"{where}: accessibility: {issue}")
+            if page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") > 2:
+                problems.append(f"{where}: page scrolls sideways")
+            if case == "three":   # the team filter on the combined table
+                page.click("#rivals .table-view summary")
+                page.click("#rivals .table-view .pill:has-text('Zyteam')")
+                shown = set(page.eval_on_selector_all("#rivals tbody tr td:nth-child(3)", "es => es.map(e => e.innerText.trim())"))
+                if shown != {"Zyteam"}:
+                    problems.append(f"{where}: team filter shows {sorted(shown)}")
+            full = page.eval_on_selector("#rivals", "e => e.textContent")   # includes the closed combined table
+            if case == "hostile" and ("Hx Proto" not in full or "Hx Ctor" not in full or any(x in full for x in ("Hx Huge", "Hx Bad", "Hx Word", "Bk Steady"))):
+                problems.append(f"{where}: odd ids must still show and bad numbers or ids must be dropped")
+            page.locator("#rivals-wrap").screenshot(path=str(out / f"rivals-{case}-{tag.replace('/', '-')}.png"))
+    finally:
+        f.write_text(original)
+        rf.write_text(original_r)
+    return problems
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -84,13 +183,13 @@ def main(out_dir: str = "out/ui") -> int:
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
     site = build_site(tmp)
+    teams = fake_rivals(site)
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
     handler = functools.partial(Quiet, directory=str(site))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    from urllib.parse import urlunsplit
     url = urlunsplit(("http", f"{srv.server_address[0]}:{srv.server_address[1]}", "/", "", ""))   # local test server only
     problems = []
     with sync_playwright() as p:
@@ -135,6 +234,7 @@ def main(out_dir: str = "out/ui") -> int:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                problems += rivals_problems(page, site, url, f"{name}/{scheme}", out, teams)
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
         b.close()
