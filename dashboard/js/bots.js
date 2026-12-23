@@ -2,6 +2,7 @@
 import { SEG, avatar, chartW, diaryLine, el, fmtDT, fmtDate, getJSON, key, nyDate, optName, pct, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
 import { allocationDonut, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash } from "./router.js";
+import { betCard, betLesson } from "./predictions.js";
 import { oddsBar } from "./leaderboard.js";
 import { betTimeline, insightsBox } from "./insights.js";
 // ---------------------------------------------------------------- odds
@@ -109,8 +110,8 @@ export async function renderBots() {
     !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
     c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
     c.started && pos.length ? allocationDonut(pos) : null,
-    c.started && pos.length ? (isEvent ? predTable(pos) : holdTable(pos)) : null,
-    isEvent ? el("p", { class: "muted small" }, "Each contract pays $1 if its side happens and $0 if not, so the price is the crowd's guess at the odds. ", term("prediction market", "Learn more")) : null);
+    c.started && pos.length ? (isEvent ? el("div", { class: "pgrid" }, pos.map(betCard)) : holdTable(pos)) : null,
+    isEvent ? el("details", { class: "more" }, el("summary", {}, "How to read a prediction market"), ...[...betLesson().childNodes].slice(1)) : null);
   // Holdings over time: one bar per day (the last record of each day). The 6 biggest holdings get colors and
   // names; the rest are grouped as "Other", so the bars never turn into a row of identical grays (owner, Dec 22).
   // Crystal Ball's bets are one-off questions, so it gets a bet timeline instead.
@@ -210,10 +211,5 @@ export function holdTable(rows) {
       el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
       el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
       el("td", {}, r.value != null ? usd(r.value) : ""), el("td", { class: (r.unrealized || 0) >= 0 ? "up" : "down" }, r.unrealized != null ? usd(r.unrealized) : "")); })))));
-}
-export function predTable(rows) {
-  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Question and side", "Crowd odds now", "Contracts", "Worth now", "Pays if right"].map(h => el("th", {}, h)))),
-    el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.sym), el("td", {}, Math.round((r.price || 0) * 100) + "%"), el("td", {}, r.qty),
-      el("td", {}, usd(r.value)), el("td", {}, usd(r.qty))))))));
 }
 

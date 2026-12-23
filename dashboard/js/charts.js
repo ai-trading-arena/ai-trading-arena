@@ -183,13 +183,15 @@ export function histogram(c, p) {
 }
 
 // ---------------------------------------------------------------- race track
-// Every bot races to its own finish line (its goal). The left quarter of each lane is
-// the danger zone, $0 to $100,000; the start line is at the quarter mark. A gray tick
-// in each lane shows where that bot would be if it had just bought the S&P 500.
+// Every lane uses the same dollar scale and ends at that bot's own goal, so a $110K goal is a short lane and a
+// $1M goal a long one (owner, Dec 22: lanes were all one length, which made small goals look as far away as big ones).
+// The left quarter of the longest lane is the danger zone, $0 to the starting cash, the same width in every lane.
+// Past the start the scale is a square root, squeezed toward the big goals so a $110K lane is still long enough to
+// see a move. A gray tick in each lane shows where that bot would be if it had just bought the S&P 500.
 export const RACE_START = 25;
-export function lanePos(v, start, goal) {
+export function lanePos(v, start, top) {        // % of the longest lane; top = the biggest goal in the race
   if (v <= start) return Math.max(0, (v / start) * RACE_START);
-  return RACE_START + (100 - RACE_START) * Math.min(1, (v - start) / ((goal || start * 1.5) - start));
+  return RACE_START + (100 - RACE_START) * Math.sqrt(Math.min(1, (v - start) / Math.max(1, top - start)));
 }
 // Both take the season being drawn: the League tab draws its own season, not the bots' one in state.season.
 export function replayDays(s = state.season) {
@@ -216,13 +218,19 @@ export function renderRace(s = state.season, box = document.getElementById("race
     const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
     const spRet = bench ? valueOn(bench, day, s) / start - 1 : null;
     const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
+    const vals = lanes.map(c => valueOn(c, day, s));
+    const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
+    // A bot with no goal gets a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
+    const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
     lanesBox.replaceChildren(...lanes.map(c => {
-      const v = valueOn(c, day, s), pos = lanePos(v, start, c.goal), m = markOf(c);
-      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${pos}%` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
-      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${lanePos(start * (1 + spRet), start, c.goal)}%` }) : null;
+      const v = valueOn(c, day, s), m = markOf(c);
+      const len = Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
+      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${at(lanePos(v, start, top))}` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
+      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(start * (1 + spRet), start, top))}` }) : null;
       return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
-        el("span", { class: "lane-name" }, key(c), avatar(c), c.name.replace(" (buy & hold)", "")),
-        el("span", { class: "track" }, el("span", { class: "danger" }), el("span", { class: "startline" }), el("span", { class: "flag" }, c.goal ? "🏁 " + usdK(c.goal) : c.benchmark ? "yardstick" : "no goal"), ghost, marker),
+        el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
+          el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
+        el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
         el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start)));
     }));
   };
@@ -244,8 +252,8 @@ export function renderRace(s = state.season, box = document.getElementById("race
   }
   box.replaceChildren(
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
-      el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
-        : "Everyone is on the starting line. Each lane ends at that bot's own goal.")),
+      el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
+        : "Everyone is on the starting line. Each lane ends at that bot's own goal: a short lane is a small goal.")),
     ...[controls, lanesBox].filter(Boolean));
   drawLanes(null);
 }

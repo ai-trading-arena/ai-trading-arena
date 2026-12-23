@@ -182,7 +182,7 @@ Two surfaces, both phone friendly:
    - After-tax value and tax owed
    - Positions, trade blotter, cost breakdown (fees, slippage, interest, tax)
    - Daily Claude report, backtest odds, health status
-   - Tabs: Leaderboard, Bots, The League, Predictions, Learn, About
+   - Tabs: Leaderboard, Bots, The League, Learn, About (Crystal Ball's bets live on its bot page; #predictions links open it)
 2. **Control Room** (private claude.ai page, opens in the Claude app):
    - Proposals list with checkboxes (your picks are saved in the page's database and read by the nightly builder)
    - Release notes

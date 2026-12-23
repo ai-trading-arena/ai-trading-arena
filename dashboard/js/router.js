@@ -1,20 +1,20 @@
 /* Tabs and shareable links (#bots, #league, #moonshot ...), keyboard support for the tab bar. */
 import { state } from "./ui.js";
 import { renderBots, renderOdds } from "./bots.js";
-import { renderPredictions } from "./predictions.js";
 import { renderFamily } from "./league.js";
 import { renderLearn } from "./learn.js";
-// Shareable links (new, Dec 21): #bots, #league, #predictions, #learn, #about, or a bot's id (#moonshot) open that
+// Shareable links (new, Dec 21): #bots, #league, #learn, #about, or a bot's id (#moonshot) open that
 // view directly, so a link in the family chat lands in the right place.
-export const HASH_OF = { board: "", family: "league" }, TAB_OF = { league: "family", bots: "bots", predictions: "predictions", learn: "learn", about: "about" };
+export const HASH_OF = { board: "", family: "league" }, TAB_OF = { league: "family", bots: "bots", learn: "learn", about: "about" };
 export function setHash(name) {
   const h = name in HASH_OF ? HASH_OF[name] : name;
   if (("#" + h) === location.hash || (!h && !location.hash)) return;
   try { history.replaceState(null, "", h ? "#" + h : location.pathname + location.search); } catch (e) {}
 }
 export function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  let h = decodeURIComponent(location.hash.slice(1));
   if (!h) return;
+  if (h === "predictions") h = "crystal";   // the Predictions tab moved into Crystal Ball's page (Dec 22): old links still work
   const bot = state.season && state.season.competitors.find(c => c.id === h && !c.benchmark);
   state.routing = true;
   if (bot) { state.botPick = bot.id; showTab("bots"); }
@@ -29,7 +29,6 @@ export function showTab(name) {
   if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   if (!state.routing) setHash(name === "bots" ? state.botPick || "bots" : name);
   if (name === "bots") { renderBots(); renderOdds(); }
-  if (name === "predictions") renderPredictions();
   if (name === "learn") renderLearn();
   if (name === "family") renderFamily();
 }

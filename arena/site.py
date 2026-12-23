@@ -420,10 +420,14 @@ def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
     for c in players:
         st = store.load_state(season["id"], c["id"]) or {}
         for r in st.get("realized", []):                                   # stocks, funds, options, crypto
+            if str(r.get("sym", "")).endswith((":yes", ":no")):
+                continue                                                   # a bet: counted once below, by its question
             gains.append((r.get("gain", 0.0), c["name"], r.get("sym", "")))
         for t in st.get("trades", []):                                     # prediction bets settle with a gain
             if t.get("gain") is not None and str(t.get("side", "")).lower() == "settle":
-                gains.append((t["gain"], c["name"], (t.get("title") or t.get("sym", ""))[:60]))
+                side = str(t.get("sym", "")).rsplit(":", 1)[-1].upper()
+                q = (t.get("title") or t.get("sym", "")).replace("**", "")[:60]
+                gains.append((t["gain"], c["name"], f'{side} on "{q}"' if side in ("YES", "NO") else q))
         curve = [p.get("after_tax", p.get("equity", 0)) for p in store.read_jsonl(season["id"], c["id"], "equity")]
         if len(curve) > 2:
             low = min(curve)

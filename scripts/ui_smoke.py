@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-TABS = ["board", "bots", "family", "predictions", "learn", "about"]
+TABS = ["board", "bots", "family", "learn", "about"]
 
 
 # Lightweight accessibility checks on the visible tab (no extra dependency): names for controls, labels for inputs,

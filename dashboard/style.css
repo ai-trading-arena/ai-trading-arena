@@ -171,7 +171,10 @@ svg.key { width: 30px !important; height: 12px !important; flex: none; }
 .track { position: relative; height: 26px; background: var(--surface-2); border-radius: 13px; }
 .track .danger { position: absolute; left: 0; top: 0; bottom: 0; width: 25%; border-radius: 13px 0 0 13px; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--grid) 5px 8px); }
 .track .startline { position: absolute; left: 25%; top: 3px; bottom: 3px; border-left: 2px solid var(--text-secondary); }
-.track .flag { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.track.nogoal { background: repeating-linear-gradient(90deg, var(--surface-2) 0 10px, transparent 10px 14px); }
+.lane-who { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lane-goal { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
+.track .flag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
 .track .ghost { position: absolute; top: 2px; bottom: 2px; border-left: 2px dashed var(--series-0); }
 .track .racer { position: absolute; top: 50%; transform: translate(-50%, -50%); overflow: visible; transition: left .6s ease; }
 @media (prefers-reduced-motion: reduce) { .track .racer { transition: none; } }
