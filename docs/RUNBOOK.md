@@ -84,9 +84,10 @@ simulated money; nothing on this page can move real money.
   website's data, the price history, the event calendar, the backtest, Claude's Pick, the changelog (are the
   Claude sessions running), and, given the run and release lists, the latest run of each workflow and the data releases.
 - **Who runs it:** the `Arena monitor` workflow every hour (GitHub skips some), and the hourly watchdog session.
-- **An email "Arena monitor failed"** means at least one FAIL. Open the run: its summary lists every line. You get
-  one email a day for the same set of problems, a new one if a different problem appears.
-- **What to do, by line:**
+- **No emails, on purpose** (owner, Dec 23): the monitor never fails a run. Claude's scheduled checks (the hourly
+  watchdog and, through Jan 8, the 9:55 AM morning check) run it and fix what it finds; you hear from them only when
+  something truly needs you (a secret only you can change). To look yourself: Actions, "Arena monitor", latest run.
+- **What each line means and the fix Claude applies (or you can):**
   - *Health check (last 24 hours): Needs a look*: the same verdict the nightly session reads; the line says why
     (missed or slow updates, Alpaca down, accounts that don't match their ledgers).
   - *Data branch: nothing saved for ...*: ticks aren't saving: section (a).

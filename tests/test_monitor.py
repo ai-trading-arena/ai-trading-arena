@@ -1,3 +1,4 @@
+from pathlib import Path
 """arena.monitor: the "is everything OK right now" check, on a fake data branch, fake content and a fixed clock."""
 import json
 from datetime import datetime, timedelta
@@ -209,9 +210,9 @@ def test_no_em_dashes_in_alerts():
     assert "\u2014" not in Path(monitor.__file__).read_text()
 
 
-def test_monitor_workflow_alerts_once_per_problem(tmp_path):
-    """The workflow's Check step passes the key on (exit 1 from the monitor is not a crash), and the Alert step
-    fails the run only the first time a set of problems is seen that day."""
+def test_monitor_workflow_never_fails_or_emails(tmp_path):
+    """Owner, Dec 23: no failure emails; Claude's checks fix what the monitor finds. The Check step shows FAIL
+    lines as warnings and succeeds, even when the monitor itself crashes."""
     import os
     import shutil
     import subprocess
@@ -228,18 +229,14 @@ def test_monitor_workflow_alerts_once_per_problem(tmp_path):
     env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "gho"),
            "GITHUB_STEP_SUMMARY": str(tmp_path / "sum")}
     r = subprocess.run([bash, "-e", "-c", _step_script("monitor.yml", "Check")], cwd=tmp_path, env=env, capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert (tmp_path / "gho").read_text().strip() == "key=2026-12-22-abc"
-    alert = _step_script("monitor.yml", "Alert")
-    first = subprocess.run([bash, "-e", "-c", alert], cwd=tmp_path, env={**env, "SEEN": ""}, capture_output=True, text=True)
-    again = subprocess.run([bash, "-e", "-c", alert], cwd=tmp_path, env={**env, "SEEN": "true"}, capture_output=True, text=True)
-    assert first.returncode == 1 and "::error::FAIL  Qx broke" in first.stdout
-    assert again.returncode == 0
-    # A crash (no key written) fails the run too.
+    assert r.returncode == 0 and "::warning::FAIL  Qx broke" in r.stdout, r.stdout + r.stderr
     fake.write_text("#!/bin/sh\necho Traceback\nexit 1\n")
     (tmp_path / "out" / "fail_key.txt").unlink(missing_ok=True)
     r = subprocess.run([bash, "-e", "-c", _step_script("monitor.yml", "Check")], cwd=tmp_path, env=env, capture_output=True, text=True)
-    assert r.returncode == 1 and "monitor itself failed" in r.stdout
+    assert r.returncode == 0 and "monitor itself failed" in r.stdout
+    import yaml
+    steps = [st.get("name") for j in yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/monitor.yml").read_text())["jobs"].values() for st in j["steps"]]
+    assert "Alert" not in steps
 
 
 def test_ended_season_needs_official_finals(arena):

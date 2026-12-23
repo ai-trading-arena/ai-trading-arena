@@ -13,10 +13,10 @@ Status is one of: open, approved, rejected, done.
 | P-20261221-2 | Phone alerts for big moments | rejected | 2026-12-21 | |
 | P-20261221-3 | End-of-season awards | done | 2026-12-21 | awards on the site |
 | P-20261221-4 | Ask Claude about my mix, in plain English | done | 2026-12-21 | Mix lab page |
-| P-20261222-1 | Claude's Pick diary | open | | |
-| P-20261222-2 | Show Moonshot's bet size and why | open | | |
-| P-20261222-3 | Learn card: why Moonshot bets more when it's far behind | open | | |
-| P-20261222-4 | Morning check that trading started, Dec 22 to Jan 8 | open | | |
+| P-20261222-1 | Claude's Pick diary | approved | 2026-12-22 | |
+| P-20261222-2 | Show Moonshot's bet size and why | approved | 2026-12-22 | |
+| P-20261222-3 | Learn card: why Moonshot bets more when it's far behind | approved | 2026-12-22 | |
+| P-20261222-4 | Morning check that trading started, Dec 22 to Jan 8 | done | 2026-12-22 | 9:55 AM ET fix-it check, market days to Jan 8 |
 
 ## Waiting for a decision (used only when no page tool was available)
 
