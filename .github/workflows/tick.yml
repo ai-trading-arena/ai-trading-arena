@@ -39,25 +39,28 @@ jobs:
         with:
           path: data/cache
           key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
-      - name: Tick
+      - name: Tick and private-words guard
+        # scripts/tick_update.sh: one update, then the guard (one bad nickname must not stop every bot's trades
+        # being saved: it hides the match, and only if something is still there keeps the website's last version).
+        # CI runs the same script on a copy of this store before every release (ci.yml, live-data-check).
+        # Each step inside sees only its own secrets: the update never gets PRIVATE_WORDS, the guard never gets
+        # the roster or the market-data keys.
         env:
           STORE_DIR: store
           RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
           FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-        run: python -m arena.live
-      - name: Private-words guard (ledgers and site data)
-        # One bad nickname must not stop every bot's trades being saved: hide the match (a League player shows by id),
-        # check again, and only if something is still there keep the website's last good version and save the bots.
-        env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: |
-          python -m arena.privacy --redact store && exit 0
+          if [ -f scripts/tick_update.sh ]; then exec scripts/tick_update.sh store; fi
+          # Only until live has the script (the release that adds it): the same two steps inline. Remove after.
+          env -u PRIVATE_WORDS python -m arena.live
+          env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy --redact store && exit 0
           echo "::warning::Private words left in the site data: the website keeps its last version this update"
           git -C store checkout -q -- site 2>/dev/null || true
           git -C store clean -fdq -- site
-          python -m arena.privacy store
+          env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy store
       - name: Save state
         working-directory: store
         run: |

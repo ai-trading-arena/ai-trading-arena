@@ -57,10 +57,50 @@ jobs:
           fi
           git log $range --format='%an%n%ae%n%B' | python -m arena.privacy -
 
+  # Release check (after the Dec 23 outage, when a guard change passed every fixture test and then failed every
+  # tick on the real data for 30 minutes): one full trading update with this commit's code, set up exactly as
+  # tick.yml sets it up, on a COPY of the data branch (scripts/release_check.py runs scripts/tick_update.sh, the
+  # same update-and-guard script the tick runs, then the books check and the site files). Read-only: the data
+  # branch is checked out without credentials and nothing is committed or pushed. Only pushes to main get the
+  # secrets (fork pull requests never do, and other branches don't promote). An outside source being down only
+  # warns; the candidate crashing, the guard blocking or books not matching their ledgers stops `promote`.
+  live-data-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: data, path: store, persist-credentials: false }
+      - name: Content from main, as the tick gets it
+        run: scripts/overlay_content.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install --require-hashes -r requirements.lock
+      - name: Whale bot data
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: scripts/get_insider_data.sh
+      - name: Price panel cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/cache
+          key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
+      - name: One trading update on a copy of the real data
+        env:
+          RIVALS_FETCH: "1"
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python scripts/release_check.py store
+
   # The bots run code from the `live` branch. After every check above passes on main, move live forward to the
   # tested commit (fast-forward only: a slower, older run never moves it back), then redeploy the website from it.
   promote:
-    needs: test
+    needs: [test, live-data-check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

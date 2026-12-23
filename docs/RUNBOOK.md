@@ -15,6 +15,7 @@ simulated money; nothing on this page can move real money.
   with the reason). The dashboard footer lists the latest warnings, and a red banner appears if updates are late.
 - **What to do:** fix on `main` and push. CI promotes the fix to `live` once it passes. One missed tick is fine:
   the next one catches up.
+- **CI red at `live-data-check`:** the new code broke on a copy of the real data; see section (i).
 
 ## (b) A state file is lost or corrupted
 
@@ -109,6 +110,29 @@ simulated money; nothing on this page can move real money.
   - *Whale Watcher data* or *Crystal Ball history*: Actions, the matching data workflow, Run workflow.
   - *Family card: no successful run this Saturday*: Actions, "Family card (Saturday)", Run workflow.
 - **Nothing here can move money.** The monitor only reads.
+
+## (i) The release check blocks a release
+
+- **What it is:** CI's `live-data-check` job, on every push to `main` (owner-accepted after the Dec 23 outage, when a
+  guard change passed every test and then failed every tick on the real data for 30 minutes). Before `promote` moves
+  `live`, it runs one full trading update with the new code on a **copy** of the real `data` branch, set up exactly
+  like a tick (same secrets, content from main, insider data, price cache), through `scripts/tick_update.sh`, the
+  same update-and-guard script `tick.yml` runs. Then it checks every account's books against its ledger and that the
+  website files were written. It never commits or pushes; the copy is thrown away.
+- **It blocks (`live` stays on its current code, the bots keep trading) when the new code is at fault:** the update
+  crashed or no bot could save, a bot hit an error the last real update didn't have, the site build failed, the
+  private-words guard still blocked after hiding, a book stopped matching its ledger, or the update ran past 7
+  minutes (a real tick is killed at 8).
+- **It only warns** when an outside source is down (Kalshi, Yahoo, Alpaca, a rival's site: connection errors,
+  timeouts, HTTP errors, no prices), and for problems already in the live data before this update (a bot error the
+  last real update also had, books already off). Warnings never stop a release.
+- **What to do:** open the failed CI run, step "One trading update on a copy of the real data". The `::error::` lines
+  say what broke (bots by name, League players by id only). Reproduce locally with `git worktree add ../store data`,
+  then `python scripts/release_check.py ../store` (it works on a copy; add the secrets as env variables to match).
+  Fix on `main` and push; the next CI run checks again. If it looks like an outside hiccup that slipped through
+  (an error from a site we read), use "Re-run failed jobs" once. Never push to `live` by hand to get around it.
+- **The check runs at whatever time CI runs:** outside market hours it's a crypto-and-settlement update with the
+  site build, which still exercises the guard, the books and the site on the real data.
 
 ## Opening week checklist (owner, from the Dec 22 readiness audit)
 

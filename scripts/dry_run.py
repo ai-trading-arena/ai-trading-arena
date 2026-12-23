@@ -4,6 +4,10 @@ Quotes come from the last daily close in data/history; prediction markets are a 
 sports market the kid-friendly filter must skip). Used by tests/test_tick_dryrun.py and scripts/ui_smoke.py.
 
     python scripts/dry_run.py <store_dir>
+    python scripts/dry_run.py <store_dir> --at 2026-12-23T10:00   # one tick at that ET time, exit 1 if nothing saved
+
+The --at form is the offline tick that tests give scripts/tick_update.sh (ARENA_DRY_RUN_AT), so the release check
+(scripts/release_check.py) can be tested on a dress-rehearsal store without the network.
 """
 from __future__ import annotations
 
@@ -61,5 +65,11 @@ def run(store: str, days: int = 2, times: list | None = None) -> list[dict]:
 
 if __name__ == "__main__":
     import tempfile
+    if len(sys.argv) == 4 and sys.argv[2] == "--at":
+        import json
+        from arena import live
+        rep = run(sys.argv[1], times=[datetime.fromisoformat(sys.argv[3])])[0]
+        print(json.dumps(live.public_report(rep), indent=1))   # as arena.live prints it
+        sys.exit(1 if rep.get("nothing_saved") else 0)
     for r in run(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="arena-dry-")):
         print(r["time"], "warnings:", r["warnings"])
