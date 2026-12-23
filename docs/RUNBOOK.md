@@ -37,8 +37,8 @@ simulated money; nothing on this page can move real money.
   dashboard shows an old pick date.
 - **Fix:** start a new claude.ai Claude Code session with this repo attached, give it the same title, then open
   the two scheduled tasks (claude.ai, Routines) and point both at the new session. Archive the old one.
-- **Meanwhile:** trading never depends on these sessions. Without a fresh pick, Claude's Pick keeps what it holds
-  and skips trading (warning "Claude's Pick held: no fresh pick").
+- **Meanwhile:** trading never depends on these sessions. Claude's Pick keeps following its last pick for up to 5 days;
+  after 5 days without a new pick it keeps what it holds and skips trading (warning "Claude's Pick held: no fresh pick").
 
 ## (d) Roll back a bad release
 
@@ -111,7 +111,7 @@ simulated money; nothing on this page can move real money.
 
 ## Opening week checklist (owner, from the Dec 22 readiness audit)
 
-- **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal.
+- **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal. A scheduled nightly that finishes in seconds with "skipping this late scheduled run" is also normal: the heartbeat already started tonight's run.
 - **Jan 2 or 3 (entries close Jan 2):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day.
 - **Jan 2, right after updating the secret:** run "Roster check" from Actions. It checks every player's id, nickname and recipe against The League's rules and the private-words list, and names problems by player id only. Fix the secret until it says "N players OK".
 - **Jan 3 evening:** check the latest CI run on main is green (the bots run the last version that passed). No risky changes after Jan 2.

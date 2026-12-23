@@ -25,7 +25,8 @@ description: Write the AI Trading Arena daily report after the US market close f
    Format: the site's renderer only knows `#` headings, `- ` bullets, paragraphs and `**bold**`: no tables, no links,
    and no `**` inside quoted market titles. Name League players by nickname only.
 3. Tuning follows the one rule in CLAUDE.md ("Strategy autonomy" and "Cadence", owner reconfirmed Dec 21): only on Fridays (see below), never the benchmark, and every change logged in `reports/CHANGELOG.md` with the reason. Big and structural changes to Claude-owned bots are Claude's call when a backtest supports them and they stay inside the bot's charter; they don't need a proposal. Changes to season rules, fees, margin, taxes or scoring always do (the season freeze test enforces that).
-4. Commit and push. The next tick publishes the report to the dashboard.
+4. Commit, run `bash scripts/security_check.sh`, and push to `main` only if it passes (never push to `live`: CI
+   promotes it). The website redeploys within a few minutes.
 
 ## Practice run (before Jan 4)
 The nightly runs this skill for the practice run on every NYSE trading day before Season 1 (seasons `rehearsal`
@@ -54,30 +55,12 @@ and `family-practice` in `site/summary.json`), first and kept short, so a report
 - Order: make the changes, run the tests, commit; THEN run `python -m arena.tuning snapshot` and commit it
   ("Tuning snapshot for week of YYYY-MM-DD"). The snapshot clears the structural list and becomes next week's
   starting point. Only run it on Friday after tuning, never to make a failing test pass.
-- Run `STORE_DIR=../store python -m arena.overlap`: no two bots may overlap more than 50%. If they do, pull the one
+- Run `STORE_DIR=../store python -m arena.overlap rehearsal` before Jan 4 (the practice run; the default `season-1`
+  has no accounts yet and always prints "All bots distinct"), `STORE_DIR=../store python -m arena.overlap` (Season 1) from Jan 4: no two bots may overlap more than 50%. If they do, pull the one
   that drifted back toward its own charter.
 - Log every change and its reason in `reports/CHANGELOG.md`, and mention it in the report in plain words.
-- Update the words users read for every bot you changed, in the tuning commit (checklist below). Friday is also
+- Update the words users read for every bot you changed, in the tuning commit (the checklist "Update the words users read" in `arena-builder`). Friday is also
   when `thoughts` in `reports/bot_notes.json` get their weekly refresh for every bot.
-
-## Update the words users read (same commit as the strategy change)
-A strategy change (tuning, a new engine, a fix that changes trades, or research that ends in "no change") is not
-done until everything visitors read about that bot says what it does now. In the same commit:
-- [ ] `config/personalities.json`: the bot's `strategy` (how it trades today, shown on its profile and the About
-      tab) and `bio` (cards and the family card).
-- [ ] `reports/bot_notes.json`: `thoughts` (how it's doing vs its goal and the S&P 500), `testing_next` (what is
-      next; drop anything already done), `updated` = today. Also after research that changed nothing.
-- [ ] `reports/changes.json`: append `{date, bot, what, why}` (plain words, kid friendly).
-- [ ] `config/charters.json` `core` and `may_use`: only when the owner changed the charter itself.
-- [ ] Dashboard wording that names the bot: `dashboard/js/bots.js` (`LEARN_BY_BOT`, `SETTING_NAMES` for a new
-      setting, the Moonshot options box), `dashboard/js/learn.js` (`LESSONS`, quiz), `dashboard/js/predictions.js`
-      (Crystal Ball), `dashboard/js/leaderboard.js` (`oddsBar`), `dashboard/js/ui.js` (`REASONS`, `why()`),
-      `dashboard/index.html` (About tab), and `arena/site.py` if a new setting should show on the profile.
-- [ ] Docs: the competitor table in `docs/ARCHITECTURE.md`, and `README.md` if it describes the bot.
-- [ ] No backtest dollar figures or percentages in these texts unless pulled from data (they change nightly; the
-      Bots tab shows them from `data/backtest/results.json`). A setting's number in the text must match the setting.
-- [ ] `python -m pytest -q tests/test_strategy_text.py` passes, and the bot's profile looks right at phone width
-      (`CHROMIUM_PATH=... python scripts/ui_smoke.py`). No em dashes.
 
 ## League ideas (last week of each month, and before Jan 4)
 For each League player, write 2 or 3 ideas for their next monthly change into `reports/league_ideas.json`

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run before every push (owner's rule, Dec 21: this is public, always scan). CI runs the same checks plus CodeQL.
+# Run before every push (owner's rule, Dec 21: this is public, always scan). CI (ci.yml) runs the same checks except
+# step 4, the secret-pattern scan, plus CodeQL (codeql.yml).
 #   1. Known vulnerabilities in every locked dependency, transitive ones included (pip-audit)
 #   2. Python security lint, medium and high severity (bandit)
 #   3. Simulation-only safety tests (no brokerage order or account endpoints)

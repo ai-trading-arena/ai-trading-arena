@@ -25,6 +25,9 @@ races toward its own goal. Every bot has to beat the boring option: buying the S
 - [The League: how family and friends play](docs/FAMILY.md)
 - [Run your own arena](docs/RUN_YOUR_OWN.md)
 - [Runbook: when something goes wrong](docs/RUNBOOK.md)
+- [Dashboard design guide](docs/DESIGN.md)
+- [The Saturday family card](docs/FAMILY_CARD.md)
+- [Security](SECURITY.md)
 - [Research plan](research/PLAN.md) and [backlog](research/BACKLOG.md)
 
 ## For developers
