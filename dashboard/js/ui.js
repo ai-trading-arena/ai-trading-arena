@@ -22,35 +22,32 @@ export function svg(tag, attrs = {}, ...kids) {
   return n;
 }
 export const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
-// Trade prices and share counts (Dec 22): the ledger keeps 10 decimals, so pages round here. A price under $1 (a
-// cheap option, $0.0012 a share) shows 3 significant digits instead of "$0.00".
+// Ledger prices keep 10 decimals: round here; under $1 show 3 significant digits, not "$0.00".
 export const usdPx = v => !v || Math.abs(v) >= 1 ? usd(v || 0, 2) : (v < 0 ? "-$" : "$") + Math.abs(v).toPrecision(3);
 export const qtyFmt = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 export const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 export const pct = (v, d = 1) => Math.abs(v) < 0.5 * 10 ** -(d + 2) ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
-// Race lanes: one decimal near the start, rounded toward $100,000 from below, so $99,984 reads "$99.9K", not "$100K".
+// Race lanes: one decimal, rounded normally, but $99,984 rounds down to "$99.9K", not "$100K".
 export const laneK = (v, start = 100000) => {
   if (Math.abs(v) < 1e4 || Math.abs(v) >= 1e6) return usdK(v);
-  const k = (v < start ? Math.floor(v / 100) : Math.round(v / 100)) / 10;
+  const k = (v < start && Math.round(v / 100) * 100 >= start ? Math.floor(v / 100) : Math.round(v / 100)) / 10;
   return usd(k, k % 1 ? 1 : 0) + "K";
 };
+// A dollar change with its sign; .up/.down add the ▲/▼ (style.css).
+export const chg = (v, d = 0) => el("span", { class: Math.abs(v) < 0.5 ? "" : v > 0 ? "up" : "down" }, (v >= 0.5 ? "+" : "") + usd(v, d));
 // A gap in dollars against the S&P 500, never "-$0".
 export const vsSP = d => Math.abs(d) < 0.5 ? "about even with the S&P 500" : `${d > 0 ? "+" : "-"}${usdK(Math.abs(d))} vs S&P`;
 // Tiny changes get two decimals, so a near-tie doesn't read "0.0%" for everyone.
 export const pctFine = v => pct(v, Math.abs(v) < 0.01 ? 2 : 1);
-// SVG charts are drawn at about their on-screen width, so 11px text stays 11px on a phone instead of shrinking.
-// The Bots tab puts these charts in the wider of two columns above 800px (see .bot-grid), so size for that column.
+// SVG charts are drawn at their on-screen width (the wider .bot-grid column above 800px), so 11px text stays 11px.
 export const chartW = (max = 640) => {
   const vw = document.documentElement.clientWidth || 1000, main = Math.min(1100, vw) - 32;
   return Math.round(Math.min(max, Math.max(300, (vw > 800 ? (main - 12) * 1.6 / 2.6 : main) - 30)));
 };
 export const narrow = () => (document.documentElement.clientWidth || 1000) <= 600;
 export const color = slot => `var(--series-${slot || 0})`;
-// Identity never rests on color alone (some viewers are red-green color blind):
-// every bot also has its own line pattern and marker shape, every line is named
-// at its end, and any player can be put in focus (everyone else turns gray).
-// Family players can outnumber the palette, so they are gray until focused;
-// a focused family player is a thick ink line with star markers.
+// Never color alone: each bot has its own dash and marker, lines are named at their end, and the chart can focus
+// one player (others gray). Family players are gray until focused (then ink with stars).
 export const MARKS = { 0: { shape: null, dash: "5 4" }, 1: { shape: "circle", dash: "" }, 2: { shape: "square", dash: "10 4" },
   3: { shape: "triangle", dash: "10 3 2 3" }, 4: { shape: "diamond", dash: "1.5 4" },
   5: { shape: "tri-down", dash: "14 3 2 3 2 3" }, 6: { shape: "plus", dash: "5 2" }, 7: { shape: "hex", dash: "2 2 8 2" } };  // whale, crystal ball, claude
@@ -71,15 +68,26 @@ export function shape(kind, x, y, r, fill) {
   if (kind === "star") return poly([...Array(10)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.5 : 1.3; return [Math.cos(a) * k, Math.sin(a) * k]; }));
   return null;
 }
-// Legend key: a short stretch of the line with its pattern and marker.
-export function key(c) {
-  const m = markOf(c), col = colorOf(c);
+// A bot's own look, whatever the line chart focuses (P2-2: after Replay racers turned gray).
+export const ownColor = c => c.color_slot == null ? (isFocus(c) ? "var(--series-hl)" : "var(--series-ctx)") : color(c.color_slot);
+export const ownMark = c => c.color_slot == null ? (isFocus(c) ? { shape: "star", dash: "" } : { shape: null, dash: "" }) : (MARKS[c.color_slot] || MARKS[0]);
+// Legend key: a bit of line with its pattern and marker; focus = true gives the line chart's focus/gray look.
+export function key(c, focus = false) {
+  const m = focus ? markOf(c) : ownMark(c), col = focus ? colorOf(c) : ownColor(c);
   return svg("svg", { class: "key", viewBox: "0 0 30 12", width: 30, height: 12, "aria-hidden": "true" },
     svg("line", { x1: 1, x2: 29, y1: 6, y2: 6, stroke: col, "stroke-width": 2, "stroke-dasharray": m.dash, "stroke-linecap": m.dash.startsWith("1.5") ? "round" : "butt" }),
     m.shape ? shape(m.shape, 15, 6, 4, col) : null);
 }
-export const fmtDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-export const fmtDT = t => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// Every time is New York time labeled "ET" (P1-3). A bare day ("2026-12-22", or "...T12:00:00") reads as-is anywhere.
+export const NY = "America/New_York";
+const dayOnly = t => typeof t === "string" && /^\d{4}-\d{2}-\d{2}(T12:00:00)?$/.test(t);
+// One Intl formatter per format, made once (perf review: a new one per call cost ~1.3 ms).
+const FMT = {}, fmt = (o, tz, loc = "en-US") => { const k = loc + tz + JSON.stringify(o); return FMT[k] || (FMT[k] = new Intl.DateTimeFormat(loc, { ...o, timeZone: tz })); };
+const fmtIn = (t, o) => dayOnly(t) ? fmt(o, "UTC").format(new Date(t.slice(0, 10) + "T12:00:00Z")) : fmt(o, NY).format(new Date(t));
+export const fmtDate = (t, o = { month: "short", day: "numeric" }) => fmtIn(t, o);
+export const fmtWDay = t => fmtIn(t, { weekday: "short", month: "short", day: "numeric" });   // "Tue, Dec 22"
+export const fmtDT = t => fmtIn(t, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+export const nyDay = t => fmt({}, NY, "en-CA").format(new Date(t));   // "2026-12-22", for comparing days
 
 export async function getJSON(path) {
   const r = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + Date.now());
@@ -89,11 +97,10 @@ export async function getJSON(path) {
 
 
 // ---------------------------------------------------------------- which race am I looking at?
-// Plain names, dates on the button, one sentence of context. No menu: a finished practice run disappears once the
-// real race starts, and with only one race left the switch hides itself.
+// Plain names, dates, one sentence. A finished practice run disappears once the real race starts.
 export const raceShort = s => s.mode === "rehearsal" ? (s.id.startsWith("family") ? "League practice" : "Practice run")
   : s.mode === "family" ? "The League" : s.mode === "combined" ? s.name : (s.name.split(":")[0] || s.name);
-export const nyDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+export const nyDate = t => fmtDate(t);
 export const raceDates = s => `${nyDate(s.start)} to ${nyDate(s.end)}`;
 // Status from the visitor's clock, not the (possibly hours-old) data.
 export const raceStatus = s => { const n = Date.now(); return n < new Date(s.start) ? "upcoming" : n > new Date(s.end) ? "finished" : "live"; };
@@ -121,8 +128,7 @@ export function raceSwitch(races, current, onPick) {
   return wrap;
 }
 
-// Phones: a wide table turns into one small card per row, each value labeled with its column name (see .stack in
-// style.css). The labels are copied from the table's own header, as text.
+// Phones: a wide table becomes one card per row, each value labeled from the header (.stack in style.css).
 export function stack(table) {
   const hs = [...table.querySelectorAll("thead th")].map(h => h.textContent.trim());
   for (const tr of table.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => { if (hs[i] && !td.hasAttribute("colspan")) td.setAttribute("data-label", hs[i]); });
@@ -141,15 +147,15 @@ export function diaryLine(c) {
 
 // ---------------------------------------------------------------- plain-English reasons
 export const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-// Option symbols look like "NVDA 2026-01-16 C 150": show them as "NVDA call option, $150 strike, expires Jan 16".
+// Option symbols look like "NVDA 2026-01-16 C 150": show them as "NVDA call option, $150, ends Jan 16".
 export const optName = s => {
   const m = /^(\S+) (\d{4})-(\d{2})-(\d{2}) ([CP]) ([\d.]+)$/.exec(s);
   if (!m) return null;
-  return `${m[1]} ${m[5] === "C" ? "call" : "put"} option, $${m[6]} strike, expires ${MONTHS[+m[3] - 1]} ${+m[4]}`;
+  return `${m[1]} ${m[5] === "C" ? "call" : "put"} option, $${m[6]}, ends ${MONTHS[+m[3] - 1]} ${+m[4]}`;
 };
+export const optShort = s => optName(s) ? s.split(" ")[0] + " option" : s;   // "NUGT option", for tight spots
 export const symName = s => { const o = optName(s); if (o) return o; const i = (state.summary.symbols || {})[s]; return i ? `${i[0]} (${s})` : s; };
-// Each strategy's own reason, in plain words: [bought (one), sold (one), bought (several), sold (several)].
-// The ledger only records "entry", "exit" or "rebalance", so the why comes from what the bot is built to do.
+// Why, from what each bot is built to do (the ledger says only entry/exit/rebalance): [buy 1, sell 1, buy n, sell n].
 export const REASONS = {
   moonshot: ["it's one of the hottest movers, the kind of bet that could multiply", "it cooled off, so the money moves to a hotter bet",
     "they're among the hottest movers right now", "they cooled off"],
@@ -168,8 +174,7 @@ export const REASONS = {
   other: ["its rules picked it", "it no longer fits its rules", "its rules picked them", "they no longer fit its rules"],
 };
 export const stratOf = c => !c ? "other" : c.owner === "family" ? "family" : c.strategy;
-// Crystal Ball's bets in plain words. "bet" is the side it took: "no" means it bet the question would NOT happen,
-// so a win on "Team X wins" with bet "no" means Team X lost. Wins and losses say how much money moved.
+// Crystal Ball's bets in plain words. bet "no" means it bet it would NOT happen (a win on "X wins" means X lost).
 export function betSide(x) {
   const q = `"${String(x.sym).replace(/\?\s*\(.*\)\s*$/, "?").trim()}"`;    // "Will it snow? (Above 2 in)" -> "Will it snow?"
   return x.bet === "no" ? `NO on ${q} (that it won't happen)` : x.bet === "yes" ? `YES on ${q} (that it will happen)` : `on ${q}`;
@@ -193,8 +198,7 @@ export function why(x, c) {
   const nm = symName(x.sym);
   const rs = REASONS[stratOf(c)] || REASONS.other, tw = c && (c.last_targets || {})[x.sym];
   const target = tw > 0.005 ? ` Target: ${Math.round(tw * 100)}% of the account.` : "";
-  // Where a bot parks spare money (Aggressive's waiting fund, Whale Watcher's S&P 500 filler) and Moonshot's option
-  // swaps need their own words: the bot's usual reason would be wrong for them. Read from the bot's real settings.
+  // Spare-money parking (from the bot's settings) and Moonshot's option swaps need their own words.
   const st = c && c.owner !== "family" ? ((state.summary.bots || {})[c.id] || {}).settings || {} : {};
   const spare = st.idle || st.fallback;
   if (spare && x.sym === spare && (r === "entry" || r === "exit")) {
@@ -203,7 +207,7 @@ export function why(x, c) {
   }
   if (r === "exit" && / /.test(x.sym) && c && c.strategy === "moonshot")
     return `Sold ${nm}: Moonshot swaps its call option for a fresh one on its strongest pick about a week before it expires (or drops it when nothing is climbing).`;
-  // T-bills are where most bots keep money their rules don't put to work, not a pick (Dec 22: read "hottest mover").
+  // T-bills hold money a bot's rules aren't using: not a pick.
   if (x.sym === "BIL" && (r === "entry" || r === "exit") && !["claude", "family", "sp500"].includes(stratOf(c)))
     return buy ? `Bought ${nm}: this is where it keeps money its rules aren't using, earning interest.${target}` : `Sold ${nm}: it needed that money for its picks.`;
   if (r === "entry") return `Bought ${nm}: ${rs[0]}.${target}`;
@@ -249,7 +253,7 @@ export function term(word, label = word, cls = "") {
   } }, label);
 }
 
-// Ledger rows say "BUY"/"SELL" (stocks, options) or "buy"/"settle" (prediction bets), always with a positive qty.
+// Ledger sides: "BUY"/"SELL" or "buy"/"settle" (bets); qty is always positive.
 export const isBuy = t => String(t.side || "").toLowerCase() === "buy";
 
 export const symInfo = s => (state.summary.symbols || {})[s];

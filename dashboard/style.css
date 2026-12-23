@@ -23,7 +23,7 @@
   --series-hl: #191919;         /* the one highlighted family player: ink, thick line, stands apart from every hue */
   --good: #0a7f2e;
   --bad: #c8302f;
-  --accent: #257de0;
+  --accent: #1b6ac9;          /* 5:1 on white, for link text (UX review P3-12) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (prefers-color-scheme: dark) {
@@ -175,7 +175,7 @@ svg.key { width: 30px !important; height: 12px !important; flex: none; }
 .lane-who { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lane-goal { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
 .track .flag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
-.track .ghost { position: absolute; top: 2px; bottom: 2px; border-left: 2px dashed var(--series-0); }
+.track .ghost { position: absolute; top: -3px; width: 0; height: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 8px solid var(--series-0); border-bottom: 0; }   /* a small triangle, not a second start line */
 .track .racer { position: absolute; top: 50%; transform: translate(-50%, -50%); overflow: visible; transition: left .6s ease; }
 @media (prefers-reduced-motion: reduce) { .track .racer { transition: none; } }
 /* glossary */
@@ -217,7 +217,7 @@ ul.why li { margin: 4px 0; }
 .chart.is-empty .empty { padding: 16px 0; margin: 0; }
 @media (max-width: 600px) {
   .lane-name .key { display: none; }
-  .lane { grid-template-columns: 100px minmax(0, 1fr) 46px; }
+  .lane { grid-template-columns: 96px minmax(0, 1fr) 58px; }   /* wide enough for "$101.9K" and "-20.0%", so no value pokes out to the right */
   /* Names wrap to a second line instead of being cut ("Claude's Pic"). */
   .lane-name { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
   .lane-val { font-size: 13px; }
@@ -323,8 +323,8 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .pcard { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
 .pq { font-weight: 700; margin: 0 0 8px; } .pbar { display: flex; height: 28px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700; }
-.pbar .yes { background: color-mix(in srgb, var(--up) 22%, var(--surface-1)); color: var(--up); display: flex; align-items: center; padding-left: 8px; white-space: nowrap; }
-.pbar .no { flex: 1; background: color-mix(in srgb, var(--down) 18%, var(--surface-1)); color: var(--down); display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; white-space: nowrap; }
+.pbar .yes { background: color-mix(in srgb, var(--up) 22%, var(--surface-1)); color: color-mix(in srgb, var(--up) 75%, var(--text-primary)); display: flex; align-items: center; padding-left: 8px; white-space: nowrap; }
+.pbar .no { flex: 1; background: color-mix(in srgb, var(--down) 18%, var(--surface-1)); color: color-mix(in srgb, var(--down) 75%, var(--text-primary)); display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; white-space: nowrap; }
 .pmeta { display: grid; gap: 2px; margin-top: 8px; }
 .lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .lesson { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; } .lesson h3 { margin: 6px 0; } .lesson p { margin: 0 0 6px; }
@@ -551,3 +551,24 @@ svg.timeline { width: 100%; height: auto; display: block; }
 .tl-won { stroke: var(--up); } .tl-lost { stroke: var(--down); } .tl-open { stroke: var(--text-secondary); } .tl-tail { stroke-dasharray: 3 3; opacity: .6; }
 .tl-day { stroke: var(--border); } .tl-hit { fill: transparent; } .tl-row { cursor: pointer; } .tl-row:focus-visible .tl-hit, .tl-row:hover .tl-hit { fill: var(--surface-2); }
 .tl-row:focus { outline: none; } .tl-row:focus-visible { outline: 2px solid var(--accent); }
+/* UX review fixes (Dec 23): race gaps, the S&P 500 lane view, the holdings bar, bigger tap targets */
+.lane-val small { display: block; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.track.vs { width: 100%; background: var(--surface-2); }
+.track .spline { position: absolute; top: 2px; bottom: 2px; border-left: 2px dashed var(--series-0); }
+.alloc { margin: 4px 0 10px; }
+.alloc-bar { position: relative; display: flex; height: 20px; border-radius: 6px; overflow: hidden; background: var(--surface-2); margin-bottom: 8px; }
+.alloc-bar > span { height: 100%; border-right: 2px solid var(--surface-1); }
+.alloc-bar > span:last-of-type { border-right: 0; }
+.alloc-bar .alloc-borrow { position: absolute; top: 0; bottom: 0; right: 0; border: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface-1) 70%, transparent) 4px 7px); }
+.alloc-bar .alloc-own { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid var(--text-primary); }
+.alloc-note { margin: 0 0 6px; }
+.linkbtn.tap { min-height: 32px; padding-block: 6px; text-align: left; }
+.linkbtn { position: relative; }
+.linkbtn::after { content: ""; position: absolute; inset: -8px -2px; }
+details.allhist > summary { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+details.allhist > summary::-webkit-details-marker { display: none; }
+details.allhist > summary::before { content: "▸"; color: var(--text-secondary); font-size: 13px; }
+details.allhist[open] > summary::before { content: "▾"; }
+details.allhist > summary h2 { display: inline; margin: 0; font-size: 15px; }
+details.allhist > div { margin-top: 12px; }
+.lane-val { white-space: nowrap; min-width: 0; }
