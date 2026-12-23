@@ -195,15 +195,23 @@ def _last_period_start(dates, key) -> int:
     return i
 
 
-def _insider_latest(panel: Panel, p: dict) -> dict:
+def _insider_latest(panel: Panel, p: dict, today=None) -> dict:
     # insider_targets refreshes on the first day of each month and holds that until the month ends: only this
     # month's first day matters.
+    # `today` (the live tick's date, Dec 23): on the first trading day of a month the price history still ends
+    # last month, so without it the tick would buy last month's picks for one day and swap them out the next
+    # (Season 1 starts on Jan 4, the first trading day of January). With it, a tick in a month the history has
+    # not reached yet decides that month's picks now: filings through last night, liquidity from the last close.
     try:
         df = insider_purchases()
     except FileNotFoundError:
         return {p["fallback"]: 0.99} if p.get("fallback") else {}
     i = _last_period_start(panel.dates, lambda d: (d.year, d.month))
-    picks = whale_picks(df, panel.close.iloc[i], panel.adv().iloc[i], panel.dates[i], p)
+    day = panel.dates[i]
+    last = panel.dates[-1]
+    if today is not None and (today.year, today.month) > (last.year, last.month):
+        i, day = len(panel.dates) - 1, pd.Timestamp(today)
+    picks = whale_picks(df, panel.close.iloc[i], panel.adv().iloc[i], day, p)
     n = p.get("top_n", 8)
     cur = {t: 1.0 / n for t in picks}
     spare = 1.0 - sum(cur.values())
@@ -407,6 +415,34 @@ INSIDER_BASE_COLUMNS = ["filed", "ticker", "owner", "role", "value"]
 INSIDER_EXTRA_COLUMNS = {"title": str, "issuer_cik": str, "price": float, "shares_out": float, "mcap": float}
 
 
+# Data-quality guards (Dec 23). Filings carry filer typos that no parser can undo: a total typed into the
+# price-per-share box, preferred shares priced on the common stock's ticker, private companies with the ticker
+# NONE. One row in Nov 2026 "bought" $104 billion of a small company; summed into a cluster it would top the
+# month's ranking. These rows never count (scripts/fetch_insiders.py drops them too; this also guards older
+# releases):
+NOT_TICKERS = {"NONE", "NA", "N-A", "N/A", "NULL", "TBD", "PRIVATE"}   # filings for companies with no listed stock
+TICKER_RE = r"[A-Z][A-Z0-9-]{0,6}"
+INSIDER_MAX_FILING_USD = 5e9    # far above any real open-market insider purchase (the largest are about $3B)
+INSIDER_MAX_PRICE = 1e6         # a price paid per share above every listed share (Berkshire A is under $1M)
+INSIDER_MAX_DAYS_VOLUME = 10    # whale_picks: one filing worth more than 10 days of the stock's trading
+
+
+def implausible_purchases(df):
+    """True for rows that can't be a real open-market purchase of a listed stock: no or bad ticker, no or
+    non-positive value, more than INSIDER_MAX_FILING_USD, a price per share above INSIDER_MAX_PRICE, or more
+    shares bought than the company had outstanding. Columns it lacks (price, shares_out) are skipped."""
+    t = df["ticker"].astype("string").str.strip().str.upper()
+    bad = t.isna() | ~t.str.fullmatch(TICKER_RE).fillna(False).astype(bool) | t.isin(NOT_TICKERS).fillna(False).astype(bool)
+    v = pd.to_numeric(df["value"], errors="coerce")
+    bad |= ~(v > 0) | (v > INSIDER_MAX_FILING_USD)
+    if "price" in df.columns:
+        px = pd.to_numeric(df["price"], errors="coerce")
+        bad |= px > INSIDER_MAX_PRICE
+        if "shares_out" in df.columns:
+            bad |= (v / px.where(px > 0)) > pd.to_numeric(df["shares_out"], errors="coerce")
+    return bad.astype(bool)
+
+
 def insider_purchases():
     global _PURCHASES
     if _PURCHASES is None:
@@ -415,7 +451,7 @@ def insider_purchases():
         files = [f for f in (INSIDER_DIR / "purchases.csv.gz", INSIDER_DIR / "recent.csv.gz") if f.exists()]
         if not files:
             raise FileNotFoundError("whale data missing: download the insider-data release into data/insiders/")
-        df = pd.concat(pd.read_csv(f, dtype={"owner": str, "title": str, "issuer_cik": str}) for f in files)
+        df = pd.concat(pd.read_csv(f, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str}) for f in files)
         for c, kind in INSIDER_EXTRA_COLUMNS.items():
             if c not in df.columns:
                 df[c] = "" if kind is str else np.nan
@@ -423,7 +459,7 @@ def insider_purchases():
         # Dedupe on the base columns only: a filing in both files (full rebuild + recent feed) counts once
         # even if only one copy has the extras filled. Keeps the first copy (purchases.csv.gz, the richer one).
         df = df.drop_duplicates([c for c in INSIDER_BASE_COLUMNS if c in df.columns])
-        df = df[~df["ticker"].isin({"NONE", "NA", "N-A", "NULL", "TBD", "PRIVATE"})]   # no listed stock
+        df = df[~implausible_purchases(df)]
         df["filed"] = pd.to_datetime(df["filed"])
         _PURCHASES = df.sort_values("filed").reset_index(drop=True)
     return _PURCHASES
@@ -434,6 +470,11 @@ def whale_picks(df, close_row, adv_row, day, p: dict) -> list[str]:
     win = df[(df["filed"] > day - pd.Timedelta(days=p.get("lookback_days", 30))) & (df["filed"] <= day)]
     if win.empty:
         return []
+    win = win[~implausible_purchases(win)]   # also when handed a frame that skipped insider_purchases
+    # A single filing bigger than INSIDER_MAX_DAYS_VOLUME days of the stock's dollar volume is a typo or a
+    # private deal, not a purchase in the market: it doesn't count (the stock's other filings still do).
+    dv = pd.to_numeric(win["ticker"].map(adv_row), errors="coerce")
+    win = win[~(win["value"] > INSIDER_MAX_DAYS_VOLUME * dv)]
     g = win.groupby("ticker").agg(n=("owner", "nunique"), usd=("value", "sum"))
     g = g[(g["n"] >= p.get("min_insiders", 2)) & (g["usd"] >= p.get("min_usd", 1e6))].sort_values("usd", ascending=False)
     picks = []

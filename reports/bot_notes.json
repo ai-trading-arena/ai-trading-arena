@@ -21,8 +21,8 @@
     "testing_next": "Dec 28: calendar effects (turn of the month, Fed days) and smarter tax handling to push its odds back up."
   },
   "whale": {
-    "updated": "2026-12-22",
-    "thoughts": "Two rounds of research (W2, W3) tried about 25 ways to sharpen its insider signal: more insiders, bigger buys, CEO and CFO buys only, small or large companies, buys that are big for the company's size, holding longer. None beat the current rule and the S&P 500 in both past periods. The insider picks have trailed the S&P 500 since 2020, and big insider clusters are rare, so it often holds the market.",
+    "updated": "2026-12-23",
+    "thoughts": "January plan: on Jan 4, the first day of Season 1 and the first trading day of the month, it buys the stocks where 3 or more insiders bought $1M or more in the last 30 days, and puts the rest in the S&P 500. As of Dec 23 only one stock makes the cut (MTDR, an oil and gas company where 8 insiders bought), so it would hold about one eighth of its money there; new filings before Jan 4 can add more. It now ignores filings with obvious typos (one claimed a purchase bigger than the whole company) and filings for companies with no stock ticker. Two rounds of research (W2, W3) tried about 25 ways to sharpen its insider signal: more insiders, bigger buys, CEO and CFO buys only, small or large companies, buys that are big for the company's size, holding longer. None beat the current rule and the S&P 500 in both past periods. The insider picks have trailed the S&P 500 since 2020, and big insider clusters are rare, so it often holds the market.",
     "testing_next": "Find price history for small and delisted companies (most are missing now, and studies say insider buying works best there), then re-test CEO and CFO buys in smaller companies, the one idea that was slightly ahead in both periods but too thin to trust."
   },
   "crystal": {
