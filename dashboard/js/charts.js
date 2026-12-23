@@ -1,6 +1,6 @@
 /* Charts: sparklines, the main value chart, the race track, odds histograms, drawdown, head-to-head,
    a bot's value chart and its holdings donut. */
-import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, getJSON, isBuy, isContext, isFocus, key, laneK, markOf, nyDate, pct, shape, state, svg, usd, usdK, why } from "./ui.js";
+import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why } from "./ui.js";
 import { openQuick, renderCards } from "./leaderboard.js";
 export function sparkline(c) {
   const v = c.spark || [];
@@ -8,7 +8,7 @@ export function sparkline(c) {
   const min = Math.min(...v), max = Math.max(...v), w = 200, h = 28, pad = 2;
   const pts = v.map((y, i) => `${(i / (v.length - 1)) * w},${h - pad - ((y - min) / (max - min || 1)) * (h - 2 * pad)}`).join(" ");
   return svg("svg", { class: "spark", viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": "true" },
-    svg("polyline", { points: pts, fill: "none", stroke: colorOf(c), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": markOf(c).dash }));
+    svg("polyline", { points: pts, fill: "none", stroke: ownColor(c), "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": ownMark(c).dash }));
 }
 
 // ---------------------------------------------------------------- main curve
@@ -26,7 +26,7 @@ export function drawCurve() {
   renderHighlightPicker();
   const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
   document.getElementById("legend").replaceChildren(...named.map(s =>
-    el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c), s.name)),
+    el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c, true), s.name)),
     ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (tap the chart, or pick one in Focus on)`) : null].filter(Boolean));
   if (!series.length || series.every(s => s.points.length < 2)) {
     box.classList.add("is-empty");
@@ -93,14 +93,13 @@ export function lineChart(box, series, opts) {
     const d = s.points.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
     const mk = markOf(s.c), col = colorOf(s.c);
     root.append(svg("path", { d, fill: "none", stroke: col, "stroke-width": isFocus(s.c) ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": mk.dash.startsWith("1.5") ? "round" : "butt", "stroke-dasharray": mk.dash }));
-    // Markers along the line (about 8 per line, always one at the end) so each bot reads by shape too.
+    // About 8 markers per line, one at the end, so each bot reads by shape too.
     if (mk.shape) {
       const n = s.points.length, k = Math.max(1, Math.ceil(n / 8));
       for (let i = n - 1; i >= 0; i -= k) root.append(shape(mk.shape, X(s.points[i][0]), Y(s.points[i][1]), isFocus(s.c) ? 5 : 4, col));
     }
   }
-  // Direct labels at line ends. When lines bunch up, the focused line, the S&P 500 and the leaders get a label;
-  // a label that would overlap one already placed is left out (the tooltip and the legend still name every line).
+  // Line-end labels: focus, S&P 500 and leaders first; one that would overlap is left out (the tooltip names all).
   const lastV = s => s.points[s.points.length - 1][1];
   const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(lastV(s)) }))
     .sort((a, b) => isFocus(b.s.c) - isFocus(a.s.c) || b.s.c.benchmark - a.s.c.benchmark || lastV(b.s) - lastV(a.s));
@@ -132,7 +131,7 @@ export function lineChart(box, series, opts) {
     cross.setAttribute("x1", X(rows[0][1][0])); cross.setAttribute("x2", X(rows[0][1][0])); cross.setAttribute("visibility", "visible");
     rows.sort((a, b) => b[1][1] - a[1][1]);
     tip.replaceChildren(el("div", { class: "muted" }, fmtDT(rows[0][1][0])), ...rows.map(([s, p]) =>
-      el("div", { class: "row" }, el("span", {}, key(s.c), s.name), el("strong", {}, usd(p[1])))));
+      el("div", { class: "row" }, el("span", {}, key(s.c, true), s.name), el("strong", {}, usd(p[1])))));
     tip.hidden = false;
     const tx = Math.min(window.innerWidth - tip.offsetWidth - 8, ev.clientX + 14);
     tip.style.left = tx + "px"; tip.style.top = Math.max(8, ev.clientY - tip.offsetHeight - 12) + "px";
@@ -147,19 +146,20 @@ export function lineChart(box, series, opts) {
 export function curveTable(series) {
   const days = new Map();
   for (const s of series) for (const p of s.points) {
-    const d = new Date(p[0]).toISOString().slice(0, 10);
+    const d = nyDay(p[0]);
     if (!days.has(d)) days.set(d, {});
     days.get(d)[s.id] = p[1];
   }
   const rows = [...days.entries()].slice(-30).reverse();
   document.getElementById("curve-table").replaceChildren(el("div", { class: "scroll" }, el("table", {},
     el("thead", {}, el("tr", {}, el("th", {}, "Date"), ...series.map(s => el("th", {}, s.name)))),
-    el("tbody", {}, rows.map(([d, v]) => el("tr", {}, el("td", {}, d), ...series.map(s => el("td", {}, v[s.id] != null ? usd(v[s.id]) : ""))))))));
+    el("tbody", {}, rows.map(([d, v]) => el("tr", {}, el("td", {}, fmtWDay(d)), ...series.map(s => el("td", {}, v[s.id] != null ? usd(v[s.id]) : ""))))))));
 }
 
+// Each bot's own dollar scale (the page says so), never below $0.
 export function histogram(c, p) {
   const vals = p.outcomes, goal = p.goal, W = 260, H = 120, m = { l: 4, r: 4, t: 6, b: 18 };
-  const lo = Math.min(...vals, 50000), hi = Math.max(...vals, goal ? Math.min(goal, Math.max(...vals) * 1.5) : 0, 130000);
+  const lo = Math.max(0, Math.min(...vals, 50000)), hi = Math.max(...vals, goal ? Math.min(goal, Math.max(...vals) * 1.5) : 0, 130000);
   const nb = 24, bw = (hi - lo) / nb, bins = new Array(nb).fill(0);
   for (const v of vals) bins[Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / bw)))]++;
   const maxB = Math.max(...bins), X = v => m.l + ((v - lo) / (hi - lo)) * (W - m.l - m.r), bh = v => (v / maxB) * (H - m.t - m.b);
@@ -183,11 +183,8 @@ export function histogram(c, p) {
 }
 
 // ---------------------------------------------------------------- race track
-// Every lane uses the same dollar scale and ends at that bot's own goal, so a $110K goal is a short lane and a
-// $1M goal a long one (owner, Dec 22: lanes were all one length, which made small goals look as far away as big ones).
-// The left quarter of the longest lane is the danger zone, $0 to the starting cash, the same width in every lane.
-// Past the start the scale is a square root, squeezed toward the big goals so a $110K lane is still long enough to
-// see a move. A gray tick in each lane shows where that bot would be if it had just bought the S&P 500.
+// One shared dollar scale; each lane ends at its bot's goal (owner, Dec 22). The left quarter is $0 to the start;
+// past it the scale is a square root, so a $110K lane still shows a move. The triangle marks the S&P 500's pace.
 export const RACE_START = 25;
 export function lanePos(v, start, top) {        // % of the longest lane; top = the biggest goal in the race
   if (v <= start) return Math.max(0, (v / start) * RACE_START);
@@ -214,24 +211,28 @@ export function renderRace(s = state.season, box = document.getElementById("race
   const days = anyStarted ? replayDays(s) : [];
   if (state.replay && state.replay.season !== s.id) state.replay = null;
   const lanesBox = el("div", { class: "lanes" });
+  const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
+  // No dollar goals (The League): race the S&P 500, the line mid-lane, zoomed to the gaps (P2-1).
+  const vs = !!bench && !s.competitors.some(c => !c.benchmark && !c.pending && c.goal);
   const drawLanes = day => {
-    const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
-    const spRet = bench ? valueOn(bench, day, s) / start - 1 : null;
+    const spV = bench ? valueOn(bench, day, s) : start;
     const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
-    const vals = lanes.map(c => valueOn(c, day, s));
+    const vals = lanes.map(c => valueOn(c, day, s)), span = Math.max(start * 0.005, ...lanes.filter(c => c.started).map(c => Math.abs(valueOn(c, day, s) - spV)));
     const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
-    // A bot with no goal gets a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
+    // No goal: a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
     const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
     lanesBox.replaceChildren(...lanes.map(c => {
-      const v = valueOn(c, day, s), m = markOf(c);
-      const len = Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
-      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${at(lanePos(v, start, top))}` }, shape(m.shape || "circle", 0, 0, 6, colorOf(c)));
-      const ghost = spRet !== null && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(start * (1 + spRet), start, top))}` }) : null;
-      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax` },
+      const v = valueOn(c, day, s), r = vs ? (c.started ? v - spV : 0) : v / start - 1;
+      const len = vs ? 100 : Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
+      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? 50 + 45 * r / span + "%" : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
+      const ghost = bench && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(spV, start, top))}` }) : null;
+      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? "the line" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r))) : pctFine(r);
+      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note + " vs the S&P 500" : ""}` },
         el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
-          el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
-        el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
-        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start)));
+          vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
+        vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }), marker)
+          : el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
+        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start), c.started && !c.pending ? el("small", { class: tiny ? "" : r > 0 ? "up" : "down" }, note) : null));
     }));
   };
   let controls = null;
@@ -252,14 +253,14 @@ export function renderRace(s = state.season, box = document.getElementById("race
   }
   box.replaceChildren(
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
-      el("p", { class: "muted" }, anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The gray tick is where the S&P 500 would have it."
+      el("p", { class: "muted" }, vs ? "Nobody here has a dollar goal, so the race is against the S&P 500: the line in the middle of each lane. Right of it is ahead of the S&P 500, left is behind, zoomed to fit the gaps."
+        : anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The small gray triangle is where the S&P 500 would have it."
         : "Everyone is on the starting line. Each lane ends at that bot's own goal: a short lane is a small goal.")),
     ...[controls, lanesBox].filter(Boolean));
   drawLanes(null);
 }
 
-// Worst drop: how far the bot fell below its own best value so far (what traders call drawdown), as a sentence
-// and a small chart that hangs below zero.
+// Worst drop (drawdown): how far below its own best so far, as a sentence and a small chart hanging below zero.
 export function drawdownBox(curve, start) {
   let peak = start, peakT = curve[0][0], worst = 0, worstT = null, worstPeak = start;
   const dd = curve.map(p => {
@@ -273,7 +274,7 @@ export function drawdownBox(curve, start) {
   const words = worst > -0.0005 ? "No drop yet: it has only gone up from its best so far."
     : `Worst drop so far: ${(-worst * 100).toFixed(1)}% below its best of ${usd(worstPeak)} (${nyDate(worstT)}). ` +
       (now > -0.0005 ? "It's back at its best now." : `Now ${(-now * 100).toFixed(1)}% below its best.`);
-  const W = chartW(), H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.01);
+  const W = chartW(), H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.05);   // at least 5% deep: tiny dips look tiny
   const xs = dd.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
   const X = t => l + (t - x0) / (x1 - x0 || 1) * (W - l - r), Y = v => 4 + (v / lo) * (H - 12);
   const line = dd.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
@@ -324,17 +325,19 @@ export function valueChart(curve, trades, start, goal, c) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   let lo = Math.min(...ys, start), hi = Math.max(...ys, start);
   const pad = (hi - lo) * 0.1 || hi * 0.02; lo -= pad; hi += pad;
+  // At least ±2% tall, so a 0.3% wiggle doesn't look like a crash (P2-6).
+  lo = Math.min(lo, start * 0.98); hi = Math.max(hi, start * 1.02);
   const x0 = xs[0], x1 = xs[xs.length - 1];
   const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
   const line = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
   const area = line + `L${X(x1).toFixed(1)} ${H - m.b}L${X(x0).toFixed(1)} ${H - m.b}Z`;
-  const up = ys[ys.length - 1] >= start, col = up ? "var(--up)" : "var(--down)";
+  const col = c ? ownColor(c) : "var(--accent)";
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": `Value from ${usd(ys[0])} to ${usd(ys[ys.length - 1])}` });
   const tickFmt = hi - lo < 20000 ? usd : usdK;   // a small range needs exact dollars, or every label reads "$100K"
   for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, tickFmt(v)));
-  root.append(svg("path", { d: area, fill: col, opacity: 0.12 }), svg("line", { x1: m.l, x2: W - m.r, y1: Y(start), y2: Y(start), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }),
-    svg("path", { d: line, fill: "none", stroke: col, "stroke-width": 2 }));
-  // Fed decision and inflation report days (new, Dec 21): a dotted line and a small label, so big moves can be matched to news.
+  root.append(svg("path", { d: area, fill: "var(--text-secondary)", opacity: 0.08 }), svg("line", { x1: m.l, x2: W - m.r, y1: Y(start), y2: Y(start), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }),
+    svg("path", { d: line, fill: "none", stroke: col, "stroke-width": 2.5 }));
+  // Fed and inflation report days: a dotted line and a label, to match big moves to news.
   for (const e of state.summary.event_marks || []) {
     const te = Date.parse(e.date + "T14:00:00-05:00"); if (!(te >= x0 && te <= x1)) continue;
     root.append(svg("line", { x1: X(te), x2: X(te), y1: m.t, y2: H - m.b, stroke: "var(--text-secondary)", "stroke-dasharray": "1 3", opacity: 0.8 }, svg("title", {}, `${e.label}, ${fmtDate(e.date + "T12:00:00")}`)),
@@ -348,7 +351,6 @@ export function valueChart(curve, trades, start, goal, c) {
   }
   return root;
 }
-// What a bot owns, by kind of holding. Each slice is labeled with its name and share (not color alone).
 export const KINDS = [["stock", "Single companies"], ["etf", "Funds"], ["lev_etf", "2x and 3x funds"], ["option", "Options"],
   ["crypto", "Crypto"], ["event", "Prediction bets"], ["cash", "T-bills"]];
 export function kindOf(sym) {
@@ -357,31 +359,30 @@ export function kindOf(sym) {
   if (sym === "BIL") return "cash";
   return (state.summary.classes || {})[sym] || (sym.endsWith("-USD") ? "crypto" : "stock");
 }
-export function allocationDonut(pos) {
-  const tot = {};
-  // Crystal Ball's open bets carry their question (their symbol is the question text, which has spaces like an option's).
-  const kd = p => p.question != null ? "event" : kindOf(p.sym);
-  for (const p of pos) tot[kd(p)] = (tot[kd(p)] || 0) + Math.max(0, p.weight || 0);
-  // Same color for the same kind on every bot.
-  const parts = KINDS.map(([k, label], i) => ({ k, label, w: tot[k] || 0, color: SEG[i % SEG.length] })).filter(p => p.w > 0.005);
+// What it owns as one bar (P2-3: a donut can't show borrowing): by name when few, else by kind; cash gray; borrowed
+// money hatched past a line. Rounded labels add up.
+export function allocationBar(pos) {
+  const kd = p => p.question != null ? "event" : kindOf(p.sym), live = pos.filter(p => (p.weight || 0) > 0.002);
+  const byName = live.length <= 5;
+  let parts;
+  if (byName) parts = [...live].sort((a, b) => b.weight - a.weight).map((p, i) => ({ label: p.sym === "BIL" ? "T-bills (BIL)" : / /.test(p.sym) ? optShort(p.sym) : (symInfo(p.sym) || [p.sym])[0], w: p.weight, color: SEG[i % SEG.length] }));
+  else {
+    const tot = {};
+    for (const p of live) tot[kd(p)] = (tot[kd(p)] || 0) + p.weight;
+    parts = KINDS.map(([k, label], i) => ({ label, w: tot[k] || 0, color: SEG[i % SEG.length] })).filter(p => p.w > 0.005);
+  }
   if (!parts.length) return null;
-  // Money not in any holding is cash: show it as its own slice, so the ring adds up to the whole account
-  // (without it, 59% in bets and 41% in cash drew one "59%" slice filling the whole circle).
   const held = parts.reduce((a, b) => a + b.w, 0);
-  if (held < 0.98) parts.push({ k: "idle", label: "Uninvested cash", w: 1 - held, color: "var(--series-ctx)" });
-  // One kind only: a full ring says nothing a sentence can't.
-  if (parts.length === 1) return el("p", { class: "muted" }, `Everything is in ${parts[0].k === "cash" ? "T-bills" : parts[0].label.toLowerCase()} right now.`);
-  const sum = parts.reduce((a, b) => a + b.w, 0), R = 52, r = 32, cx = 60, cy = 60;
-  let ang = -Math.PI / 2;
-  const arcs = parts.map(p => {
-    const a0 = ang, a1 = ang + (p.w / sum) * Math.PI * 2 * 0.9999; ang = a1;
-    const big = a1 - a0 > Math.PI ? 1 : 0, P = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`;
-    return svg("path", { d: `M ${P(R, a0)} A ${R} ${R} 0 ${big} 1 ${P(R, a1)} L ${P(r, a1)} A ${r} ${r} 0 ${big} 0 ${P(r, a0)} Z`, fill: p.color, stroke: "var(--surface-1)", "stroke-width": 2 });
-  });
-  const lev = sum > 1.02 ? `Adds up to ${Math.round(sum * 100)}%: ${Math.round(sum * 100) - 100}% is borrowed money (margin), on top of its own.` : null;
-  return el("div", { class: "donut-wrap" },
-    svg("svg", { viewBox: "0 0 120 120", class: "donut", role: "img", "aria-label": parts.map(p => `${p.label} ${Math.round(p.w * 100)}%`).join(", ") }, ...arcs),
-    el("ul", { class: "donut-legend" }, parts.map(p => el("li", {}, el("span", { class: "swatch", style: `background:${p.color}` }), el("b", {}, `${Math.round(p.w * 100)}%`), " ", p.label)),
-      lev ? el("li", { class: "muted small" }, lev) : null));
+  if (held < 0.99) parts.push({ label: "Cash", w: 1 - held, color: "var(--series-ctx)" });
+  if (parts.length === 1) return null;   // the table under it says it all
+  // Largest-remainder rounding: the shown percents add up to the rounded total.
+  const total = Math.round(Math.max(1, held) * 100), raw = parts.map(p => p.w / Math.max(1, held) * total), r = raw.map(Math.floor);
+  raw.map((v, i) => [v - r[i], i]).sort((a, b) => b[0] - a[0]).slice(0, total - r.reduce((a, b) => a + b, 0)).forEach(([, i]) => r[i]++);
+  const scale = Math.max(1, held), lev = held > 1.01;
+  return el("div", { class: "alloc" },
+    el("div", { class: "alloc-bar", role: "img", "aria-label": parts.map((p, i) => `${p.label} ${r[i]}%`).join(", ") + (lev ? `, ${total - 100}% of it borrowed` : "") },
+      parts.map(p => el("span", { style: `width:${p.w / scale * 100}%;background:${p.color}` })),
+      lev ? el("span", { class: "alloc-borrow", style: `left:${100 / scale}%` }) : null, lev ? el("span", { class: "alloc-own", style: `left:${100 / scale}%` }) : null),
+    lev ? el("p", { class: "small alloc-note" }, el("b", {}, `Owns ${total}% of its money's worth: `), `its own 100% plus ${total - 100}% borrowed (the hatched part, past the line). Borrowing makes gains and losses bigger.`) : null,
+    el("ul", { class: "donut-legend" }, parts.map((p, i) => el("li", {}, el("span", { class: "swatch", style: `background:${p.color}` }), el("b", {}, `${r[i]}%`), " ", p.label))));
 }
-

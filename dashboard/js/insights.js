@@ -1,9 +1,9 @@
 /* Insights on each bot's page (Dec 22): what drove its results and how it is deciding. The numbers come from
    arena/insights.py (in the bot's own detail file); this only lays them out. */
-import { chartW, el, fmtDT, optName, svg, term, usd, usdK } from "./ui.js";
+import { NY, chartW, chg, el, fmtDT, fmtDate, nyDay, optName, svg, term, usd, usdK } from "./ui.js";
 
 const sgn = v => (v > 0 ? "+" : "") + usd(v);
-const amt = v => el("b", { class: v >= 0 ? "up" : "down" }, sgn(v));
+const amt = v => el("b", {}, chg(v));
 const nm = s => optName(s) || s;
 const sub = t => el("h4", {}, t);
 const list = (rows, f) => rows && rows.length ? el("ul", { class: "why ins" }, rows.map(r => el("li", {}, f(r)))) : null;
@@ -21,7 +21,7 @@ export function insightsBox(c, d, settings = {}) {
 function moved(label, m) {
   if (!m) return null;
   const one = m.rows.length === 1, oth = Math.abs(m.other) >= 1 ? `Interest, fees and cash: ${sgn(m.other)}.` : "";
-  return [sub(label), el("p", {}, "Value change before tax: ", amt(m.total), one ? [", from ", nm(m.rows[0].sym), " ", amt(m.rows[0].pnl), "."] : m.rows.length ? ". Biggest pushes:" : "."),
+  return [sub(label), el("p", {}, "Change in value (before tax): ", amt(m.total), one ? [", from ", nm(m.rows[0].sym), " ", amt(m.rows[0].pnl), "."] : m.rows.length ? ". Biggest pushes:" : "."),
     one ? null : list(m.rows.slice(0, 4), r => [nm(r.sym), " ", amt(r.pnl)]), oth ? el("p", { class: "muted small" }, oth) : null];
 }
 
@@ -35,7 +35,9 @@ function stocks(x, c) {
   return [
     (x.decides || []).length ? sub("How it's deciding right now") : null,
     list(x.decides, s => s), (x.decides || []).length && hint ? el("p", { class: "muted small" }, hint) : null,
-    ...(moved(x.today && x.today.since !== nyDay(Date.now()) ? `What moved it on ${fmtWDay(x.today.since)}` : "What moved it today", x.today) || []), ...(moved("What moved it this week", x.week) || []),
+    ...(moved(x.today && x.today.since !== nyDay(Date.now()) ? `What moved it on ${fmtWDay(x.today.since)}` : "What moved it today", x.today) || []),
+    // "This week" only once it says more than "today" (P2-5).
+    ...(x.week && !(x.today && Math.abs(x.week.total - x.today.total) < Math.max(25, 0.05 * Math.abs(x.week.total))) ? moved("What moved it this week", x.week) || [] : []),
     ...(many ? [(x.best || []).length ? sub("Best holdings since the start") : null,
       list(x.best, g => [nm(g.sym), " ", amt(g.gain), g.open ? " (still held)" : " (sold)"]),
       (x.worst || []).length ? sub("Worst holdings since the start") : null,
@@ -45,15 +47,16 @@ function stocks(x, c) {
     pace || hold ? sub("How often it trades") : null, pace || hold ? el("p", {}, pace, " ", hold) : null,
   ];
 }
-const fmtDay = s => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-const fmtWDay = s => new Date(s + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-// New York dates and midnights, like the rest of the site (a viewer's own midnight is a different day east of UTC).
-const NY = "America/New_York";
-const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: NY });
+const fmtDay = s => fmtDate(s);
+const fmtWDay = s => fmtDate(s, { weekday: "long", month: "short", day: "numeric" });
+// New York midnights, like the rest of the site.
 const nyOffset = t => { const d = new Date(t); return Date.parse(d.toLocaleString("en-US", { timeZone: NY })) - Date.parse(d.toLocaleString("en-US", { timeZone: "UTC" })); };
 const nyMidnight = s => { const [y, m, d] = s.split("-").map(Number), u = Date.UTC(y, m - 1, d); return u - nyOffset(u); };
 const nextDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); };
 
+// "1 were too lopsided" reads wrong: one market gets the singular verb.
+const sing = (n, t) => n !== 1 ? t : t.replace(/^were\b/, "was").replace(/^weren't\b/, "wasn't").replace(/^end\b/, "ends")
+  .replace(/^would have been bets too small/, "would have been a bet too small");
 // Why a market was passed over (arena/predict.py skip_reason and decide), in plain words.
 function reasons(st) {
   const b = st.odds_band || [0.35, 0.65];
@@ -80,7 +83,7 @@ function bets(x, st) {
     list(x.wins, b => [amt(b.gain), " ", q(b), `, bought at ${cents(b.odds)}`]),
     x.losses.length ? sub("Biggest losses") : null,
     list(x.losses, b => [amt(b.gain), " ", q(b), `, bought at ${cents(b.odds)}`]),
-    x.longshots.some(b => b.odds < 0.45) ? sub("Longshots that came in") : null,
+    x.longshots.some(b => b.odds < 0.45) ? sub("Underdogs that won") : null,
     list(x.longshots.filter(b => b.odds < 0.45), b => [q(b), `: the crowd gave it only ${cents(b.odds)}, and it paid `, amt(b.gain)]),
     x.movers.length ? sub("Open bets that moved the most") : null,
     list(x.movers, b => [q(b), `: bought at ${cents(b.odds)}, now ${cents(b.now)} `, amt(b.change)]),
@@ -88,17 +91,16 @@ function bets(x, st) {
     list(x.risky.filter(b => b.now < 0.4), b => [q(b), `: bought at ${cents(b.odds)}, the crowd now gives it ${cents(b.now)}`]),
     x.topics.length ? sub("What it bets on") : null,
     list(x.topics, t => [el("b", {}, t.topic + ": "), `${t.bets} bet${t.bets === 1 ? "" : "s"}`, t.won + t.lost ? `, ${t.won} won, ${t.lost} lost, ` : "", t.won + t.lost ? amt(t.net) : ""]),
-    sub("How it picked"),
-    s ? el("p", {}, `${s.date === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? "Its latest look" : "Its last look"} (${fmtDT(s.time)}) checked ${s.looked.toLocaleString()} markets. `,
-      `${s.fits} fit every rule${s.bought ? ` and it bought ${s.bought}` : ""}. It looked ${s.scans} time${s.scans === 1 ? "" : "s"} that day and placed ${s.bought_today} bet${s.bought_today === 1 ? "" : "s"}.`) : el("p", { class: "muted" }, "Its next look for bets (10 AM to 4 PM ET on trading days) shows here: how many markets it checked and why it skipped them."),
-    why.length ? el("ul", { class: "why ins" }, why.map(([k, n]) => el("li", {}, el("b", {}, n.toLocaleString()), " " + (R[k] || k),
+    r || s ? sub("How it picked") : null,
+    s ? el("p", {}, `${s.date === nyDay(Date.now()) ? "Its latest look" : "Its last look"} (${fmtDT(s.time)}) checked ${s.looked.toLocaleString()} markets. `,
+      `${s.fits} fit every rule${s.bought ? ` and it bought ${s.bought}` : ""}. It looked ${s.scans} time${s.scans === 1 ? "" : "s"} that day and placed ${s.bought_today} bet${s.bought_today === 1 ? "" : "s"}.`) : r ? el("p", { class: "muted" }, "The record of its latest look for bets (10 AM to 4 PM ET on trading days) isn't saved yet.") : el("p", { class: "muted" }, "Its next look for bets (10 AM to 4 PM ET on trading days) shows here: how many markets it checked and why it skipped them."),
+    why.length ? el("ul", { class: "why ins" }, why.map(([k, n]) => el("li", {}, el("b", {}, n.toLocaleString()), " " + sing(n, R[k] || k),
       (s.examples || {})[k] && k !== "off_limits" ? el("details", { class: "ex" }, el("summary", {}, "Examples"), el("ul", {}, s.examples[k].map(t => el("li", { class: "small" }, t)))) : null))) : null,
     el("details", { class: "more" }, el("summary", {}, "Its picking rules"), list(x.rules, s => s)),
   ];
 }
 
-// Crystal Ball's bet timeline (owner, Dec 22: the holdings-over-time bars were all gray). One row per bet, from
-// placed to decided (dashed while open); thicker means a bigger stake; the amount on the right says how it ended.
+// Crystal Ball's bet timeline: a row per bet, placed to decided (dashed while open), thicker for bigger stakes.
 export function betTimeline(rows) {
   if (!rows || !rows.length) return el("p", { class: "muted" }, "Each bet shows here as a bar from the day it's placed to the day it's decided.");
   const now = Date.now(), T = s => new Date(s).getTime();
