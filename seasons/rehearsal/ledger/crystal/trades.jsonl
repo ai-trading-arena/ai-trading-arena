@@ -38,3 +38,4 @@
 {"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC22DELMOH-MOH:yes","qty":17291,"price":1.0,"fees":0.0,"gain":9384.72,"reason":"settled: won","title":"Miami (OH) wins"}
 {"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXITASUPERCUPADVANCE-26DEC22INTLAZ-LAZ:yes","qty":11515,"price":1.0,"fees":0.0,"gain":7066.55,"reason":"settled: won","title":"Lazio To Advance (Lazio advances)"}
 {"time":"2026-12-22T17:50:42-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no","qty":72752,"price":1.0,"fees":0.0,"gain":34375.82,"reason":"settled: won","title":"Delaware wins by over 3.5 points"}
+{"time":"2026-12-23T01:36:21-05:00","side":"settle","sym":"KXNBAGAME-26DEC22DALGSW-DAL:yes","qty":10939,"price":1.0,"fees":0.0,"gain":6047.54,"reason":"settled: won","title":"Dallas wins"}
