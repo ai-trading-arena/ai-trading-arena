@@ -9,7 +9,9 @@ function howItBets() {
   const st = ((state.summary.bots || {}).crystal || {}).settings || {}, goal = usd(((state.summary.bots || {}).crystal || {}).charter?.goal || 500000);
   if (!st.max_positions) return `Crystal Ball buys the cheaper side of near coin flips, staking just enough that winning moves it toward ${goal}.`;
   return `From ${hr(st.scan_hours[0])} to ${hr(st.scan_hours[1])} ET Crystal Ball looks for near coin flips (crowd odds between ${Math.round(st.odds_band[0] * 100)}% and ${Math.round(st.odds_band[1] * 100)}%) that end within ${st.max_days_to_close} days. ` +
-    `It buys the cheaper side and keeps up to ${st.max_positions} bets open, staking just enough that if they all win it reaches ${goal} after tax. Once it gets there, it keeps the goal safe and bets only the extra.`;
+    `It buys the cheaper side and keeps up to ${st.max_positions} bets open, staking just enough that if they all win it reaches ${goal} after tax.` +
+    (st.max_share_per_event ? ` It makes one bet per game, never more than ${Math.round(st.max_share_per_event * 100)}% of its account on one.` : "") +
+    " Once it gets there, it keeps the goal safe and bets only the extra.";
 }
 export async function renderPredictions() {
   const box = document.getElementById("predictions");

@@ -27,8 +27,8 @@
   },
   "crystal": {
     "updated": "2026-12-22",
-    "thoughts": "Its backtest on real Kalshi prices made money in every past window but never got near $500,000, and most of the gain came from one lucky week. Only about two months of busy markets exist, so it's a small sample. The markets it picks win about as often as their price says, so fees are its real opponent.",
-    "testing_next": "Research 12 tested bigger stakes near the deadline, fewer or more open bets, the price band and bet caps: nothing clearly helped, so nothing changed. Re-test once a few more months of prices exist."
+    "thoughts": "Its backtest on real Kalshi prices never got near $500,000, and most of the gain came from one lucky stretch. Only about two months of busy markets exist, so it's a small sample. The markets it picks win about as often as their price says, so fees are its real opponent. In practice it bet both ways on one football game and put over 80% of its money on one college game, so it now makes one bet per game.",
+    "testing_next": "Research 13 made one game one bet: past windows lost less in the bad cases but gave up some lucky goal hits. Next: re-test fewer, bigger bets (research 12) once a few more months of prices exist."
   },
   "claude": {
     "updated": "2026-12-20",

@@ -18,7 +18,7 @@ money and no real orders, ever.
 | Steady     | $125,000   | Momentum: the top 3 climbing ETFs, up to 2x, gold, bonds or T-bills when the market trend turns down |
 | Cautious   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund), banks the goal |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings), monthly; spare money in SPY |
-| Crystal Ball | $500,000 | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, scanned 10 AM to 4 PM (public market data, simulated fills) |
+| Crystal Ball | $500,000 | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, one per game (at most 35% of the account on one game), scanned 10 AM to 4 PM (public market data, simulated fills) |
 | Claude's Pick | none | Portfolio chosen nightly by Claude's judgment, traded by plain code |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 

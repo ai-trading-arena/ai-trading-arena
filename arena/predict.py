@@ -127,8 +127,28 @@ def pretax_target(goal: float, start: float) -> float:
 # Why a market was passed over, in the order the checks run (the scan record on the Crystal Ball page, Dec 22).
 # Recording reasons never changes which markets pass: candidates() keeps exactly the markets with no reason.
 SKIP_REASONS = ("off_limits", "no_quote", "too_soon", "too_late", "lopsided", "wide_spread", "thin")
-DECIDE_REASONS = ("held", "full", "covered", "no_cash", "too_small")
+DECIDE_REASONS = ("held", "same_game", "full", "covered", "no_cash", "too_small")
 EXAMPLES_PER_REASON = 5
+
+
+# A segment that is a date plus team or event letters ("26DEC21NEKC", "26DEC22DELMOH") names one game across all of
+# its series (the winner, the spread and the total of one game are KXNFLGAME-26DEC21NEKC-KC, KXNFLSPREAD-26DEC21NEKC-KC10, ...).
+_GAME_SEGMENT = re.compile(r"\d{2}[A-Z]{3}\d{2}(?:\d{4})?[A-Z]{4,}\d*")
+
+
+def event_key(ticker: str) -> str:
+    """The underlying game or event of a market (research 13): markets with the same key rise and fall together.
+
+    Kalshi tickers are SERIES-EVENT-MARKET. A game's event segment (date plus teams) is shared by every series about
+    that game, so it alone is the key. Other segments are just a date or a code ("26OCT18" for a city's temperature
+    brackets), so the series stays in the key and Kalshi's own event (SERIES-EVENT) is the group."""
+    t = ticker.split(":")[0]
+    parts = t.split("-")
+    if len(parts) < 2:
+        return t
+    if _GAME_SEGMENT.fullmatch(parts[1]):
+        return parts[1]
+    return f"{parts[0]}-{parts[1]}"
 
 
 def skip_reason(m: dict, now: datetime, r: dict) -> str | None:
@@ -184,7 +204,8 @@ def candidates(markets: list[dict], now: datetime, r: dict, tally: dict | None =
 def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, when: str, r: dict | None = None,
            tally: dict | None = None) -> list[dict]:
     """Bold play: stake so that winning gets as close to the goal as possible, spread over the most liquid
-    near-coin-flip markets, each capped by a share of its daily volume. Once the goal is reached it banks it and bets only the extra.
+    near-coin-flip markets, each capped by a share of its daily volume, one bet per game or event and at most
+    max_share_per_event of the account on one game (research 13). Once the goal is reached it banks it and bets only the extra.
     With tally (a dict), it also records how many markets it looked at and why each one was not bought."""
     r = r or rules()
     st = r["strategy"]
@@ -205,6 +226,15 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         need = target - acct.equity()
         budget = acct.cash
     held = {k.split(":")[0] for k in acct.s["positions"]}
+    # One game is one bet (research 13): open bets and money already riding on each game or event.
+    per_event, event_share = st.get("max_bets_per_event"), st.get("max_share_per_event")
+    ev_bets: dict[str, int] = {}
+    ev_cost: dict[str, float] = {}
+    for k, p in acct.s["positions"].items():
+        e = event_key(k)
+        ev_bets[e] = ev_bets.get(e, 0) + 1
+        ev_cost[e] = ev_cost.get(e, 0.0) + p["cost"]
+    equity = acct.equity()
     fills = []
     cands = candidates(markets, now, r, tally)
     for i, m in enumerate(cands):
@@ -215,10 +245,16 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         if m["ticker"] in held:
             _note(tally, "held", m)
             continue
+        e = event_key(m["ticker"])
+        if per_event and ev_bets.get(e, 0) >= per_event:
+            _note(tally, "same_game", m)
+            continue
         side = "yes" if m["mid"] <= 0.5 else "no"    # the cheaper side: biggest payoff per dollar
         price = m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]
         cap = st["max_share_of_volume"] * (m.get("volume_24h") or 0) * price
         stake = min(budget, cap, need * price / (1 - price))
+        if event_share:
+            stake = min(stake, event_share * equity - ev_cost.get(e, 0.0))
         if stake < st["min_stake"]:
             _note(tally, "too_small", m)
             continue
@@ -228,6 +264,8 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
             need -= tr["qty"] * (1 - tr["price"])
             budget -= tr["qty"] * tr["price"] + tr["fees"]
             held.add(m["ticker"])
+            ev_bets[e] = ev_bets.get(e, 0) + 1
+            ev_cost[e] = ev_cost.get(e, 0.0) + tr["qty"] * tr["price"] + tr["fees"]
         else:
             _note(tally, "no_cash", m)
     if tally is not None:

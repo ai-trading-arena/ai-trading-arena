@@ -129,3 +129,34 @@ def test_scan_falls_back_when_sweep_fails(tmp_path, monkeypatch):
     import json
     crystal = json.loads((tmp_path / "seasons" / "rehearsal" / "state" / "crystal.json").read_text())
     assert crystal["trades"], "fallback scan found no bets"
+
+
+# ------------------------------------------------------------------ one game is one bet (research 13)
+def test_event_key_groups_one_game_across_series_and_keeps_dates_apart():
+    k = predict.event_key
+    assert k("KXQXSPREAD-27JAN05QXAQXB-QXA10") == k("KXQXGAME-27JAN05QXAQXB-QXA") == k("KXQXTOTAL-27JAN05QXAQXB-44:no")
+    assert k("KXQXSPREAD-27JAN05QXAQXB-QXA10") != k("KXQXSPREAD-27JAN06QXAQXB-QXA10")       # a rematch is a new game
+    assert k("KXQXSPREAD-27JAN05QXAQXB-QXA10") != k("KXQXSPREAD-27JAN05QXCQXD-QXC10")
+    # date-only events stay inside their series: one city's temperature brackets are one event, two cities are two
+    assert k("KXHIGHQXA-27JAN05-B40.5") == k("KXHIGHQXA-27JAN05-B42.5") == "KXHIGHQXA-27JAN05"
+    assert k("KXHIGHQXA-27JAN05-B40.5") != k("KXHIGHQXB-27JAN05-B40.5")
+    assert k("KXQXPROPS-27JAN05QXAQXB-QXPLAYER2-25") == "27JAN05QXAQXB"
+    assert k("QXA") == "QXA"
+
+
+def test_never_two_bets_on_one_game_and_a_cap_per_game():
+    game = [mk("KXQXSPREAD-27JAN05QXAQXB-QXA11", .45, .47, title="Qxteam A wins by over 10.5?", vol=900_000),
+            mk("KXQXSPREAD-27JAN05QXAQXB-QXA10", .55, .57, title="Qxteam A wins by over 9.5?", vol=800_000),
+            mk("KXQXGAME-27JAN05QXAQXB-QXA", .48, .50, title="Qxteam A wins", vol=700_000)]
+    other = [mk("KXQXGAME-27JAN05QXCQXD-QXC", .48, .50, title="Qxteam C wins", vol=600_000)]
+    r = predict.rules()
+    share = r["strategy"]["max_share_per_event"]
+    a, tally = predict.EventAccount(100_000), {}
+    fills = predict.decide(a, game + other, NOW, 500_000, "t", r, tally)
+    games = [predict.event_key(f["sym"]) for f in fills]
+    assert games == ["27JAN05QXAQXB", "27JAN05QXCQXD"]          # the most liquid market of each game, nothing else
+    assert tally["skipped"]["same_game"] == 2
+    assert all(f["qty"] * f["price"] <= share * 100_000 + 0.01 for f in fills)     # stake before the fee
+    tally2 = {}
+    assert predict.decide(a, game, NOW, 500_000, "t2", r, tally2) == []   # still one game: no second bet next look
+    assert tally2["skipped"] == {"held": 1, "same_game": 2}
