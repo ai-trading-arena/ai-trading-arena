@@ -1,8 +1,8 @@
 {
   "_doc": "Claude's current read on each bot. The analyst refreshes 'thoughts' weekly (Fridays) and the research sessions refresh 'testing_next'; any strategy change or research result updates its bot's entry (and 'updated') in the same commit. Plain words, kid friendly, no em dashes, no backtest dollar figures (they change nightly; the site shows them from data). tests/test_strategy_text.py checks 'updated' against the changelog.",
   "moonshot": {
-    "updated": "2026-12-22",
-    "thoughts": "Options give it a real (small) shot at $1 million. Since Dec 22 it bets by bold play: lots in options while far from the goal, less as it gets close. In past markets that reached $1 million more often than a fixed bet, but it also loses half its money in most seasons.",
+    "updated": "2026-12-23",
+    "thoughts": "Options give it a real (small) shot at $1 million. Since Dec 22 it bets by bold play: lots in options while far from the goal, less as it gets close. In past markets that reached $1 million more often than a fixed bet, but it also loses half its money in most seasons. A Dec 23 check found its option bet gets its full size on each swap, and that trimming a winning option between swaps (to stay inside the borrowing limit) roughly halves how often it is wiped out, so that stays.",
     "testing_next": "Whether to bet even harder late in the season if it is still far from $1 million, and crypto as a side bet (Dec 29). Each week the health check compares real option prices with the backtest's pricing model, to keep its backtest honest."
   },
   "aggressive": {

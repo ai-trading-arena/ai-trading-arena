@@ -37,3 +37,41 @@ slightly better out-of-sample result but loses half more often) and more than do
 Caveat: hits are rare (a handful of windows each), so the gap between close versions is noise; the direction
 (bigger early bets, smaller near the goal) is consistent across all of them. Model option prices, not real quotes.
 Next: days-left as a second input (bet harder late in the season if still far away).
+
+## Dec 23 check: does the bold slice get its full size?
+
+Question: the practice Moonshot put 60% of its money in a call on Dec 21, not the 75% bold play asks for at the
+start. Is a margin limit shrinking the bet?
+
+Findings:
+- Dec 21 was not bold play. That trade ran at 09:52 ET under the settings of the time (a fixed 60% slice,
+  `premium_frac` 0.6); bold sizing was adopted early on Dec 22, and the practice account has not rolled since
+  (its next swap is a week before the Jan 8 expiry). So 60% was the rule then, not a cut.
+- On roll days the slice gets its size. The stock sleeve is capped for a 50% slice before bold sizing, so with a
+  75% slice options plus margin use reach about 92.5%, above Moonshot's 85% headroom target but below the
+  broker's 98% cap, and the broker leaves it alone. Over 2,139 backtest roll days the intended slice averaged 68.5%
+  and the slice actually held after the trades 71.6%; only 6.7% of rolls ended under 95% of the intended size.
+- Between rolls the broker does trim. When a winning option grows, option plus sleeve go past 98% and
+  `Account.rebalance` scales the whole mix down, option included: 1,458 option trims across the windows, a median
+  of 12% of the account each. That contradicts the written "leave held options alone between rolls", so the
+  strict version was tested too.
+
+Variants (every 63-day window starting every 5 days, after fees, spreads and generic tax, Season 1 rules).
+Columns: hit $1M (windows) / median / p10 / lost half / wiped out (fell to 5% or less).
+
+| Version | 2014-2019 (260 windows) | 2020 on (338 windows) |
+|---|---|---|
+| **Current: broker trims between rolls (kept)** | **5.0% (13) / $20,113 / -$1,951 / 70% / 33.1%** | **2.1% (7) / $44,740 / $4,266 / 54% / 17.5%** |
+| Headroom (85%) recomputed after bold sizing, roll days only | 5.0% (13) / $20,698 / -$1,778 / 71% / 33.1% | 1.8% (6) / $44,150 / $4,339 / 54% / 16.9% |
+| Headroom on the final mix every day, stock sleeve shrinks first, option untouched | 5.4% (14) / $6,686 / -$1,548 / 78% / 58.1% | 3.3% (11) / $29,971 / $1,975 / 59% / 31.4% |
+| Same, but the option trimmed to 85% when it alone is above | 5.0% (13) / $7,594 / -$1,548 / 77% / 56.9% | 3.0% (10) / $30,079 / $1,975 / 59% / 31.4% |
+| Same as row 3 with a 98% cap | 5.4% (14) / $7,545 / -$1,445 / 76% / 55.8% | 3.3% (11) / $27,525 / $1,918 / 60% / 33.1% |
+
+What it means: the extra $1M windows of the strict versions are neighbours of the same four episodes the current
+rule already catches (Aug to Oct 2017, Oct 2019 to Jan 2020, Oct to Nov 2023, Mar to Apr 2026); no new episode
+reaches the goal. Leaving a winning option untouched lets the win evaporate before the next roll, so wiped-out
+windows roughly double and the median falls by a third to two thirds. Recomputing the headroom on roll days only
+changes almost nothing.
+
+Verdict: no change. The broker's trim between rolls acts as a profit-taking rule and stays; the docs now say so
+(arena/options.py, Moonshot's strategy line). Not a strategy change: no setting moved.
