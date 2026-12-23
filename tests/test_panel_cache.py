@@ -34,6 +34,19 @@ def _small_history(tmp_path, monkeypatch):
     h.mkdir(parents=True)
     for s in ("SPY", "QQQ", "_VIX"):
         shutil.copy(config.HISTORY_DIR / f"{s}.csv", h / f"{s}.csv")
+    # Pin the column types this test needs (the nightly's files can change format, e.g. an Alpaca-filled day
+    # writes volumes as floats): whole-number volumes for ^VIX, decimal ones for QQQ.
+    # Keep only days all three files have (a day missing from one file turns its volumes into floats).
+    import pandas as pd
+    frames = {s: pd.read_csv(h / f"{s}.csv", index_col=0) for s in ("SPY", "QQQ", "_VIX")}
+    common = frames["SPY"].index.intersection(frames["QQQ"].index).intersection(frames["_VIX"].index)
+    for s, df in frames.items():
+        df = df.loc[common].copy()
+        if s == "_VIX":
+            df["Volume"] = df["Volume"].fillna(0).astype("int64")
+        elif s == "QQQ":
+            df["Volume"] = df["Volume"].astype("float64") + 0.5
+        df.to_csv(h / f"{s}.csv")
     monkeypatch.setattr(config, "HISTORY_DIR", h)
     return h, ["SPY", "QQQ", "^VIX"]
 
