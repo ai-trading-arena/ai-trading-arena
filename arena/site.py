@@ -240,11 +240,14 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     acct = EventAccount(state=st)
     at, tax = acct.after_tax()
     eq, start = acct.equity(), st.get("start_cash", season["starting_cash"])
+    shares = insights.game_shares(st, eq)
     positions = sorted(({"sym": p["title"][:70] + (" (No)" if p["side"] == "no" else " (Yes)"), "qty": p["qty"],
                          "price": round(acct.s["last_prices"].get(k, 0), 4), "value": round(acct.value_of(k, p), 2),
                          "weight": round(acct.value_of(k, p) / eq, 4) if eq else 0,
                          "unrealized": round(acct.value_of(k, p) - p["cost"], 2), "close_time": p.get("close_time"),
-                         "side": p["side"], "question": p["title"][:120]} for k, p in st["positions"].items()),
+                         "side": p["side"], "question": p["title"][:120],
+                         **({"game_share": shares[k]["share"], "game_bets": shares[k]["bets"], "is_game": shares[k]["is_game"]}
+                            if k in shares else {})} for k, p in st["positions"].items()),
                        key=lambda p: -p["value"])
     goal = base.get("goal")
     summary = {**base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),

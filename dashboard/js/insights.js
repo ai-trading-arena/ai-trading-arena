@@ -79,6 +79,9 @@ function bets(x, st) {
   return [
     r ? el("p", {}, `It has won ${r.won} of ${r.n} finished bets, net `, amt(r.net), `. The crowd gave those bets ${Math.round(r.avg_odds * 100)}% odds on average, so about ${Math.round(fair)} wins was a fair guess: it won ${luck}. `,
       r.n < 30 ? "That's too few bets to tell skill from luck yet." : "") : el("p", { class: "muted" }, "No bets have finished yet. Wins and losses show here once the first questions are decided."),
+    // P-20261223-2: say so when one game holds more than a quarter of its money.
+    x.big_game ? el("p", {}, el("b", {}, `One ${x.big_game.is_game === false ? "question" : "game"} holds ${Math.round(x.big_game.share * 100)}% of its money`),
+      ": a loss there would cost about that much.", el("span", { class: "muted small" }, ` ("${x.big_game.q}")`)) : null,
     x.wins.length ? sub("Biggest wins (the jumps up on its chart)") : null,
     list(x.wins, b => [amt(b.gain), " ", q(b), `, bought at ${cents(b.odds)}`]),
     x.losses.length ? sub("Biggest losses") : null,

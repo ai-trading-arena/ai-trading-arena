@@ -167,3 +167,32 @@ def test_crystal_insights_wins_losses_longshots_movers_and_record():
     tl = x["timeline"]
     assert [b["status"] for b in tl] == ["won", "lost", "won", "open"] and tl[-1]["close"].startswith("2027-01-07")
     assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 8
+
+
+def test_game_shares_add_up_bets_on_one_game_over_account_value():
+    # Two markets on one game (same date-plus-teams segment) count as one game; a weather bracket is its own event.
+    st = {"cash": 600.0,
+          "positions": {"KXQXSPREAD-27JAN05QXAQXB-QXA10:yes": {"qty": 400, "cost": 200.0, "title": "Qxteam A wins by over 9.5?"},
+                        "KXQXTOTAL-27JAN05QXAQXB-44:no": {"qty": 200, "cost": 100.0, "title": "Over 44 points?"},
+                        "KXHIGHQXA-27JAN05-B40.5:no": {"qty": 200, "cost": 100.0, "title": "Qxtown high above 40?"}},
+          "last_prices": {"KXQXSPREAD-27JAN05QXAQXB-QXA10:yes": 0.5, "KXQXTOTAL-27JAN05QXAQXB-44:no": 0.5,
+                          "KXHIGHQXA-27JAN05-B40.5:no": 0.5}}
+    sh = insights.game_shares(st)         # account value: 600 cash + 400 in bets = 1,000
+    assert sh["KXQXSPREAD-27JAN05QXAQXB-QXA10:yes"] == sh["KXQXTOTAL-27JAN05QXAQXB-44:no"] == {"share": 0.3, "bets": 2, "is_game": True}
+    assert sh["KXHIGHQXA-27JAN05-B40.5:no"] == {"share": 0.1, "bets": 1, "is_game": False}
+    # the stake is what it paid, the account value is whatever it is worth at the latest update
+    assert insights.game_shares(st, 2000.0)["KXHIGHQXA-27JAN05-B40.5:no"]["share"] == 0.05
+    assert insights.game_shares({"positions": {}}) == {} and insights.game_shares(st, 0) == {}
+
+
+def test_big_game_note_only_above_a_quarter_of_its_money():
+    def st(cost):
+        return {"cash": 1000.0 - cost, "positions": {"KXQXGAME-27JAN05QXAQXB-QXA:yes": {"qty": 1, "cost": cost, "title": "Qxteam A wins?"}},
+                "last_prices": {"KXQXGAME-27JAN05QXAQXB-QXA:yes": cost}}
+    assert insights.BIG_GAME_SHARE == 0.25
+    assert insights.big_game(st(250.0), insights.game_shares(st(250.0))) is None          # exactly a quarter: no note
+    big = insights.big_game(st(380.0), insights.game_shares(st(380.0)))
+    assert big == {"share": 0.38, "bets": 1, "is_game": True, "q": "Qxteam A wins?"}
+    x = insights.crystal_insights(st(380.0), [], predict.rules(), 500_000)
+    assert x["big_game"]["share"] == 0.38
+    assert "big_game" not in insights.crystal_insights(st(100.0), [], predict.rules(), 500_000)
