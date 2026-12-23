@@ -295,16 +295,27 @@ def _weeks(built: list[dict], today=None) -> dict:
     from datetime import date, datetime, timedelta
     out = {}
     today = today or date.today()
-    this_monday = today - timedelta(days=today.weekday())
+    # The Monday that starts the week a day belongs to. Saturday and Sunday count toward the next week: the week
+    # has ended at Friday's close, so the Saturday family card names the winner of the week just played (opening
+    # week rehearsal, Dec 23: it showed the week before, and nothing at all on Jan 9) and weekend crypto moves don't
+    # rewrite a finished week. A season that ends on a weekend (the practice runs, Jan 3) keeps its last days in
+    # its last week instead of a stray week after the end.
+    week_of = lambda d: d + timedelta(days=7 - d.weekday()) if d.weekday() >= 5 else d - timedelta(days=d.weekday())
+    this_monday = week_of(today)
     for s in built:
+        end = datetime.fromisoformat(s["end"]).date()
+
+        def key(d, end=end):
+            d = min(d, end)
+            k = week_of(d)
+            return (k if k <= end else d - timedelta(days=d.weekday())).isoformat()
         last = {}   # cid -> {monday: last after-tax value that week}
         for c in s["competitors"]:
             if not c.get("started"):
                 continue
             wk = {}
             for p in store.read_jsonl(s["id"], c["id"], "equity"):
-                d = datetime.fromisoformat(p["t"]).date()
-                wk[(d - timedelta(days=d.weekday())).isoformat()] = p.get("after_tax", p.get("equity"))
+                wk[key(datetime.fromisoformat(p["t"]).date())] = p.get("after_tax", p.get("equity"))
             last[c["id"]] = wk
         mondays = sorted({m for wk in last.values() for m in wk if m < this_monday.isoformat()})
         rows, start = [], s.get("starting_cash", 100_000)
