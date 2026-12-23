@@ -42,6 +42,7 @@ jobs:
       - name: Tick
         env:
           STORE_DIR: store
+          RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
           FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}

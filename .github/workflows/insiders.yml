@@ -52,7 +52,11 @@ jobs:
         run: |
           gh release download insider-data -p recent.csv.gz -D out --clobber || true   # keep the daily feed
           # Never replace the release with a smaller history (e.g. SEC refused some quarters this run).
-          mkdir -p old && gh release download insider-data -p purchases.csv.gz -D old --clobber || true
+          mkdir -p old
+          if gh release view insider-data --json assets --jq '.assets[].name' 2>/dev/null | grep -qx purchases.csv.gz; then
+            # The published history exists: if it can't be downloaded, stop rather than replace it unchecked.
+            gh release download insider-data -p purchases.csv.gz -D old --clobber || { echo "::error::couldn't download the published insider history to compare; keeping the old release"; exit 1; }
+          fi
           if [ -f old/purchases.csv.gz ]; then
             OLD=$(zcat old/purchases.csv.gz | wc -l); NEW=$(zcat out/purchases.csv.gz | wc -l)
             echo "purchases rows: old $OLD, new $NEW"

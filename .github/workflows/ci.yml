@@ -15,13 +15,17 @@ jobs:
       - run: pip install --require-hashes -r requirements-dev.lock
       - run: python -m pytest -q
       - name: Removed history stays out
-        # Commits removed from history on Dec 22, 2026 (owner decision) must never come back through an old clone's merge.
+        # Commits removed from history (owner decision) must never come back through an old clone's merge.
+        # Only a SHA-256 fingerprint of each removed commit's id is kept here, so this file doesn't point at it.
         run: |
-          for c in c2c4470cd228c49815ad9206b5232a5a5de63aee; do
-            if git cat-file -e "$c^{commit}" 2>/dev/null && git merge-base --is-ancestor "$c" HEAD; then
-              echo "::error::a commit removed from history is back (merged from an old clone); reset that clone to origin/main"; exit 1
-            fi
-          done
+          git rev-list HEAD | python3 -c "
+          import hashlib, sys
+          removed = {'bd597e4ebf0134b69ff8c83f3da5b440eba5b4b0f561513c86a3e055dd1c10c2'}
+          back = [c for c in sys.stdin.read().split() if hashlib.sha256(c.encode()).hexdigest() in removed]
+          if back:
+              print('::error::a commit removed from history is back (merged from an old clone); reset that clone to origin/main')
+              sys.exit(1)
+          "
       - name: Known vulnerabilities in dependencies (CVE scan)
         run: pip-audit --progress-spinner off -r requirements.lock -r requirements-dev.lock -r requirements-card.lock
       - name: Python security lint (bandit)
