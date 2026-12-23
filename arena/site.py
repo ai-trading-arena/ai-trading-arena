@@ -146,7 +146,8 @@ def _note_bets(sid: str, cid: str, params: dict, trades: list, equity: list, sta
     except (ValueError, KeyError, TypeError, ZeroDivisionError):
         return shown
     low = ((params.get("options") or {}).get("bold") or {}).get("min", 0.1)
-    notes = {(t["time"], t["sym"]): insights.bet_words(f, goal, low, short=True, spent=sp) for t, f, sp in bets}
+    notes = {(t["time"], t["sym"]): (insights.pre_bold_words(sp, short=True) if t.get("_pre_bold")
+                                     else insights.bet_words(f, goal, low, short=True, spent=sp)) for t, f, sp in bets}
     _BET_NOTES[(sid, cid)] = notes
     if bets:
         summary["option_bet"] = {"frac": bets[-1][1], "spent": bets[-1][2], "date": bets[-1][0]["time"][:10]}

@@ -140,3 +140,17 @@ def test_simulation_agrees_with_the_exact_bold_odds():
             x += s if rng.random() < 0.48 else -s
         wins += x >= 100
     assert wins / n == pytest.approx(coinflip.bold_odds(0.48), abs=0.006)
+
+
+def test_option_bought_before_bold_play_is_described_by_its_old_fixed_share():
+    """Moonshot's Dec 21 option was bought under the old fixed 60% share; bold sizing began Dec 22. The page must
+    say what it spent and why, not a bold-play share it wasn't using."""
+    from arena import insights
+    p = {"options": {"premium_frac": 0.6, "bold": {"ref": 4.0, "power": 0.5, "min": 0.1, "max": 0.8}}}
+    trades = [{"time": "2026-12-21T09:52:00-05:00", "side": "buy", "sym": "QX 2027-01-08 C 146", "qty": 600, "price": 100.05}]
+    bets = insights.option_bets(p, trades, [], 100000.0, 1_000_000)
+    assert bets and bets[0][0].get("_pre_bold") and abs(bets[0][2] - 0.6003) < 1e-3
+    line = insights.pre_bold_words(bets[0][2])
+    assert "60%" in line and "before bold play started on Dec 22" in line and "borrowed" not in line
+    later = insights.option_bets(p, [{**trades[0], "time": "2026-12-23T09:52:00-05:00"}], [], 100000.0, 1_000_000)
+    assert not later[0][0].get("_pre_bold")

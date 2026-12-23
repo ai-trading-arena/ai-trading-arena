@@ -4,7 +4,7 @@
     "avatar": "🚀",
     "tagline": "Swings for the fences",
     "bio": "Puts a big slice of its money into options, bets that the hottest stock or fund will shoot up soon: they can grow ten times over or go to zero. The only bot with a real (tiny) shot at $1 million.",
-    "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from $1 million, the more it bets: about 75% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
+    "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from $1 million, the more it bets: about 75% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Between swaps, when a winning option pushes the account past its borrowing limit, it trims everything a little, which banks part of the win. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
   },
   "aggressive": {
     "avatar": "🔥",

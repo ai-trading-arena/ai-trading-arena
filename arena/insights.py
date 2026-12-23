@@ -364,8 +364,25 @@ def option_bets(p: dict, trades: list[dict], equity: list[dict], start_cash: flo
         f = bold_fraction(o, val, goal)
         if f is not None:
             spent = float(t.get("qty", 0)) * float(t.get("price", 0)) / eq if eq > 0 else f
-            out.append((t, round(f, 4), round(spent, 4)))
+            if when.date().isoformat() < BOLD_SINCE:
+                # Bought under the old fixed share (bold sizing started Dec 22, 2026): report what it spent, not a
+                # bold-play share it wasn't using (research/02, Dec 23 check).
+                out.append(({**t, "_pre_bold": True}, round(spent, 4), round(spent, 4)))
+            else:
+                out.append((t, round(f, 4), round(spent, 4)))
     return out
+
+
+BOLD_SINCE = "2026-12-22"   # Moonshot's bold-play sizing started with the Dec 22 nightly (commit 1f0c429)
+
+
+def pre_bold_words(spent: float, short: bool = False) -> str:
+    """An option bought before bold sizing began: its fixed share then, and what happens from the next swap."""
+    pct = f"{spent * 100:.0f}%"
+    if short:
+        return f"Options bet: {pct} of its money (its fixed share before bold play started on Dec 22)."
+    return (f"Options bet: {pct} of its money when it bought this option, its fixed share before bold play started "
+            f"on Dec 22. From its next swap the bet follows how far it is from its goal.")
 
 
 def bet_words(frac: float, goal: float, low: float, short: bool = False, lead: str = "Options bet", when: str = "",
@@ -378,7 +395,7 @@ def bet_words(frac: float, goal: float, low: float, short: bool = False, lead: s
         why, brief = f"it's far from its {_money(goal)} goal", "far from the goal, so it bets big"
     else:
         why, brief = f"it's getting closer to its {_money(goal)} goal", "closer to the goal, so it bets less"
-    cut = (f" It spent {spent * 100:.0f}%: a limit on borrowed money scaled its whole mix down."
+    cut = (f" It spent {spent * 100:.0f}%: its limit on borrowed money trimmed the whole mix."
            if spent is not None and frac - spent >= 0.03 else "")
     if short:
         return f"Options bet: {pct} of its money ({brief}).{cut}"
@@ -396,6 +413,8 @@ def _bet_line(p: dict, st: dict, goal: float | None, bets: list[tuple[dict, floa
     held = any(" " in s for s in (st.get("lots") or {}))
     if held and bets:
         t, f, spent = bets[-1]
+        if t.get("_pre_bold"):
+            return pre_bold_words(spent)
         return bet_words(f, goal, low, when=f" when it bought this option on {_md(_day(t['time']))}", spent=spent)
     f = bold_fraction(o, now_value or _equity(st), goal)
     return None if f is None else bet_words(f, goal, low, lead="Next options bet")

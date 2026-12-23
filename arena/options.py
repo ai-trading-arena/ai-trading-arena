@@ -146,7 +146,11 @@ def align_with_held(targets: dict, acct, prices: dict, today: date, o: dict) -> 
 
 
 def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
-    """Between rolls, leave option positions alone: no topping up decaying options, no trimming winners."""
+    """Between rolls, leave option positions alone: no topping up decaying options, no trimming winners.
+    One exception happens later, in the broker: when a winning option plus the rest of the book use more than 98%
+    of equity in margin, Account.rebalance scales the whole mix back, option included, which banks part of the win.
+    Moonshot keeps that on purpose: a Dec 23 backtest that left the option untouched found the same $1M episodes
+    but about twice as many wiped-out windows (research/02-moonshot-bold-sizing.md)."""
     roll = targets.pop("_roll", True)
     if roll:
         return targets
