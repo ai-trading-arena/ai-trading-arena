@@ -14,6 +14,12 @@ stocks and ETFs only trade during regular hours.
 tick() reads top to bottom: load_states, collect_symbols, fetch_quotes, then per
 stock account run_competitor (option_context for Moonshot, step.guard,
 plan_for_today, apply_plan, record), _tick_prediction for Crystal Ball, publish.
+
+Blast radius (architecture review M1, Dec 23): each competitor runs inside `_isolated`, so one bot's error skips
+only that bot (its last saved state and ledgers stay as they were, with a warning in the run log) and every other
+bot still trades and saves. A failed site build keeps the website's last files and still writes the run log. The
+whole tick shares one time budget (arena.tickctx) so it finishes well inside the job's timeout. The process exits
+non-zero only when nothing could be saved.
 """
 from __future__ import annotations
 
@@ -21,11 +27,12 @@ import json
 import math
 import sys
 import time as _time
+import traceback
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
 from . import calendar as cal
-from . import config, season as seasons, site, step, store
+from . import config, season as seasons, site, step, store, tickctx
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_panel, live_quotes, option_chain
@@ -277,10 +284,83 @@ def run_competitor(t: Tick, s: dict, cid: str, comp: dict, st: dict | None, star
     return record(s, cid, acct, after_tax_value(acct), n_trades, ended, t.ts)
 
 
+def _short(e: BaseException, public: bool = True) -> str:
+    """An error in a few words for a warning: its type, plus the first line of its message for public seasons
+    (a private League's error text could name a player's holdings or settings, so those show the type only)."""
+    msg = str(e).strip().splitlines()[0][:80] if public and str(e).strip() else ""
+    return f"{type(e).__name__}: {msg}" if msg else type(e).__name__
+
+
+def _ledger_marks(sid: str, cid: str) -> dict:
+    """Size of each of a competitor's ledger files now (None for a file not there yet), to undo a half-written update."""
+    d = store.season_dir(sid) / "ledger" / cid
+    return {k: ((d / f"{k}.jsonl").stat().st_size if (d / f"{k}.jsonl").exists() else None) for k in ("trades", "equity", "holdings")}
+
+
+def _ledger_rollback(sid: str, cid: str, marks: dict) -> None:
+    """Put a competitor's ledgers back as they were before its failed update, so they still match its saved state."""
+    d = store.season_dir(sid) / "ledger" / cid
+    for k, size in marks.items():
+        f = d / f"{k}.jsonl"
+        if not f.exists():
+            continue
+        if size is None:
+            f.unlink()
+        elif f.stat().st_size > size:
+            with f.open("r+b") as fh:
+                fh.truncate(size)
+
+
+def _isolated(report: dict, s: dict, cid: str, comp: dict, fn, *args):
+    """Run one competitor's update. On any error: undo its ledger lines from this update, keep its last saved state
+    (nothing new is saved), add "<bot> skipped this update: <short error>" to the warnings, and carry on with the
+    others. Returns (report line, ok)."""
+    marks = _ledger_marks(s["id"], cid)
+    try:
+        return fn(*args), True
+    except Exception as e:   # noqa: BLE001 - one bot must never stop the others (review M1)
+        public = seasons.is_public(s)
+        if public:   # Action logs are public: a private League's traceback could show a player's settings
+            traceback.print_exc()
+        _ledger_rollback(s["id"], cid, marks)
+        report["warnings"].append(f"{_who(s, cid, comp)} skipped this update: {_short(e, public)}")
+        return "skipped (error)", False
+
+
+def _site_files() -> dict:
+    """Every JSON file the site build writes, as it is now, so a failed build can put the last good ones back."""
+    d = store.root() / "site"
+    return {f: f.read_bytes() for f in d.rglob("*.json")} if d.exists() else {}
+
+
+def _restore_site(before: dict) -> None:
+    d = store.root() / "site"
+    for f in (d.rglob("*.json") if d.exists() else []):
+        if f not in before:
+            f.unlink()
+    for f, b in before.items():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        if not f.exists() or f.read_bytes() != b:
+            f.write_bytes(b)
+
+
 def publish(report: dict, sess: str) -> None:
-    """Rebuild the site from the public report and append the tick to the run log."""
+    """Rebuild the site from the public report and append the tick to the run log. A failed build keeps the
+    website's last files (a warning says so) and the run log is still written (review M1, Dec 23)."""
     pub = public_report(report)
-    site.build(pub)
+    before = _site_files()
+    try:
+        site.build(pub)
+        report["site_built"] = True
+    except Exception as e:   # noqa: BLE001
+        traceback.print_exc()
+        _restore_site(before)
+        report["site_built"] = False
+        report["warnings"].append(f"the website kept its last version this update: the site build failed ({_short(e)})")
+    for w in tickctx.drain():   # raised below the report: unreadable content files, rivals or scans skipped for time
+        if w not in report["warnings"]:
+            report["warnings"].append(w)
+    pub = public_report(report)
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
                    "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {})})
@@ -303,15 +383,23 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
         st_ = r["strategy"]
         # Keep looking through the day: each tick scans another random slice of the markets (2 minutes can't cover
         # them all), so over a day it sees about what the backtest sees in one full-market pass (Dec 21).
-        if not ended and st_["decide_after_hour_et"] <= now.hour < st_.get("scan_until_hour_et", 16):
+        scan_hours = st_["decide_after_hour_et"] <= now.hour < st_.get("scan_until_hour_et", 16)
+        if not ended and scan_hours and tickctx.left() < SCAN_RESERVE_S + 10:
+            tickctx.warn("Crystal Ball skipped its market scan: this update was running low on time")
+        elif not ended and scan_hours:
             before = len(acct.s["trades"])
-            series = kalshi.series_in(r["allowed_categories"])
+            series = _series_today(kalshi, r["allowed_categories"], today)
             try:   # one sweep of markets closing in the window; the old series-by-series scan is the fallback
-                mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"], st_.get("sweep_seconds", 45))
+                mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"],
+                                         tickctx.cap(st_.get("sweep_seconds", 45), SCAN_RESERVE_S))
             except Exception:
                 mk = []
             if not mk:
-                mk = kalshi.markets(series, budget_s=st_.get("scan_seconds", 120))
+                fallback = tickctx.cap(st_.get("scan_seconds", 120), SCAN_RESERVE_S)
+                if fallback >= 5:
+                    mk = kalshi.markets(series, budget_s=fallback)
+                else:   # budget_s=0 would mean "no limit" to kalshi.markets
+                    tickctx.warn("Crystal Ball looked at fewer markets: this update was running low on time")
             tally: dict = {}
             decide(acct, mk, now, comp.get("goal") or 1e12, ts, r, tally=tally)
             _save_scan(acct, tally, today, ts)
@@ -324,6 +412,30 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
     return record(s, cid, acct, acct.after_tax(), n_trades, ended, ts)
+
+
+SCAN_RESERVE_S = 45   # tick time kept back from the Kalshi scan for the bots after it, the site build and the run log
+
+
+def _series_today(kalshi, categories, today: str) -> dict:
+    """Kalshi's series list (ticker -> category), fetched once a day and kept in store/cache/kalshi_series.json:
+    it barely changes, and fetching it every tick cost requests and time (review S3, Dec 23). A missing or
+    unreadable cache just means one fresh fetch."""
+    f = store.root() / "cache" / "kalshi_series.json"
+    try:
+        c = json.loads(f.read_text())
+        if c.get("date") == today and c.get("categories") == categories and isinstance(c.get("series"), dict) and c["series"]:
+            return c["series"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    series = kalshi.series_in(categories)
+    if series:
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"date": today, "categories": categories, "series": series}, separators=(",", ":"), sort_keys=True))
+        except OSError:
+            pass
+    return series
 
 
 def _save_scan(acct, tally: dict, today: str, ts: str) -> None:
@@ -357,6 +469,7 @@ def _settle_and_mark_bets(acct, kalshi, ts: str) -> None:
 
 def tick(now: datetime | None = None) -> dict:
     t0 = _time.time()
+    tickctx.start()   # one time budget for every outside call in this tick (Kalshi, rivals, quotes)
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
     sess = cal.session(now)
     active = seasons.active(now)
@@ -385,6 +498,7 @@ def tick(now: datetime | None = None) -> dict:
     quotes, tradable = fetch_quotes(syms, regular, report)
     t = Tick(now=now, regular=regular, panel=panel, quotes=quotes, tradable=tradable, report=report)
 
+    saved = failed = 0
     for s in active:
         srep = {"id": s["id"], "competitors": {}}
         started = now >= s["start_dt"]
@@ -392,14 +506,19 @@ def tick(now: datetime | None = None) -> dict:
         for cid, comp in seasons.competitors(s).items():
             st = states[(s["id"], cid)]
             if seasons.strategy_params(comp).get("type") == "prediction":
-                srep["competitors"][cid] = _tick_prediction(s, cid, comp, st, now, started, ended, t.ts, t.today, report)
-                continue
-            res = run_competitor(t, s, cid, comp, st, started, ended)
+                res, ok = _isolated(report, s, cid, comp, _tick_prediction, s, cid, comp, st, now, started, ended, t.ts, t.today, report)
+            else:
+                res, ok = _isolated(report, s, cid, comp, run_competitor, t, s, cid, comp, st, started, ended)
+            saved += ok
+            failed += not ok
             if res is not None:
                 srep["competitors"][cid] = res
         report["seasons"].append(srep)
 
     report["seconds"] = round(_time.time() - t0, 1)
+    # Nothing saved: every competitor that ran failed. The job then goes red (an email to the owner) instead of
+    # committing a tick in which no bot moved.
+    report["nothing_saved"] = bool(failed) and not saved
     publish(report, sess)
     return report
 
@@ -411,3 +530,6 @@ if __name__ == "__main__":
     rep = tick(when)
     # Action logs are public: leave private leagues out of the printed report (warnings name League players by id).
     print(json.dumps(public_report(rep), indent=1))
+    if rep.get("nothing_saved"):
+        print("::error::every bot failed this update, so nothing was saved (see the warnings above)")
+        sys.exit(1)

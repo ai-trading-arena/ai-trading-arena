@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 
+from . import tickctx
 from .predict import rules
 from .safety import check_url, safe_get
 
@@ -17,8 +18,12 @@ from .safety import check_url, safe_get
 def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
     url = check_url(rules()["api_base"] + path)
     for k in range(tries):
-        r = safe_get(url, params=params or {}, timeout=30, headers={"Accept": "application/json"})
+        if tickctx.left() < 3:   # the tick's time budget (arena.tickctx) is used up: stop asking, the caller copes
+            raise TimeoutError("the update ran out of time for prediction-market requests")
+        r = safe_get(url, params=params or {}, timeout=max(2.0, tickctx.cap(30)), headers={"Accept": "application/json"})
         if r.status_code == 429:
+            if tickctx.left() < 2 * (k + 1) + 3:
+                break
             time.sleep(2 * (k + 1))
             continue
         r.raise_for_status()

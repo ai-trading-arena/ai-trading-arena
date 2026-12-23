@@ -8,11 +8,42 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from . import config, insights, rivals, season as seasons, store
+from . import config, insights, rivals, season as seasons, store, tickctx
 from .backtest import after_tax_value
 from .broker import Account
 
 REPORTS_DIR = config.ROOT / "reports"
+EVENTS_FILE = None   # data/events.json under config.ROOT, looked up at call time (tests point either one elsewhere)
+
+
+def _load_optional(path, default, check=None):
+    """A content file overlaid from main (reports/*.json, data/events.json, data/backtest/*.json; architecture
+    review M2, Dec 23), parsed, or `default` when it is missing. Those files reach the tick without CI, so one that
+    doesn't parse, or fails `check` (a function that raises or returns False on the wrong shape), must never stop
+    the tick: it gives `default` and a warning in the run log and on the site's health line instead."""
+    from pathlib import Path
+    path = Path(path)
+    if not path.exists():
+        return default
+    try:
+        v = json.loads(path.read_text())
+        if check is not None and check(v) is False:
+            raise ValueError("unexpected shape")
+        return v
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
+        try:
+            name = path.relative_to(config.ROOT).as_posix()
+        except ValueError:
+            name = path.name
+        tickctx.warn(f"{name} could not be read ({type(e).__name__}), so the site skipped it this update")
+        return default
+
+
+def _event_list() -> list[dict]:
+    """data/events.json's events with a date and a kind (anything else in the file is skipped)."""
+    ev = _load_optional(EVENTS_FILE or config.ROOT / "data" / "events.json", {}, lambda v: isinstance(v, dict))
+    return [e for e in ev.get("events", []) if isinstance(e, dict) and isinstance(e.get("date"), str) and isinstance(e.get("kind"), str)] \
+        if isinstance(ev.get("events", []), list) else []
 
 
 def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
@@ -43,8 +74,8 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         recipe = None
     ideas = None
     if comp.get("owner") == "family":
-        f = REPORTS_DIR / "league_ideas.json"
-        ideas = (json.loads(f.read_text()).get("players", {}).get(cid) if f.exists() else None)
+        ideas = (_load_optional(REPORTS_DIR / "league_ideas.json", {},
+                                 lambda v: isinstance(v, dict) and isinstance(v.get("players", {}), dict)).get("players") or {}).get(cid)
     base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"), "recipe": recipe, "ideas": ideas,
             "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
@@ -227,11 +258,8 @@ def _market() -> list[dict]:
 def _events(days: int = 45, back: int = 0) -> list[dict]:
     """Fed decisions and inflation reports from `back` days ago to `days` ahead (data/events.json, nightly job)."""
     from datetime import date, timedelta
-    f = config.ROOT / "data" / "events.json"
-    if not f.exists():
-        return []
     lo, end = (date.today() - timedelta(days=back)).isoformat(), (date.today() + timedelta(days=days)).isoformat()
-    ev = [e for e in json.loads(f.read_text()).get("events", []) if lo <= e["date"] <= end]
+    ev = [e for e in _event_list() if lo <= e["date"] <= end]
     return ev if back else ev[:6]
 
 
@@ -239,10 +267,10 @@ def _fed_days(kind: str = "fed") -> dict | None:
     """How much bumpier the S&P 500 is on Fed decision (or, kind="cpi", inflation report) days than on other days,
     from our own history (new, Dec 21)."""
     import pandas as pd
-    f, h = config.ROOT / "data" / "events.json", config.HISTORY_DIR / "SPY.csv"
-    if not (f.exists() and h.exists()):
+    h = config.HISTORY_DIR / "SPY.csv"
+    if not h.exists():
         return None
-    fed = sorted(e["date"] for e in json.loads(f.read_text()).get("events", []) if e["kind"] == kind)
+    fed = sorted(e["date"] for e in _event_list() if e["kind"] == kind)
     r = pd.read_csv(h, index_col=0, parse_dates=True)["Close"].pct_change().abs().dropna()
     if not fed:
         return None
@@ -361,9 +389,17 @@ def _latest_report() -> dict | None:
 
 def _backtest() -> dict | None:
     p = config.DATA_DIR / "backtest" / "results.json"
-    if not p.exists():
+    r = _load_optional(p, None)
+    if r is None:
         return None
-    r = json.loads(p.read_text())
+    try:
+        return _backtest_view(r)
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        tickctx.warn(f"data/backtest/results.json could not be read ({type(e).__name__}), so the site skipped it this update")
+        return None
+
+
+def _backtest_view(r: dict) -> dict:
     out = {"generated": r["generated"], "data_end": r["data_end"], "window_days": r["window_days"], "portfolios": {}}
     for k, v in r["portfolios"].items():
         w = {kk: vv for kk, vv in v["windows_all"].items() if kk != "windows"}
@@ -504,14 +540,15 @@ def build(tick_report: dict | None = None) -> dict:
     out["cpi_days"] = _fed_days("cpi")   # past and coming Fed and CPI days, for chart markers
     out["moves"] = _moves([x for x in out["seasons"] if x.get("mode") != "combined"])
     out["weeks"] = _weeks([x for x in out["seasons"] if x.get("mode") != "combined"])
-    odds_f = config.DATA_DIR / "backtest" / "odds.json"
-    if odds_f.exists():
-        out["odds"] = json.loads(odds_f.read_text())
+    odds = _load_optional(config.DATA_DIR / "backtest" / "odds.json", None)
+    if odds is not None:
+        out["odds"] = odds
     rv, out["rivals_rule"] = rivals.load_config(config.CONFIG_DIR / "rivals.json")
     out["rivals"] = [{"name": r["name"]} for r in rv]   # their scoreboards are fetched here, into rivals.json
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
-    notes = json.loads((REPORTS_DIR / "bot_notes.json").read_text()) if (REPORTS_DIR / "bot_notes.json").exists() else {}
-    changes = json.loads((REPORTS_DIR / "changes.json").read_text()) if (REPORTS_DIR / "changes.json").exists() else []
+    notes = _load_optional(REPORTS_DIR / "bot_notes.json", {}, lambda v: isinstance(v, dict))
+    changes = [c for c in _load_optional(REPORTS_DIR / "changes.json", [], lambda v: isinstance(v, list))
+               if isinstance(c, dict) and isinstance(c.get("bot"), str)]
     strat = config.strategies()
     s1 = next((s for s in seasons.all_seasons() if s.get("mode") == "official"), None)
     out["bots"] = {}
@@ -525,13 +562,17 @@ def build(tick_report: dict | None = None) -> dict:
     out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
     diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
     if diaries:
-        out["diary"] = {"date": diaries[-1].stem, "lines": json.loads(diaries[-1].read_text())}
+        lines = _load_optional(diaries[-1], None)
+        if lines is not None:
+            out["diary"] = {"date": diaries[-1].stem, "lines": lines}
     try:
         from . import claude_pick
         pk = claude_pick.load()
         out["claude_pick"] = {"as_of": pk["as_of"], "reasoning": pk["reasoning"], "targets": pk["targets"]}
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    if out["tick"] is not None and tickctx.peek():   # unreadable content files, on the site's health line too
+        out["tick"] = {**out["tick"], "warnings": [*out["tick"].get("warnings", []), *tickctx.peek()]}
     store.write_site("summary.json", out)
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     bt = _backtest()
