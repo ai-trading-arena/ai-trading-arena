@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -24,16 +24,27 @@ class Panel:
     low: pd.DataFrame
     close: pd.DataFrame
     volume: pd.DataFrame
+    # adv()/vol() results by window (performance review, Dec 23): a tick asked for the same full-panel rolling
+    # averages once per bot. Same numbers, computed once per panel. Callers must not modify what they get back.
+    _memo: dict = field(default_factory=dict, init=False, repr=False, compare=False)
 
     @property
     def dates(self) -> pd.DatetimeIndex:
         return self.close.index
 
+    def _cached(self, key, make):
+        # Keyed on the frames' identities too, so a panel whose close or volume frame is swapped recomputes.
+        k = (key, id(self.close), id(self.volume))
+        if k not in self._memo:
+            self._memo[k] = make()
+        return self._memo[k]
+
     def adv(self, window: int = 20) -> pd.DataFrame:
-        return (self.close * self.volume).rolling(window, min_periods=5).mean()
+        return self._cached(("adv", window), lambda: (self.close * self.volume).rolling(window, min_periods=5).mean())
 
     def vol(self, window: int = 20) -> pd.DataFrame:
-        return np.log(self.close).diff().rolling(window, min_periods=10).std() * np.sqrt(252)
+        return self._cached(("vol", window),
+                            lambda: np.log(self.close).diff().rolling(window, min_periods=10).std() * np.sqrt(252))
 
 
 INSIDER_DIR = config.DATA_DIR / "insiders"   # whale bot data, downloaded from the insider-data release (git-ignored)

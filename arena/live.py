@@ -363,7 +363,8 @@ def publish(report: dict, sess: str) -> None:
     pub = public_report(report)
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
-                   "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {})})
+                   "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {}),
+                   **({"kalshi_seconds": report["kalshi_seconds"]} if "kalshi_seconds" in report else {})})
 
 
 def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
@@ -377,6 +378,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     if ended and acct.s.get("final"):
         return "final"
     n_trades = len(acct.s["trades"])
+    t_k = _time.time()
     try:
         _settle_and_mark_bets(acct, kalshi, ts)
         r = rules()
@@ -411,6 +413,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
                                                                             for k, p in acct.s["positions"].items() if eq}}])
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
+    _note_kalshi_seconds(report, _time.time() - t_k)
     return record(s, cid, acct, acct.after_tax(), n_trades, ended, ts)
 
 
@@ -436,6 +439,14 @@ def _series_today(kalshi, categories, today: str) -> dict:
         except OSError:
             pass
     return series
+
+
+def _note_kalshi_seconds(report: dict, seconds: float) -> None:
+    """Time spent on Kalshi data this tick (settling, marking and the market scan), for the run log."""
+    report["kalshi_seconds"] = round(report.get("kalshi_seconds", 0.0) + seconds, 1)
+
+
+KALSHI_SERIES_CACHE = "cache/kalshi_series.json"   # in the store (data branch), refreshed once a day
 
 
 def _save_scan(acct, tally: dict, today: str, ts: str) -> None:
@@ -533,3 +544,6 @@ if __name__ == "__main__":
     if rep.get("nothing_saved"):
         print("::error::every bot failed this update, so nothing was saved (see the warnings above)")
         sys.exit(1)
+
+
+_kalshi_series = _series_today   # same daily cache, earlier name used by tests
