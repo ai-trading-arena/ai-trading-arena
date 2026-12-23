@@ -167,6 +167,37 @@ def rivals_problems(page, site: Path, url: str, tag: str, out: Path, teams: dict
     return problems
 
 
+# Crystal Ball's bet timeline draws its day lines at New York midnights and labels them with the New York date, so a
+# viewer east of UTC (Berlin, Tokyo) sees the same days as everyone else (review L5, Dec 23).
+TIMELINE_DAYS = """async () => {
+  const m = await import('/js/insights.js'), out = [];
+  const start = '2099-01-05T03:00:00Z', end = '2099-01-07T20:00:00Z';
+  const box = m.betTimeline([{ start, end, stake: 100, status: 'won', gain: 50, q: 'Qxtown high above 40F?', side: 'yes' }]);
+  const bar = box.querySelector('.tl-row line'), lo = Date.parse(start), hi = Date.parse(end);
+  const x1 = +bar.getAttribute('x1'), x2 = +bar.getAttribute('x2');
+  const lines = [...box.querySelectorAll('line.tl-day')], labels = [...box.querySelectorAll('text.pay-axis')].map(t => t.textContent);
+  if (labels.join() !== 'Jan 5,Jan 6,Jan 7') out.push('day labels ' + labels.join(' / ') + ' (want Jan 5 / Jan 6 / Jan 7)');
+  lines.forEach((l, i) => {
+    const t = lo + (+l.getAttribute('x1') - x1) / (x2 - x1) * (hi - lo);
+    const hm = new Date(t).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' });
+    if (hm !== '00:00') out.push(`day line ${i + 1} is at ${hm} New York time, not midnight`);
+  });
+  return out;
+}"""
+
+
+def timeline_day_problems(browser, url: str) -> list[str]:
+    out = []
+    for tz in ("Europe/Berlin", "Asia/Tokyo", "America/Los_Angeles"):
+        ctx = browser.new_context(timezone_id=tz)
+        page = ctx.new_page()
+        page.route(lambda u: not u.startswith(url), lambda r: r.fulfill(status=404, body="not available in tests"))
+        page.goto(url)
+        out += [f"bet timeline in {tz}: {x}" for x in page.evaluate(TIMELINE_DAYS)]
+        ctx.close()
+    return out
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -237,6 +268,7 @@ def main(out_dir: str = "out/ui") -> int:
                 problems += rivals_problems(page, site, url, f"{name}/{scheme}", out, teams)
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
+        problems += timeline_day_problems(b, url)
         b.close()
     srv.shutdown()
     print("\n".join(problems) or f"website check passed: {len(TABS)} tabs x phone/desktop x light/dark")

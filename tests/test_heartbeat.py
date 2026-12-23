@@ -168,3 +168,60 @@ def test_keepalive_runs_at_any_hour():
     assert "%H%M" not in script and "%u" not in script     # no market-hours window left
     assert "heartbeat.yml/dispatches" in script
     assert "failed in the last hour" in script             # a heartbeat that keeps failing isn't restarted in a loop
+
+
+ONCE = "Skip a late scheduled run when tonight's nightly already ran"
+
+
+def _run_once(tmp_path, now: str, event: str, runs: list[dict], gh_fails: bool = False) -> tuple[str, str]:
+    """The nightly's first step with a fake gh (serves `runs`) and a fake clock; returns (skip output, log)."""
+    from tests.test_workflows import _step_script as step
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    runs_f, out_f = tmp_path / "runs.json", tmp_path / "out"
+    runs_f.write_text(json.dumps({"workflow_runs": runs}))
+    out_f.write_text("")
+    real_date = shutil.which("date")
+    (bindir / "date").write_text(f'#!/bin/bash\nexec {real_date} -d "@{utc(now.rstrip("Z"))}" "$@"\n')
+    (bindir / "gh").write_text("#!/bin/sh\nexit 1\n" if gh_fails else f"#!/bin/sh\ncat {runs_f}\n")
+    for f in bindir.iterdir():
+        f.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "REPO": "o/r", "RUN_ID": "900",
+           "EVENT": event, "GITHUB_OUTPUT": str(out_f)}
+    r = subprocess.run(["bash", "-e", "-c", step("nightly.yml", ONCE)], cwd=tmp_path, env=env, capture_output=True,
+                       text=True, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return out_f.read_text().strip(), r.stdout
+
+
+def _r(i, created, status="completed", conclusion="success"):
+    return {"id": i, "created_at": created, "status": status, "conclusion": conclusion}
+
+
+ME = _r(900, "2026-12-22T07:55:00Z", "in_progress", None)       # the late scheduled run itself
+
+
+@pytest.mark.parametrize("runs, event, skip", [
+    # Dec 22: the heartbeat started tonight's nightly at 03:00; GitHub's scheduled run arrives at 07:55.
+    ([ME, _r(899, "2026-12-22T03:00:10Z")], "schedule", True),
+    ([ME, _r(899, "2026-12-22T03:00:10Z", "in_progress", None)], "schedule", True),
+    ([ME, _r(899, "2026-12-22T03:00:10Z", conclusion="failure")], "schedule", False),   # it failed: try again
+    ([ME, _r(898, "2026-12-21T07:55:00Z")], "schedule", False),                          # yesterday's doesn't count
+    ([ME], "schedule", False),                                                           # only itself
+    ([ME, _r(899, "2026-12-22T03:00:10Z")], "workflow_dispatch", False),                 # by hand: always in full
+])
+def test_late_scheduled_nightly_skips_when_tonights_already_ran(tmp_path, runs, event, skip):
+    out, log = _run_once(tmp_path, "2026-12-22T08:00Z", event, runs)
+    assert out == f"skip={'true' if skip else 'false'}"
+    assert ("skipping this late scheduled run" in log) == skip
+
+
+def test_nightly_runs_in_full_when_the_run_list_cannot_be_read(tmp_path):
+    out, log = _run_once(tmp_path, "2026-12-22T08:00Z", "schedule", [], gh_fails=True)
+    assert out == "skip=false" and "could not read the nightly runs" in log
+
+
+def test_nightly_long_job_waits_for_the_check():
+    text = (ROOT / ".github" / "workflows" / "nightly.yml").read_text()
+    assert "needs: once" in text and "if: needs.once.outputs.skip != 'true'" in text
+    assert "${{ github.run_id }}" in text and "$RUN_ID" in text      # passed through env, never pasted into the script

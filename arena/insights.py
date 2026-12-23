@@ -8,8 +8,9 @@ no em dashes.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
+from . import calendar as cal
 from . import config
 
 # ---------------------------------------------------------------- shared helpers
@@ -17,6 +18,33 @@ from . import config
 
 def _day(t: str) -> str:
     return str(t)[:10]
+
+
+def _today_et() -> date:
+    """Today's New York date (the site is rebuilt in the evening, when the UTC date is already tomorrow)."""
+    return datetime.now(cal.ET).date()
+
+
+def _market_day(t: str) -> str | None:
+    """The New York date of an equity point taken on a trading day at or after the 9:30 AM open, else None.
+    Off-hours ticks write a point every hour at night and on weekends; those don't make a day "today"."""
+    try:
+        dt = datetime.fromisoformat(str(t))
+    except ValueError:
+        return None
+    dt = dt.replace(tzinfo=cal.ET) if dt.tzinfo is None else dt.astimezone(cal.ET)
+    if cal.is_trading_day(dt.date()) and dt.time() >= time(9, 30):
+        return dt.date().isoformat()
+    return None
+
+
+def _last_market_day(equity: list[dict]) -> str:
+    """The last trading day with a point after the open; the last point's date when there is none yet."""
+    for p in reversed(equity):
+        d = _market_day(p["t"])
+        if d:
+            return d
+    return _day(equity[-1]["t"])
 
 
 def _qty(lots: list[dict]) -> float:
@@ -143,13 +171,13 @@ def hold_days(trades: list[dict], lots: dict, today: str) -> dict:
     for t in sorted(trades, key=lambda t: t.get("time", "")):
         d, q = date.fromisoformat(_day(t["time"])), float(t.get("qty", 0))
         if str(t.get("side", "")).upper() == "BUY":
-            queues.setdefault(t["sym"], []).append([d, q])
+            queues.setdefault(t["sym"], []).append([d, q, float(t.get("price", 0))])
             continue
         n_sales += 1
         qu = queues.get(t["sym"], [])
         while q > 1e-9 and qu:
             take = min(q, qu[0][1])
-            w = take * float(t.get("price", 0)) or take
+            w = take * qu[0][2] or take     # dollars paid (an expired option's sale price is 0)
             closed_d += (d - qu[0][0]).days * w
             closed_w += w
             qu[0][1] -= take
@@ -171,7 +199,8 @@ def hold_days(trades: list[dict], lots: dict, today: str) -> dict:
 
 
 def trade_pace(trades: list[dict], equity: list[dict]) -> dict:
-    days = sorted({_day(p["t"]) for p in equity})
+    """Trades, trading days it has run (nights, weekends and holidays don't count) and days it traded."""
+    days = {d for d in (_market_day(p["t"]) for p in equity) if d}
     busy = sorted({_day(t["time"]) for t in trades})
     return {"trades": len(trades), "days": len(days), "trade_days": len(busy)}
 
@@ -255,7 +284,7 @@ def _moonshot(p: dict, st: dict, pos: dict) -> list[str]:
             continue
         u, exp, kind, k = opt.parse(sym)
         s_px = float(st["last_prices"].get(u, 0))
-        days = (exp - date.today()).days
+        days = (exp - _today_et()).days
         val = q * float(st["last_prices"].get(sym, 0))
         if s_px:
             need = k / s_px - 1
@@ -421,7 +450,7 @@ def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity:
         out["best"] = [g for g in gains if g["gain"] >= 1][:3]
         out["worst"] = [g for g in gains[::-1] if g["gain"] <= -1][:3]
     if equity:
-        today = _day(equity[-1]["t"])
+        today = _last_market_day(equity)
         monday = (date.fromisoformat(today) - timedelta(days=date.fromisoformat(today).weekday())).isoformat()
         syms = sorted({s for s in (st.get("lots") or {})} | {t["sym"] for t in trades if _day(t["time"]) >= monday})
         plain = [s for s in syms if " " not in s]
@@ -433,7 +462,7 @@ def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity:
                 out[key] = c
         if out.get("week") and out.get("today") and out["week"]["total"] == out["today"]["total"]:
             out.pop("week")
-        out["hold"] = hold_days(trades, st.get("lots") or {}, today)
+        out["hold"] = hold_days(trades, st.get("lots") or {}, _day(equity[-1]["t"]))
     out["trades"] = trade_extremes(st.get("realized", []))
     out["pace"] = trade_pace(trades, equity)
     lines = decides(strategy, p, st, trades)
