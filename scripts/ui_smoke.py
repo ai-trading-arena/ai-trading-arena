@@ -265,6 +265,21 @@ def main(out_dir: str = "out/ui") -> int:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                # The practice wrap-up (P-20261223-1): no tab button of its own, opened from About by its link.
+                page.click('[data-tab="about"]')
+                page.click('#tab-about a[href="#practice"]')
+                page.wait_for_timeout(700)
+                text = page.inner_text("#tab-practice") if page.is_visible("#tab-practice") else ""
+                bad = re.search(r"\b(undefined|NaN|null)\b", text)
+                if len(text.strip()) < 200 or bad or "Bugs practice caught" not in text:
+                    problems.append(f"{name}/{scheme}/practice wrap-up: looks empty or broken"
+                                    + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
+                problems += [f"{name}/{scheme}/practice wrap-up: accessibility: {x}" for x in page.evaluate(A11Y, "#tab-practice")]
+                page.screenshot(path=str(out / f"{name}-{scheme}-practice.png"), full_page=(name == "desktop"))
+                page.click('#tab-practice a[href="#about"]')
+                page.wait_for_timeout(300)
+                if not page.is_visible("#tab-about"):
+                    problems.append(f"{name}/{scheme}/practice wrap-up: 'Back to About' did not go back")
                 problems += rivals_problems(page, site, url, f"{name}/{scheme}", out, teams)
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()

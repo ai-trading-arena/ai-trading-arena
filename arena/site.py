@@ -577,6 +577,91 @@ def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
     return out
 
 
+PRACTICE_RECORD = "practice_record.json"   # in the store root, next to site/: the practice result, frozen once final
+
+
+def _practice_done(s: dict) -> bool:
+    """True once a practice season is over and every account has its final result: an official close for stock
+    accounts (arena.final), any final for prediction-market accounts."""
+    if s.get("status") != "finished":
+        return False
+    for c in s["competitors"]:
+        if not c.get("started") or c.get("pending"):
+            continue
+        f = c.get("final") or {}
+        if not f or (f.get("source") != "official_close" and c.get("strategy") != "crystal"):
+            return False
+    return True
+
+
+def _practice_rows(s: dict) -> list[dict]:
+    """Each started account's after-tax value (its final result once it has one), best first."""
+    start, rows = s.get("starting_cash", 100_000), []
+    for c in s["competitors"]:
+        if not c.get("started") or c.get("pending"):
+            continue
+        fin = c.get("final") if isinstance(c.get("final"), dict) else {}
+        at = fin.get("after_tax", c["after_tax"])
+        rows.append({"id": c["id"], "name": c["name"], "after_tax": round(at, 2), "return_pct": round(at / start - 1, 4),
+                     "n_trades": c.get("n_trades", 0), "benchmark": bool(c.get("benchmark")),
+                     **({"final": fin["source"]} if fin.get("source") else {})})
+    return sorted(rows, key=lambda r: -r["after_tax"])
+
+
+def _wrapup_text_ok(v) -> bool:
+    return isinstance(v, dict) and isinstance(v.get("bugs", []), list) and isinstance(v.get("bots", {}), dict)
+
+
+def practice_wrapup(built: list[dict]) -> dict | None:
+    """The practice wrap-up screen (P-20261223-1): final practice standings for the bots and The League, the bugs
+    practice caught and what changed for each bot. The standings come from the practice seasons ("rehearsal" mode)
+    and are frozen in the store once every account has its official final, so the screen keeps showing the practice
+    result after Season 1 starts (and even if a practice season file or a League player is later removed). Until
+    then it is "practice so far", refreshed each update; a League player missing from today's roster keeps the row
+    the last update saw. The words come from reports/practice_wrapup.json (content, so it can change without CI)."""
+    path = store.root() / PRACTICE_RECORD
+    prev = None
+    if path.exists():
+        try:
+            prev = json.loads(path.read_text())
+            if not isinstance(prev, dict) or not isinstance(prev.get("seasons"), list):
+                prev = None
+        except (OSError, ValueError):
+            prev = None
+    if prev and prev.get("frozen"):
+        record = prev
+    else:
+        practice = [s for s in built if s.get("mode") == "rehearsal"]
+        if not practice:
+            if not prev:
+                return None
+            record = prev
+        else:
+            old = {x.get("id"): x for x in (prev or {}).get("seasons", []) if isinstance(x, dict)}
+            out = []
+            for s in practice:
+                rows = _practice_rows(s)
+                have = {r["id"] for r in rows}
+                rows += [r for r in old.get(s["id"], {}).get("standings", []) if isinstance(r, dict) and r.get("id") not in have]
+                rows.sort(key=lambda r: -r.get("after_tax", 0))
+                out.append({"id": s["id"], "kind": "league" if s["id"].startswith("family") else "bots", "name": s["name"],
+                            "start": s["start"], "end": s["end"], "status": s["status"], "official": _practice_done(s),
+                            "standings": rows})
+            out.sort(key=lambda x: (x["kind"] != "bots", x["id"]))   # the bots first, then The League
+            record = {"frozen": all(x["official"] for x in out), "as_of": datetime.now().astimezone().isoformat(timespec="seconds"),
+                      "seasons": out}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(record, separators=(",", ":")))
+    text = _load_optional(REPORTS_DIR / "practice_wrapup.json", {}, _wrapup_text_ok)
+    names = {r["id"]: r["name"] for x in record["seasons"] if x.get("kind") == "bots" for r in x.get("standings", [])}
+    bots = [{"id": k, "name": names.get(k, k), "line": v} for k, v in (text.get("bots") or {}).items()
+            if not k.startswith("_") and isinstance(v, str)]
+    bugs = [b for b in text.get("bugs", []) if isinstance(b, dict) and isinstance(b.get("what"), str)]
+    return {**record, "intro": text.get("intro") if isinstance(text.get("intro"), str) else None,
+            "league_note": text.get("league") if isinstance(text.get("league"), str) else None,
+            "text_updated": text.get("updated"), "bugs": bugs, "bots": bots}
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     if tick_report:
@@ -613,6 +698,9 @@ def build(tick_report: dict | None = None) -> dict:
                 entry["award_race"] = race
         out["seasons"].append(entry)
     out["seasons"] += _combined_views(out["seasons"])
+    wrap = practice_wrapup([x for x in out["seasons"] if x.get("mode") != "combined"])
+    if wrap:
+        store.write_site("practice_wrapup.json", wrap)   # the About tab's "Practice wrap-up" (#practice) reads it
     _write_recipe_prices()
     out["report"] = _latest_report()
     out["market"] = _market()

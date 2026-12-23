@@ -1,0 +1,35 @@
+{
+  "_doc": "Words for the practice wrap-up screen (About tab, #practice; P-20261223-1). arena/site.py adds the standings from the practice runs. Plain English, short, no em dashes, nicknames only. Draft written Dec 23; the final pass is due Jan 3, after the last practice day.",
+  "updated": "2026-12-23",
+  "intro": "Practice ran on real prices from Dec 21 to Jan 3 with pretend money, so problems could be fixed before anything counts. Nothing here carries over: every account restarts at $100,000 when Season 1 and The League begin on Jan 4.",
+  "bugs": [
+    {"what": "Crystal Ball bet both sides of one football game (two bets that could never both win) and put over 80% of its money on four bets about a single college game.",
+     "fix": "Every question about one game now counts as one bet: one side per game, and at most a quarter of its money on any one game (the owner set 25% for Season 1)."},
+    {"what": "Moonshot's first option came from an old pick made on Dec 9, so it was 38% above the price instead of the about 15% its rules call for.",
+     "fix": "A bot with no option now buys a fresh one at today's price. The old one rode to the end of practice; Season 1 starts on the fixed code."},
+    {"what": "Cautious borrowed money to put 195% of its value into health care on day one, because its 60% limit arrived minutes after its first trade.",
+     "fix": "The limit of 60% in one fund holds from the very first trade now."},
+    {"what": "The bookkeeping check said Moonshot's trade records didn't match its cash. The records rounded prices to 4 decimals, and Moonshot buys options costing about a tenth of a cent by the million.",
+     "fix": "Trade records keep 10 decimals now, so they match the cash, and the check is strict again."},
+    {"what": "Whale Watcher's reader of insider filings skipped buys whose price had a footnote, and counted filings with obvious typos (one claimed a $104 billion buy of a small company).",
+     "fix": "Typo filings are thrown out, footnoted prices are read, and each month's stocks are picked on that month's first trading day."},
+    {"what": "On the first day, most scheduled updates never started, and the ones that did stopped before the closing bell.",
+     "fix": "Each update now makes sure the next one is on its way, and a long-running timer hands off to a fresh one before the close."},
+    {"what": "One night the price download had no stock prices for Dec 22.",
+     "fix": "A missing day is now filled from a second source of daily prices."},
+    {"what": "The award race showed a market code instead of the question for Crystal Ball's bets, and The League's race replay showed every player at $100,000.",
+     "fix": "Both show the real question and the real numbers now."},
+    {"what": "Funds that hold T-bills drop a little on the day they pay out interest, and the arena doesn't credit that payout, so parking money in T-bills shows small losses.",
+     "fix": "Not changed yet: crediting payouts would change the scoring rules, so the owner decides."}
+  ],
+  "bots": {
+    "moonshot": "Buys a fresh call option at today's price when it holds none, so Season 1's first option should be about 15% above the price and about 30 days out.",
+    "aggressive": "No rule change. Its dip-buying rule waited the whole time because every 3x fund it trades stayed below its 200-day trend line, which is the rule doing its job.",
+    "steady": "No rule change. It sat in T-bills while the S&P 500 was below its trend line, and showed the T-bill payout dip the owner will decide on.",
+    "cautious": "Never holds more than 60% in one fund, from its very first trade.",
+    "whale": "Reads insider filings more carefully and picks each new month's stocks on that month's first trading day (Jan 4 for Season 1).",
+    "crystal": "Treats every question about one game as one bet: one side per game, at most 25% of its money on a game (the owner's Season 1 rule).",
+    "claude": "No change to how it picks. If a night's pick is ever missing, it now keeps what it holds instead of selling everything."
+  },
+  "league": "The League's recipes ran just as written, and practice didn't change any of them. Entries for The League closed on Jan 2."
+}

@@ -102,6 +102,10 @@
     </section>
     <section id="tab-about" class="tab" hidden>
       <div class="panel prose">
+        <h2>Practice wrap-up</h2>
+        <p>Before the real race, every bot practiced on real prices from Dec 21 to Jan 3. See how practice ended, the bugs it caught and what changed for each bot. <a href="#practice">Open the practice wrap-up</a></p>
+      </div>
+      <div class="panel prose">
         <h2>How it works</h2>
         <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and makes the trades each strategy calls for (most bots decide once a day; Crystal Ball looks for bets from 10 AM to 4 PM ET). Claude never places trades: it writes the daily analysis, researches better strategies, reworks each bot inside its own style, and proposes other improvements (the site, the rules) for the owner to approve.</p>
         <h3>The competitors</h3>
@@ -163,6 +167,13 @@
         </ul>
       </div>
         </section>
+    <section id="tab-practice" class="tab" hidden>
+      <div class="panel prose">
+        <p><a href="#about">Back to About</a></p>
+        <h2>Practice wrap-up</h2>
+        <div id="practice-body"><p class="empty">Loading the practice wrap-up...</p></div>
+      </div>
+    </section>
   </main>
   <div id="gloss" class="gloss" role="tooltip" hidden></div>
   <dialog id="quick" class="quick" aria-label="Bot quick view"></dialog>

@@ -188,6 +188,7 @@ Two surfaces, both phone friendly:
    - Positions, trade blotter, cost breakdown (fees, slippage, interest, tax)
    - Daily Claude report, backtest odds, health status
    - Tabs: Leaderboard, Bots, The League, Learn, About (Crystal Ball's bets live on its bot page; #predictions links open it)
+   - Practice wrap-up (`practice.js`, #practice, linked from About): final practice standings for the bots and The League, the bugs practice caught and what changed for each bot. `arena/site.py` writes `practice_wrapup.json` from the practice seasons and freezes the standings in the store (`practice_record.json`) once every account has its official final, so it stays the same after Season 1 starts; the words come from `reports/practice_wrapup.json`
    - Each bot page's Insights box (`insights.js`, written by `arena/insights.py`) and the rival arenas' head-to-head or podium (`rivals.js`, from the site's `rivals.json`)
 2. **Control Room** (private claude.ai page, opens in the Claude app):
    - Proposals list with checkboxes (your picks are saved in the page's database and read by the nightly builder)
