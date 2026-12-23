@@ -21,6 +21,8 @@ Status is one of: open, approved, rejected, done.
 | P-20261223-2 | Show how much Crystal Ball has riding on each game | done | 2026-12-23 | money-on-this-game bar on each open-bet card, Insights note above a quarter |
 | P-20261223-3 | Decide: a cap on any single Crystal Ball bet for Season 1? | done | 2026-12-23 | Owner chose 25% per game; max_share_per_event 0.25 (backtest: no difference, cap binds only live) |
 | P-20261223-4 | Decide: should bots get fund payouts (dividends) in Season 1? | done | 2026-12-23 | Owner approved: payouts credited live and in the backtest, taxed as ordinary income (generic setting); commit 7f0b9aa |
+| P-20261223-5 | Use Alpaca's price history for Whale Watcher's small and gone-private stocks | open | | |
+| P-20261223-6 | Decide: enforce "entries close Jan 2" for The League? | open | | |
 
 ## Waiting for a decision (used only when no page tool was available)
 
