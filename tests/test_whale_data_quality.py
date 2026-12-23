@@ -133,3 +133,14 @@ def test_live_tick_decides_new_month_on_its_first_day(monkeypatch):
     from arena import live
     assert live._strategy_targets(panel, p, date(2027, 1, 4)) == jan
     assert live._strategy_targets(panel, p) == old_way
+
+
+def test_one_day_price_gap_does_not_drop_a_pick():
+    import pandas as pd
+    from arena import strategies
+    idx = pd.date_range("2026-12-15", periods=6, freq="B")
+    close = pd.DataFrame({"QXA": [10, 10, 10, 10, 10, None], "QXB": [20] * 6}, index=idx, dtype=float)
+    row = strategies._recent_rows(close).iloc[-1]
+    assert row["QXA"] == 10 and row["QXB"] == 20
+    far = pd.DataFrame({"QXA": [10] + [None] * 7}, index=pd.date_range("2026-12-01", periods=8, freq="B"), dtype=float)
+    assert pd.isna(strategies._recent_rows(far).iloc[-1]["QXA"])        # more than 5 days stale: not a price

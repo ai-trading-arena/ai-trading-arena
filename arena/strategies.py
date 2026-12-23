@@ -211,7 +211,7 @@ def _insider_latest(panel: Panel, p: dict, today=None) -> dict:
     last = panel.dates[-1]
     if today is not None and (today.year, today.month) > (last.year, last.month):
         i, day = len(panel.dates) - 1, pd.Timestamp(today)
-    picks = whale_picks(df, panel.close.iloc[i], panel.adv().iloc[i], day, p)
+    picks = whale_picks(df, _recent_rows(panel.close).iloc[i], _recent_rows(panel.adv()).iloc[i], day, p)
     n = p.get("top_n", 8)
     cur = {t: 1.0 / n for t in picks}
     spare = 1.0 - sum(cur.values())
@@ -489,12 +489,21 @@ def whale_picks(df, close_row, adv_row, day, p: dict) -> list[str]:
     return picks
 
 
+PRICE_GAP_DAYS = 5   # a stock's last price this many trading days back still counts for picking
+
+
+def _recent_rows(df):
+    """A one-day gap in one source (Dec 22, 2026: Yahoo had no bars while Alpaca did) must not knock a stock out of
+    the picks: use its last price from up to PRICE_GAP_DAYS trading days back. Same in live and the backtest."""
+    return df.ffill(limit=PRICE_GAP_DAYS)
+
+
 def insider_targets(panel: Panel, p: dict) -> list[dict]:
     try:
         df = insider_purchases()
     except FileNotFoundError:   # data not downloaded: hold the fallback rather than crash a tick
         return [{p["fallback"]: 0.99} if p.get("fallback") else {} for _ in panel.dates]
-    adv, close = panel.adv(), panel.close
+    adv, close = _recent_rows(panel.adv()), _recent_rows(panel.close)
     out, cur, period = [], {}, None
     for i, day in enumerate(panel.dates):
         if (day.year, day.month) != period:   # refresh once a month
