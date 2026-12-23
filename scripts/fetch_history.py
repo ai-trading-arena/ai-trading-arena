@@ -130,6 +130,7 @@ def fill_from_alpaca(frames: dict[str, pd.DataFrame], now: datetime | None = Non
 
 
 DIV_FILE = OUT / "actions" / "dividends.csv"
+MAX_PAYOUT_SHARE = 0.25   # payouts above this share of the price are data errors
 
 
 def payouts_in(df: pd.DataFrame) -> pd.Series | None:
@@ -139,6 +140,14 @@ def payouts_in(df: pd.DataFrame) -> pd.Series | None:
         return None
     d = pd.to_numeric(df["Dividends"], errors="coerce").fillna(0.0)
     d = d[d > 0]
+    if "Close" in df.columns and len(d):
+        # A payout over MAX_PAYOUT_SHARE of the share price that day is a data error (real fund payouts are a few
+        # percent at most), so a typo can't hand a bot free money: drop it and say so.
+        close = pd.to_numeric(df["Close"], errors="coerce").reindex(d.index)
+        bad = close.notna() & (d > MAX_PAYOUT_SHARE * close)
+        if bad.any():
+            print(f"::warning::{int(bad.sum())} payout(s) over {MAX_PAYOUT_SHARE:.0%} of the share price dropped as a data error")
+            d = d[~bad]
     d.index = pd.DatetimeIndex([pd.Timestamp(t.date()) for t in d.index])
     return d.groupby(level=0).sum()
 

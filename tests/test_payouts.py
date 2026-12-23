@@ -235,7 +235,7 @@ def fh():
 
 def test_nightly_payouts_merge_never_wipes(fh, tmp_path):
     idx = pd.DatetimeIndex(["2026-11-02", "2026-12-01", "2026-12-21"])
-    df = pd.DataFrame({"Close": [1.0, 1.0, 1.0], "Dividends": [0.30, 0.0, 0.32]}, index=idx)
+    df = pd.DataFrame({"Close": [91.0, 91.0, 91.0], "Dividends": [0.30, 0.0, 0.32]}, index=idx)
     ser = fh.payouts_in(df)
     assert list(ser.index.strftime("%Y-%m-%d")) == ["2026-11-02", "2026-12-21"]
     assert fh.payouts_in(df.drop(columns="Dividends")) is None
@@ -252,3 +252,11 @@ def test_nightly_payouts_merge_never_wipes(fh, tmp_path):
     assert out.to_dict("records") == [{"date": "2026-10-01", "symbol": "SPY", "amount": 1.8},
                                       {"date": "2026-11-02", "symbol": "BIL", "amount": 0.3},   # corrected amount
                                       {"date": "2026-12-21", "symbol": "BIL", "amount": 0.32}]
+
+
+def test_implausible_payout_is_dropped_as_a_data_error(fh, capsys):
+    idx = pd.DatetimeIndex(["2026-11-02", "2026-12-01"])
+    df = pd.DataFrame({"Close": [91.0, 91.0], "Dividends": [0.30, 45.0]}, index=idx)   # $45 on a $91 fund: a typo
+    ser = fh.payouts_in(df)
+    assert list(ser.index.strftime("%Y-%m-%d")) == ["2026-11-02"]
+    assert "data error" in capsys.readouterr().out
