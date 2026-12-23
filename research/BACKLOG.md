@@ -134,6 +134,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Dec 26 (Fri):** first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
 - [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
+- [ ] **Dec 30:** run the reset rehearsal on a copy of the real data (`python scripts/reset_rehearsal.py --from-store ../store`, RUNBOOK "Reset rehearsal"). Fix every FAIL line before Jan 2. The Dec 23 run found one: an old "(hidden)" bet name in practice Crystal Ball's holdings history (shown on its practice page).
 - [ ] **Dec 31:** last practice day. Read the practice results for bugs and odd behaviour (each bot traded as its charter says? Crystal Ball bets sensible? League players priced?). Fix by Jan 2.
 - [ ] **Jan 2 (Sat):** first-Saturday work card ("December in review", practice). Entries close. Owner updates FAMILY_LEAGUE from the League page, then runs the roster check (see below) and one Trading tick.
 - [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges.
@@ -148,6 +149,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Monthly (1st):** Mix lab prices refresh; start a fresh worker session if the old one is slow or confused (owner re-points the scheduled tasks); data branch size check; re-run the security reviews if a lot changed.
 
 ### Before Jan 4 (build now)
+- [x] **Reset rehearsal** (done Dec 23, `scripts/reset_rehearsal.py`): walks the switch from practice to Season 1 (Dec 31 to Jan 5) on a copy of the real data branch with today's code, a fake clock and no network, and checks the practice finals, the $100,000 starts, the frozen practice record, the books, payouts, Moonshot's option, Crystal Ball's bets, the site and the roster. Test: tests/test_reset_rehearsal.py.
 - [x] **Roster check workflow** (done Dec 22, Actions "Roster check"): after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
 - [ ] **New League symbols:** if a family recipe needs a symbol outside config/universe.json, add it (universe, symbol_info, price history) before Jan 4.
 - [x] Done Dec 22 (all steps green; CPI dates into 2027; odds day_low). **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
