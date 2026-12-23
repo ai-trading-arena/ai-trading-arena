@@ -476,6 +476,11 @@ def _settle_and_mark_bets(acct, kalshi, ts: str) -> None:
         m = q.get(t)
         if not m:
             continue
+        pos = acct.s["positions"][key]
+        if pos.get("title") == "(hidden)" and m.get("title"):
+            # Hidden by the private-words guard before Kalshi text was allowed through (owner, Dec 23): take
+            # the market's own question back from Kalshi so the bet reads normally again.
+            pos["title"] = m["title"]
         if m["result"] in ("yes", "no"):
             acct.settle(key, m["result"] == side, ts)
         elif m["yes_bid"] is not None and m["yes_ask"] is not None:

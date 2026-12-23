@@ -17,6 +17,12 @@ nickname can't stop every bot's trades from being saved. A League player whose n
 private word is shown by their opaque id (p01, p02 ...) instead; any other matching text is replaced
 with "(hidden)". Then everything is scanned again and the exit code is 1 only if a match is left.
 Keys inside account state files (seasons/*/state/) are never renamed, since the engine reads them.
+
+Kalshi's own text passes (owner, Dec 23): a prediction market's question, subtitle and code come from Kalshi,
+not from us, so a private word inside them (a team, a town) is not ours to hide. kalshi_texts() collects those
+exact strings from Crystal Ball's records in the scanned files (bets: side or bet "yes"/"no") and from Kalshi
+data files (kalshi*.json), and the guard ignores them and only them. Everything we write, including our own
+words around a market's question (a reason, a report, a card, a nickname), is still checked.
 """
 from __future__ import annotations
 
@@ -178,6 +184,89 @@ def scan(paths: list[str], pat: re.Pattern) -> list[str]:
 
 
 HIDDEN = "(hidden)"
+
+# Kalshi text (see the module notes): fields of a bet record that are Kalshi's words or codes.
+KALSHI_FIELDS = {"title", "subtitle", "q", "question", "sym", "ticker", "event", "event_title"}
+_BET_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*:(yes|no)$")   # positions keyed "TICKER:side"
+
+
+def kalshi_texts(paths: list[str]) -> set[str]:
+    """Exact strings that came from Kalshi, found in the scanned JSON and JSONL files."""
+    out: set[str] = set()
+
+    def add(v):
+        if isinstance(v, str) and len(v.strip()) >= 4:
+            out.add(v)
+            if _BET_KEY.match(v):
+                out.add(v.rsplit(":", 1)[0])          # the market code alone
+
+    def walk(o, everything=False):
+        if isinstance(o, dict):
+            bet = o.get("bet") in ("yes", "no") or o.get("side") in ("yes", "no")
+            for k, v in o.items():
+                if everything or _BET_KEY.match(str(k)):
+                    add(k)
+                if (everything or bet) and k in KALSHI_FIELDS or everything:
+                    add(v)
+                walk(v, everything)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, everything)
+
+    for arg in paths:
+        if arg == "-":
+            continue
+        for f in _files(Path(arg)):
+            suffix = f.suffix.lower()
+            if suffix not in (".json", ".jsonl"):
+                continue
+            everything = f.name.lower().startswith("kalshi")
+            try:
+                text = f.read_text(encoding="utf-8")
+                docs = [json.loads(text)] if suffix == ".json" else [json.loads(l) for l in text.splitlines() if l.strip()]
+            except (ValueError, OSError, UnicodeDecodeError):
+                continue
+            for d in docs:
+                walk(d, everything)
+    return out
+
+
+class Masked:
+    """A private-words pattern that ignores the given exact strings (Kalshi's text): search, finditer and sub
+    see each such string as a blank, so only the words around it count."""
+
+    def __init__(self, pat: re.Pattern, allow: set[str]):
+        self.pat = pat
+        forms = {f for a in allow for f in (a, fold(a), html.escape(a), html.escape(a, quote=False),
+                                             json.dumps(a)[1:-1], json.dumps(a, ensure_ascii=False)[1:-1])}
+        self.forms = sorted((f for f in forms if len(f.strip()) >= 4), key=len, reverse=True)
+
+    def _mask(self, text: str) -> tuple[str, list[str]]:
+        kept: list[str] = []
+        for f in self.forms:
+            if f in text:
+                parts = text.split(f)
+                text = parts[0]
+                for rest in parts[1:]:
+                    kept.append(f)
+                    text += f"\x00{len(kept) - 1}\x00" + rest
+        return text, kept
+
+    def search(self, text: str):
+        return self.pat.search(self._mask(text)[0])
+
+    def finditer(self, text: str):
+        return self.pat.finditer(self._mask(text)[0])
+
+    def sub(self, repl: str, text: str) -> str:
+        masked, kept = self._mask(text)
+        out = self.pat.sub(repl, masked)
+        return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m[1])], out)
+
+
+def with_kalshi(pat: re.Pattern, paths: list[str]):
+    allow = kalshi_texts(paths)
+    return Masked(pat, allow) if allow else pat
 _ROSTER_ID = re.compile(r"^p\d{2}$")
 
 
@@ -347,8 +436,9 @@ def main(argv: list[str]) -> int:
         if "-" in targets:
             print("--redact works on files and folders, not stdin")
             return 2
-        return redact(targets, pat)
+        return redact(targets, with_kalshi(pat, targets))
     targets = argv or ["."]
+    pat = with_kalshi(pat, targets)
     bad = path_messages(targets, pat)
     hits = scan(targets, pat)
     for m in bad:

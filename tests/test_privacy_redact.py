@@ -81,7 +81,7 @@ def test_other_matches_hidden_state_keys_kept(tmp_path, monkeypatch, capsys):
 def test_match_in_a_state_key_is_not_renamed_and_still_blocks(tmp_path, monkeypatch, capsys):
     stt = tmp_path / "seasons" / "s" / "state"
     stt.mkdir(parents=True)
-    (stt / "x.json").write_text(json.dumps({"positions": {f"{TOWN}:yes": 1}}))
+    (stt / "x.json").write_text(json.dumps({"positions": {TOWN: 1}}))
     monkeypatch.setenv("PRIVATE_WORDS", TOWN)
     assert privacy.main(["--redact", str(tmp_path)]) == 1
     out = capsys.readouterr().out

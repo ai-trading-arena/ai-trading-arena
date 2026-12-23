@@ -22,6 +22,6 @@ rather than a public issue. Don't include personal information in a report.
   `pip-audit` scans every locked package for known vulnerabilities on every change. CodeQL scans the code weekly
   and on every change.
 - The dashboard is static, renders all data as text (never as HTML), and sets a strict Content Security Policy.
-- A private-words guard blocks real names, schools and towns from anything published.
+- A private-words guard blocks real names, schools and towns from anything we publish or write. Text that comes from Kalshi itself (a market's question and code) passes, by the owner's choice.
 - Rival arenas' scoreboards (`config/rivals.json`) are read on our side, never by visitors' browsers: `arena/rivals.py` fetches only https `*.github.io` addresses through `safe_get` (timeout, 400 KB cap, no redirect off the host's checks), keeps plain fields (short ids, text names, finite numbers) and writes `data/rivals.json`, which passes the private-words guard like all published data. The page's `connect-src` is `'self'` only.
 - The `protect-branches` ruleset blocks force pushes and deletion on `main`, `data` and `live`. Only the owner can switch it off (Settings, Rules, Rulesets); Claude's sessions cannot change rulesets or move tags. It has been switched off only briefly, for owner-approved history cleanup; CI's "Removed history stays out" step keeps removed commits from coming back.
