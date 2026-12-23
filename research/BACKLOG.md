@@ -119,7 +119,7 @@ During or after the season:
 - [x] Opening-day check moved to 10:20 AM ET (first decisions are saved by then).
 - [x] Met Dec 22: market mode started 9:00 AM ET, ticks every 15 min. Watch: check Dec 22-31 mornings.
 - [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
-- [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
+- [x] Entries close Jan 2 is displayed, not enforced: done Dec 23 (P-20261223-6), enforced by `arena/entries.py`, the tick and the Roster check, with an owner override. Still: never reuse or renumber a player id after Jan 4.
 
 - [x] Done Dec 23 (research 14, rejected). **Tax-aware execution for Cautious** (from research 06, Dec 22): sell the highest-cost lots first, avoid wash sales on weekly rebalances, and harvest losses before a short-term gain is booked. Backtest after tax before adopting. Result: the season score counts everything as sold at the final close in one tax year, so lot order, wash sales and harvesting net out; highest-cost lots first moved window results by $0.33 on average, no rebuy after a loss was noise. Only a multi-year account that pays tax each April gains (full run $196,554 vs $174,980). Lot choice lives in the shared broker (FIFO for every bot): owner decision if ever wanted; it would not change Season 1.
 

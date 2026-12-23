@@ -90,6 +90,15 @@ def test_latest_tick_warnings_become_plain_lines(arena):
     assert lv["no_prices"] == "FAIL" and lv["roster"] == "FAIL" and lv["held"] == "WARN"
 
 
+def test_entries_closed_players_sitting_out_warn_by_id(arena):
+    store, root = arena
+    w = ["The League: p07 joined after entries closed (2027-01-02), so it sits out"]
+    with (store / "runs" / "2026-12.jsonl").open("a") as f:
+        f.write(json.dumps({"t": (NOW - timedelta(minutes=5)).isoformat(), "source": "alpaca", "warnings": w}) + "\n")
+    res = _run(root)
+    assert _levels(res)["entries_closed"] == "WARN" and "p07 joined after entries closed" in monitor.text(res)
+
+
 def test_crystal_ball_outage_and_stuck_settlement(arena):
     store, root = arena
     with (store / "runs" / "2026-12.jsonl").open("w") as f:

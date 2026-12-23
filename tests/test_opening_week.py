@@ -208,6 +208,9 @@ def test_opening_week(week, tmp_path, monkeypatch):
     fresh("2027-01-03")
     rep = tick(_et(2027, 1, 4, 0, 12))
     assert {r["id"] for r in rep["seasons"]} == set(PRACTICE)   # Season 1 and the League start at 9:30
+    # Entries closed Jan 2: the first tick after records who is in (ids and recipe fingerprints only, no nicknames).
+    lock = (store / "seasons" / "family-league" / "entries_lock.json").read_text()
+    assert set(json.loads(lock)["players"]) == {"p01", "p02", "p03"} and "Qx" not in lock and "Test Pilot" not in lock
     for sid in PRACTICE:
         for cid in season.competitors(season.load(sid)):
             assert _state(store, sid, cid)["final"], (sid, cid)

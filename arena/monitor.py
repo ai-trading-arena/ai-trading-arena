@@ -120,6 +120,10 @@ class Checks:
         if any("roster secret" in w for w in ws):
             self.add(FAIL, "roster", "The League: the player list (FAMILY_LEAGUE secret) could not be read, so the players are sitting out. "
                                      "Fix the secret with the League page's Copy secret value button.")
+        late = [w.split(": ", 1)[-1] for w in ws if "after entries closed" in w or "outside the monthly change window" in w]
+        if late:   # ids only (the run log is public); arena/entries.py
+            self.add(WARN, "entries_closed", "The League: entries are closed, so these players sit out: " + "; ".join(late[:4])
+                     + ". Fix the FAMILY_LEAGUE secret, or accept on purpose (RUNBOOK, entries close).")
         if any(w.startswith("price history is stale") for w in ws):
             self.add(WARN, "stale_history", "Prices: the bots' daily price history is more than 4 days old (the nightly job may be failing).")
         held = [w for w in ws if " held off trading" in w or " waited:" in w or " held: no fresh pick" in w]

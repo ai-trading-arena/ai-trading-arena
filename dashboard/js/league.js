@@ -143,7 +143,7 @@ export function entriesBanner() {
   const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
-    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and text it to the League organizer, to start with everyone on ${nyDate(lg.start)}.`));
+    el("span", {}, ` Entries close ${when}, and no new players can join after that. Describe a portfolio in your own words (or try one below) and text it to the League organizer, to start with everyone on ${nyDate(lg.start)}.`));
 }
 // Honest hero line: "leads" only when the leader is beating the S&P 500; otherwise say nobody is yet.
 function leadLine(lead, bench) {

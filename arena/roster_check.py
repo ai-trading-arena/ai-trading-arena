@@ -2,6 +2,7 @@
 
     python -m arena.roster_check                 # reads FAMILY_LEAGUE (and PRIVATE_WORDS, if set)
     python -m arena.roster_check --store store   # also compares ids with the data branch's accounts
+                                                 # and, after entries close, with the entries record
 
 Run from Actions ("Roster check") after every change to the secret. Action logs are public, so every line
 names a player by id (p01, p02 ...) only: never a nickname, a recipe, a symbol or the secret itself.
@@ -126,8 +127,43 @@ def existing_ids(store: Path) -> dict[str, list[str]]:
     return out
 
 
+def entries_lines(comps: dict, store: Path | None, day: str | None = None) -> tuple[list[str], list[str]]:
+    """(problems, notes) for entries close (P-20261223-6), by id: compares the roster with the record the first
+    trading tick after the deadline wrote in the data branch. Read-only."""
+    from . import entries
+    probs: list[str] = []
+    notes: list[str] = []
+    f = SEASON_DIR / "family-league.json"
+    if not f.exists():
+        return probs, notes
+    s = json.loads(f.read_text())
+    close = entries.closes(s)
+    if not close:
+        return probs, notes
+    day = day or entries.today()
+    name = s.get("name", s["id"])
+    if day <= close:
+        notes.append(f"{name}: entries close {close}; after that a new player or a recipe changed outside the "
+                     "monthly change window is refused")
+        return probs, notes
+    if store is None:
+        notes.append(f"{name}: entries closed {close}, but without --store the roster can't be compared with the record")
+        return probs, notes
+    lock = entries.read_lock(s["id"], store)
+    good = {k: v for k, v in comps.items() if isinstance(k, str) and ROSTER_ID.match(k) and isinstance(v, dict)}
+    refused, _, ns = entries.evaluate(s, good, lock, day)
+    if lock is None:
+        notes.append(f"{name}: entries closed {close}; no record yet, so the next trading tick records the "
+                     f"{len(good)} player(s) in this roster as in")
+    notes += [f"{name}: {n}" for n in ns if not n.startswith("entries closed")]
+    for cid, why in sorted(refused.items()):
+        probs.append(f"{cid}: {why}, so it sits out. If that is on purpose, add "
+                     f"{entries.override_line(cid, good, day)} to \"entries_overrides\" in config/seasons/{s['id']}.json")
+    return probs, notes
+
+
 def check(raw: str | None, store: Path | None = None, private_words: str | None = None,
-          history: Path | None = None) -> tuple[list[str], list[str], int]:
+          history: Path | None = None, day: str | None = None) -> tuple[list[str], list[str], int]:
     """(problems, notes, players OK). Lines name players by id only."""
     probs: list[str] = []
     notes: list[str] = []
@@ -159,6 +195,7 @@ def check(raw: str | None, store: Path | None = None, private_words: str | None 
     today = date.today().isoformat()
     seen_names: dict[str, str] = {}
     ok = 0
+    ok_ids: set = set()
     for n, (cid, c) in enumerate(comps.items(), 1):
         if not isinstance(cid, str) or not ROSTER_ID.match(cid):
             probs.append(f"player #{n}: id must look like p01, p02 (got an id of length {len(cid)})")
@@ -211,6 +248,8 @@ def check(raw: str | None, store: Path | None = None, private_words: str | None 
                     mine += [f"next recipe: {e}" for e in recipe_problems(nxt["params"], uni, rules, history)]
         probs += [f"{cid}: {e}" for e in mine]
         ok += not mine
+        if not mine:
+            ok_ids.add(cid)
     if store is not None:
         have = existing_ids(store)
         if not have and not (store / "seasons").is_dir():
@@ -223,6 +262,10 @@ def check(raw: str | None, store: Path | None = None, private_words: str | None 
                 notes.append(f"{cid}: new player (no account yet)")
         for cid in sorted(set(have) - set(comps)):
             notes.append(f"{cid}: has an account in {', '.join(have[cid])} but is not in the roster (sits out)")
+    p, n = entries_lines(comps, store, day)
+    probs += p
+    notes += n
+    ok -= len(ok_ids & {line.split(":", 1)[0] for line in p})
     return probs, notes, ok
 
 

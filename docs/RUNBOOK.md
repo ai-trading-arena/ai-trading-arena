@@ -99,6 +99,7 @@ simulated money; nothing on this page can move real money.
     the FAMILY_LEAGUE secret (section e and the roster check).
   - *The League: the player list could not be read*: update FAMILY_LEAGUE with the League page's
     "Copy secret value" button, then run "Roster check".
+  - *The League: entries are closed, so these players sit out*: section (i).
   - *Books: accounts no longer match their trade ledgers*: section (b).
   - *Price history* or *Actions: the latest 'Nightly data and backtest' run failed*: Actions, "Nightly data and
     backtest", Run workflow. If it fails again, the watchdog session looks at the log.
@@ -110,11 +111,25 @@ simulated money; nothing on this page can move real money.
   - *Family card: no successful run this Saturday*: Actions, "Family card (Saturday)", Run workflow.
 - **Nothing here can move money.** The monitor only reads.
 
+## (i) Entries closed: a late player or an off-window recipe change
+
+- After Jan 2 the run log, the monitor and the Roster check say "p07 joined after entries closed" or "p03 changed its
+  recipe outside the monthly change window", by id. That player sits out; everyone else trades as before.
+- A mistake in the secret (wrong recipe pasted, an id renumbered): put it back with the League page's
+  **Copy secret value** button, then run "Roster check". The player trades again at the next update.
+- A monthly change: put the new recipe in the player's `"next"` with `"effective"` set to the next change day
+  (Feb 1 or Mar 1, `rules.change_days` in `config/seasons/family-league.json`), any time up to that day.
+- On purpose (you want to let a late player in, or accept a change now): the Roster check's PROBLEM line ends with
+  a line like `{"id": "p07", "recipe": "1a2b3c4d5e6f7a8b"}`. Ask Claude to add it to `"entries_overrides"` in
+  `config/seasons/family-league.json` and push to `main`; the ticks pick it up once CI passes (a few minutes).
+  It accepts that player with that exact recipe only. No freeze approval is needed: overrides aren't a season rule.
+
 ## Opening week checklist (owner, from the Dec 22 readiness audit)
 
 - **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal. A scheduled nightly that finishes in seconds with "skipping this late scheduled run" is also normal: the heartbeat already started tonight's run.
-- **Jan 2 or 3 (entries close Jan 2):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day.
+- **By the end of Jan 2 (entries close Jan 2, enforced):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day. The first trading update after midnight ET records who is in; a player added after that sits out unless you accept it (section (i)).
 - **Jan 2, right after updating the secret:** run "Roster check" from Actions. It checks every player's id, nickname and recipe against The League's rules and the private-words list, and names problems by player id only. Fix the secret until it says "N players OK".
+- **Jan 3, after the first update of the day:** run "Roster check" once more. It now compares the roster with the record of who is in (a NOTE says if the record isn't written yet) and should still say "N players OK". Run it again after every later change to the secret.
 - **Jan 3 evening:** check the latest CI run on main is green (the bots run the last version that passed). No risky changes after Jan 2.
 - **Jan 4 about 9:15 AM ET:** Actions, then "Market-day heartbeat", then "Run workflow" as a backup. Harmless if one is already running.
 - **Jan 4 after about 8:40 PM ET:** the nightly run should have saved the practice runs' official final results ("Official final results" step).

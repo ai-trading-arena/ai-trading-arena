@@ -25,8 +25,12 @@
     "param_tuning": "none",
     "structural_changes": "owner-only",
     "changes": "monthly: a new recipe takes effect on the first trading day of the next month",
-    "entries_close": "2027-01-02"
+    "entries_close": "2027-01-02",
+    "change_days": ["2027-02-01", "2027-03-01"],
+    "_entries": "Enforced (owner, Dec 23, P-20261223-6): after entries_close a new player or a recipe changed outside the monthly change window sits out. A monthly change goes in the roster's \"next\" with one of change_days as its effective date. See arena/entries.py."
   },
+  "_entries_overrides": "Owner-only, on purpose: accept a late player or an off-window change. One entry per acceptance, {\"id\": \"p07\", \"recipe\": \"<fingerprint>\"}, exactly as the Roster check prints it. Ids and recipe fingerprints only, never a nickname.",
+  "entries_overrides": [],
   "scoring": "after_tax_value_at_final_close",
   "public": true,
   "roster_secret": "FAMILY_LEAGUE"

@@ -22,7 +22,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261223-3 | Decide: a cap on any single Crystal Ball bet for Season 1? | done | 2026-12-23 | Owner chose 25% per game; max_share_per_event 0.25 (backtest: no difference, cap binds only live) |
 | P-20261223-4 | Decide: should bots get fund payouts (dividends) in Season 1? | done | 2026-12-23 | Owner approved: payouts credited live and in the backtest, taxed as ordinary income (generic setting); commit 7f0b9aa |
 | P-20261223-5 | Use Alpaca's price history for Whale Watcher's small and gone-private stocks | open | | |
-| P-20261223-6 | Decide: enforce "entries close Jan 2" for The League? | open | | |
+| P-20261223-6 | Decide: enforce "entries close Jan 2" for The League? | done | 2026-12-23 | Owner approved: after Jan 2 a new player or a recipe changed outside the monthly change window sits out, by id; owner override via entries_overrides (arena/entries.py) |
 
 ## Waiting for a decision (used only when no page tool was available)
 

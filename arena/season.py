@@ -63,6 +63,19 @@ def load(season_id: str) -> dict:
                       f"its players sit out until it is fixed", file=sys.stderr)
             roster = {}
             s["roster_error"] = type(e).__name__
+        if roster and s.get("mode") == "family" and (s.get("rules") or {}).get("entries_close"):
+            # Entries close (owner, Dec 23, P-20261223-6): a player who joined after the deadline sits out with no
+            # account; one whose recipe changed outside the monthly change window keeps its account but does not
+            # trade. Compared with the record the first tick after the deadline wrote (arena/entries.py).
+            from . import entries
+            refused = entries.verdicts(s, entries.raw_roster(s))
+            for cid, why in refused.items():
+                if why.startswith("joined after"):
+                    roster.pop(cid, None)
+                elif cid in roster:
+                    roster[cid]["sits_out"] = why
+            if refused:
+                s["entries_refused"] = refused
         s["competitors"] = {**s["competitors"], **roster}
     s["start_dt"] = datetime.fromisoformat(s["start"])
     s["end_dt"] = datetime.fromisoformat(s["end"])
@@ -79,8 +92,9 @@ def active(now: datetime, grace: timedelta = timedelta(hours=2)) -> list[dict]:
 
 
 def competitors(season: dict) -> dict:
-    """Competitors that trade. Ones marked "pending" (still in research) are shown on the dashboard only."""
-    return {k: v for k, v in season["competitors"].items() if not v.get("pending")}
+    """Competitors that trade. Ones marked "pending" (still in research) are shown on the dashboard only, and so are
+    League players sitting out for a recipe changed after entries closed ("sits_out", arena/entries.py)."""
+    return {k: v for k, v in season["competitors"].items() if not v.get("pending") and not v.get("sits_out")}
 
 
 def strategy_params(comp: dict) -> dict:
