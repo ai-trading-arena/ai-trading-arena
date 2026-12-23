@@ -237,8 +237,11 @@ class Masked:
 
     def __init__(self, pat: re.Pattern, allow: set[str]):
         self.pat = pat
-        forms = {f for a in allow for f in (a, fold(a), html.escape(a), html.escape(a, quote=False),
-                                             json.dumps(a)[1:-1], json.dumps(a, ensure_ascii=False)[1:-1])}
+        # Every form the scan may see the text in: as written, JSON- or HTML-escaped, and each decoded and folded
+        # view of those (views(): a "&" in Kalshi text decodes differently in a whole line, Dec 23).
+        raw = {f for a in allow for f in (a, html.escape(a), html.escape(a, quote=False),
+                                          json.dumps(a)[1:-1], json.dumps(a, ensure_ascii=False)[1:-1])}
+        forms = {v for f in raw for v in views(f)}
         self.forms = sorted((f for f in forms if len(f.strip()) >= 4), key=len, reverse=True)
 
     def _mask(self, text: str) -> tuple[str, list[str]]:
@@ -410,6 +413,19 @@ def redact(paths: list[str], pat: re.Pattern) -> int:
         tmp.replace(p)
         print(f"HIDDEN: {f} ({n} line{'s' if n != 1 else ''})")
     left = scan(paths, pat)
+    if left and isinstance(pat, Masked):
+        # Fail safe (Dec 23 outage: a Kalshi data file stayed blocked and every tick stopped): a file the Kalshi
+        # allowance can't clear is redacted the old way, every matching string hidden, which always cleared it.
+        strict = _Redactor(pat.pat, league_names(paths))
+        for f in sorted({h.rsplit(":", 1)[0] for h in left}):
+            q = Path(f)
+            tmp = q.with_name(q.name + ".redact-tmp")
+            tmp.write_text(strict.file(q, q.read_text(encoding="utf-8")), encoding="utf-8")
+            tmp.replace(q)
+            print(f"HIDDEN: {f} (Kalshi text hidden too: the allowance could not clear this file)")
+        r.hidden += strict.hidden
+        r.swapped |= strict.swapped
+        left = scan(paths, pat)
     for h in left:
         print(f"BLOCKED: {h} still contains a word from your private list")
     if left:

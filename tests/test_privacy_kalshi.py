@@ -78,3 +78,49 @@ def test_hidden_bet_title_comes_back_from_kalshi():
                                                      "close_time": "2026-12-26T04:59:00Z"}
     live._settle_and_mark_bets(acct, FakeKalshi, "2026-12-23T10:00:00-05:00")
     assert acct.s["positions"]["KXSNOW-26DEC25-QX:yes"]["title"] == "Will it snow on Christmas?"
+
+
+def test_hidden_bet_records_are_restored_and_books_match(tmp_path, monkeypatch):
+    from arena import config, live, replay, store
+    from arena.predict import EventAccount
+    monkeypatch.setattr(store, "root", lambda: tmp_path)
+    sym, q = "KXSNOW-26DEC25-QX:yes", "Will it snow on Christmas?"
+    acct = EventAccount(1000)
+    acct.s["positions"][sym] = {"qty": 5, "cost": 2.0, "title": q, "side": "yes", "close_time": "2026-12-26T04:59:00Z"}
+    trade = {"time": "2026-12-23T10:00:54-05:00", "side": "buy", "sym": sym, "qty": 5, "price": 0.4, "fees": 0.0,
+             "reason": "bold play", "title": "(hidden)", "bet": "yes"}
+    acct.s["trades"].append(dict(trade))
+    acct.s["cash"] = 998.0
+    store.append("s1", "crystal", "trades", [{**trade, "sym": "(hidden)"}])
+    live._unhide_bet_records(acct, "s1", "crystal")
+    assert acct.s["trades"][0]["title"] == q
+    row = store.read_jsonl("s1", "crystal", "trades")[0]
+    assert row["sym"] == sym and row["title"] == q
+    assert replay._event(acct.s, store.read_jsonl("s1", "crystal", "trades")) == []
+
+
+def test_kalshi_text_with_an_ampersand_still_passes(tmp_path, monkeypatch):
+    # Dec 23 outage: "&..." decodes differently inside a whole line, so the allowance missed it and blocked ticks.
+    monkeypatch.setenv("PRIVATE_WORDS", W)
+    d = tmp_path / "store"
+    d.mkdir()
+    q = f"{W}&notes wins?"
+    (d / "c.json").write_text(json.dumps({"trades": [{"bet": "yes", "title": q, "sym": "KXA-1:yes"}]}))
+    assert privacy.main([str(d)]) == 0
+    assert privacy.main(["--redact", str(d)]) == 0
+    assert json.loads((d / "c.json").read_text())["trades"][0]["title"] == q
+
+
+def test_redact_falls_back_to_hiding_when_the_allowance_cannot_clear_a_file(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PRIVATE_WORDS", W)
+    d, q = _store(tmp_path)
+    real = privacy.Masked.search
+    # Simulate an allowance gap: strings on their own pass, but whole lines don't.
+    monkeypatch.setattr(privacy.Masked, "search",
+                        lambda self, t: self.pat.search(t) if t.lstrip()[:1] in "{[" else real(self, t))
+    monkeypatch.setattr(privacy.Masked, "finditer",
+                        lambda self, t: self.pat.finditer(t) if t.lstrip()[:1] in "{[" else self.pat.finditer(self._mask(t)[0]))
+    assert privacy.main(["--redact", str(d)]) == 0          # never blocks the save
+    t = json.loads((d / "site" / "crystal.json").read_text())["trades"][0]
+    assert t["title"] == privacy.HIDDEN                       # hidden the old way instead
+    assert W not in capsys.readouterr().out

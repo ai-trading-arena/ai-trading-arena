@@ -386,6 +386,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     t_k = _time.time()
     try:
         _settle_and_mark_bets(acct, kalshi, ts)
+        _unhide_bet_records(acct, s["id"], cid)
         r = rules()
         st_ = r["strategy"]
         # Keep looking through the day: each tick scans another random slice of the markets (2 minutes can't cover
@@ -474,6 +475,35 @@ def _save_scan(acct, tally: dict, today: str, ts: str) -> None:
                       "bought_today": (prev.get("bought_today", 0) if same else 0) + tally.get("bought", 0),
                       "looked": tally.get("looked", 0), "fits": tally.get("fits", 0), "bought": tally.get("bought", 0),
                       "skipped": tally.get("skipped", {}), "examples": tally.get("examples", {})}
+
+
+def _unhide_bet_records(acct, season_id: str, cid: str) -> None:
+    """Undo "(hidden)" in bet records from before Kalshi's own text was allowed through (owner, Dec 23): the
+    state's trade list and the trades ledger get each bet's market code and question back from the state's
+    positions (codes are position keys, which the guard never renamed). A ledger row is matched to its state
+    trade by time and quantity. Without this the books check (replay) sees a bet under "(hidden)"."""
+    H = "(hidden)"
+    titles = {k: p.get("title") for k, p in acct.s["positions"].items() if p.get("title") and p.get("title") != H}
+    for t in acct.s["trades"]:
+        if t.get("title") == H and titles.get(t.get("sym")):
+            t["title"] = titles[t["sym"]]
+    rows = store.read_jsonl(season_id, cid, "trades")
+    if not any(r.get("sym") == H or r.get("title") == H for r in rows):
+        return
+    by_fill = {(t.get("time"), t.get("qty")): t for t in acct.s["trades"]}
+    changed = False
+    for r in rows:
+        t = by_fill.get((r.get("time"), r.get("qty")))
+        if not t:
+            continue
+        for k in ("sym", "title"):
+            if r.get(k) == H and t.get(k) and t[k] != H:
+                r[k], changed = t[k], True
+    if changed:
+        p = store.season_dir(season_id) / "ledger" / cid / "trades.jsonl"
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+        tmp.replace(p)
 
 
 def _settle_and_mark_bets(acct, kalshi, ts: str) -> None:
