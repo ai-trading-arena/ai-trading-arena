@@ -46,3 +46,5 @@
 {"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXITFMATCH-26DEC23OLSNOR-OLS:yes","qty":14373,"price":0.37,"fees":234.53,"reason":"bold play","title":"Sam Olszakowski wins"}
 {"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXNFLGAME-26DEC27NENYJ-NE:yes","qty":12131,"price":0.47,"fees":211.53,"reason":"bold play","title":"New England wins"}
 {"time":"2026-12-23T10:00:54-05:00","side":"buy","sym":"KXBTCD-26DEC2317-T46999.99:yes","qty":11125,"price":0.37,"fees":181.53,"reason":"bold play","title":"Bitcoin price on Dec 23, 2026? ($47,000 or above)"}
+{"time":"2026-12-23T17:51:00-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC23ULLJVST-ULL:no","qty":17881,"price":0.0,"fees":0.0,"gain":-7452.81,"reason":"settled: lost","title":"Louisiana wins"}
+{"time":"2026-12-23T17:51:00-05:00","side":"settle","sym":"KXBTCD-26DEC2317-T46999.99:yes","qty":11125,"price":0.0,"fees":0.0,"gain":-4297.78,"reason":"settled: lost","title":"Bitcoin price on Dec 23, 2026? ($47,000 or above)"}
