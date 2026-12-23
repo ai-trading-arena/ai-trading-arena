@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
 from . import calendar as cal
-from . import config, season as seasons, site, step, store, tickctx
+from . import config, entries, season as seasons, site, step, store, tickctx
 from .backtest import after_tax_value
 from .broker import Account
 from .data import load_dividends, load_panel, live_quotes, option_chain
@@ -388,7 +388,8 @@ def publish(report: dict, sess: str) -> None:
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
                    "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {}),
-                   **({"kalshi_seconds": report["kalshi_seconds"]} if "kalshi_seconds" in report else {})})
+                   **({"kalshi_seconds": report["kalshi_seconds"]} if "kalshi_seconds" in report else {}),
+                   **({"entries": report["entries"]} if report.get("entries") else {})})
 
 
 def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
@@ -548,15 +549,33 @@ def _settle_and_mark_bets(acct, kalshi, ts: str) -> None:
 
 
 def tick(now: datetime | None = None) -> dict:
+    try:
+        return _tick(now)
+    finally:
+        entries.DAY = None   # the tick's date applies to this tick only
+
+
+def _tick(now: datetime | None = None) -> dict:
     t0 = _time.time()
     tickctx.start()   # one time budget for every outside call in this tick (Kalshi, rivals, quotes)
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
     sess = cal.session(now)
-    active = seasons.active(now)
     report = {"time": now.isoformat(timespec="seconds"), "session": sess, "seasons": [], "warnings": []}
+    # Entries close (P-20261223-6): the first tick after the deadline records who is in; later ticks keep the record
+    # current (a monthly change switching on). Every load in this tick then judges the roster on this tick's date.
+    entries.DAY = now.date().isoformat()
+    try:
+        notes = entries.record(entries.DAY)
+        if notes:
+            report["entries"] = notes   # e.g. "entries closed 2027-01-02: 3 player(s) recorded as in" (ids, counts)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+        report["warnings"].append(f"the entries-close record could not be updated ({type(e).__name__})")
+    active = seasons.active(now)
     for s in active:   # a typo in the League secret: its players sit out, and the site's health line says why
         if s.get("roster_error"):
             report["warnings"].append(f"{s['name']}: the player list (roster secret) could not be read, so its players sat out this update")
+        for cid, why in sorted((s.get("entries_refused") or {}).items()):   # ids only: the run log is public
+            report["warnings"].append(f"{s['name']}: {cid} {why}, so it sits out")
     if not active:
         report["warnings"].append("no active season")
         # Logged like any tick (season walk, Dec 22): without the line, arena.health counted every market day

@@ -32,7 +32,7 @@ Copy everything in the box into the family group chat.
 > portfolio: it finds the right stock symbols, makes the percentages add up, and suggests tweaks if something
 > won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
 >
-> Entries close **Jan 2**. Changed your mind later? You can send a new portfolio once a month: it switches on the
+> Entries close **Jan 2** (no new players after that). Changed your mind later? You can send a new portfolio once a month: it switches on the
 > first trading day of the next month (Feb 1 or Mar 1). Results show on the website's The League tab and the Saturday
 > card in this chat. 🔮🐋🚀
 
@@ -80,7 +80,18 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
 - **Monthly changes (owner, Dec 20):** a player may send a new portfolio any time; it takes effect on the first trading
   day of the next month (Feb 1, Mar 1). Claude stores it in the roster as `"next": {"effective": "YYYY-MM-DD", "params": {...}}`;
   the engine switches on that date and makes one full rebalance. Claude never changes a family portfolio on its own.
-- Any number of players.
+- Any number of players, until entries close.
+- **Entries close Jan 2, and it is enforced (owner, Dec 23):** the first trading update after Jan 2 records which
+  player ids are in and a fingerprint (a hash) of each one's recipe, on the data branch, never a nickname. After that,
+  a new id sits out (no account, no trades), and a player whose recipe changed outside the monthly change window sits
+  out too (keeps its account, does not trade) until the recipe is put back. A monthly change is done the normal way:
+  the new recipe goes in `"next"` with `"effective"` set to one of the season's change days (`rules.change_days`:
+  2027-02-01, 2027-03-01); it can be added any time up to that day. Players already in are never affected.
+  The Roster check says the same thing, by id, before any tick does.
+- **Owner override (on purpose only):** to let in a late player or accept an off-window change, add the line the
+  Roster check prints, `{"id": "p07", "recipe": "<fingerprint>"}`, to `"entries_overrides"` in
+  `config/seasons/family-league.json` and push it to `main` (it reaches the ticks once CI passes). It accepts exactly
+  that player with exactly that recipe; any later change is checked as usual. Ids and fingerprints only, never a nickname.
 - Kids never need a GitHub, Alpaca or Claude account: entries come in by text to the owner.
 
 ## Mix lab (private page)

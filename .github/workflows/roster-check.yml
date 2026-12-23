@@ -1,6 +1,8 @@
 name: Roster check
 # Run by hand right after updating the FAMILY_LEAGUE secret. It checks the roster (ids, nicknames, recipes,
 # the League's rules, private words) and prints problems by player id only (p01, p02 ...): logs are public.
+# After entries close (Jan 2) it also refuses a late player or a recipe changed outside the monthly change window,
+# comparing with the record the first tick after the deadline wrote on the data branch (arena/entries.py).
 on:
   workflow_dispatch:
 permissions:

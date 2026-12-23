@@ -119,7 +119,7 @@ During or after the season:
 - [x] Opening-day check moved to 10:20 AM ET (first decisions are saved by then).
 - [x] Met Dec 22: market mode started 9:00 AM ET, ticks every 15 min. Watch: check Dec 22-31 mornings.
 - [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
-- [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
+- [x] Entries close Jan 2 is displayed, not enforced: done Dec 23 (P-20261223-6), enforced by `arena/entries.py`, the tick and the Roster check, with an owner override. Still: never reuse or renumber a player id after Jan 4.
 
 - [x] Done Dec 23 (research 14, rejected). **Tax-aware execution for Cautious** (from research 06, Dec 22): sell the highest-cost lots first, avoid wash sales on weekly rebalances, and harvest losses before a short-term gain is booked. Backtest after tax before adopting. Result: the season score counts everything as sold at the final close in one tax year, so lot order, wash sales and harvesting net out; highest-cost lots first moved window results by $0.33 on average, no rebuy after a loss was noise. Only a multi-year account that pays tax each April gains (full run $196,554 vs $174,980). Lot choice lives in the shared broker (FIFO for every bot): owner decision if ever wanted; it would not change Season 1.
 
@@ -134,6 +134,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Dec 26 (Fri):** first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
 - [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
+- [ ] **Dec 31: early read on Moonshot's option model (research only).** Every market-hours update Dec 22-23 had the few real Alpaca quotes near its pick (2 to 4 a day) 35% to 40% below the model price. If that holds through Dec 31, re-run the Moonshot backtest with the model price scaled to match and record what changes (more contracts per dollar); no change to the bot until Season 1 quotes confirm it (the Jan 11 calibration).
 - [ ] **Dec 31:** last practice day. Read the practice results for bugs and odd behaviour (each bot traded as its charter says? Crystal Ball bets sensible? League players priced?). Fix by Jan 2.
 - [ ] **Jan 2 (Sat):** first-Saturday work card ("December in review", practice). Entries close. Owner updates FAMILY_LEAGUE from the League page, then runs the roster check (see below) and one Trading tick.
 - [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges.
