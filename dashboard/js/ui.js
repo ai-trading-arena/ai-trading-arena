@@ -116,7 +116,8 @@ export function raceSwitch(races, current, onPick) {
   if (races.length > 1) wrap.append(el("div", { class: "seg", role: "group", "aria-label": "Which race" },
     races.map(s => el("button", { type: "button", "aria-pressed": String(s.id === current.id), onclick: () => onPick(s.id) },
       el("b", {}, raceShort(s)), el("span", { class: "rs-dates" }, raceDates(s))))));
-  wrap.append(el("p", { class: "rs-about" }, races.length > 1 ? "" : [el("b", {}, raceShort(current)), ` (${raceDates(current)}). `], raceAbout(current)));
+  const about = raceAbout(current), dated = about.includes(nyDate(current.end));   // say the dates once (opening-week rehearsal)
+  wrap.append(el("p", { class: "rs-about" }, races.length > 1 ? "" : [el("b", {}, raceShort(current)), dated ? ". " : ` (${raceDates(current)}). `], about));
   return wrap;
 }
 

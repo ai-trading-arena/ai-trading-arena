@@ -8,6 +8,15 @@ description: Write the AI Trading Arena daily report after the US market close f
 1. `git worktree add ../store data` (or `git -C ../store pull`). Read `../store/site/summary.json` (small) for standings; open a competitor's ledger only to explain a specific move.
 2. Write `reports/YYYY-MM-DD.md` (plain language, no em dashes, no personal data). Its first line must be
    `Headline: <one fun sentence about the day>`; the dashboard shows it in the headline strip.
+   The second line is `As of: <Tue Dec 22, 7:22 PM ET>`: the time of the tick whose numbers you quote
+   (`tick.time` in `summary.json`, in Eastern time). The site prints it, because the board above the report keeps
+   updating and will show newer numbers.
+   Then a `# Key points` section: 3 to 5 short bullets (one line each, kid-readable) saying who leads and why and what
+   to watch. The front page shows only the headline and these bullets; everything else opens under "Read the full
+   report". The site skips the Scoreboard section (its cards are the live scoreboard) and folds "Odd things and bugs"
+   and "Costs and taxes" behind "Behind the scenes".
+   Dates come from the season files, never from memory: the practice run is Dec 21 to Jan 3 (the site's race switch
+   shows the same), and its last trading day is Thu Dec 31.
    Also write `reports/diary/YYYY-MM-DD.json`: one short first-person diary line per bot id, in its personality
    from `config/personalities.json` (e.g. `{"moonshot": "Rode Nvidia up 6% today. Feeling dizzy."}`). Kid friendly,
    under 120 characters, true to what the bot actually did today, no em dashes, no family entries.

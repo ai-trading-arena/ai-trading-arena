@@ -15,12 +15,18 @@ export function route() {
   let h = decodeURIComponent(location.hash.slice(1));
   if (!h) return;
   if (h === "predictions") h = "crystal";   // the Predictions tab moved into Crystal Ball's page (Dec 22): old links still work
-  const bot = state.season && state.season.competitors.find(c => c.id === h && !c.benchmark);
+  // The S&P 500 has a page too (#sp500), so the benchmark is a valid link (UX review P2-8).
+  const bot = state.season && state.season.competitors.find(c => c.id === h);
   state.routing = true;
   if (bot) { state.botPick = bot.id; showTab("bots"); }
   else if (TAB_OF[h]) showTab(TAB_OF[h]);
   state.routing = false;
-  if (bot) setHash(bot.id);
+  if (bot) {
+    setHash(bot.id);
+    // Phones: bring the chosen bot's pill into view in the sideways pill row.
+    const pill = document.querySelector('#bot-pick [aria-selected="true"]');
+    if (pill && pill.parentElement) { const row = pill.parentElement; row.scrollLeft = pill.offsetLeft - row.offsetLeft - (row.clientWidth - pill.offsetWidth) / 2; }
+  }
 }
 export function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === name); b.tabIndex = b.dataset.tab === name ? 0 : -1; });

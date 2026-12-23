@@ -211,16 +211,21 @@ def _day_change(curve: list, now_value: float) -> float | None:
 
 
 def _market() -> list[dict]:
-    """Yesterday's close and daily change for a few market gauges (from the nightly price history)."""
+    """Last close and daily change for a few market gauges (from the nightly price history), with the day of that
+    close, so the site can say which day it is (it can be a day older than the live board; UX review, Dec 23)."""
     import pandas as pd
     out = []
     for sym, name in (("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("BTC-USD", "Bitcoin"), ("^VIX", "Fear gauge (VIX)"), ("TLT", "Long bonds"), ("GLD", "Gold")):
         f = config.HISTORY_DIR / f"{sym.replace('^', '_')}.csv"
         if not f.exists():
             continue
-        c = pd.read_csv(f)["Close"].dropna()
+        df = pd.read_csv(f).dropna(subset=["Close"])
+        c = df["Close"]
         if len(c) > 1:
-            out.append({"sym": sym, "name": name, "close": round(float(c.iloc[-1]), 2), "change": round(float(c.iloc[-1] / c.iloc[-2] - 1), 4)})
+            row = {"sym": sym, "name": name, "close": round(float(c.iloc[-1]), 2), "change": round(float(c.iloc[-1] / c.iloc[-2] - 1), 4)}
+            if "Date" in df.columns:
+                row["date"] = str(df["Date"].iloc[-1])[:10]
+            out.append(row)
     return out
 
 

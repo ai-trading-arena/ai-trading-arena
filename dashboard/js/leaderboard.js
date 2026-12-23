@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
+import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
@@ -12,9 +12,10 @@ export function renderIntro() {
   box.hidden = false;
   box.replaceChildren(el("button", { class: "q-close", "aria-label": "Close the intro", onclick: () => { box.hidden = true; try { localStorage.setItem("arena-intro-seen", "1"); } catch { /* ignore */ } } }, "✕"),
     el("h2", { class: "intro-h" }, "New here? The arena in 10 seconds"),
-    el("ol", {}, el("li", {}, el("b", {}, "Pretend money, real prices. "), "Every bot gets $100,000 of fake money and trades real stocks, funds, crypto and prediction markets, with real costs and taxes."),
-      el("li", {}, el("b", {}, "AI bots chase wild goals. "), "Some aim for $1 million in 3 months. Watch the race to see who gets close and who crashes."),
-      el("li", {}, el("b", {}, "The bar to beat: the S&P 500. "), "Simply owning the market. Most pros can't beat it. Can AI? Tap any bot to see its strategy and every trade, explained.")));
+    // Short on purpose (UX review, Dec 23): three one-line facts, so the leader's dollar number stays on the first screen.
+    el("ul", { class: "intro-list" }, el("li", {}, el("b", {}, "Pretend money, real prices: "), "every bot gets $100,000 of fake money."),
+      el("li", {}, el("b", {}, "Wild goals: "), "some aim for $1 million in 3 months."),
+      el("li", {}, el("b", {}, "The bar to beat: "), "the S&P 500. Tap any bot to see why it trades.")));
 }
 
 export async function selectSeason(id) {
@@ -30,6 +31,7 @@ export async function selectSeason(id) {
   renderWeeks();
   renderAwardRace();
   renderMoves();
+  renderReport();
   const comps = state.season.competitors.filter(c => c.started);
   await Promise.all(comps.map(async c => {
     const key = id + "/" + c.id;
@@ -67,6 +69,7 @@ export function renderMeta() {
 }
 
 export function renderCards() {
+  if (!state.season.competitors.some(c => c.started)) return renderLineup();
   const comps = [...state.season.competitors].filter(c => !c.pending).sort((a, b) => b.after_tax - a.after_tax);
   const bench = comps.find(c => c.benchmark);
   // Bots still in research get their own cards at the end, unranked.
@@ -91,7 +94,7 @@ export function renderCards() {
         : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
       c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
-      el("div", { class: "name" }, key(c), avatar(c), c.name),
+      el("div", { class: "name" }, key(c), avatar(c), shortName(c)),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
@@ -103,6 +106,22 @@ export function renderCards() {
       chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
   });
   document.getElementById("cards").replaceChildren(...cards, ...pendingCards);
+}
+
+// Before a race starts every card would read "$100,000 · 0.00%" (UX review P2-7): one compact line-up instead.
+function renderLineup() {
+  const s = state.season, rows = [...s.competitors].sort((a, b) => (a.benchmark - b.benchmark) || (!!a.pending - !!b.pending));
+  const odds = c => {
+    if (c.pending) return "Still in research";
+    if (c.benchmark) return "The yardstick: buys and holds";
+    if (c.strategy === "crystal") return `Goal ${usdK(c.goal)} · odds too new to measure`;
+    const o = goalOdds(c);
+    return c.goal ? `Goal ${usdK(c.goal)}` + (o ? ` · ${o.p < 0.005 ? "under 1%" : Math.round(o.p * 100) + "%"} odds from history` : "") : "Goal: beat the S&P 500";
+  };
+  document.getElementById("cards").replaceChildren(el("section", { class: "panel lineup" },
+    el("h2", {}, `The line-up: everyone starts at $100,000 on ${nyDate(s.start)}`),
+    el("ul", { class: "lineup-list" }, rows.map(c => el("li", {}, el("button", { class: "lineup-row", onclick: () => openQuick(c) },
+      key(c), el("span", { class: "lu-name" }, `${avatarText(c)} ${shortName(c)}`), el("span", { class: "muted small" }, odds(c))))))));
 }
 
 // ---------------------------------------------------------------- detail
@@ -161,7 +180,49 @@ export function renderReport() {
     box.replaceChildren(el("p", { class: "muted" }, `No report yet. Claude writes one after each trading day, around 11:45 PM ET; the next one is due ${when}.`));
     return;
   }
-  box.replaceChildren(el("p", { class: "muted" }, "Report for " + r.date), ...markdown(r.markdown));
+  // The report covers the practice run until Season 1 starts; a not-yet-started race gets no stale report (UX review P2-7).
+  const s = state.season;
+  if (s && !s.competitors.some(c => c.started)) {
+    const prac = (state.races || []).find(x => x.mode === "rehearsal" && x.competitors.some(c => c.started));
+    box.replaceChildren(el("p", { class: "muted" }, `Claude's daily reports start after the first trading day of ${raceShort(s)}.`,
+      prac ? [" Until then they cover the practice run: ", el("button", { class: "linkbtn", onclick: () => selectSeason(prac.id) }, "read the latest one"), "."] : ""));
+    return;
+  }
+  box.replaceChildren(...reportCard(r));
+}
+// The front page shows the report short (UX review P1-1, P1-4): headline, when it was written, 3 to 5 key points.
+// The rest opens under "Read the full report"; the scoreboard section is left out (the cards above are the scoreboard,
+// and they are newer), and the bugs and costs sections sit behind their own fold.
+const BEHIND = /^(odd things|costs and taxes)/i, SKIP = /^scoreboard/i;
+export function reportCard(r) {
+  const lines = r.markdown.split("\n"), head = (lines.find(l => /^Headline:/.test(l)) || "").replace(/^Headline:\s*/, "");
+  const asOf = (lines.find(l => /^As of:/i.test(l)) || "").replace(/^As of:\s*/i, "");
+  const secs = [{ title: "", body: [] }];
+  for (const l of lines) {
+    if (/^(Headline|As of):/i.test(l)) continue;
+    const h = l.match(/^#\s+(.*)/);
+    if (h) secs.push({ title: h[1], body: [] }); else secs[secs.length - 1].body.push(l);
+  }
+  const find = re => secs.find(x => re.test(x.title));
+  const bullets = sec => sec ? sec.body.filter(l => /^\s*[-*]\s+/.test(l)).map(l => l.replace(/^\s*[-*]\s+/, "")) : [];
+  const leads = sec => sec ? sec.body.map(l => (l.match(/^\*\*([^*]+)\*\*/) || [])[1]).filter(Boolean) : [];
+  let pts = bullets(find(/^key points/i));
+  if (!pts.length) pts = leads(find(/^who is leading/i)).concat(leads(find(/^what happened/i)));
+  if (!pts.length) pts = bullets(find(/^watch tomorrow/i));
+  pts = pts.slice(0, 5);
+  const day = new Date(r.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const md = sec => markdown((sec.title ? "# " + sec.title + "\n" : "") + sec.body.join("\n"));
+  const main = secs.filter(x => !SKIP.test(x.title) && !BEHIND.test(x.title) && !/^key points/i.test(x.title));
+  const behind = secs.filter(x => BEHIND.test(x.title));
+  return [
+    el("p", { class: "muted small" }, `Written ${day}` + (asOf ? ` from the ${asOf} prices.` : " from that evening's prices.") +
+      " The scores at the top of this page update every 15 minutes, so they may be newer."),
+    head ? el("p", { class: "rep-head" }, el("b", {}, head)) : null,
+    pts.length ? el("ul", { class: "rep-key" }, pts.map(k => el("li", {}, ...markdown(k).flatMap(n => [...n.childNodes])))) : null,
+    el("details", { class: "rep-full" }, el("summary", {}, "Read the full report"),
+      ...main.flatMap(md),
+      behind.length ? el("details", { class: "rep-behind" }, el("summary", {}, "Behind the scenes: bugs found, costs and taxes"), ...behind.flatMap(md)) : null),
+  ].filter(Boolean);
 }
 
 export function markdown(src) {
@@ -187,7 +248,8 @@ export function renderHealth() {
   const t = state.summary.tick || {};
   const bits = [`Prices updated ${fmtDT(t.time || state.summary.generated)}`];
   if (t.quote_source) bits.push(`prices from ${({ alpaca: "Alpaca (real-time)", "alpaca+yahoo": "Alpaca, a few from Yahoo", yahoo: "Yahoo", "yahoo (backup)": "Yahoo (backup, Alpaca was down)" })[t.quote_source] || t.quote_source}`);
-  if (t.session) bits.push(`market ${t.session}`);
+  const sess = { pre: "before the opening bell", regular: "market open", post: "after the close", closed: "market closed" }[t.session];
+  if (sess) bits.push(sess);
   // "No active season" is normal between seasons, so it is not shown as a warning.
   const warn = (t.warnings || []).filter(w => w !== "no active season");
   if (warn.length) bits.push("⚠️ " + warn.join("; "));
@@ -210,7 +272,7 @@ export function oddsBar(c) {
   const p = o.p;
   return el("div", { class: "odds", title: `Based on ${o.n || "past"} historical stretches of ${state.summary.odds.days_left} trading days` },
     el("div", { class: "obar" }, el("span", { style: `width:${Math.max(1, p * 100)}%` })),
-    el("span", { class: "small" }, el("b", {}, p < 0.005 ? "<1%" : Math.round(p * 100) + "%"), " chance to reach its goal from here"));
+    el("span", { class: "small" }, el("b", {}, p < 0.005 ? "<1%" : Math.round(p * 100) + "%"), " odds today of reaching its goal"));
 }
 export function renderHero() {
   const box = document.getElementById("hero"), s = state.season;
@@ -220,7 +282,7 @@ export function renderHero() {
   if (!ranked.length) {
     const start = new Date(s.start), days = Math.max(0, Math.ceil((start - new Date()) / 864e5));
     const best = s.competitors.filter(c => goalOdds(c)).sort((a, b) => goalOdds(b).p - goalOdds(a).p)[0];
-    box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, s.mode === "rehearsal" ? "Practice run" : "Season 1"),
+    box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, raceShort(s)),
       el("div", { class: "hero-num" }, days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`),
       el("p", {}, `until the opening bell. ${s.competitors.length - 1} bots, $100,000 of pretend money each, one yardstick: the S&P 500.`)),
       best ? el("div", { class: "hero-side" }, el("small", {}, "Best odds to hit its goal"), el("b", {}, `${avatarText(best)} ${best.name}`), oddsBar(best)) : null);
@@ -229,63 +291,65 @@ export function renderHero() {
   const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
   box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, "Leader"),
       el("div", { class: "hero-num" }, `${avatarText(lead)} ${usd(lead.after_tax)}`),
-      el("p", {}, el("b", {}, lead.name), ` ${pctFine(lead.return_pct)} after tax`, lead.day_change != null ? [" · ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null)),
+      el("p", {}, el("b", {}, lead.name), ` ${pctFine(lead.return_pct)} since the start`, lead.day_change != null ? [", ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null, " (after tax)")),
     el("div", { class: "hero-side" }, el("small", {}, "Bots beating the S&P 500"), el("b", { class: "hero-mid" }, `${beat} of ${ranked.filter(c => !c.benchmark).length}`),
       bench ? el("p", { class: "muted small" }, `S&P 500: ${pctFine(bench.return_pct)} after tax`) : null));
 }
 export const avatarText = c => (persona(c) || {}).avatar || "";
 // Insight cards: interesting facts about the bots and what they hold (not a generic price ticker).
 export function renderMarket() { renderInsights(); }
+// UX review P2-15 (Dec 23): at most 3 cards, never a repeat of the hero, and only cards about one bot are buttons.
+// Market moves carry their own day (the gauges come from the nightly closes, which can be a day older than the board).
+const marketDay = m => m.date ? "on " + new Date(m.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "last session";
 export function renderInsights() {
   const box = document.getElementById("market"), s = state.season;
   const bots = s.competitors.filter(c => !c.pending);
   const live = bots.filter(c => c.started && !c.benchmark && (c.positions || []).length);
-  const name = c => `${avatarText(c)} ${c.name.replace(" (buy & hold)", "")}`;
+  const name = c => `${avatarText(c)} ${shortName(c)}`;
   const cards = [];
-  // Every card is focusable (keyboard users can scroll the strip); the ones about one bot open it.
-  const add = (ic, label, text, c) => cards.push(el(c ? "button" : "div", { class: "insight", ...(c ? { onclick: () => openQuick(c), "aria-label": `${label}: ${text}` } : { tabindex: "0" }) },
+  const add = (ic, label, text, c) => cards.push(el(c ? "button" : "div", { class: "insight", ...(c ? { onclick: () => openQuick(c), "aria-label": `${label}: ${text}` } : {}) },
     el("small", {}, ic + " " + label), el("span", {}, text)));
+  // Event calendar (backlog, Dec 21): the next Fed decision or inflation report within two weeks moves markets.
+  const ev = (state.summary.events || [])[0];
+  if (ev) {
+    const d = new Date(ev.date + "T12:00:00"), days = Math.round((d - new Date(new Date().toDateString())) / 864e5);
+    if (days >= 0 && days <= 14) add(ev.kind === "fed" ? "🏛️" : "🧾", "Coming up",
+      `${ev.label}, ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${days === 0 ? " (today)" : days === 1 ? " (tomorrow)" : ` (in ${days} days)`}. ${ev.kind === "fed" ? "Interest-rate news can swing every bot." : "Inflation news can move stocks and bonds."}`);
+  }
   if (live.length) {
+    const leader = bots.filter(c => c.started && !c.benchmark).sort((a, b) => b.after_tax - a.after_tax)[0];
+    const bench = bots.find(c => c.benchmark);
     const holders = {};
     for (const c of live) for (const p of c.positions) if (p.weight > 0.02 && p.sym !== "BIL") (holders[p.sym] = holders[p.sym] || []).push(c);
-    const pop = Object.entries(holders).sort((a, b) => b[1].length - a[1].length)[0];
-    if (pop && pop[1].length > 1) add("🤝", "Most popular holding", `${symName(pop[0])}, owned by ${pop[1].length} bots`);
+    const today = bots.filter(c => c.day_change != null && !c.benchmark).sort((a, b) => b.day_change - a.day_change);
+    if (today.length && today[0] !== leader) add("🔥", "Best today", `${name(today[0])} ${pct(today[0].day_change)}`, today[0]);
+    if (today.length > 1) add("🧊", "Worst today", `${name(today[today.length - 1])} ${pct(today[today.length - 1].day_change)}`, today[today.length - 1]);
+    const mk = (state.summary.market || []).filter(m => holders[m.sym] && m.sym !== "SPY").sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+    if (mk) add(mk.change >= 0 ? "📈" : "📉", "Market move that matters", `${mk.name} ${pct(mk.change)} ${marketDay(mk)}, held by ${holders[mk.sym].map(shortName).join(", ")}`);
     const big = live.flatMap(c => c.positions.filter(p => p.sym !== "BIL").map(p => [c, p])).sort((a, b) => b[1].weight - a[1].weight)[0];
     if (big) add("🎯", "Biggest single bet", `${name(big[0])}: ${Math.round(big[1].weight * 100)}% in ${symName(big[1].sym)}`, big[0]);
-    const safe = live.map(c => [c, (c.cash || 0) / (c.equity || 1) + c.positions.filter(p => p.sym === "BIL").reduce((a, p) => a + p.weight, 0)]).sort((a, b) => b[1] - a[1])[0];
-    if (safe && safe[1] > 0.3) add("🛟", "Playing it safest", `${name(safe[0])}: ${Math.round(Math.min(1, safe[1]) * 100)}% in cash and T-bills`, safe[0]);
-    const today = bots.filter(c => c.day_change != null && !c.benchmark).sort((a, b) => b.day_change - a.day_change);
-    if (today.length) add("🔥", "Best today", `${name(today[0])} ${pct(today[0].day_change)}`, today[0]);
-    if (today.length > 1) add("🧊", "Worst today", `${name(today[today.length - 1])} ${pct(today[today.length - 1].day_change)}`, today[today.length - 1]);
-    const mk = (state.summary.market || []).filter(m => holders[m.sym]).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
-    if (mk) add(mk.change >= 0 ? "📈" : "📉", "Market move that matters", `${mk.name} ${pct(mk.change)} last session, held by ${holders[mk.sym].map(c => c.name.replace(" (buy & hold)", "")).join(", ")}`);
     // Streaks (new, Dec 21): the longest current run of up or down days, 3 or more.
     const run = bots.filter(c => c.streak && c.streak.days >= 3 && !c.benchmark).sort((a, b) => b.streak.days - a.streak.days)[0];
     if (run) add(run.streak.dir === "up" ? "📈" : "🥶", run.streak.dir === "up" ? "Hot streak" : "Cold streak",
       `${name(run)} has ${run.streak.dir === "up" ? "gained" : "lost"} value ${run.streak.days} days in a row`, run);
-    const near = bots.filter(c => c.goal && c.progress != null).sort((a, b) => b.progress - a.progress)[0];
+    const near = bots.filter(c => c.goal && c.progress != null && c !== leader).sort((a, b) => b.progress - a.progress)[0];
     if (near) add("🏁", "Closest to its goal", `${name(near)}: ${Math.round(near.progress * 100)}% of the way to ${usdK(near.goal)}`, near);
+    const safe = live.map(c => [c, (c.cash || 0) / (c.equity || 1) + c.positions.filter(p => p.sym === "BIL").reduce((a, p) => a + p.weight, 0)]).sort((a, b) => b[1] - a[1])[0];
+    if (safe && safe[1] > 0.3) add("🛟", "Playing it safest", `${name(safe[0])}: ${Math.round(Math.min(1, safe[1]) * 100)}% in cash and T-bills`, safe[0]);
+    if (bench && bench.day_change != null) add(bench.day_change >= 0 ? "📈" : "📉", "The yardstick today", `S&P 500 ${pct(bench.day_change)}, the number every bot has to beat`);
   } else {
-    const best = bots.filter(c => goalOdds(c)).sort((a, b) => goalOdds(b).p - goalOdds(a).p)[0];
-    if (best) add("🎲", "Best odds to hit its goal", `${name(best)}: ${Math.round(goalOdds(best).p * 100)}% from history`, best);
+    // The hero already names the best odds, so it is not repeated here.
     const wild = bots.filter(c => c.goal).sort((a, b) => b.goal - a.goal)[0];
     if (wild) add("🚀", "Wildest goal", `${name(wild)} wants to turn $100K into ${usdK(wild.goal)} in 3 months`, wild);
     const pk = state.summary.claude_pick, cl = bots.find(c => c.strategy === "claude");
     if (pk && cl) add("🧠", "Claude's latest call", pk.reasoning.split(". ")[0] + ".", cl);
     const sp = (state.summary.market || []).find(m => m.sym === "SPY");
-    if (sp) add("📈", "The yardstick last session", `S&P 500 ${pct(sp.change)}, the number every bot has to beat`);
+    if (sp) add("📈", "The yardstick", `S&P 500 ${pct(sp.change)} ${marketDay(sp)}, the number every bot has to beat`);
     const lg = state.summary.seasons.find(x => x.id === "family-league");
     if (lg) add("👨‍👩‍👧", "The League", `${lg.competitors.filter(c => !c.benchmark).length} players signed up so far`);
   }
-  // Event calendar (backlog, Dec 21): the next Fed decision or inflation report within two weeks moves markets.
-  const ev = (state.summary.events || [])[0];
-  if (ev) {
-    const d = new Date(ev.date + "T12:00:00"), days = Math.round((d - new Date(new Date().toDateString())) / 864e5);
-    if (days >= 0 && days <= 14) cards.unshift(el("div", { class: "insight", tabindex: "0" }, el("small", {}, ev.kind === "fed" ? "🏛️ Coming up" : "🧾 Coming up"),
-      el("span", {}, `${ev.label}, ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}${days === 0 ? " (today)" : days === 1 ? " (tomorrow)" : ` (in ${days} days)`}. ${ev.kind === "fed" ? "Interest-rate news can swing every bot." : "Inflation news can move stocks and bonds."}`)));
-  }
   box.setAttribute("aria-label", "Insights about the bots");
-  box.replaceChildren(...cards.slice(0, 6));
+  box.replaceChildren(...cards.slice(0, 3));
 }
 
 export function groupMoves(list) {
@@ -460,11 +524,11 @@ export function openQuick(c) {
       el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || "")),
       el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
     el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
-      el("div", {}, el("small", {}, "Change"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pct(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
       el("div", {}, el("small", {}, "Goal"), el("b", {}, c.goal ? usdK(c.goal) : "Beat the S&P"))),
-    el("h3", {}, ch.family || "Strategy"), el("p", {}, ch.core || p.bio || ""),
-    (info.notes || {}).thoughts ? el("p", { class: "muted" }, info.notes.thoughts) : null,
-    top.length ? el("p", {}, el("b", {}, "Top holdings: "), top.map(x => `${x.sym} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    // Plain words first (UX review P2-11): the short bio, not the charter text or the change log (those are on the profile).
+    el("h3", {}, "How it plays"), el("p", {}, p.bio || ch.core || ""),
+    top.length ? el("p", {}, el("b", {}, "Owns most of: "), top.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: () => { dlg.close(); state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "Full profile →"))].filter(Boolean));
   dlg.showModal();
 }

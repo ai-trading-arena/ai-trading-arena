@@ -4,7 +4,7 @@ import { openQuick } from "./leaderboard.js";
 // ---------------------------------------------------------------- learn hub
 export const LESSONS = [
   ["📈", "The yardstick", "S&P 500", "Most professional investors fail to beat simply owning the whole market. Every bot here is measured against it.", "sp500"],
-  ["🧮", "After-tax is what counts", "after tax", "Quick gains are taxed like a paycheck. A 10% win can shrink to about 6% after tax, so the arena scores what you'd keep.", "cautious"],
+  ["🧮", "After-tax is what counts", "after tax", "Quick gains are taxed like a paycheck. A 10% win can shrink to about 8% after tax, so the arena scores what you'd keep.", "cautious"],
   ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Aggressive: big swings both ways.", "moonshot"],
   ["🎢", "3x funds leak in choppy markets", "leveraged ETF", "A fund that moves 3x a day doesn't give 3x over a month. Up 10%, down 10% loses money, and 3x makes it worse.", "aggressive"],
   ["🪂", "Safety nets", "safety net", "A stop-loss sells after a set drop. It prevents disasters but can sell right before a bounce.", "steady"],
@@ -47,7 +47,7 @@ export function quizQuestions() {
   if (fd) qs.push({ q: "On days the Fed announces interest rates, the S&P 500 usually moves...", ...pick("More than on other days", ["Less than on other days", "Exactly the same", "Not at all: markets close"]),
     why: `Since ${fd.since}: ${(fd.avg_fed * 100).toFixed(2)}% on Fed days vs ${(fd.avg_other * 100).toFixed(2)}% on other days, on average.` });
   qs.push({ q: "Why does the arena score money after tax?", ...pick("Because tax is part of what you really keep", ["To make the numbers bigger", "Bots don't pay tax", "It's the law for games"]),
-    why: "Quick gains are taxed like a paycheck, so a 10% win can shrink to about 6%." });
+    why: "Quick gains are taxed like a paycheck, so a 10% win can shrink to about 8%." });
   qs.push({ q: "What does a trailing stop do?", ...pick("Sells after a set drop from the highest price", ["Buys more when prices fall", "Stops trading at night", "Pays the bot's taxes"]),
     why: "It locks in some gains and limits losses, but a quick dip can shake you out right before a rebound." });
   qs.push({ q: "Borrowing money to invest more (leverage) does what?", ...pick("Makes both gains and losses bigger", ["Only makes gains bigger", "Removes all risk", "Lowers taxes"]),
