@@ -283,7 +283,8 @@ def publish(report: dict, sess: str) -> None:
     site.build(pub)
     store.log_run({"t": report["time"], "session": sess, "seconds": report["seconds"], "source": report.get("quote_source"),
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
-                   "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {})})
+                   "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {}),
+                   **({"kalshi_seconds": report["kalshi_seconds"]} if "kalshi_seconds" in report else {})})
 
 
 def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
@@ -297,6 +298,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     if ended and acct.s.get("final"):
         return "final"
     n_trades = len(acct.s["trades"])
+    t_k = _time.time()
     try:
         _settle_and_mark_bets(acct, kalshi, ts)
         r = rules()
@@ -305,7 +307,7 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
         # them all), so over a day it sees about what the backtest sees in one full-market pass (Dec 21).
         if not ended and st_["decide_after_hour_et"] <= now.hour < st_.get("scan_until_hour_et", 16):
             before = len(acct.s["trades"])
-            series = kalshi.series_in(r["allowed_categories"])
+            series = _kalshi_series(kalshi, r["allowed_categories"], today)
             try:   # one sweep of markets closing in the window; the old series-by-series scan is the fallback
                 mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"], st_.get("sweep_seconds", 45))
             except Exception:
@@ -323,7 +325,35 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
                                                                             for k, p in acct.s["positions"].items() if eq}}])
     except Exception as e:   # never let prediction-market data trouble stop the other bots' tick
         report["warnings"].append(f"Crystal Ball skipped this update: prediction-market data problem ({type(e).__name__})")
+    _note_kalshi_seconds(report, _time.time() - t_k)
     return record(s, cid, acct, acct.after_tax(), n_trades, ended, ts)
+
+
+KALSHI_SERIES_CACHE = "cache/kalshi_series.json"   # in the store (data branch), refreshed once a day
+
+
+def _kalshi_series(kalshi, categories, today: str) -> dict:
+    """Kalshi's series list (series ticker -> category), fetched once a day and kept in the store for the day's
+    other ticks (performance review, Dec 23: the whole list was downloaded on every tick and changes rarely).
+    A series added after the day's first scan is seen from the next day."""
+    f = store.root() / KALSHI_SERIES_CACHE
+    want = {"date": today, "categories": categories}
+    try:
+        c = json.loads(f.read_text())
+        if {k: c.get(k) for k in want} == want and c.get("series"):
+            return c["series"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    series = kalshi.series_in(categories)
+    if series:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({**want, "series": series}, separators=(",", ":"), sort_keys=True))
+    return series
+
+
+def _note_kalshi_seconds(report: dict, seconds: float) -> None:
+    """Time spent on Kalshi data this tick (settling, marking and the market scan), for the run log."""
+    report["kalshi_seconds"] = round(report.get("kalshi_seconds", 0.0) + seconds, 1)
 
 
 def _save_scan(acct, tally: dict, today: str, ts: str) -> None:

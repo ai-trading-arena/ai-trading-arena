@@ -410,6 +410,31 @@ def recipe_prices() -> dict:
     return out
 
 
+RECIPE_PRICES_KEY = "recipe_prices.key"   # in the store root, next to site/ (not published)
+
+
+def _recipe_prices_key() -> str:
+    """Hash of every input of recipe_prices(): the universe's price files (names and bytes) and the library
+    versions. Content, not file times: every Actions checkout gives the files a new time."""
+    from .data import _input_key
+    files = [(s, config.HISTORY_DIR / f"{s.replace('^', '_')}.csv") for s in config.universe()]
+    return _input_key([(s, f) for s, f in files if f.exists()], "recipe_prices v1")
+
+
+def _write_recipe_prices() -> None:
+    """Rebuild site/recipe_prices.json only when its inputs changed (performance review, Dec 23: rebuilding it
+    was 2 of the 2.4 seconds of every site build, and its output only changes with the nightly prices)."""
+    key = _recipe_prices_key()
+    kf = store.root() / RECIPE_PRICES_KEY
+    if (store.root() / "site" / "recipe_prices.json").exists() and kf.exists() and kf.read_text() == key:
+        return
+    rp = recipe_prices()
+    if rp:
+        store.write_site("recipe_prices.json", rp)
+        kf.parent.mkdir(parents=True, exist_ok=True)
+        kf.write_text(key)
+
+
 def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
     """End-of-season awards (owner-approved, Dec 21): the stories a podium misses. One winner each, from the ledgers.
     With live=True (award race, Dec 22): the same awards for a season still running, worded as "so far"."""
@@ -493,9 +518,7 @@ def build(tick_report: dict | None = None) -> dict:
                 entry["award_race"] = race
         out["seasons"].append(entry)
     out["seasons"] += _combined_views(out["seasons"])
-    rp = recipe_prices()
-    if rp:
-        store.write_site("recipe_prices.json", rp)
+    _write_recipe_prices()
     out["report"] = _latest_report()
     out["market"] = _market()
     out["events"] = _events()

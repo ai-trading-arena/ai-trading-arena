@@ -164,7 +164,91 @@ def latest_targets(panel: Panel, p: dict) -> dict:
         return claude_pick.targets(p)
     if kind == "momentum":   # only the last row is needed: skip computing the whole history
         return targets_at(features(panel, p), len(panel.dates) - 1, p)
+    fast = _LATEST.get(kind)
+    if fast is not None:     # same answer as target_series(panel, p)[-1] (tests/test_latest_targets.py), less work
+        return fast(panel, p)
     return target_series(panel, p)[-1]
+
+
+# Fast paths for latest_targets (performance review, Dec 23). The live tick needs only today's row, but rebuilding
+# every past day cost seconds per tick. Each function below gives exactly the last row of its full-history
+# function, by doing only the work that row depends on, with the same full-panel signals.
+def _last_period_start(dates, key) -> int:
+    """Index of the first trading day in the last period (same month, same ISO week ...) of `dates`."""
+    last = key(dates[-1])
+    i = len(dates) - 1
+    while i > 0 and key(dates[i - 1]) == last:
+        i -= 1
+    return i
+
+
+def _insider_latest(panel: Panel, p: dict) -> dict:
+    # insider_targets refreshes on the first day of each month and holds that until the month ends: only this
+    # month's first day matters.
+    try:
+        df = insider_purchases()
+    except FileNotFoundError:
+        return {p["fallback"]: 0.99} if p.get("fallback") else {}
+    i = _last_period_start(panel.dates, lambda d: (d.year, d.month))
+    picks = whale_picks(df, panel.close.iloc[i], panel.adv().iloc[i], panel.dates[i], p)
+    n = p.get("top_n", 8)
+    cur = {t: 1.0 / n for t in picks}
+    spare = 1.0 - sum(cur.values())
+    if spare > 1e-6 and p.get("fallback"):
+        cur[p["fallback"]] = cur.get(p["fallback"], 0) + spare * 0.99
+    return dict(cur)
+
+
+def _multi_asset_latest(panel: Panel, p: dict) -> dict:
+    # multi_asset_targets builds its book from scratch on the first day of each week or month and holds it to
+    # the next: only the last period's first day matters.
+    assets, rets, ok = _multi_asset_signals(panel, p)
+    i = _last_period_start(panel.dates, _refresh_key(p.get("refresh", "weekly")))
+    return dict(_multi_asset_book(assets, rets, ok, i, p))
+
+
+def _options_latest(panel: Panel, p: dict) -> dict:
+    # options_targets: the momentum book for today, plus which call is held. The held call depends on every
+    # earlier roll, but a roll only needs the momentum leader on the roll day, so momentum targets are computed
+    # for roll days and today (about one day in 40) instead of every day. Same loop, same decisions.
+    from datetime import timedelta
+    from . import options as opt
+    from .broker import margin_reqs
+    o = p["options"]
+    bp = {k: v for k, v in p.items() if k != "type"}
+    f = features(panel, bp)
+    last = len(panel.dates) - 1
+    cur, roll = None, False
+    for i, day in enumerate(panel.dates):
+        d = day.date()
+        roll = cur is None or (opt.parse(cur)[1] - d).days <= o.get("roll_dte", 7)
+        if roll:
+            t = targets_at(f, i, bp)
+            leader = next((s for s, w in sorted(t.items(), key=lambda kv: -kv[1])
+                           if s != "BIL" and not s.endswith("-USD") and s in o.get("underlyings", [s])), None)
+            if leader:
+                S = float(panel.close[leader].iloc[i])
+                cur = opt.make_symbol(leader, opt.expiry_on_or_after(d + timedelta(days=o.get("dte", 45))), "C",
+                                      opt.round_strike(S * (1 + o.get("otm", 0.1)), S))
+            else:
+                cur = None
+    t = dict(targets_at(f, last, bp))
+    pf = o.get("premium_frac", 0.25) if cur else 0.0
+    t = {k: v * (1 - pf) for k, v in t.items()}
+    cap = o.get("max_margin_use")
+    if cap:
+        used = sum(w * margin_reqs(k)[0] for k, w in t.items())
+        if pf + used > cap and used > 0:
+            f_ = max(0.0, cap - pf) / used
+            t = {k: v * f_ for k, v in t.items()}
+    if cur:
+        t[cur] = pf
+    t["_roll"] = roll
+    return t
+
+
+_LATEST = {"buy_hold": lambda panel, p: dict(p["holdings"]), "recipe": lambda panel, p: dict(p["holdings"]),
+           "insider": _insider_latest, "multi_asset": _multi_asset_latest, "options_momentum": _options_latest}
 
 
 # ---------------------------------------------------------------- family recipes
@@ -378,7 +462,7 @@ def insider_targets(panel: Panel, p: dict) -> list[dict]:
 #   signal "tsmom":  time-series momentum (trend following). Hold every asset whose own blended 3/6/12-month
 #                    return is positive, across stocks, sectors, bonds, gold and commodities. (Steady)
 # Targets refresh weekly or monthly; spare money goes to T-bills (BIL).
-def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
+def _multi_asset_signals(panel: Panel, p: dict):
     assets = [a for a in p["assets"] if a in panel.close.columns]
     c = panel.close[assets]
     rets = np.log(c).diff()
@@ -388,30 +472,45 @@ def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
         look = p.get("lookbacks", [63, 126, 252])
         mom = sum(c / c.shift(n) - 1 for n in look) / len(look)
         ok = mom > 0
-    out, cur, period = [], {}, None
-    how = p.get("refresh", "weekly")
+    return assets, rets, ok
+
+
+def _multi_asset_book(assets, rets, ok, i: int, p: dict) -> dict:
+    """The book chosen on refresh day i (held until the next refresh)."""
+    cur = {}
     vw = p.get("vol_window", 60)
+    if i >= vw:
+        sel = [a for a in assets if bool(ok.iloc[i].get(a, False)) and a != "BIL"]
+        window = rets.iloc[i - vw + 1:i + 1][sel].dropna(axis=1, how="any")
+        sel = list(window.columns)
+        if sel:
+            vol = window.std() * np.sqrt(252)
+            iv = 1 / vol.clip(lower=0.02)
+            w = iv / iv.sum()
+            cov = window.cov() * 252
+            port = float(np.sqrt(w.values @ cov.values @ w.values))
+            scale = min(p["max_gross"], p["vol_target"] / max(port, 1e-6))
+            cap = p.get("max_weight")   # no single fund above this share; the rest waits in T-bills
+            cur = {a: float(min(w[a] * scale, cap) if cap else w[a] * scale) for a in sel if w[a] * scale > 0.005}
+    spare = 0.99 - sum(cur.values())
+    if spare > 0.01 and p.get("cash_to_bil", True):
+        cur["BIL"] = cur.get("BIL", 0) + spare
+    return cur
+
+
+def _refresh_key(how: str):
+    return (lambda d: d.isocalendar()[:2]) if how == "weekly" else (lambda d: (d.year, d.month))
+
+
+def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
+    assets, rets, ok = _multi_asset_signals(panel, p)
+    out, cur, period = [], {}, None
+    key_of = _refresh_key(p.get("refresh", "weekly"))
     for i, day in enumerate(panel.dates):
-        key = day.isocalendar()[:2] if how == "weekly" else (day.year, day.month)
+        key = key_of(day)
         if key != period:
             period = key
-            cur = {}
-            if i >= vw:
-                sel = [a for a in assets if bool(ok.iloc[i].get(a, False)) and a != "BIL"]
-                window = rets.iloc[i - vw + 1:i + 1][sel].dropna(axis=1, how="any")
-                sel = list(window.columns)
-                if sel:
-                    vol = window.std() * np.sqrt(252)
-                    iv = 1 / vol.clip(lower=0.02)
-                    w = iv / iv.sum()
-                    cov = window.cov() * 252
-                    port = float(np.sqrt(w.values @ cov.values @ w.values))
-                    scale = min(p["max_gross"], p["vol_target"] / max(port, 1e-6))
-                    cap = p.get("max_weight")   # no single fund above this share; the rest waits in T-bills
-                    cur = {a: float(min(w[a] * scale, cap) if cap else w[a] * scale) for a in sel if w[a] * scale > 0.005}
-            spare = 0.99 - sum(cur.values())
-            if spare > 0.01 and p.get("cash_to_bil", True):
-                cur["BIL"] = cur.get("BIL", 0) + spare
+            cur = _multi_asset_book(assets, rets, ok, i, p)
         out.append(dict(cur))
     return out
 
