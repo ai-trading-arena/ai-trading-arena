@@ -124,3 +124,17 @@ def test_redact_falls_back_to_hiding_when_the_allowance_cannot_clear_a_file(tmp_
     t = json.loads((d / "site" / "crystal.json").read_text())["trades"][0]
     assert t["title"] == privacy.HIDDEN                       # hidden the old way instead
     assert W not in capsys.readouterr().out
+
+
+def test_hidden_holdings_key_is_restored(tmp_path, monkeypatch):
+    from arena import live, store
+    from arena.predict import EventAccount
+    monkeypatch.setattr(store, "root", lambda: tmp_path)
+    acct = EventAccount(1000)
+    acct.s["trades"] = [
+        {"time": "2026-12-22T10:00:00-05:00", "side": "buy", "sym": "KXA:yes", "qty": 1, "price": 0.5, "title": "Old question?"},
+        {"time": "2026-12-23T10:00:54-05:00", "side": "buy", "sym": "KXB:yes", "qty": 5, "price": 0.4, "title": "Will it snow on Christmas?"},
+    ]
+    store.append("s1", "crystal", "holdings", [{"d": "2026-12-23", "w": {"Old question?": 0.1, "(hidden)": 0.2}}])
+    live._unhide_holdings(acct, "s1", "crystal")
+    assert store.read_jsonl("s1", "crystal", "holdings")[0]["w"] == {"Old question?": 0.1, "Will it snow on Christmas?": 0.2}

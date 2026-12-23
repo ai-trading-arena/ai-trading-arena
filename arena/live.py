@@ -507,6 +507,7 @@ def _unhide_bet_records(acct, season_id: str, cid: str) -> None:
     for t in acct.s["trades"]:
         if t.get("title") == H and titles.get(t.get("sym")):
             t["title"] = titles[t["sym"]]
+    _unhide_holdings(acct, season_id, cid)
     rows = store.read_jsonl(season_id, cid, "trades")
     if not any(r.get("sym") == H or r.get("title") == H for r in rows):
         return
@@ -521,6 +522,34 @@ def _unhide_bet_records(acct, season_id: str, cid: str) -> None:
                 r[k], changed = t[k], True
     if changed:
         p = store.season_dir(season_id) / "ledger" / cid / "trades.jsonl"
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+        tmp.replace(p)
+
+
+def _unhide_holdings(acct, season_id: str, cid: str) -> None:
+    """The daily holdings ledger keys bets by question (first 40 letters), so a hidden question left a "(hidden)" key
+    (found by the Jan 4 reset rehearsal). On a day's row, the hidden key is the one bet open that day whose question
+    is missing from the row; it is filled in only when exactly one bet fits."""
+    H = "(hidden)"
+    p = store.season_dir(season_id) / "ledger" / cid / "holdings.jsonl"
+    if not p.exists() or f'"{H}"' not in p.read_text():
+        return
+    buys = [(t.get("time", "")[:10], (t.get("title") or "")[:40], t.get("sym")) for t in acct.s["trades"]
+            if str(t.get("side", "")).lower() == "buy" and t.get("title") and t.get("title") != H]
+    closed = {t.get("sym"): t.get("time", "")[:10] for t in acct.s["trades"]
+              if str(t.get("side", "")).lower() in ("settle", "sell")}
+    rows, changed = store.read_jsonl(season_id, cid, "holdings"), False
+    for r in rows:
+        w = r.get("w") or {}
+        if H not in w:
+            continue
+        d = r.get("d", "")
+        fits = {title for day, title, sym in buys if day <= d and closed.get(sym, "9999") >= d and title not in w}
+        if len(fits) == 1:
+            w[fits.pop()] = w.pop(H)
+            changed = True
+    if changed:
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
         tmp.replace(p)

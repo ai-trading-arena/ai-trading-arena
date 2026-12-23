@@ -147,9 +147,30 @@ simulated money; nothing on this page can move real money.
   (an error from a site we read), use "Re-run failed jobs" once. Never push to `live` by hand to get around it.
 - **The check runs at whatever time CI runs:** outside market hours it's a crypto-and-settlement update with the
   site build, which still exercises the guard, the books and the site on the real data.
+## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
+
+- **What it is:** a practice run of the switch from practice to Season 1 (Dec 31 close, the Jan 1-3 holiday and
+  weekend, Jan 4 opening day and that night's official finals, Jan 5 morning) on a **copy** of the real data branch,
+  with today's code and a fake clock. Nothing is published, nothing is pushed, and the real data is never written.
+  No network: prices are made-up days added to a copy of the price history, prediction markets are made-up samples.
+- **How:** `git fetch origin data && git worktree add ../store origin/data` (or `git -C ../store pull` if it's there),
+  then `python scripts/reset_rehearsal.py --from-store ../store`. About a minute. Add `--keep /tmp/reset` to keep the
+  copy for a look afterwards. Without the FAMILY_LEAGUE secret it uses a stand-in roster: the same player ids and
+  recipes, made-up nicknames. With PRIVATE_WORDS set it also runs the private-words guard.
+- **Reading it:** one PASS, FAIL or NOTE line per check, accounts by id only, then a verdict. It exits with an error on
+  any FAIL. It checks: Season 1 and The League start at $100,000 on Jan 4 and trade at the first decision; practice
+  accounts get official finals and stop trading; practice_record.json freezes with every account and stays frozen;
+  every account matches its ledger; no "(hidden)" text; the site builds and the Leaderboard opens on Season 1;
+  payouts in the window are paid once (made-up SPY and BIL payouts are added if the price history has none);
+  Moonshot's practice option is priced and Season 1 buys a fresh one; Crystal Ball's practice account stops betting
+  and Season 1's first bets settle; the League roster check.
+- **A FAIL:** fix it on `main` (with a test), let CI promote it, and run the rehearsal again. A FAIL that says the text
+  was "already in the live data" is in the data branch itself; it needs a data fix (section b's restore steps,
+  or a one-off repair), not only a code fix.
 
 ## Opening week checklist (owner, from the Dec 22 readiness audit)
 
+- **Dec 30:** the reset rehearsal (section above) on a fresh copy of the data branch. Every line should say PASS.
 - **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal. A scheduled nightly that finishes in seconds with "skipping this late scheduled run" is also normal: the heartbeat already started tonight's run.
 - **By the end of Jan 2 (entries close Jan 2, enforced):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day. The first trading update after midnight ET records who is in; a player added after that sits out unless you accept it (section (i)).
 - **Jan 2, right after updating the secret:** run "Roster check" from Actions. It checks every player's id, nickname and recipe against The League's rules and the private-words list, and names problems by player id only. Fix the secret until it says "N players OK".
