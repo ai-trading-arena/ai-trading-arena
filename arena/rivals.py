@@ -5,6 +5,12 @@ private-words guard (`python -m arena.privacy --redact`) like everything else we
 Fetching happens only when RIVALS_FETCH=1 (the tick and Pages workflows set it); other builds (tests, the dress
 rehearsal, the family card) keep the last published file. Every request goes through arena.safety.safe_get: https,
 GitHub Pages hosts only, a timeout and a size cap. One unreachable team never blocks the others.
+
+Off the tick's critical path (architecture review S1, Dec 23): scoreboards are fetched at most once an hour (a
+rivals.json fetched under FRESH_MINUTES ago is kept as is), all requests together (every team's summary and the
+fair-start curves) get BUDGET_S seconds and never more than the tick has left (arena.tickctx), the common-start
+values found once are reused from the last file, and any error leaves the last file in place with a warning, so
+rivals can never fail or stall a tick.
 """
 from __future__ import annotations
 
@@ -12,12 +18,14 @@ import json
 import math
 import os
 import re
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from . import safety
+from . import safety, tickctx
 
 MAX_RIVALS, MAX_BOTS, MAX_BYTES, TIMEOUT = 3, 30, 400 * 1024, 10
+FRESH_MINUTES, BUDGET_S = 60, 20
 RULES = ("average", "best", "total")
 ID = re.compile(r"[a-z0-9_-]{1,30}", re.I)
 DETAIL = re.compile(r"[\w-]{1,40}/[\w-]{1,40}\.json")
@@ -100,8 +108,8 @@ def sanitize(summary, slots: dict | None = None, official: bool | None = None) -
     return {"start": start[:10] if start else None, "official": s.get("mode") == "official", "starting_cash": cash, "bots": bots}
 
 
-def _get_json(url: str, host: str):
-    r = safety.safe_get(url, rival_hosts=frozenset({host}), timeout=TIMEOUT, stream=True, headers={"Accept": "application/json"})
+def _get_json(url: str, host: str, timeout: float = TIMEOUT):
+    r = safety.safe_get(url, rival_hosts=frozenset({host}), timeout=timeout, stream=True, headers={"Accept": "application/json"})
     try:
         if r.status_code != 200:
             raise ValueError(f"status {r.status_code}")
@@ -113,6 +121,29 @@ def _get_json(url: str, host: str):
         return json.loads(body)
     finally:
         r.close()
+
+
+_REAL_GET = _get_json
+
+
+class Budget:
+    """A getter that shares one time budget across every rival request: `seconds` in all, never past the tick's own
+    deadline. Once it is used up each further request fails at once (that team then reads "couldn't reach")."""
+
+    def __init__(self, seconds: float = BUDGET_S, get=None):
+        self.end = time.monotonic() + tickctx.cap(seconds)
+        self.get = get or _get_json
+
+    def left(self) -> float:
+        return self.end - time.monotonic()
+
+    def __call__(self, url: str, host: str):
+        left = self.left()
+        if left < 1:
+            raise TimeoutError("rival time budget used up")
+        if self.get is _REAL_GET:
+            return self.get(url, host, timeout=min(TIMEOUT, left))
+        return self.get(url, host)
 
 
 def fetch_team(rival: dict, get=None, official: bool | None = None) -> dict:
@@ -131,10 +162,11 @@ def fetch_team(rival: dict, get=None, official: bool | None = None) -> dict:
     return team
 
 
-def fair_start(teams: list[dict], our_start: str | None, get=None) -> str | None:
+def fair_start(teams: list[dict], our_start: str | None, get=None, prev: list | None = None) -> str | None:
     """If teams started on different days, give each earlier rival's bots the value they had at the close before
     the latest start (`base`), read from their curves, so the page can count returns from a common day. Returns
-    that day, or None. Our own curves are on our site already (the page reads them itself)."""
+    that day, or None. Our own curves are on our site already (the page reads them itself). Bases never change
+    once found, so a team whose bases for the same day are in `prev` (the last rivals.json's teams) reuses them."""
     get = get or _get_json
     starts = [t.get("start") for t in teams if not t.get("error")] + [our_start]
     if len(starts) < 2 or not all(starts) or len(set(starts)) == 1:
@@ -146,6 +178,13 @@ def fair_start(teams: list[dict], our_start: str | None, get=None) -> str | None
         if t.get("error") or t["start"] >= common:
             continue
         bots = [b for b in t["bots"] if not b["benchmark"]]
+        old = next((p for p in prev or [] if isinstance(p, dict) and p.get("name") == t["name"] and p.get("base_day") == common), None)
+        known = {b.get("id"): b.get("base") for b in (old or {}).get("bots", []) if isinstance(b, dict) and _num(b.get("base"))}
+        if bots and all(b["id"] in known for b in bots):
+            for b in bots:
+                b["base"] = known[b["id"]]
+            t["base_day"] = common
+            continue
         if len(bots) > 15 or any("detail" not in b for b in bots):
             continue
         bases = {}
@@ -166,8 +205,28 @@ def fair_start(teams: list[dict], our_start: str | None, get=None) -> str | None
     return common
 
 
+def _fresh(prev: dict | None, rivals: list[dict]) -> bool:
+    """The last rivals.json was fetched under FRESH_MINUTES ago, for the same teams."""
+    try:
+        at = datetime.fromisoformat(prev["fetched_at"])
+        names = [t.get("name") for t in prev["teams"]]
+    except (TypeError, KeyError, ValueError, AttributeError):
+        return False
+    age = datetime.now().astimezone() - at
+    return timedelta(0) <= age < timedelta(minutes=FRESH_MINUTES) and names == [r["name"] for r in rivals]
+
+
 def publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
-    """Write site/rivals.json (only when RIVALS_FETCH=1). Returns what was written."""
+    """Write site/rivals.json (only when RIVALS_FETCH=1). Returns what was written, or None when the last file is
+    kept (no fetch here, fetched under an hour ago, the tick short of time, or any error). Never raises."""
+    try:
+        return _publish(site_dir, our_season, cfg_path)
+    except Exception as e:   # noqa: BLE001 - rivals must never fail a tick (review S1)
+        tickctx.warn(f"rival scoreboards were not refreshed this update ({type(e).__name__})")
+        return None
+
+
+def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
     rivals, rule = load_config(cfg_path)
     if os.environ.get("RIVALS_FETCH") != "1":
         f = site_dir / "rivals.json"
@@ -178,11 +237,23 @@ def publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
         site_dir.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"fetched_at": None, "rule": rule, "common_start": None, "teams": teams}, separators=(",", ":")))
         return None
+    f = site_dir / "rivals.json"
+    try:
+        prev = json.loads(f.read_text()) if f.exists() else None
+    except (OSError, ValueError):
+        prev = None
+    if _fresh(prev, rivals):
+        return None
+    if tickctx.left() < 30:
+        tickctx.warn("rival scoreboards were not refreshed this update: it was running low on time")
+        return None
+    get = Budget(BUDGET_S)
     ours_official = (our_season or {}).get("mode") == "official"
-    teams = [fetch_team(r, official=ours_official) for r in rivals]
+    teams = [fetch_team(r, get=get, official=ours_official) for r in rivals]
     our_start = str((our_season or {}).get("start") or "")[:10] or None
     # A fair start only compares like with like: teams showing a different kind of run are left out of it.
-    common = fair_start([t for t in teams if t.get("official") == ours_official], our_start)
+    common = fair_start([t for t in teams if t.get("official") == ours_official], our_start, get=get,
+                        prev=(prev or {}).get("teams") if isinstance(prev, dict) else None)
     for t in teams:
         t.pop("_base", None)
         t.pop("_host", None)

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config
+from . import config, tickctx
 from .safety import safe_get
 
 
@@ -214,12 +214,14 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
     out, token = {}, None
     try:
         for _ in range(5):
+            if tickctx.left() < 30:   # the tick is running low on time: the model prices what's missing
+                break
             params = {"feed": os.environ.get("ALPACA_OPTIONS_FEED", "indicative"), "type": "call" if kind == "C" else "put",
                       "expiration_date_gte": exp_from.isoformat(), "expiration_date_lte": exp_to.isoformat(),
                       "strike_price_gte": round(spot * 0.5, 2), "strike_price_lte": round(spot * 2.0, 2), "limit": 1000,
                       **({"page_token": token} if token else {})}
             r = safe_get(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}",
-                         headers=hdr, params=params, timeout=20)
+                         headers=hdr, params=params, timeout=_timeout(20))
             r.raise_for_status()
             j = r.json()
             for code, snap in (j.get("snapshots") or {}).items():
@@ -238,6 +240,11 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
 
 
 TRADE_MAX_AGE_MIN = 30   # an Alpaca last trade older than this is not a live price (thin stocks can go hours)
+
+
+def _timeout(seconds: float) -> float:
+    """A request timeout that never runs past the tick's time budget (arena.tickctx; unlimited outside a tick)."""
+    return max(2.0, tickctx.cap(seconds))
 
 
 def _fresh_trade_price(trade: dict, now: pd.Timestamp | None = None) -> float:
@@ -261,7 +268,7 @@ def _alpaca_quotes(symbols, hdr) -> dict:
     crypto = [s.replace("-USD", "/USD") for s in symbols if config.sym_info(s)["class"] == "crypto"]
     if stocks:
         r = safe_get("https://data.alpaca.markets/v2/stocks/snapshots", headers=hdr,
-                     params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=20)
+                     params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=_timeout(20))
         r.raise_for_status()
         for s, snap in r.json().items():
             q, t = snap.get("latestQuote") or {}, snap.get("latestTrade") or {}
@@ -270,7 +277,7 @@ def _alpaca_quotes(symbols, hdr) -> dict:
             out[s] = float(mid or _fresh_trade_price(t) or 0)
     if crypto:
         r = safe_get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", headers=hdr,
-                     params={"symbols": ",".join(crypto)}, timeout=20)
+                     params={"symbols": ",".join(crypto)}, timeout=_timeout(20))
         r.raise_for_status()
         for s, snap in r.json().get("snapshots", {}).items():
             t = snap.get("latestTrade") or {}
@@ -282,7 +289,7 @@ def _yahoo_quotes(symbols) -> dict:
     import yfinance as yf
 
     data = yf.download(symbols, period="1d", interval="1m", prepost=True, progress=False,
-                       auto_adjust=False, threads=True)
+                       auto_adjust=False, threads=True, timeout=_timeout(10))
     out = {}
     if data is None or data.empty:
         return out

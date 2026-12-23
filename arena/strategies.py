@@ -42,7 +42,10 @@ def _fed_eve(index) -> pd.Series:
     import json
     from . import config
     f = config.ROOT / "data" / "events.json"
-    days = {e["date"] for e in json.loads(f.read_text()).get("events", []) if e["kind"] == "fed"} if f.exists() else set()
+    try:   # overlaid from main without CI (review M2): an unreadable calendar means no Fed days, never a crash
+        days = {e["date"] for e in json.loads(f.read_text()).get("events", []) if e["kind"] == "fed"} if f.exists() else set()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        days = set()
     s = pd.Series(index.strftime("%Y-%m-%d").isin(days), index=index)
     return s | s.shift(-1, fill_value=False)
 

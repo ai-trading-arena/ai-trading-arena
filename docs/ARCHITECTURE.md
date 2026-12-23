@@ -97,7 +97,8 @@ flowchart LR
 | `strategies.py` | Strategy types in one registry (see 4.2) |
 | `step.py` | One trading step (`guard()` then `decide()`) shared by the live tick and the backtest |
 | `backtest.py` | Full-history run + rolling 63-day "season windows" scoring |
-| `live.py` | One tick: quotes, mark, stops, margin, decisions, simulated fills, save |
+| `live.py` | One tick: quotes, mark, stops, margin, decisions, simulated fills, save. Each bot runs on its own (one bot's error skips only that bot) |
+| `tickctx.py` | The tick's one time budget (4 minutes) that Kalshi, rival and quote requests check, plus warnings raised below the tick's report |
 | `store.py` | Reads and writes state, ledgers, site JSON and the run log on the data branch |
 | `season.py` | Seasons and competitors from `config/seasons/`, plus the private League roster |
 | `site.py` | Builds compact JSON for the dashboard |
@@ -418,6 +419,13 @@ Owner's ask: "clean yet robust, with the right logs and automations." Two days o
 6. **`dashboard/app.js` is one 1,400-line file.** Fine for a static page without a build step, but hard to review. Fix: split by tab into ES modules (`leaderboard.js`, `bots.js`, `league.js`, `predictions.js`, `learn.js`, shared `ui.js`, `charts.js`, `router.js`; `app.js` only boots the page), loaded as `type="module"`; no bundler. Status: done Dec 22, before opening week (dashboard/js/*.js, pixel-identical screenshots). Since then `predictions.js` became Crystal Ball's bet cards on its bot page, and `insights.js` and `rivals.js` joined as shared pieces; none of them is a tab.
 7. **The site cannot yet be rebuilt from ledgers alone.** `site.build` reads state files, which are derived from ledgers; if a state file were lost, the season could not be replayed. Fix: `python -m arena.replay` rebuilds every account's holdings and cash from `trades.jsonl` and compares them with the state file; it runs inside the weekly health check. Status: done Dec 21 (all live accounts match).
 8. **Season pickers and percent formatting are duplicated** between `dashboard/js/` and `scripts/family_card.py` (Python). Acceptable across languages; keep the rules in `config/` (dates, labels) rather than code, as the race switch already does.
+
+**Blast radius (Dec 23 review):** one failure no longer stops every bot.
+- Each competitor's update runs on its own. If it raises, that bot keeps its last saved state (its ledger lines from that update are undone), the run log says "<bot> skipped this update: <short error>" (a private League shows the error type only), and every other bot still trades and saves. If the site build raises, the website keeps its last files, the run log is still written and the bots' state is saved. `python -m arena.live` exits non-zero only when every bot failed, so nothing could be saved.
+- Content overlaid from main skips CI, so it can't stop a tick: `overlay_content.sh` puts back the live copy of any JSON file that doesn't parse (with a log line), and `site.py` reads reports, the event calendar, backtests and odds through `_load_optional()`, which skips a broken or wrongly shaped file with a warning on the health line.
+- Rival scoreboards are fetched at most once an hour, with 20 seconds in all for every team and the fair-start curves, common-start values are reused once found, and any rival error keeps the last file with a warning.
+- The tick has one time budget (`arena/tickctx.py`, 4 minutes, well inside the 8-minute job limit). Kalshi requests, the market scan and its fallback, rivals and quote requests check it; when it runs low, optional steps (Crystal Ball's scan, rivals, extra option-chain pages) are skipped with a warning instead of losing the tick. Kalshi's series list is fetched once a day (`store/cache/kalshi_series.json`).
+- Tests never reach the network (`tests/conftest.py` refuses requests, yfinance and outside sockets unless a test installs a fake).
 
 **When something breaks:** docs/RUNBOOK.md (failed ticks or CI, lost state, the worker session, rollbacks, the private-words guard, mid-season rule changes, data outages).
 
