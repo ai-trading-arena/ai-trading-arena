@@ -420,15 +420,16 @@ def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
     gains, comeback = [], []
     for c in players:
         st = store.load_state(season["id"], c["id"]) or {}
-        for r in st.get("realized", []):                                   # stocks, funds, options, crypto
-            if str(r.get("sym", "")).endswith((":yes", ":no")):
-                continue                                                   # a bet: counted once below, by its question
-            gains.append((r.get("gain", 0.0), c["name"], r.get("sym", "")))
-        for t in st.get("trades", []):                                     # prediction bets settle with a gain
-            if t.get("gain") is not None and str(t.get("side", "")).lower() == "settle":
-                side = str(t.get("sym", "")).rsplit(":", 1)[-1].upper()
-                q = (t.get("title") or t.get("sym", "")).replace("**", "")[:60]
-                gains.append((t["gain"], c["name"], f'{side} on "{q}"' if side in ("YES", "NO") else q))
+        # "realized" is the complete record (the state's trade list keeps only the newest rows); a bet is named by its
+        # side and question, looked up from the trade history, never by its raw market code.
+        titles = {t.get("sym"): t.get("title") for t in store.read_jsonl(season["id"], c["id"], "trades") if t.get("title")}
+        for r in st.get("realized", []):
+            sym = str(r.get("sym", ""))
+            if sym.endswith((":yes", ":no")):
+                side, q = sym.rsplit(":", 1)[1].upper(), (titles.get(sym) or sym.rsplit(":", 1)[0]).replace("**", "")[:60]
+                gains.append((r.get("gain", 0.0), c["name"], f'{side} on "{q}"'))
+            else:
+                gains.append((r.get("gain", 0.0), c["name"], sym))
         curve = [p.get("after_tax", p.get("equity", 0)) for p in store.read_jsonl(season["id"], c["id"], "equity")]
         if len(curve) > 2:
             low = min(curve)

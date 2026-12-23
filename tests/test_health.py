@@ -14,8 +14,10 @@ def test_run_log_and_health_summary(tmp_path, monkeypatch):
     runs = store.read_runs(["2026-12"])
     assert len(runs) == 3 and runs[0]["trades"] > 0 and runs[0]["source"] == "dry-run"
     h = health.summary(days=7, now=datetime(2026, 12, 23, 9, 0, tzinfo=cal.ET))
-    assert h["market_ticks"] == 3 and h["trades"] >= runs[0]["trades"]
-    assert "2026-12-18" in h["missed_days"] and h["verdict"].startswith("Needs a look")
+    # The log began Dec 21 at 10:05 (part of that day): only Dec 22 counts, and days before the log aren't "missed".
+    assert h["market_ticks"] == 1 and h["trades"] >= runs[0]["trades"]
+    assert h["missed_days"] == [] and h["log_started"].startswith("2026-12-21T10:05")
+    assert h["verdict"].startswith("Needs a look")             # 1 of the day's expected updates
 
 
 def test_ledger_replay_matches_and_catches_drift(tmp_path, monkeypatch):
@@ -119,3 +121,28 @@ def test_repeated_warnings_count_days_and_keep_player_ids(monkeypatch):
     assert texts["p01 held off trading: no live price for QQQ"]["count"] == 20      # ids are not merged into p#
     assert texts["p02 held off trading: no live price for QQQ"]["count"] == 1
     assert health.warning_key("p01 waited: 3 days, $12.50") == "p01 waited: # days, $#"
+
+
+def test_days_before_the_run_log_began_are_not_missed(monkeypatch):
+    """The run log began Dec 21 at 4:29 PM ET: Dec 21 was never recorded, so it isn't reported as 'no updates'."""
+    from arena import calendar as cal, health, replay, store
+    runs = [{"t": "2026-12-21T16:29:00-05:00", "session": "after"}]
+    runs += [{"t": f"2026-12-22T{9 + k // 4:02d}:{(k % 4) * 15:02d}:00-05:00", "session": "regular"} for k in range(4, 30)]
+    monkeypatch.setattr(store, "read_runs", lambda months: runs)
+    monkeypatch.setattr(replay, "check", lambda: {})
+    out = health.summary(days=3, now=datetime(2026, 12, 22, 20, 0, tzinfo=cal.ET))
+    assert out["missed_days"] == [] and out["log_started"].startswith("2026-12-21T16:29")
+    assert "no updates at all" not in out["verdict"]
+
+
+def test_today_before_close_counts_neither_ran_nor_expected(monkeypatch):
+    """At 2 PM ET today's updates count toward neither side, so a thin yesterday still shows as thin."""
+    from arena import calendar as cal, health, replay, store
+    runs = [{"t": "2026-12-14T09:00:00-05:00", "session": "regular"}]          # the log predates the window
+    runs += [{"t": f"2026-12-22T{9 + k // 4:02d}:{(k % 4) * 15:02d}:00-05:00", "session": "regular"} for k in range(4, 14)]
+    runs += [{"t": f"2026-12-23T{9 + k // 4:02d}:{(k % 4) * 15:02d}:00-05:00", "session": "regular"} for k in range(4, 24)]
+    monkeypatch.setattr(store, "read_runs", lambda months: runs)
+    monkeypatch.setattr(replay, "check", lambda: {})
+    out = health.summary(days=2, now=datetime(2026, 12, 23, 14, 0, tzinfo=cal.ET))
+    assert out["market_ticks"] == 10 and out["market_ticks"] < out["expected_market_ticks"]
+    assert out["verdict"].startswith("Needs a look")

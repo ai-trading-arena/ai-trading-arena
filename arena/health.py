@@ -42,6 +42,21 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     runs = [r for r in store.read_runs(months) if start <= datetime.fromisoformat(r["t"]) <= now]
     market = [r for r in runs if r.get("session") == "regular"]
     tdays = [d for d in (start.date() + timedelta(days=k) for k in range(1, days + 1)) if cal.is_trading_day(d)]
+    et_now = now.astimezone(cal.ET)
+    if et_now.hour < 16:                       # today isn't over: it can't be "missed" or "thin" before the close
+        tdays = [d for d in tdays if d != et_now.date()]
+    # The run log began mid-day on Dec 21, 2026: days before the log's first entry (and a first day it only caught
+    # part of) were never recorded, so they can't count as missed. Without this, Dec 21 read "no updates at all".
+    earlier = [r for r in store.read_runs(sorted({(start - timedelta(days=k)).strftime("%Y-%m") for k in range(0, 40, 28)}))
+               if datetime.fromisoformat(r["t"]) < start]
+    log_start = None if earlier or not runs else min(datetime.fromisoformat(r["t"]) for r in runs)
+    if log_start:
+        first_full = log_start.date() if log_start.astimezone(cal.ET).hour < 10 else log_start.date() + timedelta(days=1)
+        tdays = [d for d in tdays if d >= first_full]
+    # Count only updates on the days that are being judged (not today before the close, not before the log began),
+    # so "ran" and "expected" cover the same days.
+    kept = {d.isoformat() for d in tdays}
+    market = [r for r in market if r["t"][:10] in kept]
     by_day = Counter(r["t"][:10] for r in market)
     warn, warn_days = Counter(), {}
     for r in runs:
@@ -57,8 +72,10 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         "market_ticks": len(market), "expected_market_ticks": expected,
         "coverage": round(len(market) / expected, 3) if expected else None,
         "missed_days": [d.isoformat() for d in tdays if not by_day.get(d.isoformat())],
-        "thin_days": sorted(d for d, n in by_day.items() if n < expected_ticks(datetime.fromisoformat(d).date()) * 0.6),
+        "thin_days": sorted(d for d, n in by_day.items() if datetime.fromisoformat(d).date() in tdays
+                            and n < expected_ticks(datetime.fromisoformat(d).date()) * 0.6),
         "all_ticks": len(runs), "trades": sum(r.get("trades", 0) for r in runs),
+        "log_started": log_start.isoformat(timespec="minutes") if log_start else None,
         "sources": dict(Counter(r.get("source") or "none" for r in runs)),
         "slowest": {"t": slow["t"], "seconds": slow.get("seconds")} if slow else None,
         # Ranked by days seen, so one condition repeated every tick for a day can't crowd out the rest.
@@ -73,7 +90,8 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     ok = (out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])) and slow_n <= len(runs) * 0.1
     backup = out["sources"].get("yahoo (backup)", 0)
     out["verdict"] = ("Healthy" if ok and not backup else "Needs a look") + (
-        f": {len(market)} of {expected} market-hour updates ran" if expected else ": no market days in this window")
+        (f": {len(market)} of {expected} market-hour updates ran" if len(market) < expected
+         else f": all {expected} expected market-hour updates ran ({len(market)} in all)") if expected else ": no market days in this window")
     if out["missed_days"]:
         out["verdict"] += f"; no updates at all on {', '.join(out['missed_days'])}"
     if backup:
