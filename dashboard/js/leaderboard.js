@@ -1,5 +1,5 @@
-/* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report, rivals,
-   headline strip, missed-update banner, final results. */
+/* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
+   headline strip (rivals live in rivals.js), missed-update banner, final results. */
 import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
@@ -467,85 +467,6 @@ export function openQuick(c) {
     top.length ? el("p", {}, el("b", {}, "Top holdings: "), top.map(x => `${x.sym} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: () => { dlg.close(); state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "Full profile →"))].filter(Boolean));
   dlg.showModal();
-}
-
-// ---------------------------------------------------------------- rivals (other arenas, e.g. a friend's Gemini-built one)
-export async function renderRivals() {
-  const box = document.getElementById("rivals"), rivals = state.summary.rivals || [];
-  // Compare the official season once it has started; until then, the practice run.
-  const pickSeason = seasons => {
-    const off = seasons.find(s => s.mode === "official"), reh = seasons.find(s => s.mode === "rehearsal" && s.id === "rehearsal");
-    return off && off.competitors.some(c => c.started) ? off : reh || off || seasons[0];
-  };
-  const mine = pickSeason(state.summary.seasons);
-  // A rival's scoreboard is someone else's data: keep only plain fields, numbers as numbers, short names.
-  const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
-  const team = (label, s) => (s && Array.isArray(s.competitors) ? s.competitors : []).filter(c => c && !c.pending).slice(0, 30)
-    .map(c => ({ id: String(c.id || "").slice(0, 30), name: String(c.name || c.id || "?").slice(0, 40), after_tax: num(c.after_tax, 100000),
-                 return_pct: num(c.return_pct, 0), benchmark: !!c.benchmark, emoji: label === "Claude" ? ((persona(c) || {}).avatar || "") : "", team: label }));
-  if (!rivals.length) {
-    box.replaceChildren(el("h2", {}, "Rivals"), el("p", {}, "Other arenas built from this code by a different AI can race here, bot against bot. Once a friend's arena is running, add its scoreboard address to config/rivals.json (or ask Claude to) and it shows up here."));
-    return;
-  }
-  box.replaceChildren(el("h2", {}, "Rivals"), el("p", { class: "muted" }, "Loading the other arena…"));
-  const teams = [{ label: "Claude", comps: team("Claude", mine) }];
-  for (const r of rivals.slice(0, 3)) {
-    try {
-      const sum = await getJSON(r.scoreboard_url.replace(/\/$/, "") + "/data/summary.json");
-      if (!sum || !Array.isArray(sum.seasons) || !sum.seasons.length) throw new Error("no seasons");
-      teams.push({ label: String(r.name).slice(0, 20), comps: team(String(r.name).slice(0, 20), pickSeason(sum.seasons)), updated: sum.generated });
-    } catch { teams.push({ label: String(r.name).slice(0, 20), comps: [], error: true }); }
-  }
-  const [us, them] = teams;
-  const bots = t => t.comps.filter(c => !c.benchmark);
-  const avg = t => bots(t).length ? bots(t).reduce((a, c) => a + c.return_pct, 0) / bots(t).length : 0;
-  const pts = v => `${Math.abs(v * 100).toFixed(1)} point${Math.abs(v * 100).toFixed(1) === "1.0" ? "" : "s"}`;
-  // Tug-of-war: the team that's ahead has pulled more of the rope to its side (1 point of return = 10%, capped).
-  const rope = (diff, left, right, small) => {
-    const pos = 50 + Math.max(-42, Math.min(42, diff * 1000));
-    return el("div", { class: "rope" + (small ? " small" : ""), role: "img", "aria-label": Math.abs(diff) < 0.0005 ? "Even" : `${diff > 0 ? left : right} ahead by ${pts(diff)}` },
-      el("span", { class: "rope-l", style: `width:${pos}%` }), el("span", { class: "rope-r", style: `width:${100 - pos}%` }),
-      el("i", { class: "knot", style: `left:${pos}%` }));
-  };
-  if (!them || them.error) {
-    box.replaceChildren(el("h2", {}, "Rivals"), el("p", { class: "muted" }, `Couldn't load Team ${them ? them.label : "rival"}'s scoreboard right now. It will try again on the next visit.`));
-    return;
-  }
-  const diff = avg(us) - avg(them), started = teams.some(t => t.comps.some(c => Math.abs(c.return_pct) > 0.0005));
-  const leader = Math.abs(diff) < 0.0005 ? null : diff > 0 ? us.label : them.label;
-  // Bot-vs-bot: pair bots that hold the same slot in each arena (same code, so the slots line up).
-  const theirs = Object.fromEntries(bots(them).map(c => [c.id, c]));
-  const pairs = bots(us).filter(c => theirs[c.id]).map(c => ({ a: c, b: theirs[c.id], d: c.return_pct - theirs[c.id].return_pct }));
-  const wins = pairs.filter(p => p.d > 0.0005).length, losses = pairs.filter(p => p.d < -0.0005).length;
-  const season = mine && mine.mode === "official" ? "Season 1" : "the practice run";
-  const face = el("section", { class: "vs" },
-    el("div", { class: "vs-top" },
-      el("div", { class: "vs-team" }, el("small", {}, "Team"), el("b", {}, us.label), el("span", { class: Math.abs(avg(us)) < 0.0005 ? "" : avg(us) > 0 ? "up" : "down" }, pct(avg(us))), el("small", {}, "average bot")),
-      el("div", { class: "vs-mid" }, el("span", { class: "vs-badge" }, "VS"), el("small", {}, season)),
-      el("div", { class: "vs-team r" }, el("small", {}, "Team"), el("b", {}, them.label), el("span", { class: Math.abs(avg(them)) < 0.0005 ? "" : avg(them) > 0 ? "up" : "down" }, pct(avg(them))), el("small", {}, "average bot"))),
-    rope(diff, us.label, them.label),
-    el("p", { class: "vs-call" }, !started ? "Dead even so far: every bot on both teams starts with $100,000 of pretend money."
-      : leader ? [el("b", {}, `${leader} leads`), ` by ${pts(diff)}, and wins ${diff > 0 ? wins : losses} of ${pairs.length} matchups.`]
-      : "Neck and neck."));
-  const row = p => {
-    const lead = p.d > 0.0005 ? "a" : p.d < -0.0005 ? "b" : null;
-    const side = (c, k) => el("div", { class: "mu-side " + k + (lead === k ? " win" : "") },
-      el("b", {}, (lead === k ? "🏆 " : "") + (c.emoji ? c.emoji + " " : "") + c.name),
-      el("span", { class: Math.abs(c.return_pct) < 0.0005 ? "" : c.return_pct > 0 ? "up" : "down" }, pct(c.return_pct)));
-    return el("li", { class: "mu" }, side(p.a, "a"), rope(p.d, p.a.name, p.b.name, true), side(p.b, "b"));
-  };
-  const all = teams.flatMap(t => bots(t)).sort((a, b) => b.after_tax - a.after_tax);
-  box.replaceChildren(
-    el("h2", {}, `Rivals: ${us.label} vs ${them.label}`),
-    el("p", { class: "muted" }, `Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots. Showing ${season}${season === "the practice run" ? " (Season 1 starts Jan 4)" : ""}.`),
-    face,
-    pairs.length ? el("h3", {}, "Bot vs bot") : null,
-    pairs.length ? el("p", { class: "muted small" }, "Each bot faces the rival bot in the same slot. Whoever is ahead has pulled more of the rope to their side.") : null,
-    pairs.length ? el("ol", { class: "matchups" }, pairs.map(row)) : null,
-    el("details", { class: "table-view" }, el("summary", {}, `Every bot, one leaderboard (${all.length})`),
-      el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["#", "Bot", "Team", "Value after tax", "Change"].map(h => el("th", {}, h)))),
-        el("tbody", {}, all.map((c, i) => el("tr", {}, el("td", {}, i + 1), el("td", {}, c.name), el("td", {}, c.team), el("td", {}, usd(c.after_tax)),
-          el("td", { class: Math.abs(c.return_pct) < 0.0005 ? "" : c.return_pct > 0 ? "up" : "down" }, pct(c.return_pct)))))))));
 }
 
 // ---------------------------------------------------------------- headline strip

@@ -198,22 +198,22 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 - [ ] How a team scores: average of its bots' returns (today's rule), its best bot, or total value. Pick one for both rivalries.
 - [ ] Which of its bots count: same slots as ours (if it forks this code) or a hand-made pairing by style and goal.
 
-**Build (about one session, in this order):**
+**Build (about one session, in this order):** Groundwork done Dec 23 (steps 2-7 and 10, in `dashboard/js/rivals.js`): adding a team is now only its entry in `config/rivals.json`, and `team_score` there picks the scoring rule.
 1. [ ] **Add the team** to `config/rivals.json`. The page's security rules already allow any `*.github.io` address; anything else needs a one-line CSP change.
-2. [ ] **Read any scoreboard safely:** check the new team's `summary.json` against the fields we use, and adapt or skip a different shape instead of breaking the panel. Keep treating their text as data: plain fields, short names, numbers as numbers.
-3. [ ] **Three-team face-off:** replace the two-sided rope with a podium (1st, 2nd, 3rd by the chosen team score), each team's return and best bot, and one line on who leads and by how much. Phone first.
-4. [ ] **Bot vs bot for three:** each slot shows three short bars with the leader crowned; bots with no match in a team are listed under "Only on Team X". Optional slot mapping in `rivals.json` (`"slots": {"their_id": "our_id"}`) for a team that named its bots differently.
-5. [ ] **Fair start dates:** if the teams started on different days, compare returns from the latest common start and say so in one line.
-6. [ ] **One team down:** if a scoreboard can't load, show the other two and a "couldn't reach Team X" note, never an empty panel.
-7. [ ] **Combined leaderboard:** the "every bot, one leaderboard" table already merges teams; add team colors and a team filter.
+2. [x] **Read any scoreboard safely:** check the new team's `summary.json` against the fields we use, and adapt or skip a different shape instead of breaking the panel. Keep treating their text as data: plain fields, short names, numbers as numbers.
+3. [x] **Three-team face-off:** replace the two-sided rope with a podium (1st, 2nd, 3rd by the chosen team score), each team's return and best bot, and one line on who leads and by how much. Phone first.
+4. [x] **Bot vs bot for three:** each slot shows three short bars with the leader crowned; bots with no match in a team are listed under "Only on Team X". Optional slot mapping in `rivals.json` (`"slots": {"their_id": "our_id"}`) for a team that named its bots differently.
+5. [x] **Fair start dates:** if the teams started on different days, compare returns from the latest common start and say so in one line.
+6. [x] **One team down:** if a scoreboard can't load, show the other two and a "couldn't reach Team X" note, never an empty panel.
+7. [x] **Combined leaderboard:** the "every bot, one leaderboard" table already merges teams; add team colors and a team filter.
 8. [ ] **Family card:** a one-line "Rivals this week: 1st ..., 2nd ..., 3rd ..." strip on Saturdays, run through the private-words guard like everything else.
 9. [ ] **Backtest odds for every team** (generalizes the open "Rivals: compare backtest odds" item) once their backtest files are public.
-10. [ ] **Tests:** the website check serves two fake rival scoreboards (artificial names only) so the three-team layout, a broken scoreboard and a missing team are all checked on phone and desktop.
+10. [x] **Tests:** the website check serves two fake rival scoreboards (artificial names only) so the three-team layout, a broken scoreboard and a missing team are all checked on phone and desktop.
 
 ## Practice findings (Dec 22 daily report, reports/2026-12-22.md)
 
 - [x] **Crystal Ball: one game is one bet.** Done Dec 22: one bet per game, at most 35% of the account on one game (research/13-crystal-ball-one-game.md). It treats every market alone, so it bet both sides of one game (Kansas City "wins by over 10.5" YES and "over 9.5" NO on Dec 21, which can never both win; Houston "over 6.5" NO and "over 7.5" YES open now) and put about $70,600, over 80% of its money, on four markets that all hinged on Delaware vs Miami (OH). Group markets by Kalshi event (the game), allow one side per game, and cap the stake per game. Strategy change inside its charter: backtest first (arena/predict_backtest.py), update the words users read in the same commit.
 - [x] Done Dec 22: **Award race shows a Kalshi code** ("KXNCAAFSPREAD-26DEC22DELMOH-DEL4:no") for Crystal Ball's best and worst bets: `awards()` in arena/site.py adds each win twice (the realized row with its code and the settle trade with its question) and the tie goes to the code. Use the settle trade's title for event accounts.
 - [ ] **Owner to decide: credit fund payouts (dividends).** The arena never credits them (ARCHITECTURE "Corporate actions"), so BIL drops about 0.3% on its monthly payout day (Dec 22: $91.58 to $91.28) and T-bill parking earns about nothing over a season; Steady, Cautious, Claude's Pick and Moonshot all showed a loss from it. Crediting payouts (in live and the backtest alike) is a scoring rule change, so it needs the owner; after Dec 28 also `python -m arena.freeze --approve`.
-- [ ] **Health check false alarm for Dec 21:** the run log started Dec 21 at 3:32 PM ET, so `arena.health` reports "no updates at all on 2026-12-21" although the ledgers have 24 updates that day. It drops out of the 7-day window on Dec 29; on Friday Dec 26 don't escalate that line in the Control room post.
+- [x] Done Dec 23 (health skips days before the run log began and today before the close): **Health check false alarm for Dec 21:** the run log started Dec 21 at 3:32 PM ET, so `arena.health` reports "no updates at all on 2026-12-21" although the ledgers have 24 updates that day. It drops out of the 7-day window on Dec 29; on Friday Dec 26 don't escalate that line in the Control room post.
 - [ ] **Jan 4 check: Moonshot's first option.** The practice account holds a stale pick (NUGT $146 call for Jan 8, 38% above the price, bought Dec 21 before the align_with_held fix), which rides to Dec 31. On opening day confirm Season 1's first call is about 15% above the price and about 30 days out.

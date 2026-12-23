@@ -35,7 +35,7 @@ function stocks(x, c) {
   return [
     (x.decides || []).length ? sub("How it's deciding right now") : null,
     list(x.decides, s => s), (x.decides || []).length && hint ? el("p", { class: "muted small" }, hint) : null,
-    ...(moved("What moved it today", x.today) || []), ...(moved("What moved it this week", x.week) || []),
+    ...(moved(x.today && x.today.since !== nyDay(Date.now()) ? `What moved it on ${fmtWDay(x.today.since)}` : "What moved it today", x.today) || []), ...(moved("What moved it this week", x.week) || []),
     ...(many ? [(x.best || []).length ? sub("Best holdings since the start") : null,
       list(x.best, g => [nm(g.sym), " ", amt(g.gain), g.open ? " (still held)" : " (sold)"]),
       (x.worst || []).length ? sub("Worst holdings since the start") : null,
@@ -46,6 +46,13 @@ function stocks(x, c) {
   ];
 }
 const fmtDay = s => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const fmtWDay = s => new Date(s + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+// New York dates and midnights, like the rest of the site (a viewer's own midnight is a different day east of UTC).
+const NY = "America/New_York";
+const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: NY });
+const nyOffset = t => { const d = new Date(t); return Date.parse(d.toLocaleString("en-US", { timeZone: NY })) - Date.parse(d.toLocaleString("en-US", { timeZone: "UTC" })); };
+const nyMidnight = s => { const [y, m, d] = s.split("-").map(Number), u = Date.UTC(y, m - 1, d); return u - nyOffset(u); };
+const nextDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); };
 
 // Why a market was passed over (arena/predict.py skip_reason and decide), in plain words.
 function reasons(st) {
@@ -101,8 +108,8 @@ export function betTimeline(rows) {
   const k = v => (v < 0 ? "-" : "+") + usdK(Math.abs(v));
   const note = el("p", { class: "small", "aria-live": "polite" }, "Tap a bar to see the question.");
   const marks = [];
-  for (let d = new Date(new Date(lo).toDateString()).getTime() + 864e5; d < hi; d += 864e5)
-    marks.push(svg("line", { x1: X(d), x2: X(d), y1: 12, y2: H, class: "tl-day" }), svg("text", { x: X(d) + 2, y: 10, class: "pay-axis" }, fmtDay(new Date(d).toISOString().slice(0, 10))));
+  for (let day = nextDay(nyDay(lo)), d = nyMidnight(day); d < hi; day = nextDay(day), d = nyMidnight(day))
+    marks.push(svg("line", { x1: X(d), x2: X(d), y1: 12, y2: H, class: "tl-day" }), svg("text", { x: X(d) + 2, y: 10, class: "pay-axis" }, fmtDay(day)));
   const bars = rows.map((b, i) => {
     const y = top + i * rh + rh / 2, th = 3 + 8 * Math.sqrt(b.stake / big), cls = b.status === "won" ? "tl-won" : b.status === "lost" ? "tl-lost" : "tl-open";
     const end = b.end ? T(b.end) : hi;

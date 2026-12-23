@@ -32,7 +32,7 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .hl{font-size:13px;color:#dbe4ec;background:#132538;border-left:3px solid #ffc94d;padding:7px 10px;border-radius:6px}
 .row{display:grid;grid-template-columns:24px 98px 1fr 74px;gap:6px;align-items:center;font-size:12px;height:24px}
 .av{font-size:16px}.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t{position:relative;height:12px;background:#1c3249;border-radius:6px}
-.t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#6f8aa5}.t .s{position:absolute;left:25%;top:-2px;bottom:-2px;border-left:2px solid #9fb2c4}
+.t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#6f8aa5}.t .s{position:absolute;top:-2px;bottom:-2px;border-left:2px solid #9fb2c4}.t b{position:absolute;right:3px;top:50%;transform:translateY(-50%);font-size:8px;line-height:1}
 .v{text-align:right;font:600 11.5px "JetBrains Mono"}.up{color:#7ee2a8}.dn{color:#ff8f8f}.win i{background:#ffc94d}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b{background:#132538;border-radius:10px;padding:9px 11px;border:1px solid #233a52}
 .b b{display:block;font-size:12px;margin-bottom:3px;color:#ffc94d}.b p{font-size:11px;color:#c8d4e0;line-height:1.35}
@@ -40,10 +40,35 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .f{margin-top:auto;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}"""
 
 
-def lane(v: float, goal: float | None, start: float = 100_000) -> float:
+RACE_START = 25     # % of the longest lane where the start line sits, as on the site
+
+
+def lane_pos(v: float, start: float, top: float) -> float:
+    """Same as lanePos in dashboard/js/charts.js: % of the longest lane, one shared scale for every bot (owner, Dec 22).
+    Past the start the scale is a square root, so a $110K lane is still long enough to see a move."""
     if v <= start:
-        return max(0.0, v / start * 25)
-    return 25 + 75 * min(1.0, (v - start) / ((goal or start * 1.5) - start))
+        return max(0.0, v / start * RACE_START)
+    return RACE_START + (100 - RACE_START) * min(1.0, (v - start) / max(1.0, top - start)) ** 0.5
+
+
+def lanes(cs: list[dict], start: float = 100_000, goals: list | None = None) -> dict[str, tuple[float, float, float]]:
+    """Per bot: (lane length as % of the longest lane, fill as % of its own lane, start line as % of its own lane).
+    A lane is as long as its goal; a bot with no goal gets a lane as long as the race so far, like the site.
+    `goals` are every competitor's goals (the site's scale also counts bots that haven't started)."""
+    vals = [c["after_tax"] for c in cs]
+    top = max([start * 1.5] + [g or 0 for g in (goals or [])] + [c.get("goal") or 0 for c in cs] + vals)
+    open_len = max([lane_pos(start * 1.5, start, top)] + [lane_pos(v, start, top) + 4 for v in vals])
+    out = {}
+    for c in cs:
+        ln = min(100.0, lane_pos(c["goal"], start, top) if c.get("goal") else open_len)
+        out[c["id"]] = (ln, min(100.0, lane_pos(c["after_tax"], start, top) / ln * 100), min(100.0, RACE_START / ln * 100))
+    return out
+
+
+def lane_html(geo: tuple[float, float, float], goal: bool) -> str:
+    ln, fill, sl = geo
+    return (f'<span class="t" style="width:{ln:.1f}%"><i style="width:{fill:.1f}%"></i>'
+            f'<span class="s" style="left:{sl:.1f}%"></span>{"<b>🏁</b>" if goal else ""}</span>')
 
 
 def halfway_saturday(season: dict) -> date:
@@ -108,9 +133,10 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
         week = max(1, (now - datetime.fromisoformat(off["start"])).days // 7 + 1)
         tag, title = off["name"], f"Week {week} in the Arena"
         ranked = sorted(started, key=lambda c: -c["after_tax"])
+        geo = lanes(ranked, off.get("starting_cash") or 100_000, [c.get("goal") for c in off["competitors"]])
         body = "".join(
             f'<div class="row{" win" if i == 0 else ""}"><span class="av">{e(pers.get(c["id"], {}).get("avatar", ""))}</span>'
-            f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
+            f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span>{lane_html(geo[c["id"]], bool(c.get("goal")))}'
             f'<span class="v {"" if abs(c["return_pct"]) < 0.0005 else "up" if c["return_pct"] > 0 else "dn"}">{signed(c["return_pct"])}</span></div>' for i, c in enumerate(ranked))
         best, worst = ranked[0], ranked[-1]
         # Bot of the week (Dec 21): the winner of the last finished week, if there is one.
@@ -210,9 +236,10 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
     if not started:
         return "", "", now.strftime("%Y-%m")
     ranked = sorted(started, key=lambda c: -c["after_tax"])
+    geo = lanes(ranked, race.get("starting_cash") or 100_000, [c.get("goal") for c in race["competitors"]])
     body = "".join(
         f'<div class="row{" win" if i == 0 else ""}"><span class="av">{e(pers.get(c["id"], {}).get("avatar", ""))}</span>'
-        f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span><span class="t"><i style="width:{lane(c["after_tax"], c.get("goal")):.1f}%"></i><span class="s"></span></span>'
+        f'<span class="nm">{e(c["name"].replace(" (buy & hold)", ""))}</span>{lane_html(geo[c["id"]], bool(c.get("goal")))}'
         f'<span class="v {"" if abs(c["return_pct"]) < 0.0005 else "up" if c["return_pct"] > 0 else "dn"}">{signed(c["return_pct"])}</span></div>' for i, c in enumerate(ranked))
     bench = next((c for c in started if c.get("benchmark")), None)
     bots = [c for c in started if not c.get("benchmark")]
