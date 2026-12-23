@@ -17,9 +17,17 @@ export const betLesson = () => el("div", { class: "panel prose" }, el("h3", {}, 
     el("p", {}, howItBets()),
     el("p", { class: "muted small" }, "Every topic is open, but Crystal Ball never bets on violence, crime or death."));
 
+// How much of its money rides on this bet's game (P-20261223-2): the stake of every open bet on the game over the
+// account's value at the latest update (arena/insights.py game_shares).
+const where = g => g.is_game === false ? "question" : "game";
+const riding = g => { const n = Math.round((g.game_share || 0) * 100), w = Math.min(100, Math.max(n, 1));
+  return g.game_share == null ? null : el("div", { class: "gshare small" },
+    el("div", { class: "gbar", role: "img", "aria-label": `${n}% of its money` }, el("span", { style: `width:${w}%` })),
+    el("span", {}, `${n}% of its money is on this ${where(g)}` + (g.game_bets > 1 ? ` (${g.game_bets} bets together)` : ""))); };
 export const betCard = q => { const p = Math.round((q.price || 0) * 100), close = q.close_time ? new Date(q.close_time) : null;
     const hrs = close ? Math.max(0, (close - new Date()) / 36e5) : null;
     return el("div", { class: "pcard" }, el("p", { class: "pq" }, q.question || q.sym),
       el("div", { class: "pbar" }, el("span", { class: "yes", style: `width:${q.side === "yes" ? p : 100 - p}%` }, "Yes " + (q.side === "yes" ? p : 100 - p) + "%"), el("span", { class: "no" }, "No " + (q.side === "yes" ? 100 - p : p) + "%")),
+      riding(q),
       el("div", { class: "pmeta small" }, el("span", {}, `Crystal Ball holds ${q.side === "yes" ? "Yes" : "No"}: ${q.qty.toLocaleString()} contracts`), el("span", {}, `Worth ${usd(q.value)} · pays ${usd(q.qty)} if right`),
         hrs != null ? el("span", { class: "muted" }, hrs < 24 ? `closes in ${Math.round(hrs)} h` : `closes in ${Math.round(hrs / 24)} days`) : null)); };

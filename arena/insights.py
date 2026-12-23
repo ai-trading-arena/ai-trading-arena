@@ -719,6 +719,9 @@ def crystal_insights(st: dict, trades: list[dict], r: dict, goal: float | None) 
     if st.get("scan"):
         out["scan"] = st["scan"]
     out["timeline"] = bet_timeline(st, trades)
+    big = big_game(st, game_shares(st))
+    if big:
+        out["big_game"] = big
     out["rules"] = crystal_rules(r, goal)
     return out
 
@@ -745,6 +748,48 @@ def bet_timeline(st: dict, trades: list[dict], limit: int = 40) -> list[dict]:
         b["stake"] = round(b["stake"], 2)
     out = [b for b in rows.values() if b["status"] != "gone"]
     return sorted(out, key=lambda b: b["start"])[-limit:]
+
+
+# P-20261223-2: the Insights box notes when one game or event holds more than this share of Crystal Ball's money.
+# Its own plain-words threshold, not the trading cap (config/prediction_markets.json max_share_per_event).
+BIG_GAME_SHARE = 0.25
+
+
+def game_shares(st: dict, equity: float | None = None) -> dict[str, dict]:
+    """How much of Crystal Ball's money rides on each open bet's game: the stake (cost) of every open bet on that game
+    or event (predict.event_key), over the account's value at the latest update. Keyed by market, so every bet on one
+    game carries the game's total. `is_game` says the key is a game (date plus teams) rather than another event."""
+    from .predict import event_key
+    pos = st.get("positions") or {}
+    if equity is None:
+        px = st.get("last_prices") or {}
+        equity = float(st.get("cash") or 0) + sum(p["qty"] * px.get(k, p["cost"] / p["qty"] if p.get("qty") else 0)
+                                                  for k, p in pos.items())
+    if not pos or not equity or equity <= 0:
+        return {}
+    games: dict[str, list] = {}
+    for k, p in pos.items():
+        g = games.setdefault(event_key(k), [0.0, 0])
+        g[0] += float(p.get("cost") or 0)
+        g[1] += 1
+    out = {}
+    for k in pos:
+        e = event_key(k)
+        out[k] = {"share": round(games[e][0] / equity, 4), "bets": games[e][1],
+                  "is_game": "-" not in e and e != k.split(":")[0]}
+    return out
+
+
+def big_game(st: dict, shares: dict[str, dict], limit: float = BIG_GAME_SHARE) -> dict | None:
+    """The open game holding the most money, when it is more than `limit` of the account; else None."""
+    if not shares:
+        return None
+    k = max(shares, key=lambda m: shares[m]["share"])
+    g = shares[k]
+    if g["share"] <= limit:
+        return None
+    title = str(((st.get("positions") or {}).get(k) or {}).get("title") or k).replace("**", "").strip()[:90]
+    return {"share": g["share"], "bets": g["bets"], "is_game": g["is_game"], "q": title}
 
 
 def crystal_rules(r: dict, goal: float | None) -> list[str]:

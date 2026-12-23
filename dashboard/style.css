@@ -326,6 +326,8 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .pbar .yes { background: color-mix(in srgb, var(--up) 22%, var(--surface-1)); color: color-mix(in srgb, var(--up) 75%, var(--text-primary)); display: flex; align-items: center; padding-left: 8px; white-space: nowrap; }
 .pbar .no { flex: 1; background: color-mix(in srgb, var(--down) 18%, var(--surface-1)); color: color-mix(in srgb, var(--down) 75%, var(--text-primary)); display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; white-space: nowrap; }
 .pmeta { display: grid; gap: 2px; margin-top: 8px; }
+.gshare { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; margin-top: 8px; }
+.gbar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; } .gbar span { display: block; height: 100%; background: var(--text-secondary, currentColor); }
 .lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .lesson { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; } .lesson h3 { margin: 6px 0; } .lesson p { margin: 0 0 6px; }
 .lesson-ic { font-size: 30px; } .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; font-weight: 600; }
