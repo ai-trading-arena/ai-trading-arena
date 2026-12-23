@@ -560,12 +560,45 @@ def multi_asset_targets(panel: Panel, p: dict) -> list[dict]:
     assets, rets, ok = _multi_asset_signals(panel, p)
     out, cur, period = [], {}, None
     key_of = _refresh_key(p.get("refresh", "weekly"))
+    tom = _turn_of_month(panel.dates, p) if p.get("tom_scale") else None
     for i, day in enumerate(panel.dates):
         key = key_of(day)
         if key != period:
             period = key
             cur = _multi_asset_book(assets, rets, ok, i, p)
-        out.append(dict(cur))
+        out.append(_tom_tilt(cur, p) if tom is not None and tom[i] else dict(cur))
+    return out
+
+
+def _turn_of_month(dates, p: dict) -> list[bool]:
+    """Turn-of-month days (research 06, Dec 22): the last `tom_before` trading days of a month and the first
+    `tom_after` of the next. Uses only the trading calendar, which is known in advance."""
+    months = [(d.year, d.month) for d in dates]
+    n, before, after = len(dates), p.get("tom_before", 1), p.get("tom_after", 3)
+    out = [False] * n
+    for i in range(n):
+        start = i
+        while start > 0 and months[start - 1] == months[i]:
+            start -= 1
+        end = i
+        while end + 1 < n and months[end + 1] == months[i]:
+            end += 1
+        out[i] = (i - start) < after or (end - i) < before
+    return out
+
+
+def _tom_tilt(book: dict, p: dict) -> dict:
+    """Scale the risk funds up by `tom_scale` (paid from T-bills, never past max_gross) on turn-of-month days."""
+    risk = {k: w for k, w in book.items() if k != "BIL"}
+    gross = sum(risk.values())
+    if gross <= 0:
+        return dict(book)
+    f = min(p["tom_scale"], p["max_gross"] / gross)
+    cap = p.get("max_weight")
+    out = {k: min(w * f, cap) if cap else w * f for k, w in risk.items()}
+    spare = 0.99 - sum(out.values())
+    if spare > 0.01 and p.get("cash_to_bil", True):
+        out["BIL"] = spare
     return out
 
 

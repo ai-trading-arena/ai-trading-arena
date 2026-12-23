@@ -122,3 +122,5 @@
 - 2026-12-22: The League page standings refreshed from the practice run's Dec 21 close (all roster players loaded).
 - 2026-12-22: Official finals record which day priced each coin (`crypto_close_dates`), so a coin missing its last-day price is no longer labelled with the weekend close.
 - 2026-12-22: Ledger replay check allows for the ledger's price rounding (half a hundredth of a cent per share), so a cheap option bought by the hundred thousand shares no longer reads as drift. Fixes the season walk test that failed after Moonshot's bold sizing (main CI was red from 8fb5ba9 to 2fad83a, so live was not promoted).
+- 2026-12-22: Claude's Pick for Dec 23 unchanged (same mix; nothing big changed and trading would only add costs).
+- 2026-12-22: Cautious turn-of-month tilt tested (research 06): almost no effect because its book already sits near its leverage and per-fund caps; rejected, optional tom_scale setting added, off. See research/06-cautious-turn-of-month.md.

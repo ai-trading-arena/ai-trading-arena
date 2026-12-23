@@ -18,7 +18,7 @@
   "cautious": {
     "updated": "2026-12-22",
     "thoughts": "Now its own bot: a risk-balanced mix instead of Steady's momentum engine, never more than 60% in one fund. It makes money more often than before, but reaches $110,000 less often. Distinct and steady was the trade.",
-    "testing_next": "Dec 28: calendar effects (turn of the month, Fed days) and smarter tax handling to push its odds back up."
+    "testing_next": "Selling its most expensive shares first and other tax-smart trades, since a turn-of-month boost tested on Dec 22 changed almost nothing."
   },
   "whale": {
     "updated": "2026-12-23",

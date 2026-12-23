@@ -121,6 +121,8 @@ During or after the season:
 - [x] Done Dec 22 (CI scans only the pushed commits' messages): A private word in a commit message keeps CI red for the next 20 pushes (ci.yml scans the last 20 messages): scan only commits since the last green run.
 - [ ] Entries close Jan 2 is displayed, not enforced; never reuse or renumber a player id after Jan 4.
 
+- [ ] **Tax-aware execution for Cautious** (from research 06, Dec 22): sell the highest-cost lots first, avoid wash sales on weekly rebalances, and harvest losses before a short-term gain is booked. Backtest after tax before adopting.
+
 ## Roadmap: what the project will need (written Dec 22, for the rest of Season 1 and after)
 
 The nightly session checks the **Calendar** below every night and does (or reminds the owner of) anything due that day.

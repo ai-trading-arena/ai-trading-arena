@@ -175,3 +175,15 @@ def test_goal_odds_check_stops_at_the_day_low():
     assert with_stop["p"] <= open_only["p"] and with_stop["p"] < open_only["p"]   # no higher; here strictly lower
     no_stop = odds.goal_odds(panel, {**p, "trailing_stop": 1.0}, None, 1.04, 20, step=3)
     assert not no_stop["intraday_stops"] and no_stop["p"] == open_only["p"]
+
+
+def test_turn_of_month_days_and_tilt():
+    """Research 06 knob (off by default): last trading day of a month and the first three of the next."""
+    import pandas as pd
+    from arena.strategies import _turn_of_month, _tom_tilt
+    dates = pd.bdate_range("2026-01-26", "2026-02-10")
+    flags = dict(zip([d.strftime("%m-%d") for d in dates], _turn_of_month(dates, {})))
+    assert flags["01-30"] and flags["02-02"] and flags["02-04"]
+    assert not flags["01-29"] and not flags["02-05"]
+    out = _tom_tilt({"SPY": 0.5, "TLT": 0.4, "BIL": 0.09}, {"tom_scale": 1.5, "max_gross": 1.95, "max_weight": 0.6})
+    assert out["SPY"] == 0.6 and abs(out["TLT"] - 0.6) < 1e-9 and "BIL" not in out
