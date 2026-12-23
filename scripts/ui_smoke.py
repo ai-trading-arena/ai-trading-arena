@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import re
 import shutil
 import sys
 import tempfile
 import threading
+from urllib.parse import urlunsplit
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +70,82 @@ def league_replay_problems(page) -> list[str]:
     return []
 
 
+def fake_rivals(site: Path) -> None:
+    """Fake rival scoreboards (artificial team names only), served by the local test server under fake/<team>/.
+    Qxteam started with us and names one bot differently (mapped back with "slots") plus a bot only it has; Zyteam
+    started two days earlier (so the page compares from the common start, read from its bots' curves) and lacks one
+    of our bots. Wvteam's address is an outside host, which the test answers with 404 (the "couldn't reach" path)."""
+    reh = next(x for x in json.loads((site / "data" / "summary.json").read_text())["seasons"] if x["id"] == "rehearsal")
+    bots = [c for c in reh["competitors"] if not c.get("pending")]
+    for k, (team, start) in enumerate((("qxteam", reh["start"]), ("zyteam", "2026-12-19T09:30:00-05:00"))):
+        comps, root = [], site / "fake" / team / "data"
+        (root / "rehearsal").mkdir(parents=True, exist_ok=True)
+        for j, c in enumerate(bots[: len(bots) - k]):
+            r = 0.0 if c.get("benchmark") else round(((j * 7 + k * 5) % 11 - 5) / 300, 4)
+            cid = "rocket" if (team, c["id"]) == ("qxteam", "moonshot") else c["id"]
+            comps.append({"id": cid, "name": f"{team[:2].title()} {c['name']}"[:40], "benchmark": bool(c.get("benchmark")),
+                          "after_tax": round(100000 * (1 + r), 2), "return_pct": str(r) if j == 2 else r,   # a string: read from after_tax
+                          "detail": f"rehearsal/{cid}.json", "started": True})
+            curve = [["2026-12-19T16:00:00-05:00", 100000, 100000], ["2026-12-20T16:00:00-05:00", 101000, 101000],
+                     ["2026-12-22T16:00:00-05:00", 0, comps[-1]["after_tax"]]]
+            (root / "rehearsal" / f"{cid}.json").write_text(json.dumps({"curve": curve}))
+        if team == "qxteam":
+            comps.append({"id": "qxonly", "name": "Qx Lonely", "after_tax": 100500, "return_pct": 0.005, "started": True})
+        (root / "summary.json").write_text(json.dumps({"generated": reh["start"], "seasons": [
+            {"id": "rehearsal", "mode": "rehearsal", "start": start, "starting_cash": 100000, "competitors": comps},
+            {"id": "season-1", "mode": "official", "competitors": [{"id": "x", "name": "Not yet", "started": False}]}]}))
+
+
+# Rivals panel scenarios: (rivals list, team score rule, text that must show, CSS selector that must exist).
+RIVAL_CASES = {
+    "one": (["Qxteam"], "average", "Bot vs bot", ".vs .rope"),
+    "three": (["Qxteam", "Zyteam"], "average", "Only on Team", ".pod .p3"),
+    "one-down": (["Qxteam", "Wvteam"], "average", "Couldn't reach Team Wvteam", ".vs .rope"),
+    "three-down": (["Qxteam", "Zyteam", "Wvteam"], "best", "Couldn't reach Team Wvteam", ".pod .p3"),
+}
+
+
+DOWN = urlunsplit(("https", "wvteam.github.io", "/arena/", "", ""))   # an outside host: the test answers it with 404
+
+
+def rivals_problems(page, site: Path, url: str, tag: str, out: Path) -> list[str]:
+    """Load the Leaderboard with each set of fake rivals and check the Rivals panel."""
+    f = site / "data" / "summary.json"
+    original, problems = f.read_text(), []
+    try:
+        for case, (names, rule, must, sel) in RIVAL_CASES.items():
+            summ = json.loads(original)
+            summ["rivals"] = [{"name": n, "scoreboard_url": f"{url}fake/{n.lower()}/" if n != "Wvteam" else DOWN, **({"slots": {"rocket": "moonshot"}} if n == "Qxteam" else {})} for n in names]
+            summ["rivals_rule"] = rule
+            f.write_text(json.dumps(summ))
+            page.goto(url)
+            page.wait_for_function("() => { const r = document.querySelector('#rivals'); return r && !/Loading/.test(r.innerText) && r.innerText.length > 40; }", timeout=8000)
+            page.wait_for_timeout(300)
+            text = page.inner_text("#rivals")
+            where = f"{tag}/rivals-{case}"
+            if must not in text or not page.locator(f"#rivals {sel}").count():
+                problems.append(f"{where}: expected '{must}' and {sel}")
+            if case == "three" and "Fair start" not in text:
+                problems.append(f"{where}: no fair-start line although Zyteam started earlier")
+            bad = re.search(r"\b(undefined|NaN|null|Infinity)\b", text)
+            if bad:
+                problems.append(f"{where}: shows '{bad.group(1)}'")
+            for issue in page.evaluate(A11Y, "#rivals-wrap"):
+                problems.append(f"{where}: accessibility: {issue}")
+            if page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") > 2:
+                problems.append(f"{where}: page scrolls sideways")
+            if case == "three":   # the team filter on the combined table
+                page.click("#rivals .table-view summary")
+                page.click("#rivals .table-view .pill:has-text('Zyteam')")
+                teams = set(page.eval_on_selector_all("#rivals tbody tr td:nth-child(3)", "es => es.map(e => e.innerText.trim())"))
+                if teams != {"Zyteam"}:
+                    problems.append(f"{where}: team filter shows {sorted(teams)}")
+            page.locator("#rivals-wrap").screenshot(path=str(out / f"rivals-{case}-{tag.replace('/', '-')}.png"))
+    finally:
+        f.write_text(original)
+    return problems
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -84,13 +162,13 @@ def main(out_dir: str = "out/ui") -> int:
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp())
     site = build_site(tmp)
+    fake_rivals(site)
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
     handler = functools.partial(Quiet, directory=str(site))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    from urllib.parse import urlunsplit
     url = urlunsplit(("http", f"{srv.server_address[0]}:{srv.server_address[1]}", "/", "", ""))   # local test server only
     problems = []
     with sync_playwright() as p:
@@ -135,6 +213,7 @@ def main(out_dir: str = "out/ui") -> int:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                problems += rivals_problems(page, site, url, f"{name}/{scheme}", out)
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
         b.close()

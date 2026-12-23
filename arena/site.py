@@ -15,6 +15,21 @@ from .broker import Account
 REPORTS_DIR = config.ROOT / "reports"
 
 
+def _rivals(path) -> tuple[list[dict], str]:
+    """Rival arenas from config/rivals.json (up to 3): name, https scoreboard address, optional slot map, and the team
+    score rule ("average" by default, "best" or "total")."""
+    cfg = json.loads(path.read_text()) if path.exists() else {}
+    out = []
+    for r in cfg.get("rivals", [])[:3]:
+        url = str(r.get("scoreboard_url") or "")
+        if not url.startswith("https://"):
+            continue
+        slots = {str(k)[:30]: str(v)[:30] for k, v in (r.get("slots") or {}).items()} if isinstance(r.get("slots"), dict) else {}
+        out.append({"name": str(r.get("name") or "Rival")[:20], "scoreboard_url": url, **({"slots": slots} if slots else {})})
+    rule = cfg.get("team_score", "average")
+    return out, rule if rule in ("average", "best", "total") else "average"
+
+
 def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
     if not points:
         return []
@@ -506,8 +521,7 @@ def build(tick_report: dict | None = None) -> dict:
     odds_f = config.DATA_DIR / "backtest" / "odds.json"
     if odds_f.exists():
         out["odds"] = json.loads(odds_f.read_text())
-    rv = config.CONFIG_DIR / "rivals.json"
-    out["rivals"] = [r for r in json.loads(rv.read_text()).get("rivals", []) if r.get("scoreboard_url")] if rv.exists() else []
+    out["rivals"], out["rivals_rule"] = _rivals(config.CONFIG_DIR / "rivals.json")
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
     notes = json.loads((REPORTS_DIR / "bot_notes.json").read_text()) if (REPORTS_DIR / "bot_notes.json").exists() else {}
     changes = json.loads((REPORTS_DIR / "changes.json").read_text()) if (REPORTS_DIR / "changes.json").exists() else []
