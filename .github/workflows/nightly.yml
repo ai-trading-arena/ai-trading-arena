@@ -14,7 +14,44 @@ concurrency:
   group: arena-nightly
   cancel-in-progress: false
 jobs:
+  # GitHub runs scheduled jobs late on busy nights (Dec 22: created at 07:55 UTC) but doesn't drop them. By then the
+  # heartbeat's backup has already started tonight's nightly, so the late scheduled run skips the long job instead of
+  # running it a second time (review L2, Dec 23). Runs started by hand (the official backtest after a strategy change)
+  # always run in full.
+  once:
+    runs-on: ubuntu-latest
+    permissions: { actions: read }
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Skip a late scheduled run when tonight's nightly already ran
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          skip=false
+          if [ "$EVENT" = schedule ]; then
+            since="$(date -u +%F)T01:00:00Z"
+            if runs=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?per_page=10") \
+              && n=$(printf '%s' "$runs" | jq --arg t "$since" --arg me "$RUN_ID" '[.workflow_runs[]
+                   | select((.id | tostring) != $me and .created_at >= $t
+                            and (.status == "in_progress" or .conclusion == "success"))] | length'); then
+              if [ "${n:-0}" -gt 0 ]; then
+                skip=true
+                echo "Tonight's nightly already ran or is running (the heartbeat started it while GitHub's schedule was late): skipping this late scheduled run."
+              fi
+            else
+              echo "::warning::could not read the nightly runs; running in full"
+            fi
+          fi
+          [ "$skip" = true ] || echo "Running the nightly in full ($EVENT)."
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
   fetch:
+    needs: once
+    if: needs.once.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -58,3 +58,23 @@ def test_halfway_card(tmp_path, monkeypatch):
         (out / "latest.html").write_text(family_card.build(sm, tmp_path / "site", "example.org", now=sat)[0])
         family_card.render(out / "latest.html", out / "latest.png")
         __import__("shutil").copy(out / "latest.png", Path(__import__("os").environ.get("CARD_OUT", str(out))) / "halfway.png")
+
+
+def test_card_lanes_use_the_sites_shared_scale():
+    """Review L7 (Dec 23): the card draws lanes like the site's race (lanePos in dashboard/js/charts.js): one shared
+    scale, each lane as long as its goal, so a bot near a small goal is not drawn as far along as one near a big goal."""
+    import family_card
+    cs = [{"id": "qxbig", "goal": 250_000, "after_tax": 125_000}, {"id": "qxsmall", "goal": 110_000, "after_tax": 105_000},
+          {"id": "qxbench", "after_tax": 102_000}]
+    g = family_card.lanes(cs, 100_000)
+    assert g["qxbig"][0] == 100.0 and g["qxsmall"][0] < 60          # the small goal gets a short lane
+    big_at = g["qxbig"][0] * g["qxbig"][1] / 100
+    small_at = g["qxsmall"][0] * g["qxsmall"][1] / 100
+    assert round(big_at, 1) == round(25 + 75 * (25_000 / 150_000) ** 0.5, 1)
+    assert round(small_at, 1) == round(25 + 75 * (5_000 / 150_000) ** 0.5, 1) and small_at < big_at
+    for ln, fill, sl in g.values():
+        assert 0 < ln <= 100 and 0 <= fill <= 100 and round(sl * ln / 100, 6) == 25      # start line at 25% of the longest lane
+    # The no-goal benchmark's lane is as long as the race so far (the leader + 4, at least the $150K mark).
+    assert abs(g["qxbench"][0] - max(family_card.lane_pos(150_000, 100_000, 250_000), big_at + 4)) < 1e-9
+    # A bot that hasn't started yet still sets the scale, as on the site.
+    assert family_card.lanes(cs[1:], 100_000, [250_000, 110_000])["qxsmall"] == g["qxsmall"]

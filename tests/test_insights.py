@@ -90,8 +90,53 @@ def test_hold_days_and_pace():
               {"time": "2027-01-04T10:00", "sym": "QXA", "side": "SELL", "qty": 10, "price": 1.0}]
     h = insights.hold_days(trades, {"QXB": [{"qty": 1, "cost": 5.0, "date": "2027-01-03"}]}, "2027-01-05")
     assert h == {"sales": 1, "sold_after_days": 3.0, "held_for_days": 2.0}
-    p = insights.trade_pace(trades, [{"t": "2027-01-01T16:00"}, {"t": "2027-01-04T16:00"}, {"t": "2027-01-05T16:00"}])
+    p = insights.trade_pace(trades, [{"t": "2026-12-31T16:00"}, {"t": "2027-01-04T16:00"}, {"t": "2027-01-05T16:00"}])
     assert p == {"trades": 2, "days": 3, "trade_days": 2}
+
+
+def test_pace_counts_only_trading_days_after_the_open():
+    # Off-hours ticks write a point every hour: Friday night, the weekend, the Jan 1 holiday, Monday before 9:30 AM.
+    eq = [{"t": t} for t in ("2026-12-31T16:00:00-05:00", "2026-12-31T23:00:00-05:00", "2027-01-01T12:00:00-05:00",
+                             "2027-01-02T12:00:00-05:00", "2027-01-03T12:00:00-05:00", "2027-01-04T08:00:00-05:00")]
+    assert insights.trade_pace([], eq)["days"] == 1
+    # A UTC timestamp is read as its New York time (Jan 4 15:00 UTC is 10 AM ET, after the open).
+    assert insights.trade_pace([], eq + [{"t": "2027-01-04T15:00:00+00:00"}])["days"] == 2
+
+
+def test_hold_days_weights_an_expired_option_by_dollars_paid():
+    trades = [{"time": "2027-01-04T10:00", "sym": "QXA", "side": "BUY", "qty": 1000, "price": 90.0},
+              {"time": "2027-01-06T10:00", "sym": "QXA", "side": "SELL", "qty": 1000, "price": 91.0},
+              {"time": "2027-01-04T10:00", "sym": "QXA 2027-02-03 C 100", "side": "BUY", "qty": 1_000_000, "price": 0.005},
+              {"time": "2027-02-03T16:00", "sym": "QXA 2027-02-03 C 100", "side": "EXPIRE", "qty": 1_000_000, "price": 0.0}]
+    h = insights.hold_days(trades, {}, "2027-02-04")
+    assert h["sold_after_days"] == round((90_000 * 2 + 5_000 * 30) / 95_000, 1) == 3.5
+
+
+def test_moonshot_days_to_expiry_use_the_new_york_date(monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(insights, "_today_et", lambda: date(2027, 1, 5))
+    monkeypatch.setattr(insights, "_momentum_lines", lambda p, label: [])
+    sym = "QXA 2027-01-14 C 110"
+    st = {"cash": 0.0, "lots": {sym: [{"qty": 100, "cost": 1.0}]}, "last_prices": {"QXA": 100.0, sym: 1.0}}
+    lines = insights._moonshot({}, st, {sym: 100})
+    assert "in 9 days" in lines[0]
+
+
+def test_what_moved_it_today_is_the_last_trading_day_not_a_weekend_tick(monkeypatch):
+    st = {"cash": 0.0, "lots": {"SPY": [{"qty": 100, "cost": 500.0, "date": "2027-01-04"}]},
+          "last_prices": {"SPY": 509.7}, "realized": []}
+    eq = [{"t": "2027-01-07T16:00:00-05:00", "equity": 50_000.0},       # Thursday close
+          {"t": "2027-01-08T08:00:00-05:00", "equity": 50_000.0},       # Friday before the open
+          {"t": "2027-01-08T16:00:00-05:00", "equity": 51_000.0},       # Friday close (+$1,000)
+          {"t": "2027-01-08T19:45:00-05:00", "equity": 50_970.0},       # Friday evening, after-hours mark
+          {"t": "2027-01-09T11:00:00-05:00", "equity": 50_970.0}]       # Saturday
+    trades = [{"time": "2027-01-04T10:00:00-05:00", "sym": "SPY", "side": "BUY", "qty": 100, "price": 500.0}]
+    monkeypatch.setattr(insights, "_prev_close",
+                        lambda syms, before: {"SPY": 500.0} if before == "2027-01-08" else {"SPY": 495.0})
+    x = insights.stock_insights("sp500", {}, st, trades, eq, 50_000.0)
+    assert x["today"]["since"] == "2027-01-08" and x["today"]["total"] == 970.0
+    assert x["today"]["rows"] == [{"sym": "SPY", "pnl": 970.0}] and x["today"]["other"] == 0.0
+    assert x["pace"]["days"] == 2         # Thursday and Friday; the Saturday tick is not a trading day
 
 
 def test_topics_from_ticker_or_words():
