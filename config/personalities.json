@@ -3,7 +3,7 @@
   "moonshot": {
     "avatar": "🚀",
     "tagline": "Swings for the fences",
-    "bio": "Puts a big slice of its money into call options on the hottest stock or fund: they can multiply ten times over or go to zero. The only bot with a real (tiny) shot at $1 million.",
+    "bio": "Puts a big slice of its money into options, bets that the hottest stock or fund will shoot up soon: they can grow ten times over or go to zero. The only bot with a real (tiny) shot at $1 million.",
     "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from $1 million, the more it bets: about 75% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
   },
   "aggressive": {
@@ -15,13 +15,13 @@
   "steady": {
     "avatar": "🚂",
     "tagline": "Keeps the train on the tracks",
-    "bio": "Rides whatever is climbing fastest among stock and sector funds, with a little extra push. Aiming for $125,000 without derailing.",
+    "bio": "Rides whatever funds are climbing fastest, with some borrowed money for an extra push, and moves to gold, bonds or T-bills when the market turns down. Aiming for $125,000 without derailing.",
     "strategy": "Ranks stock, sector, gold and 3x funds by how fast they climbed over the last 1, 3 and 6 months and holds the top 3, with borrowed money up to 2x. When the market's own trend turns down, it moves into gold, long-term bonds or T-bills instead. A 12% safety net sells anything that falls that far from its high."
   },
   "cautious": {
     "avatar": "🐢",
     "tagline": "Slow and steady wins?",
-    "bio": "Balances its risk across stocks, bonds, gold and steady sectors, only holding what's trending up. Once it reaches $110,000 it tucks that away safely and keeps playing with the extra.",
+    "bio": "Spreads its money across stocks, bonds, gold and calm kinds of companies, holding only the ones that are going up. Once it reaches $110,000 it tucks that away safely and keeps playing with the extra.",
     "strategy": "Every week it holds each fund in its mix (the S&P 500, the Nasdaq-100, small companies, long-term bonds, gold, health care and utilities) that is above its 150-day trend line, sized so each one adds the same risk, with some borrowed money. Never more than 60% in one fund; the rest waits in T-bills. Once it reaches $110,000 after tax, it tucks that away in T-bills and keeps playing with the extra."
   },
   "whale": {

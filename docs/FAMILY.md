@@ -7,7 +7,7 @@ pretend money, plus a couple of optional rules. No apps, no accounts, no code.
 
 Copy everything in the box into the family group chat.
 
-> 🏁 **Join the AI Trading Arena The League!**
+> 🏁 **Join The League at the AI Trading Arena!**
 >
 > You get **$100,000 of pretend money** to invest from **Jan 4 to Apr 2**. You race each other, the AI bots and
 > the S&P 500. No real money, no real trades, no app or account needed. Just text me back.
@@ -33,7 +33,7 @@ Copy everything in the box into the family group chat.
 > won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
 >
 > Entries close **Jan 2**. Changed your mind later? You can send a new portfolio once a month: it switches on the
-> first trading day of the next month (Feb 1 or Mar 1). Results show on the family scoreboard and the Saturday
+> first trading day of the next month (Feb 1 or Mar 1). Results show on the website's The League tab and the Saturday
 > card in this chat. 🔮🐋🚀
 
 ## What Claude does with each reply

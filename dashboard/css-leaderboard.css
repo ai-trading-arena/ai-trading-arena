@@ -1,0 +1,19 @@
+/* Leaderboard additions (UX review, Dec 23): short report card, compact intro, line-up before a race starts,
+   insights as a list on phones. Kept separate from style.css; uses the same tokens. */
+.intro-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 14px; }
+.rep-head { margin: 6px 0; text-wrap: pretty; }
+.rep-key { margin: 6px 0 10px; padding-left: 20px; display: grid; gap: 4px; }
+.rep-full > summary, .rep-behind > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; touch-action: manipulation; }
+.rep-behind { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; }
+.cards > .lineup { grid-column: 1 / -1; margin: 0; }
+.lineup h2 { text-wrap: balance; }
+.lineup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lineup-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid var(--border); padding: 8px 2px; font: inherit; color: inherit; cursor: pointer; min-height: 44px; touch-action: manipulation; }
+.lineup-row .muted { grid-column: 2; }
+.lineup-row:active { transform: scale(0.98); }
+.lu-name { font-weight: 600; min-width: 0; }
+@media (max-width: 600px) {
+  .market { display: grid; overflow: visible; }
+  .insight { flex: none; max-width: none; }
+}

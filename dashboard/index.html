@@ -19,6 +19,7 @@
 <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1 15 8 8 15 1 8z' fill='%23257de0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css-leaderboard.css">
 </head>
 <body>
 <div class="viz-root">
@@ -102,7 +103,7 @@
     <section id="tab-about" class="tab" hidden>
       <div class="panel prose">
         <h2>How it works</h2>
-        <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and makes the trades each strategy calls for (most bots decide once a day; Crystal Ball looks for bets all day). Claude never places trades: it writes the daily analysis, researches better strategies, and proposes improvements that a human approves.</p>
+        <p>Each competitor is a trading bot with a fictional $100,000 account. Every 15 minutes during market hours, plain code fetches real quotes, checks stop-losses and margin, and makes the trades each strategy calls for (most bots decide once a day; Crystal Ball looks for bets from 10 AM to 4 PM ET). Claude never places trades: it writes the daily analysis, researches better strategies, reworks each bot inside its own style, and proposes other improvements (the site, the rules) for the owner to approve.</p>
         <h3>The competitors</h3>
         <!-- Filled from config/personalities.json ("strategy"), so it always says what each bot does today. -->
         <ul id="about-bots"></ul>
@@ -113,7 +114,7 @@
           <li>Fills pay the bid/ask spread plus slippage and market impact.</li>
           <li>SEC and FINRA fees, options commissions, crypto trading fees.</li>
           <li>Margin rules (Reg T, FINRA 4210 for leveraged ETFs), margin interest and forced selling on margin calls.</li>
-          <li>Taxes by lot: short-term gains taxed as ordinary income, wash-sale rule, $3,000 loss limit. The score is the value after paying all tax owed, using a typical household tax setting.</li>
+          <li>Taxes by lot: short-term gains taxed as ordinary income, wash-sale rule, $3,000 loss limit. The score is the value after paying all tax owed, using a generic household tax setting.</li>
         </ul>
         <h3>The benchmark</h3>
         <p>"S&amp;P 500 (buy &amp; hold)" buys an S&amp;P 500 ETF on day one and never trades. Any bot that can't beat it after costs and taxes isn't adding value.</p>
@@ -129,7 +130,7 @@
         <div class="roles">
           <div><h4>Plain code</h4><p>Runs every 15 minutes on free GitHub servers. Reads real prices, applies each bot's rules, simulates fills, fees, margin and taxes, and updates this page. Never guesses, never improvises.</p></div>
           <div><h4>Claude</h4><p>Works on a schedule each night: researches and backtests strategies, writes the daily report, reviews the site and proposes improvements, and ships the ones the owner approves.</p></div>
-          <div><h4>The owner</h4><p>Sets the goals and the rules, approves big changes, and keeps the secrets (keys and private settings) that only the automation can read.</p></div>
+          <div><h4>The owner</h4><p>Sets the goals and the season rules (money, fees, taxes, scoring), approves changes to the site and the rules, and keeps the secrets (keys and private settings) that only the automation can read.</p></div>
         </div>
         <h3>The loop</h3>
         <ol class="loop">
@@ -137,14 +138,14 @@
           <li><b>The engine</b> decides and simulates trades for every bot, the same way for everyone.</li>
           <li><b>This dashboard</b> refreshes after every update, on any phone or laptop.</li>
           <li><b>Claude reviews</b> the day, writes the report and proposes changes.</li>
-          <li><b>The owner approves</b>, Claude builds and tests, and the new version ships.</li>
+          <li><b>Claude ships</b>: strategy changes inside each bot's style go out after a backtest; anything else waits for the owner's yes.</li>
         </ol>
         <h3>Built in a day (Dec 20)</h3>
         <ul class="timeline">
           <li>Morning: price history for 52 symbols, a broker simulator with real fees, margin and lot-by-lot taxes, and a backtester covering 600 three-month windows since 2014.</li>
           <li>Afternoon: a simulation-only safety guard with tests, the S&amp;P 500 benchmark, live trading ticks, this dashboard, and Claude's daily playbooks.</li>
           <li>Evening: real-time prices, encrypted secrets, a public website, a privacy guard for family names, a private league, and two new bots: one following insider buying, one in kid-friendly prediction markets.</li>
-          <li>Day two (Dec 21): each rule-based bot got its own engine (options, swing trading, trend following, risk balancing) so no two think alike; the practice run started with live prices; the first family players joined The League; a rival arena built by a different AI joined the Leaderboard; and a rehearsal of opening day now runs as a test on every change.</li>
+          <li>Day two (Dec 21): each rule-based bot got its own engine (options, swing trading, trend following, risk balancing) so no two think alike; the practice run started with live prices; the first family players joined The League; a rival arena built by a different AI joined the Leaderboard; and a practice run of opening day now runs as a test on every change.</li>
           <li>Day two, evening: a daily quiz, bot and player of the week, a stress test and head-to-head charts on every bot, Fed and inflation report days on the charts, real option prices for Moonshot, and a weekly health check that rebuilds every account from its trade history to prove nothing drifted.</li>
         </ul>
         <h3>Safety and privacy by design</h3>

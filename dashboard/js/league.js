@@ -143,7 +143,13 @@ export function entriesBanner() {
   const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
-    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and tell the person who runs The League, to start with everyone on ${nyDate(lg.start)}.`));
+    el("span", {}, ` Entries close ${when}. Describe a portfolio in your own words (or try one below) and text it to the League organizer, to start with everyone on ${nyDate(lg.start)}.`));
+}
+// Honest hero line: "leads" only when the leader is beating the S&P 500; otherwise say nobody is yet.
+function leadLine(lead, bench) {
+  if (!bench || !bench.started || lead.after_tax > bench.after_tax) return [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`];
+  const gap = bench.after_tax - lead.after_tax;
+  return ["Nobody is beating the S&P 500 yet. Closest: ", el("b", {}, lead.name), gap < 0.5 ? ", about even with it." : `, ${usd(gap)} behind.`];
 }
 export async function renderFamily() {
   const box = document.getElementById("family");
@@ -154,7 +160,8 @@ export async function renderFamily() {
   if (!live) { box.replaceChildren(el("p", { class: "muted" }, "The League appears here once it has players.")); return; }
   const players = live.competitors.filter(c => !c.benchmark);
   const bench = live.competitors.find(c => c.benchmark);
-  const off = state.summary.seasons.find(s => s.mode === "official");
+  // The AI bots' race that matches this one: the practice run while League practice runs, else Season 1 (UX review P2-13).
+  const off = state.summary.seasons.find(s => s.mode === (live.mode === "rehearsal" ? "rehearsal" : "official") && !s.id.startsWith("family"));
   const bestBot = off ? off.competitors.filter(c => c.started && !c.benchmark).sort((a, b) => b.after_tax - a.after_tax)[0] : null;
   for (const c of live.competitors.filter(c => c.started)) {   // the S&P 500 too, for the race replay's gray tick
     const k = live.id + "/" + c.id;
@@ -168,10 +175,10 @@ export async function renderFamily() {
   box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
     el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
-        el("p", {}, lead ? [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`] : "Everyone starts with $100,000 of pretend money on Jan 4.")),
+        el("p", {}, lead ? leadLine(lead, bench) : `Everyone starts with $100,000 of pretend money on ${nyDate(live.start)}.`)),
       el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
-        el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts Jan 4"}`),
-        el("p", {}, `🤖 Best AI bot: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts Jan 4"}`))),
+        el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts " + nyDate(live.start)}`),
+        el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     raceBox,
     ...[leagueCompare(live), awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
     el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },

@@ -19,7 +19,7 @@ from pathlib import Path
 LEARN = [
     ("Leverage", "Investing borrowed money on top of your own. Wins get bigger, and so do losses."),
     ("Stop-loss", "An automatic sale when something falls a set amount, so one bad day can't sink you."),
-    ("After tax", "What you keep. Quick gains are taxed like a paycheck, so a 10% win can shrink to 6%."),
+    ("After tax", "What you keep. Quick gains are taxed like a paycheck, so a 10% win can shrink to about 8%."),
     ("The S&P 500", "500 big US companies in one fund. Most pros fail to beat it over time."),
     ("Diversify", "Don't put all your eggs in one basket. Owning many things smooths the bumps."),
     ("Insider buying", "When company bosses buy their own stock. They must tell the public within 2 days."),
