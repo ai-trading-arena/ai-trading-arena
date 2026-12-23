@@ -53,3 +53,41 @@ def test_fill_survives_a_failed_short_history(fh, monkeypatch):
         raise ConnectionError("down")
     monkeypatch.setattr(fh.yf, "Ticker", boom)
     assert fh.fill_recent("SPY", full, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET)) is full
+
+
+class _Resp:
+    def __init__(self, code, js):
+        self.status_code, self._js = code, js
+
+    def json(self):
+        return self._js
+
+
+def test_alpaca_fills_a_day_yahoo_is_missing(fh, monkeypatch):
+    monkeypatch.setenv("ALPACA_API_KEY", "k")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "s")
+    calls = []
+
+    def fake_get(url, headers=None, params=None, timeout=None):
+        calls.append((url, params["feed"]))
+        assert "/v2/stocks/bars" in url and "/orders" not in url
+        if params["feed"] == "sip":
+            return _Resp(403, {})
+        bar = {"t": "2026-12-22T05:00:00Z", "o": 1, "h": 2, "l": 0.5, "c": 1.5, "v": 100}
+        return _Resp(200, {"bars": {"SPY": [bar], "QQQ": [bar]}, "next_page_token": None})
+    import arena.safety
+    monkeypatch.setattr(arena.safety, "safe_get", fake_get)
+    frames = {"SPY": _bars(["2026-12-18", "2026-12-21"]), "QQQ": _bars(["2026-12-21", "2026-12-22"]),
+              "BTC-USD": _bars(["2026-12-21"])}
+    fh.fill_from_alpaca(frames, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET))
+    assert frames["SPY"].index[-1].strftime("%Y-%m-%d") == "2026-12-22" and frames["SPY"]["Close"].iloc[-1] == 1.5
+    assert len(frames["QQQ"]) == 2 and len(frames["BTC-USD"]) == 1      # current stock and crypto untouched
+    assert [f for _, f in calls] == ["sip", "iex"]
+
+
+def test_alpaca_skipped_without_keys(fh, monkeypatch):
+    monkeypatch.delenv("ALPACA_API_KEY", raising=False)
+    monkeypatch.delenv("ALPACA_SECRET_KEY", raising=False)
+    frames = {"SPY": _bars(["2026-12-21"])}
+    fh.fill_from_alpaca(frames, datetime(2026, 12, 23, 4, 0, tzinfo=fh.cal.ET))
+    assert len(frames["SPY"]) == 1

@@ -60,7 +60,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements.lock
-      - run: python scripts/fetch_history.py
+      - name: Price history (Yahoo; Alpaca market data fills a finished day Yahoo is missing)
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}       # read-only market data; owner approved Dec 23
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python scripts/fetch_history.py
       - name: Event calendar (Fed decisions, inflation reports)
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}   # bls.gov needs a contact; owner approved reusing this one (Dec 21)

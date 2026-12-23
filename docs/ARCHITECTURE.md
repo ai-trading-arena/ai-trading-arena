@@ -344,7 +344,7 @@ the two scheduled tasks at it (claude.ai, Routines). Trading itself never depend
 - **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked (`arena/privacy.py`), including JSON- and HTML-escaped forms and code files. In ticks, the website and the family card a match is hidden first (a League player shows by id, other text becomes "(hidden)") and checked again; if anything is still left, the website keeps its last version and the bots' trades are still saved. See docs/RUNBOOK.md for what to do when it trips.
 - **Tax privacy:** everything public uses a generic tax setting, so after-tax numbers can't hint at the household's bracket.
 - **The League:** roster in the `FAMILY_LEAGUE` secret, opaque ids in the public ledgers, nicknames only on the League tab.
-- **Secrets in use:** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (market data only), `PRIVATE_WORDS`, `SEC_CONTACT`, `FAMILY_LEAGUE` (once family joins). `TAX_PROFILE` is kept but no longer used.
+- **Secrets in use:** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` (market data only: the tick, and the nightly price download to fill a finished day Yahoo is missing, owner approved Dec 23), `PRIVATE_WORDS`, `SEC_CONTACT`, `FAMILY_LEAGUE` (once family joins). `TAX_PROFILE` is kept but no longer used.
 
 **Alternative if you'd rather keep it private:** 30-minute ticks (fits the free
 minutes) and the dashboard hosted on Cloudflare Pages behind a free Cloudflare
