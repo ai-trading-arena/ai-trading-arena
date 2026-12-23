@@ -30,6 +30,10 @@
     "annual_rate": 0.0725,
     "pdt_min_equity": 25000
   },
+  "payouts": {
+    "_doc": "Fund and stock cash payouts (dividends), owner approved Dec 23 (Control room P-20261223-4). A holder at the close before the ex-date gets shares x amount in cash, in live trading and the backtest alike, at the first update on or after the ex-date. Taxed as ordinary income (non-qualified) under the generic tax setting. Options, crypto and prediction bets get none.",
+    "credit": true
+  },
   "tax": {
     "_doc": "Short-term gains are taxed as ordinary income on top of base income. 2026 brackets until 2027 tables are loaded. These are the generic numbers every public result uses (owner, Dec 20). The household's real profile is not stored anywhere in the repo, and the TAX_PROFILE secret is passed to no workflow; don't wire it in.",
     "filing_status": "mfj",

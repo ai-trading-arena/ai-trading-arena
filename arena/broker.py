@@ -223,6 +223,25 @@ class Account:
         self.s["trades"].append(rec)
         return rec
 
+    def payout(self, sym: str, shares: float, per_share: float, ex_date: str, when: str) -> dict | None:
+        """A cash payout (dividend): shares x per_share in cash, no fees. Written to the trades ledger as a
+        "DIVIDEND" row (qty = shares, price = dollars per share) so the replay check can add it up, and to the tax
+        record as ordinary income (term "ST", kind "payout": the generic setting treats it as non-qualified, since
+        the bots rarely hold a fund the 61 days a qualified dividend needs). Use arena.step.payouts, which decides
+        who is owed what and pays each ex-date once."""
+        if shares <= EPS or per_share <= 0 or self.s["busted"]:
+            return None
+        shares, per_share = round(shares, LEDGER_DP), round(per_share, LEDGER_DP)
+        cash = shares * per_share
+        self.s["cash"] += cash
+        rec = {"time": when, "sym": sym, "side": "DIVIDEND", "qty": shares, "price": per_share, "ref": per_share,
+               "fees": 0.0, "reason": "fund payout", "amount": round(cash, 2), "ex_date": ex_date, "dp": LEDGER_DP}
+        self.s["realized"].append({"date": when[:10], "sym": sym, "qty": round(shares, 6), "proceeds": round(cash, 2),
+                                   "basis": 0.0, "gain": round(cash, 2), "wash_disallowed": 0.0, "term": "ST",
+                                   "kind": "payout"})
+        self.s["trades"].append(rec)
+        return rec
+
     def _pdt_ok(self, sym: str, when: str) -> bool:
         """Under $25k, selling shares bought today would be a day trade: blocked."""
         if config.sym_info(sym)["class"] == "crypto":

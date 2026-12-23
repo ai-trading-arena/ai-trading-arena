@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
+import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
@@ -160,7 +160,7 @@ export function openDetail(c) {
       el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))));
     body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
-      el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, x.side), el("td", {}, x.sym), el("td", {}, qtyFmt(x.qty)),
+      el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, isPayout(x) ? "PAYOUT" : x.side), el("td", {}, x.sym), el("td", {}, qtyFmt(x.qty)),
         el("td", {}, usdPx(x.price)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
       : el("p", { class: "muted" }, "No trades yet."));
   }
@@ -436,8 +436,11 @@ const money = v => el("span", { class: v >= 0 ? "up" : "down" }, (v >= 0 ? "+" :
 // One tick of one bot, several moves, in one plain line: bets won and lost with their dollars, then trades.
 export function tickLine(list, c) {
   const won = list.filter(x => (x.reason || "").toLowerCase() === "settled: won"), lost = list.filter(x => (x.reason || "").toLowerCase() === "settled: lost");
-  const placed = list.filter(x => (x.reason || "").toLowerCase() === "bold play"), rest = list.filter(x => !won.includes(x) && !lost.includes(x) && !placed.includes(x));
+  const placed = list.filter(x => (x.reason || "").toLowerCase() === "bold play"), paid = list.filter(isPayout);
+  const rest = list.filter(x => !won.includes(x) && !lost.includes(x) && !placed.includes(x) && !paid.includes(x));
   const sum = xs => xs.reduce((a, x) => a + (x.gain || 0), 0), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, parts = [];
+  if (paid.length === 1 && list.length === 1) return why(paid[0], c);
+  if (paid.length) parts.push(`${parts.length ? "got" : "Got"} ${usd(paid.reduce((a, x) => a + (x.amount != null ? x.amount : x.qty * x.price), 0), 2)} in fund payouts from ${[...new Set(paid.map(x => x.sym))].join(", ")}`);
   if (won.length) parts.push(el("span", {}, `Won ${n(won.length, "bet")} (`, money(sum(won)), ")"));
   if (lost.length) parts.push(el("span", {}, `${won.length ? "lost" : "Lost"} ${n(lost.length, "bet")} (`, money(sum(lost)), ")"));
   if (placed.length) parts.push(`${parts.length ? "placed" : "Placed"} ${n(placed.length, "new bet")} (${usd(placed.reduce((a, x) => a + x.qty * x.price, 0))})`);

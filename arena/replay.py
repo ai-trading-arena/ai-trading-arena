@@ -33,6 +33,8 @@ def _stock(st: dict, trades: list[dict]) -> list[str]:
             cash += q * px - fee
         elif side == "EXPIRE":
             qty[t["sym"]] -= q
+        elif side == "DIVIDEND":   # a cash payout: shares x dollars per share in cash, holdings unchanged
+            cash += q * px
     cash -= st.get("costs", {}).get("margin_interest", 0.0)
     cash -= sum(x.get("amount", 0.0) for x in st.get("taxes_paid", []))
     out = []

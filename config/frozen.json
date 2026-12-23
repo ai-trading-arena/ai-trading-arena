@@ -2,28 +2,28 @@
   "_doc": "Approved fingerprints of the money rules (config/arena.json minus _doc keys; each season's rules, starting_cash, scoring, start, end). Written by python -m arena.freeze --approve; checked by tests/test_season_freeze.py. Never edit by hand.",
   "seasons": {
     "family-league": {
-      "arena": "a09f26ad61a372e92a5324d0345ce10cdd3dcd61cc80b493582cc00dbe0e1269",
+      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
       "season": "729fe66d924d861aee6b0492d8f74de2710373f730c356e517a9c56b7354e9c1",
-      "approved": "2026-12-21",
-      "reason": "Practice runs live Dec 21 to Jan 3; Season 1 and The League rules frozen ahead of Jan 4 (architecture review)"
+      "approved": "2026-12-23",
+      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
     },
     "family-practice": {
-      "arena": "a09f26ad61a372e92a5324d0345ce10cdd3dcd61cc80b493582cc00dbe0e1269",
+      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
       "season": "5fb3eefb518413260303e14f4ecf6bbd59ce800b7ad2418ebce4ce70c1a6c5b7",
-      "approved": "2026-12-21",
-      "reason": "Practice runs live Dec 21 to Jan 3; Season 1 and The League rules frozen ahead of Jan 4 (architecture review)"
+      "approved": "2026-12-23",
+      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
     },
     "rehearsal": {
-      "arena": "a09f26ad61a372e92a5324d0345ce10cdd3dcd61cc80b493582cc00dbe0e1269",
+      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
       "season": "546cad84fea72404b1e2696076a6bac36af2709f163941f7afe13ced778e926f",
-      "approved": "2026-12-21",
-      "reason": "Practice runs live Dec 21 to Jan 3; Season 1 and The League rules frozen ahead of Jan 4 (architecture review)"
+      "approved": "2026-12-23",
+      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
     },
     "season-1": {
-      "arena": "a09f26ad61a372e92a5324d0345ce10cdd3dcd61cc80b493582cc00dbe0e1269",
+      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
       "season": "4e72bfef253813a86ff082619822dc5bc91a50c30baec15eb1fa45d21acc92e6",
-      "approved": "2026-12-21",
-      "reason": "Practice runs live Dec 21 to Jan 3; Season 1 and The League rules frozen ahead of Jan 4 (architecture review)"
+      "approved": "2026-12-23",
+      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
     }
   }
 }

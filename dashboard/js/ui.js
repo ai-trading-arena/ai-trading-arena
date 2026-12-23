@@ -193,6 +193,7 @@ export function why(x, c) {
 }
 function whyText(x, c) {
   const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
+  if (isPayout(x)) return `Fund payout: ${usd(x.amount != null ? x.amount : x.qty * x.price, 2)} from ${x.sym} (${usdPx(x.price)} a share on ${qtyText(x.qty)} shares it held).`;
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
   const pstop = r.match(/stop (\d+)% below purchase/);
@@ -260,6 +261,9 @@ export function term(word, label = word, cls = "") {
 
 // Ledger sides: "BUY"/"SELL" or "buy"/"settle" (bets); qty is always positive.
 export const isBuy = t => String(t.side || "").toLowerCase() === "buy";
+// A cash payout (dividend) row: side "DIVIDEND", qty = shares held, price = dollars per share, amount = cash received.
+export const isPayout = t => String(t.side || "").toUpperCase() === "DIVIDEND";
+const qtyText = q => (+q).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export const symInfo = s => (state.summary.symbols || {})[s];
 export const SEG = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];

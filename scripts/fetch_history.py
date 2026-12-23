@@ -2,6 +2,10 @@
 
 Runs in GitHub Actions (Yahoo is reachable there). Raw (unadjusted for dividends,
 split-adjusted) prices are used so fills look like real quotes.
+
+The same download also brings each stock and fund's cash payouts (dividends: ex-date and dollars per share,
+split-adjusted like the prices), saved to data/history/actions/dividends.csv for the payout credit (owner approved
+Dec 23, P-20261223-4). A failed or empty payout download never wipes what the file already has.
 """
 import json
 import sys
@@ -125,21 +129,77 @@ def fill_from_alpaca(frames: dict[str, pd.DataFrame], now: datetime | None = Non
         print(f"::warning::{len(left)} symbols still end before {want}: {', '.join(left[:10])}")
 
 
+DIV_FILE = OUT / "actions" / "dividends.csv"
+
+
+def payouts_in(df: pd.DataFrame) -> pd.Series | None:
+    """Cash payouts per share by ex-date from a download made with actions=True; None when the column is missing
+    (that download can't say anything about payouts)."""
+    if df is None or "Dividends" not in df.columns:
+        return None
+    d = pd.to_numeric(df["Dividends"], errors="coerce").fillna(0.0)
+    d = d[d > 0]
+    d.index = pd.DatetimeIndex([pd.Timestamp(t.date()) for t in d.index])
+    return d.groupby(level=0).sum()
+
+
+def merge_payouts(old: pd.DataFrame, new: dict[str, pd.Series]) -> pd.DataFrame:
+    """The payouts file after tonight's download: each symbol's payouts from tonight where it has any, added to the
+    rows already saved (a payout Yahoo drops by mistake is kept; a corrected amount replaces the old one). A symbol
+    whose download failed or came back with no payouts keeps its saved rows."""
+    rows = [] if old is None or old.empty else [old[["date", "symbol", "amount"]]]
+    for sym, ser in new.items():
+        if ser is None or ser.empty:
+            continue
+        rows.append(pd.DataFrame({"date": [t.strftime("%Y-%m-%d") for t in ser.index], "symbol": sym,
+                                  "amount": ser.to_numpy(dtype=float).round(6)}))
+    if not rows:
+        return pd.DataFrame(columns=["date", "symbol", "amount"])
+    out = pd.concat(rows, ignore_index=True)
+    out = out.drop_duplicates(["date", "symbol"], keep="last")   # tonight's rows come last
+    return out.sort_values(["date", "symbol"]).reset_index(drop=True)
+
+
+def save_payouts(new: dict[str, pd.Series], path: Path = DIV_FILE) -> None:
+    old = None
+    if path.exists():
+        try:
+            old = pd.read_csv(path, dtype={"date": str, "symbol": str})
+        except (OSError, ValueError, pd.errors.EmptyDataError) as e:
+            print(f"::warning::could not read the saved payouts ({type(e).__name__}); keeping the file as it is")
+            return
+    if not any(v is not None and not v.empty for v in new.values()):
+        print("::warning::no payouts came back from Yahoo tonight; keeping the saved payouts file")
+        return
+    out = merge_payouts(old, new)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    out.to_csv(tmp, index=False)
+    tmp.replace(path)
+    print(f"payouts: {len(out)} rows for {out['symbol'].nunique()} symbols, latest {out['date'].max()}")
+
+
 def main(start: str = "2014-01-01") -> None:
     uni = json.loads((ROOT / "config" / "universe.json").read_text())
     syms = list(uni["symbols"]) + uni.get("reference", [])
     OUT.mkdir(parents=True, exist_ok=True)
-    failed, frames = [], {}
+    failed, frames, payouts = [], {}, {}
     for s in syms:
-        df = yf.download(s, start=start, progress=False, auto_adjust=False, multi_level_index=False)
+        df = yf.download(s, start=start, progress=False, auto_adjust=False, multi_level_index=False, actions=True)
         if df is None or df.empty:
             failed.append(s)
             continue
+        if not s.endswith("-USD") and not s.startswith("^"):   # crypto and the VIX index pay nothing
+            payouts[s] = payouts_in(df)
         df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"])
         if not s.endswith("-USD"):   # crypto trades every day and comes back current
             df = fill_recent(s, df)
         frames[s] = df
     fill_from_alpaca(frames)
+    try:
+        save_payouts(payouts)
+    except Exception as e:   # prices matter more: never fail the night over payouts
+        print(f"::warning::payouts not saved ({type(e).__name__}); keeping the saved file")
     for s, df in frames.items():
         df.index.name = "Date"
         df.round(6).to_csv(OUT / f"{s.replace('^', '_')}.csv")

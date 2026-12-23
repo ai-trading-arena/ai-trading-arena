@@ -51,9 +51,17 @@ def _qty(lots: list[dict]) -> float:
     return sum(l["qty"] for l in lots)
 
 
+def _payout(t: dict) -> bool:
+    """A cash payout row (dividend) in the trades ledger: not a trade, no change in shares."""
+    return str(t.get("side", "")).upper() == "DIVIDEND"
+
+
 def _signed(t: dict) -> tuple[float, float]:
-    """(change in quantity, cash paid out) for one stock-style trade; a sale pays cash in, so it is negative."""
+    """(change in quantity, cash paid out) for one stock-style trade; a sale pays cash in, so it is negative. A cash
+    payout pays cash in and leaves the shares alone, so it counts toward that holding's gain."""
     q, px, fee = float(t.get("qty", 0)), float(t.get("price", 0)), float(t.get("fees", 0) or 0)
+    if _payout(t):
+        return 0.0, -q * px
     if str(t.get("side", "")).upper() == "BUY":
         return q, q * px + fee
     return -q, -(q * px - fee)
@@ -150,8 +158,9 @@ def contributions(st: dict, trades: list[dict], equity: list[dict], since: str, 
 
 
 def trade_extremes(realized: list[dict]) -> dict:
-    """Its biggest single winning and losing sale (a sale can close part of a holding)."""
+    """Its biggest single winning and losing sale (a sale can close part of a holding). Cash payouts are not sales."""
     out = {}
+    realized = [r for r in realized if r.get("kind") != "payout"]
     if realized:
         best = max(realized, key=lambda r: r.get("gain", 0))
         worst = min(realized, key=lambda r: r.get("gain", 0))
@@ -168,7 +177,7 @@ def hold_days(trades: list[dict], lots: dict, today: str) -> dict:
     queues: dict[str, list[list]] = {}
     closed_d, closed_w = 0.0, 0.0
     n_sales = 0
-    for t in sorted(trades, key=lambda t: t.get("time", "")):
+    for t in sorted((t for t in trades if not _payout(t)), key=lambda t: t.get("time", "")):
         d, q = date.fromisoformat(_day(t["time"])), float(t.get("qty", 0))
         if str(t.get("side", "")).upper() == "BUY":
             queues.setdefault(t["sym"], []).append([d, q, float(t.get("price", 0))])
@@ -201,6 +210,7 @@ def hold_days(trades: list[dict], lots: dict, today: str) -> dict:
 def trade_pace(trades: list[dict], equity: list[dict]) -> dict:
     """Trades, trading days it has run (nights, weekends and holidays don't count) and days it traded."""
     days = {d for d in (_market_day(p["t"]) for p in equity) if d}
+    trades = [t for t in trades if not _payout(t)]
     busy = sorted({_day(t["time"]) for t in trades})
     return {"trades": len(trades), "days": len(days), "trade_days": len(busy)}
 
@@ -615,6 +625,13 @@ def stock_insights(strategy: str, p: dict, st: dict, trades: list[dict], equity:
         out["hold"] = hold_days(trades, st.get("lots") or {}, _day(equity[-1]["t"]))
     out["trades"] = trade_extremes(st.get("realized", []))
     out["pace"] = trade_pace(trades, equity)
+    paid = [r for r in st.get("realized", []) if r.get("kind") == "payout"]
+    if paid:   # cash payouts from funds and stocks it held (owner approved Dec 23)
+        by: dict[str, float] = {}
+        for r in paid:
+            by[r["sym"]] = by.get(r["sym"], 0.0) + float(r.get("gain", 0))
+        out["payouts"] = {"total": round(sum(by.values()), 2), "n": len(paid),
+                          "by": [{"sym": k, "amount": round(v, 2)} for k, v in sorted(by.items(), key=lambda kv: -kv[1])][:3]}
     bet = None
     if strategy == "moonshot":
         try:

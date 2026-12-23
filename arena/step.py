@@ -3,6 +3,7 @@
 Before this, `live.tick` and `backtest.Sim.run` each sequenced the same steps, and they drifted (the stale-option
 bug of Dec 21). Both now call these two functions, in this order:
 
+  payouts(...) cash payouts (dividends) for shares held at the close before each ex-date (owner, Dec 23)
   guard(...)   mark to market, trailing stops (money parked if the recipe says so), margin calls
   decide(...)  goal lock-in, stay-out-after-stop exits, option roll freeze, season rules, then rebalance
 
@@ -34,6 +35,43 @@ def apply_season_rules(tgt: dict, rules: dict | None) -> dict:
         gross = sum(w for k, w in out.items() if not k.startswith("_") and w > 0)
         if gross > cap + 1e-9:
             out = {k: (w if k.startswith("_") else w * cap / gross) for k, w in out.items()}
+    return out
+
+
+def payouts(acct: Account, divs: dict, today: str, when: str) -> list:
+    """Credit cash payouts (owner approved Dec 23, P-20261223-4): `divs` is {(symbol, ex-date): dollars per share}.
+
+    Called first thing in every update, before anything trades. It notes what the account holds at the start of
+    `today` (that is what it held at the last close; options and crypto get no payouts), then pays each ex-date on or
+    before today, once, for the shares held at the start of that ex-date's first update: shares x amount in cash, a
+    "DIVIDEND" ledger row and an ordinary-income tax record. The backtest passes each day's own ex-dates; the live
+    tick passes the last two weeks', since a payout can reach the price files a day after its ex-date, and the
+    record of paid (symbol, ex-date) pairs makes repeated updates pay it once. Shares bought with borrowed money get
+    the payout too, as at a real broker."""
+    if not config.arena().get("payouts", {}).get("credit"):
+        return []
+    from datetime import date, timedelta
+    held = acct.s.setdefault("held_at_open", {})
+    if today not in held:
+        held[today] = {k: round(q, 10) for k, q in acct.positions().items()
+                       if config.sym_info(k)["class"] not in ("option", "crypto")}
+    cut = (date.fromisoformat(today) - timedelta(days=14)).isoformat()
+    for d in [d for d in held if d < cut]:
+        del held[d]
+    first = min(held)
+    paid = acct.s.setdefault("payouts_paid", [])
+    done = set(paid)
+    out = []
+    for (sym, ex), amt in sorted(divs.items()):
+        key = f"{sym}|{ex}"
+        if ex > today or ex < first or key in done or not amt or amt <= 0:
+            continue
+        snap = held[min(d for d in held if d >= ex)]
+        if snap.get(sym, 0.0) > 0:
+            out.append(acct.payout(sym, snap[sym], float(amt), ex, when))
+            paid.append(key)
+            done.add(key)
+    acct.s["payouts_paid"] = [k for k in paid if k.split("|", 1)[1] >= first]   # older ones can never pay again
     return out
 
 

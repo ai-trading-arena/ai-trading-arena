@@ -1,6 +1,6 @@
 /* Charts: sparklines, the main value chart, the race track, odds histograms, drawdown, head-to-head,
    a bot's value chart and its holdings donut. */
-import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why } from "./ui.js";
+import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why } from "./ui.js";
 import { openQuick, renderCards } from "./leaderboard.js";
 export function sparkline(c) {
   const v = c.spark || [];
@@ -344,7 +344,7 @@ export function valueChart(curve, trades, start, goal, c) {
       svg("text", { x: X(te) + 3, y: m.t + 10, class: "axis-t" }, e.kind === "fed" ? "Fed" : "CPI"));
   }
   for (const t of trades.slice(0, 120)) {
-    const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1)) continue;
+    const tt = Date.parse(t.time); if (!(tt >= x0 && tt <= x1) || isPayout(t)) continue;   // payouts aren't trades: no marker
     const near = pts.reduce((a, p) => Math.abs(p[0] - tt) < Math.abs(a[0] - tt) ? p : a, pts[0]);
     const buy = isBuy(t), x = X(tt), y = Y(near[1]) + (buy ? 12 : -12);
     root.append(svg("path", { d: buy ? `M${x} ${y - 5}l5 8h-10z` : `M${x} ${y + 5}l5 -8h-10z`, fill: buy ? "var(--up)" : "var(--down)" }, svg("title", {}, `${fmtDT(tt)}: ${(w => typeof w === "string" ? w : w.textContent)(why(t, c))}`)));

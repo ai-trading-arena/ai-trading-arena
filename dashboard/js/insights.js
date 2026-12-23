@@ -45,7 +45,15 @@ function stocks(x, c) {
     t.best || t.worst ? sub("Biggest single sales") : null,
     list([t.best, t.worst].filter(Boolean), s => [amt(s.gain), ` selling ${nm(s.sym)}`, s.date ? ` on ${fmtDay(s.date)}` : "", "."]),
     pace || hold ? sub("How often it trades") : null, pace || hold ? el("p", {}, pace, " ", hold) : null,
+    ...payouts(x.payouts),
   ];
+}
+// Cash payouts (dividends) from what it held (owner approved Dec 23): the total and where most of it came from.
+function payouts(p) {
+  if (!p || !p.n) return [];
+  const from = (p.by || []).map(b => `${nm(b.sym)} ${usd(b.amount)}`).join(", ");
+  return [sub("Fund payouts"), el("p", {}, "Funds and stocks it held have paid it ", amt(p.total), ` in cash so far (${p.n} payout${p.n === 1 ? "" : "s"}${from ? ": " + from : ""}). `,
+    "Payouts count as taxable income in its after-tax value.")];
 }
 const fmtDay = s => fmtDate(s);
 const fmtWDay = s => fmtDate(s, { weekday: "long", month: "short", day: "numeric" });

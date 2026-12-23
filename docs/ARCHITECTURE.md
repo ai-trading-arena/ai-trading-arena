@@ -264,9 +264,9 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 | Spread/slippage | 1 to 10 bps by asset class + square-root market impact; options cross half the bid/ask |
 | Margin | Reg T 50% initial; maintenance 25%, or 25% x leverage for leveraged ETFs (FINRA 4210); crypto and options cash-only; 7.25% interest; margin calls force-sell |
 | PDT | Day trades blocked under $25K equity |
-| Taxes | FIFO lots; short-term as ordinary income on top of a base income (the generic setting in `config/arena.json`); NIIT; state tax; wash sales (not crypto); $3K loss limit |
+| Taxes | FIFO lots; short-term as ordinary income on top of a base income (the generic setting in `config/arena.json`); fund payouts as ordinary income too (treated as non-qualified, added to the short-term bucket); NIIT; state tax; wash sales (not crypto); $3K loss limit |
 | Tax timing | Liability accrues live and is shown at all times. The real Q1 2027 estimated payment is due Apr 15, after the season, so the final score deducts the full liability at the Apr 2 close. |
-| Corporate actions | Splits via adjusted history; dividends not credited (small, conservative) |
+| Corporate actions | Splits via adjusted history. Cash payouts (dividends) are credited (owner, Dec 23, P-20261223-4): `scripts/fetch_history.py` saves each stock and fund's ex-dates and dollars per share to `data/history/actions/dividends.csv` (a failed download never wipes it), and `arena.step.payouts`, the one path for live and the backtest, pays shares held at the close before the ex-date x the amount, once per (symbol, ex-date), at the first update on or after the ex-date (live keeps two weeks of start-of-day holdings, since a payout can reach the files a day late). Each one is a `DIVIDEND` row in the trades ledger (qty = shares, price = dollars per share, no fees) and ordinary income in the tax record. Options, crypto and prediction bets get none; Whale Watcher's insider-universe stocks have no payout data yet |
 | Not modeled | Short selling (we use inverse ETFs instead), futures, hard-to-borrow, halts |
 
 The household tax profile (income, filing status, state) is **not stored in the repo**. It lives in a GitHub

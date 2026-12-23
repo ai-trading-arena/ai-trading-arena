@@ -20,7 +20,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261223-1 | Practice wrap-up before the reset | done | 2026-12-23 | #practice screen from About; final text pass due Jan 3 |
 | P-20261223-2 | Show how much Crystal Ball has riding on each game | done | 2026-12-23 | money-on-this-game bar on each open-bet card, Insights note above a quarter |
 | P-20261223-3 | Decide: a cap on any single Crystal Ball bet for Season 1? | done | 2026-12-23 | Owner chose 25% per game; max_share_per_event 0.25 (backtest: no difference, cap binds only live) |
-| P-20261223-4 | Decide: should bots get fund payouts (dividends) in Season 1? | open | | owner to decide by Dec 27 (freeze from Dec 28) |
+| P-20261223-4 | Decide: should bots get fund payouts (dividends) in Season 1? | done | 2026-12-23 | Owner approved: payouts credited live and in the backtest, taxed as ordinary income (generic setting); commit COMMIT_ID |
 
 ## Waiting for a decision (used only when no page tool was available)
 

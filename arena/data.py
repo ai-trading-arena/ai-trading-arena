@@ -24,6 +24,9 @@ class Panel:
     low: pd.DataFrame
     close: pd.DataFrame
     volume: pd.DataFrame
+    # Cash payout per share on each ex-date (0 where none), same index and columns as close (owner approved Dec 23,
+    # P-20261223-4). None for a panel built by hand: no payouts.
+    div: pd.DataFrame | None = None
     # adv()/vol() results by window (performance review, Dec 23): a tick asked for the same full-panel rolling
     # averages once per bot. Same numbers, computed once per panel. Callers must not modify what they get back.
     _memo: dict = field(default_factory=dict, init=False, repr=False, compare=False)
@@ -51,7 +54,48 @@ INSIDER_DIR = config.DATA_DIR / "insiders"   # whale bot data, downloaded from t
 
 
 _FIELDS = ("Open", "High", "Low", "Close", "Volume")
-_CACHE_VERSION = 1
+_CACHED = _FIELDS + ("Div",)   # what the cache stores: the price fields plus the payouts frame
+_CACHE_VERSION = 2   # 2: the panel carries payouts (Dec 23)
+
+
+def dividends_file() -> Path:
+    """Cash payouts per share by ex-date (date,symbol,amount), written by scripts/fetch_history.py. In a folder of its
+    own so code that reads every data/history/*.csv as a price file never picks it up."""
+    return config.HISTORY_DIR / "actions" / "dividends.csv"
+
+
+def load_dividends() -> pd.DataFrame:
+    """Every recorded cash payout: columns date (YYYY-MM-DD), symbol, amount (dollars per share, split-adjusted like
+    the price history). Empty when the file is missing or unreadable, so prices still load."""
+    f = dividends_file()
+    cols = ["date", "symbol", "amount"]
+    if not f.exists():
+        return pd.DataFrame(columns=cols)
+    try:
+        df = pd.read_csv(f, dtype={"date": str, "symbol": str})
+    except (OSError, ValueError, pd.errors.EmptyDataError):
+        return pd.DataFrame(columns=cols)
+    if not set(cols) <= set(df.columns):
+        return pd.DataFrame(columns=cols)
+    df = df[cols].dropna()
+    df["amount"] = pd.to_numeric(df["amount"], errors="coerce")
+    df["date"] = df["date"].str[:10]
+    return df[df["amount"] > 0].reset_index(drop=True)
+
+
+def _div_frame(index: pd.DatetimeIndex, columns: pd.Index) -> pd.DataFrame:
+    """Payouts laid on the panel's trading days: each ex-date's amount on that day (or the next trading day, if an
+    ex-date ever falls off the calendar). Payouts after the last bar are left out (the live tick reads the file)."""
+    out = pd.DataFrame(0.0, index=index, columns=columns)
+    if not len(index):
+        return out
+    d = load_dividends()
+    d = d[d["symbol"].isin(columns)]
+    for day, sym, amt in zip(pd.to_datetime(d["date"]), d["symbol"], d["amount"]):
+        i = index.searchsorted(day)
+        if i < len(index):
+            out.iat[i, columns.get_loc(sym)] += float(amt)
+    return out
 
 
 def _panel_files(syms: list[str], insiders: bool) -> list[tuple[str, Path]]:
@@ -80,6 +124,7 @@ def _build_panel(files: list[tuple[str, Path]], calendar: str) -> Panel:
         df = pd.DataFrame({s: d[field] for s, d in frames.items()})
         # Trade on NYSE days only; crypto prints are sampled on those days.
         out[field.lower()] = df.reindex(cal)
+    out["div"] = _div_frame(out["close"].index, out["close"].columns)
     return Panel(**out)
 
 
@@ -98,6 +143,11 @@ def _input_key(files: list[tuple[str, Path]], calendar: str) -> str:
         b = f.read_bytes()
         h.update(f"|{s}|{f.name}|{len(b)}|".encode())
         h.update(b)
+    # The payouts file is an input too: a new or corrected payout rebuilds the cache.
+    d = dividends_file()
+    b = d.read_bytes() if d.exists() else b""
+    h.update(f"|payouts|{len(b)}|".encode())
+    h.update(b)
     return h.hexdigest()
 
 
@@ -110,8 +160,10 @@ def _save_cache(path: Path, key: str, panel: Panel) -> None:
     first = panel.close
     arrays = {"key": np.array(key), "index": first.index.asi8, "index_dtype": np.array(str(first.index.dtype)),
               "index_name": np.array(first.index.name or ""), "columns": np.array(list(first.columns), dtype=str)}
-    for field in _FIELDS:
+    for field in _CACHED:
         df = getattr(panel, field.lower())
+        if df is None:
+            return
         # Only cache what round-trips exactly: numeric columns, same index and columns as Close.
         if (any(d.kind not in "fiub" for d in df.dtypes) or not df.index.equals(first.index)
                 or df.index.dtype != first.index.dtype or not df.columns.equals(first.columns)):
@@ -139,7 +191,7 @@ def _load_cache(path: Path, key: str) -> Panel | None:
             index = pd.DatetimeIndex(z["index"].astype(str(z["index_dtype"])), name=idx_name)
             columns = pd.Index([str(c) for c in z["columns"]])
             out = {}
-            for field in _FIELDS:
+            for field in _CACHED:
                 kinds = [str(k) for k in z[f"{field}:dtypes"]]
                 if len(kinds) != len(columns):
                     return None

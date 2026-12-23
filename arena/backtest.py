@@ -50,6 +50,7 @@ class Sim:
         self.closes = [_row(panel.close, i) for i in range(len(panel.dates))]
         self.day = [d.strftime("%Y-%m-%d") for d in panel.dates]
         self.lows = [_row(panel.low, i) for i in range(len(panel.dates))] if intraday_stops else None
+        self.divs = _day_payouts(panel, self.day)
 
     def meta(self, i, syms) -> dict:
         out = {}
@@ -68,6 +69,8 @@ class Sim:
         p = self.params
         for i in range(start, end + 1):
             when_open = self.day[i] + "T09:30:00"
+            # Payouts first: shares held at yesterday's close get today's ex-date payouts (step.payouts, as live).
+            step.payouts(acct, self.divs.get(i, {}), self.day[i], when_open)
             op = {**self.closes[i - 1], **self.opens[i]}
             tgt = dict(self.targets[i - 1])
             has_opts = any(" " in k for k in tgt) or any(" " in k for k in acct.positions())
@@ -110,6 +113,24 @@ class Sim:
         return acct, curve
 
 
+def _day_payouts(panel: Panel, days: list[str]) -> dict[int, dict]:
+    """{day number: {(symbol, ex-date): dollars per share}} for the days with any payout (panel.div)."""
+    d = panel.div
+    if d is None or not d.size:
+        return {}
+    arr = np.nan_to_num(d.to_numpy(dtype=float))
+    rows, cols = np.nonzero(arr > 0)
+    out: dict[int, dict] = {}
+    for r, c in zip(rows.tolist(), cols.tolist()):
+        out.setdefault(r, {})[(str(d.columns[c]), days[r])] = float(arr[r, c])
+    return out
+
+
+def n_trades(trades: list[dict]) -> int:
+    """Trades in a list, leaving out cash payouts (DIVIDEND rows), which are not trades."""
+    return sum(1 for t in trades if t.get("side") != "DIVIDEND")
+
+
 def drawdown(eq: np.ndarray) -> float:
     peak = np.maximum.accumulate(eq)
     return float(np.min(eq / peak - 1))
@@ -134,7 +155,7 @@ def _one_window(args: tuple) -> dict:
     at, t = after_tax_value(acct)
     return {"start": sim.day[i], "end": curve[-1][0], "pretax": round(eq[-1], 2), "after_tax": round(at, 2),
             "min_equity": round(float(eq.min()), 2), "max_dd": round(drawdown(eq), 4),
-            "trades": len(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2),
+            "trades": n_trades(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2),
             "tax": t["total"]}
 
 

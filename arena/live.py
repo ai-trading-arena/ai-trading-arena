@@ -28,14 +28,14 @@ import math
 import sys
 import time as _time
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
 from . import calendar as cal
 from . import config, season as seasons, site, step, store, tickctx
 from .backtest import after_tax_value
 from .broker import Account
-from .data import load_panel, live_quotes, option_chain
+from .data import load_dividends, load_panel, live_quotes, option_chain
 from .strategies import band_for, latest_targets
 
 DECISION_TIME = time(9, 45)
@@ -113,6 +113,7 @@ class Tick:
     quotes: dict
     tradable: dict
     report: dict
+    payouts: dict = field(default_factory=dict)   # {(symbol, ex-date): dollars per share}, the last two weeks'
 
     @property
     def ts(self) -> str:
@@ -127,6 +128,18 @@ def _pool_syms(p: dict) -> set:
     """Symbols a strategy may rotate into, besides what it already holds."""
     return (set(p.get("risk_on_pool", [])) | set(p.get("risk_off_pool", [])) | set(p.get("assets", []))
             | set(p.get("pool", [])) | ({p["idle"]} if p.get("idle") else set()))
+
+
+def recent_payouts(today) -> dict:
+    """Cash payouts with an ex-date in the last two weeks, up to today, from the nightly's payouts file:
+    {(symbol, ex-date): dollars per share}. step.payouts pays each one once (owner approved Dec 23)."""
+    lo, hi = (today - timedelta(days=14)).isoformat(), today.isoformat()
+    d = load_dividends()
+    d = d[(d["date"] >= lo) & (d["date"] <= hi)]
+    out: dict = {}
+    for day, sym, amt in zip(d["date"], d["symbol"], d["amount"]):
+        out[(sym, day)] = out.get((sym, day), 0.0) + float(amt)
+    return out
 
 
 def load_states(active: list) -> dict:
@@ -255,7 +268,11 @@ def record(s: dict, cid: str, acct, after_tax: tuple, n_trades: int, ended: bool
     store.append(s["id"], cid, "equity", [point])
     acct.s["trades"] = acct.s["trades"][-300:]  # full history lives in the ledger
     store.save_state(s["id"], cid, acct.to_dict())
-    return {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades)}
+    paid = [x for x in new_trades if x.get("side") == "DIVIDEND"]
+    out = {"equity": point["equity"], "after_tax": point["after_tax"], "new_trades": len(new_trades) - len(paid)}
+    if paid:
+        out["payouts"] = round(sum(x.get("amount", 0.0) for x in paid), 2)
+    return out
 
 
 def run_competitor(t: Tick, s: dict, cid: str, comp: dict, st: dict | None, started: bool, ended: bool):
@@ -277,6 +294,8 @@ def run_competitor(t: Tick, s: dict, cid: str, comp: dict, st: dict | None, star
     blind = _blind(acct, t.quotes)
     if blind and not ended:
         t.report["warnings"].append(f"{_who(s, cid, comp)} held off trading: no live price for {', '.join(blind[:4])}")
+    if not ended:
+        step.payouts(acct, t.payouts, t.today, t.ts)   # before anything trades: what it held at the last close
     if ended or blind:
         acct.mark(marks, t.ts)
     else:
@@ -557,7 +576,8 @@ def tick(now: datetime | None = None) -> dict:
     syms = collect_symbols(active, panel, states, now.date())
     regular = sess == "regular"
     quotes, tradable = fetch_quotes(syms, regular, report)
-    t = Tick(now=now, regular=regular, panel=panel, quotes=quotes, tradable=tradable, report=report)
+    t = Tick(now=now, regular=regular, panel=panel, quotes=quotes, tradable=tradable, report=report,
+             payouts=recent_payouts(now.date()))
 
     saved = failed = 0
     for s in active:

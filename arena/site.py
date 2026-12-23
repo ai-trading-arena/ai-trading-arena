@@ -9,7 +9,7 @@ import json
 from datetime import datetime
 
 from . import config, insights, rivals, season as seasons, store, tickctx
-from .backtest import after_tax_value
+from .backtest import after_tax_value, n_trades
 from .broker import Account
 
 REPORTS_DIR = config.ROOT / "reports"
@@ -106,7 +106,8 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         "return_pct": round(at / start - 1, 4), "pretax_return_pct": round(eq / start - 1, 4),
         "progress": round(max(0.0, (at - start) / (goal - start)), 4) if goal and goal > start else None,
         "tax": tax, "costs": {k: round(v, 2) for k, v in acct.s["costs"].items()},
-        "positions": positions, "n_trades": len(store.read_jsonl(season["id"], cid, "trades")),
+        "positions": positions, "n_trades": n_trades(store.read_jsonl(season["id"], cid, "trades")),
+        "payouts": round(sum(r.get("gain", 0.0) for r in acct.s["realized"] if r.get("kind") == "payout"), 2),
         "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
         "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
         "stress": stress(acct),
@@ -330,7 +331,7 @@ def _fed_days(kind: str = "fed") -> dict | None:
             "big_fed": round(float((on > 0.01).mean()), 3), "big_other": round(float((off > 0.01).mean()), 3)}
 
 
-MOVE_KEYS = ("time", "side", "sym", "qty", "price", "reason", "gain", "bet", "note")
+MOVE_KEYS = ("time", "side", "sym", "qty", "price", "reason", "gain", "bet", "note", "amount")
 
 
 def _move(t: dict, bot: str) -> dict:
@@ -543,6 +544,8 @@ def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
         # side and question, looked up from the trade history, never by its raw market code.
         titles = {t.get("sym"): t.get("title") for t in store.read_jsonl(season["id"], c["id"], "trades") if t.get("title")}
         for r in st.get("realized", []):
+            if r.get("kind") == "payout":
+                continue   # a fund's cash payout is not a trade
             sym = str(r.get("sym", ""))
             if sym.endswith((":yes", ":no")):
                 side, q = sym.rsplit(":", 1)[1].upper(), (titles.get(sym) or sym.rsplit(":", 1)[0]).replace("**", "")[:60]

@@ -20,12 +20,12 @@
     {"what": "The award race showed a market code instead of the question for Crystal Ball's bets, and The League's race replay showed every player at $100,000.",
      "fix": "Both show the real question and the real numbers now."},
     {"what": "Funds that hold T-bills drop a little on the day they pay out interest, and the arena doesn't credit that payout, so parking money in T-bills shows small losses.",
-     "fix": "Not changed yet: crediting payouts would change the scoring rules, so the owner decides."}
+     "fix": "The owner approved crediting payouts (Dec 23): a bot now gets the cash on each payout day, in the backtest too, taxed as income."}
   ],
   "bots": {
     "moonshot": "Buys a fresh call option at today's price when it holds none, so Season 1's first option should be about 15% above the price and about 30 days out.",
     "aggressive": "No rule change. Its dip-buying rule waited the whole time because every 3x fund it trades stayed below its 200-day trend line, which is the rule doing its job.",
-    "steady": "No rule change. It sat in T-bills while the S&P 500 was below its trend line, and showed the T-bill payout dip the owner will decide on.",
+    "steady": "No rule change. It sat in T-bills while the S&P 500 was below its trend line, and showed the T-bill payout dip; since Dec 23 it gets those payouts in cash.",
     "cautious": "Never holds more than 60% in one fund, from its very first trade.",
     "whale": "Reads insider filings more carefully and picks each new month's stocks on that month's first trading day (Jan 4 for Season 1).",
     "crystal": "Treats every question about one game as one bet: one side per game, at most 25% of its money on a game (the owner's Season 1 rule).",

@@ -3,6 +3,13 @@
 Gains are taxed incrementally on top of the household's base income, so a big
 win climbs through the 32%, 35% and 37% federal brackets the way it would in
 real life.
+
+Fund payouts (dividends, owner approved Dec 23) are ordinary income under the generic setting, treated as
+non-qualified because the bots rarely hold a fund the 61 days a qualified dividend needs. They reach this module as
+part of `st_gain`: Account.payout records each one as a short-term realized gain (kind "payout"), so every caller
+(the after-tax value, the backtest's April 15 bill, official finals) taxes them with no change here. One
+simplification: in the short-term bucket a payout can be netted against short-term trading losses, which real
+dividend income can't (beyond the $3,000 loss limit).
 """
 from __future__ import annotations
 
