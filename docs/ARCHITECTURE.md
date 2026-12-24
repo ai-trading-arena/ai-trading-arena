@@ -259,7 +259,7 @@ Two surfaces, both phone friendly:
 | Daily history | Alpaca market data for the latest 10 trading days of stocks and funds (SIP feed, split-adjusted, read-only; owner approved Dec 24, P-20261224-3); Yahoo via yfinance for the long history, crypto, ^VIX, payouts and as the backup | 2014 onward, about 75 symbols, nightly refresh into `data/history/` on main (`scripts/fetch_history.py`). Each night the two sources' closes are compared on the shared days and any gap over 0.5% is a warning in the run log (Alpaca's close is used). Only finished sessions are written, half days included |
 | Volatility regime | ^VIX daily | |
 | Event calendar | Fed decisions (federalreserve.gov), CPI (bls.gov), nightly into `data/events.json` | Fed-day option for strategies, chart markers and lessons on the dashboard |
-| Insider buying | SEC Form 4 filings | Whale Watcher; `insider-data` release, quarterly plus recent days nightly |
+| Insider buying | SEC Form 4 filings | Whale Watcher; `insider-data` release, quarterly plus recent days nightly (`fetch_insiders.py --recent 4`: only days not yet in `recent.csv.gz`, plus yesterday; the Saturday run re-fetches the whole window for missed or changed filings; `--full` forces it) |
 | Prediction markets | Kalshi public market data (read-only) | Crystal Ball, live and backtest |
 | Rival scoreboards | Other arenas' public GitHub Pages sites (`config/rivals.json`) | Read-only, fetched server-side by the tick and Pages (`arena/rivals.py`), never by visitors' browsers |
 | News/sentiment | Claude analyst session only | Expensive; used for daily context, not per tick |
@@ -283,7 +283,7 @@ main branch                              data branch (written by workflows only)
 ```
 
 Insider filings and Kalshi history are GitHub release files (`insider-data`, `kalshi-data`), downloaded when needed.
-The merged price panel is cached in `data/cache/` (not committed; ticks keep it with the Actions cache). The recipe check's S&P 500, Nasdaq-100 and gold comparison windows are cached there too (`compare-*.json`, plain JSON, keyed on the panel's input hash, the engine's code, the effective settings and the season rules).
+The merged price panel is cached in `data/cache/` (not committed; ticks keep it with the Actions cache) as a zlib-compressed `.npz` of plain arrays, loaded with `allow_pickle=False` and checked against a hash of its inputs (cache version 3, Dec 24: the insider panel is about 96 MB instead of 494 MB, loads in about 2 s, bit for bit the same). The recipe check's S&P 500, Nasdaq-100 and gold comparison windows are cached there too (`compare-*.json`, plain JSON, keyed on the panel's input hash, the engine's code, the effective settings and the season rules).
 
 - **Size:** a season with 4 competitors produces about 5 MB of ledgers; the daily price files on `main` are about 13 MB in all, rewritten nightly. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
 - **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.

@@ -36,6 +36,9 @@ Extra columns (research only; the bot reads the first five):
               Yahoo closes are split-adjusted (wrong against the shares reported at the time) and exist only
               for the few hundred whale-cluster stocks, while small caps are the point of the research.
   The full rebuild fills all five; the nightly recent feed fills title, issuer_cik and price only.
+
+Daily feed (`--recent N [--full]`, out/recent.csv.gz): EDGAR's daily index for the last N days. Days already in the
+feed are not downloaded again (only yesterday, today and the Saturday refresh are; `--full` forces the whole window).
 """
 from __future__ import annotations
 
@@ -567,10 +570,14 @@ def parse_form4(text: str, filed: str) -> dict | None:
             "shares_out": float("nan"), "mcap": float("nan")}
 
 
-def recent(s: requests.Session, days: int) -> pd.DataFrame:
+def recent(s: requests.Session, days: int, have: frozenset[str] = frozenset(), today: date | None = None) -> pd.DataFrame:
+    """Purchases filed in the last `days` days (oldest first). Days listed in `have` (ISO dates) are already in
+    the feed: their index is still read (one request) so a filing listed on two days is fetched once, on the
+    same day a full re-fetch would use, but their filings are not downloaded again (P5, Dec 24)."""
+    today = today or date.today()
     rows, seen = [], set()
     for k in range(days, -1, -1):
-        d = date.today() - timedelta(days=k)
+        d = today - timedelta(days=k)
         if d.weekday() >= 5:
             continue
         r = safe_get(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, ymd=d.strftime("%Y%m%d")), session=s, timeout=60)
@@ -583,6 +590,10 @@ def recent(s: requests.Session, days: int) -> pd.DataFrame:
             if parts and parts[0] in ("4", "4/A") and parts[-1].endswith(".txt") and parts[-1] not in seen:
                 seen.add(parts[-1])
                 paths.append(parts[-1])
+        if d.isoformat() in have:
+            print(f"{d}: {len(paths)} Form 4 filings, already in the feed (not downloaded again)", flush=True)
+            continue
+        failed = 0
         for path in paths:
             f = safe_get(ARCHIVE.format(path=path), session=s, timeout=60)
             time.sleep(0.12)   # SEC asks for at most 10 requests a second
@@ -590,8 +601,31 @@ def recent(s: requests.Session, days: int) -> pd.DataFrame:
                 row = parse_form4(f.text, d.isoformat())
                 if row:
                     rows.append(row)
-        print(f"{d}: {len(paths)} Form 4 filings, {len(rows)} purchases so far", flush=True)
+            else:
+                failed += 1
+        print(f"{d}: {len(paths)} Form 4 filings, {len(rows)} purchases so far"
+              + (f" ({failed} could not be downloaded; the weekly refresh tries again)" if failed else ""), flush=True)
     return pd.DataFrame(rows, columns=COLUMNS)
+
+
+# P5 (Dec 24): the nightly used to download every Form 4 of the last 4 days again each night (about 1,300 filings a
+# day, about 470 s). Now a night fetches only the days not in the feed yet. Which days are in it comes from the feed
+# itself (a day with at least one purchase row), so no extra file has to travel with the release. Two safety nets:
+# yesterday and today (UTC) are always fetched again (a daily index read while the day was still being filed), and
+# the Saturday (UTC) nightly, the one after Friday's close, re-fetches the whole window, which catches filings that
+# failed to download, a parser fix, or a filing SEC served differently later. A re-fetch still replaces a filing's
+# old copy (merge_recent). `--full` forces the whole window on any day.
+REFRESH_WEEKDAY = 5     # Saturday, UTC
+ALWAYS_REFETCH_DAYS = 1  # yesterday and today
+
+
+def fetched_days(old: pd.DataFrame | None, today: date, days: int, full: bool = False) -> frozenset[str]:
+    """Days (ISO) of this run's window that the feed already holds, so they need not be downloaded again."""
+    if full or today.weekday() == REFRESH_WEEKDAY or old is None or not len(old):
+        return frozenset()
+    filed = pd.to_datetime(old["filed"], errors="coerce").dropna().dt.date
+    first, cutoff = today - timedelta(days=days), today - timedelta(days=ALWAYS_REFETCH_DAYS)
+    return frozenset(d.isoformat() for d in set(filed) if first <= d < cutoff)
 
 
 def merge_recent(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
@@ -606,14 +640,20 @@ def merge_recent(old: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([old, new]).reindex(columns=COLUMNS).drop_duplicates(BASE_COLUMNS)
 
 
-def main_recent(days: int) -> None:
-    """Append the last `days` days of purchases to out/recent.csv.gz (keeping earlier rows from data/insiders)."""
+def main_recent(days: int, full: bool = False, today: date | None = None) -> None:
+    """Append the last `days` days of purchases to out/recent.csv.gz (keeping earlier rows from data/insiders).
+    Only days not in the feed yet are downloaded, except on the weekly refresh or with full=True (fetched_days)."""
     OUT.mkdir(exist_ok=True)
-    new = recent(session(), days)
+    today = today or date.today()
+    s = session()
     old_f = ROOT / "data" / "insiders" / "recent.csv.gz"
     old = (pd.read_csv(old_f, dtype={"ticker": str, "owner": str, "title": str, "issuer_cik": str})
-           if old_f.exists() else new.iloc[0:0])
-    allr = merge_recent(old, new)
+           if old_f.exists() else None)
+    have = fetched_days(old, today, days, full)
+    mode = "forced full" if full else "Saturday full" if today.weekday() == REFRESH_WEEKDAY else "incremental"
+    print(f"recent filings ({mode}): {len(have)} day(s) of the window already in the feed", flush=True)
+    new = recent(s, days, have, today)
+    allr = merge_recent(new.iloc[0:0] if old is None else old, new)
     allr = drop_implausible(allr, "recent").sort_values(["filed", "ticker"])
     allr.to_csv(OUT / "recent.csv.gz", index=False)
     print(f"recent purchases: {len(allr):,} rows, {allr['filed'].min()} to {allr['filed'].max()}"
@@ -682,6 +722,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--recent":
-        main_recent(int(sys.argv[2]))
+        main_recent(int(sys.argv[2]), full="--full" in sys.argv[3:])
     else:
         main()

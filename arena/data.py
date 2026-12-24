@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -58,7 +60,11 @@ INSIDER_DIR = config.DATA_DIR / "insiders"   # whale bot data, downloaded from t
 
 _FIELDS = ("Open", "High", "Low", "Close", "Volume")
 _CACHED = _FIELDS + ("Div",)   # what the cache stores: the price fields plus the payouts frame
-_CACHE_VERSION = 2   # 2: the panel carries payouts (Dec 23)
+_CACHE_VERSION = 3   # 2: the panel carries payouts (Dec 23); 3: written compressed (E5, Dec 24)
+# zlib level 1 (E5, Dec 24): the insider panel goes from 494 MB to about 96 MB and saves in about 3.5 s;
+# numpy's savez_compressed (level 6) is only 10% smaller but 5 times slower to write. Loading takes the same
+# time either way (about 1.5 s), and the arrays come back bit for bit: compression is lossless.
+_CACHE_ZLIB_LEVEL = 1
 
 
 def dividends_file() -> Path:
@@ -131,7 +137,7 @@ def _build_panel(files: list[tuple[str, Path]], calendar: str) -> Panel:
     return Panel(**out)
 
 
-# Panel cache: one numpy .npz per (symbols, calendar, insiders) in data/cache/ (git-ignored), keyed on a hash of
+# Panel cache: one compressed numpy .npz per (symbols, calendar, insiders) in data/cache/ (git-ignored), keyed on a hash of
 # every input CSV's name and bytes, so it rebuilds by itself when any file changes and survives a fresh checkout
 # (the tick restores it with actions/cache). Plain arrays only, loaded with allow_pickle=False: a cache file can
 # never run code, and one whose key does not match the inputs is ignored and rewritten.
@@ -159,6 +165,14 @@ def _cache_path(syms: list[str], calendar: str, insiders: bool) -> Path:
     return _cache_dir() / f"panel-{tag}.npz"
 
 
+def _write_npz(path: Path, arrays: dict) -> None:
+    """A compressed .npz that np.load reads like np.savez's (one .npy per array inside a zip). Never pickles."""
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=_CACHE_ZLIB_LEVEL) as zf:
+        for name, a in arrays.items():
+            with zf.open(f"{name}.npy", "w", force_zip64=True) as fh:
+                np.lib.format.write_array(fh, np.asanyarray(a), allow_pickle=False)
+
+
 def _save_cache(path: Path, key: str, panel: Panel) -> None:
     first = panel.close
     arrays = {"key": np.array(key), "index": first.index.asi8, "index_dtype": np.array(str(first.index.dtype)),
@@ -178,8 +192,7 @@ def _save_cache(path: Path, key: str, panel: Panel) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
-        with open(tmp, "wb") as fh:
-            np.savez(fh, **arrays)
+        _write_npz(tmp, arrays)
         os.replace(tmp, path)   # atomic: parallel backtest workers never see half a file
     except OSError:
         tmp.unlink(missing_ok=True)
@@ -211,8 +224,8 @@ def _load_cache(path: Path, key: str) -> Panel | None:
                     pos[k] += 1
                 out[field.lower()] = pd.DataFrame(cols, index=index, columns=columns)
             return Panel(**out)
-    except (OSError, KeyError, ValueError, TypeError):
-        return None
+    except (OSError, KeyError, ValueError, TypeError, EOFError, zipfile.BadZipFile, zlib.error):
+        return None   # a damaged or foreign file is rebuilt, never trusted
 
 
 def load_panel(symbols: list[str] | None = None, calendar: str = "SPY", insiders: bool = False,

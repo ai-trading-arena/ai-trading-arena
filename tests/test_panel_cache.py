@@ -87,3 +87,52 @@ def test_cache_can_be_switched_off(tmp_path, monkeypatch):
     monkeypatch.setenv("ARENA_PANEL_CACHE", "0")
     data.load_panel(syms)
     assert not (tmp_path / "data" / "cache").exists()
+
+
+def test_cache_is_compressed_and_round_trips_every_dtype_exactly(tmp_path, monkeypatch):
+    """E5 (Dec 24): the cache is a deflated zip, and every array (float64 and int64 blocks, the index, the
+    payouts) comes back bit for bit."""
+    import zipfile
+    _, syms = _small_history(tmp_path, monkeypatch)
+    direct = data.load_panel(syms, cache=False)
+    data.load_panel(syms)
+    path = data._cache_path(syms, "SPY", False)
+    with zipfile.ZipFile(path) as zf:
+        infos = [i for i in zf.infolist() if i.file_size > 10_000]
+        assert infos and all(i.compress_type == zipfile.ZIP_DEFLATED for i in zf.infolist())
+        assert sum(i.compress_size for i in infos) < sum(i.file_size for i in infos) / 2
+    with np.load(path, allow_pickle=False) as z:
+        kinds = {str(k) for f in data._FIELDS for k in z[f"{f}:dtypes"]}
+    assert kinds == {"float64", "int64"}, "this panel must mix column types"
+    monkeypatch.setattr(data, "_build_panel", lambda *a: pytest.fail("should have been served from the cache"))
+    cached = data.load_panel(syms)
+    _same(direct, cached)
+    pdt.assert_frame_equal(direct.div, cached.div, check_exact=True)
+    assert all((direct.volume.dtypes == cached.volume.dtypes).tolist())
+
+
+def test_cache_from_an_older_version_is_ignored_and_rewritten(tmp_path, monkeypatch):
+    _, syms = _small_history(tmp_path, monkeypatch)
+    good = data.load_panel(syms, cache=False)
+    path = data._cache_path(syms, "SPY", False)
+    # Write tonight's panel the way version 2 did (plain np.savez, a version-2 key), but with wrong numbers:
+    # if the old file were trusted, the panel would come back wrong.
+    assert data._CACHE_VERSION >= 3
+    now = data._CACHE_VERSION
+    monkeypatch.setattr(data, "_CACHE_VERSION", 2)
+    old_key = data._input_key(data._panel_files(syms, False), "SPY")
+    monkeypatch.setattr(data, "_CACHE_VERSION", now)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arrays = {"key": np.array(old_key), "index": good.close.index.asi8, "index_dtype": np.array(str(good.close.index.dtype)),
+              "index_name": np.array(good.close.index.name or ""), "columns": np.array(list(good.close.columns))}
+    for f in data._CACHED:
+        df = getattr(good, f.lower())
+        kinds = [str(d) for d in df.dtypes]
+        arrays[f"{f}:dtypes"] = np.array(kinds)
+        for k in set(kinds):
+            arrays[f"{f}:{k}"] = df.loc[:, [x == k for x in kinds]].to_numpy() + 1
+    np.savez(path, **arrays)
+    assert old_key != data._input_key(data._panel_files(syms, False), "SPY")
+    _same(good, data.load_panel(syms))
+    with np.load(path, allow_pickle=False) as z:   # rewritten with the current key
+        assert str(z["key"]) == data._input_key(data._panel_files(syms, False), "SPY")
