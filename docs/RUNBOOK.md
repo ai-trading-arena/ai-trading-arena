@@ -49,6 +49,7 @@ simulated money; nothing on this page can move real money.
 - On `main`: `git revert <bad commit>` (or several), run `scripts/security_check.sh`, push.
 - CI checks the revert and promotes it to `live`, and the next tick runs it. Never force-push `main` or `live`.
 - If the bad release already traded, the trades stay in the ledgers (they're the record). Fix forward from there.
+- If the bad release crashes every update, the tick rolls back by itself after the second crash in a row: section (k).
 
 ## (e) The private-words guard blocks a publish
 
@@ -186,7 +187,7 @@ simulated money; nothing on this page can move real money.
 - **It blocks (`live` stays on its current code, the bots keep trading) when the new code is at fault:** the update
   crashed or no bot could save, a bot hit an error the last real update didn't have, the site build failed, the
   private-words guard still blocked after hiding, a book stopped matching its ledger, or the update ran past 7
-  minutes (a real tick is killed at 8).
+  minutes (a real tick is killed at 10, which leaves room for one rollback update).
 - **It only warns** when an outside source is down (Kalshi, Yahoo, Alpaca, a rival's site: connection errors,
   timeouts, HTTP errors, no prices), and for problems already in the live data before this update (a bot error the
   last real update also had, books already off). Warnings never stop a release.
@@ -213,6 +214,39 @@ simulated money; nothing on this page can move real money.
 - **Reproduce one market pass** on your copy: `ARENA_DRY_RUN_AT=2026-12-28T09:46 scripts/tick_update.sh <copy>`
   (never on the real store). Together the passes add about a minute to the job (each is one process start, the
   price panel from the cache and a few seconds of engine time); the job's limit is 16 minutes.
+## (k) Automatic rollback: the bots run the previous release
+
+- **What it is (owner approved Dec 24, arch review P0-3):** when a new release's update crashes (nothing saved) twice
+  in a row, the tick runs that update once more on the release before it and saves it. CI's `promote` job records the
+  commit `live` is leaving as the `live-previous` branch every time it moves `live` (a fast-forward, never forced;
+  no other workflow or person writes it). In `tick.yml`, when `scripts/tick_update.sh` exits 3 and the previous
+  completed tick run failed too, or the previous saved update was already a rollback, the `Rollback decision` step
+  (`scripts/tick_rollback.sh decide`, reads the run list with the job token) says yes; the store is put back to its
+  checkout, `live-previous` is checked out without credentials into `rollback-code/`, content from main is laid on
+  top exactly as usual (`scripts/overlay_content.sh`), and that code's own `scripts/tick_update.sh` runs once.
+- **What it looks like:** a green `Trading tick` run with a `Rollback` warning annotation, "Running on the previous
+  code: the newest release failed twice; Claude's checks will fix it", and a step summary naming both commits. The
+  run log row has `rolled_back: true`, `live_code` and `previous_code`; `status.json` has `rolled_back: true`, a
+  `rollback` object with both commits, and a WARN line with id `rollback`. The next crash rolls back again at once
+  (the previous update was a rollback), so the bots stay on the old code until a fix reaches `live`.
+- **When it does not roll back** (the tick fails as it always did): the first crash in a row; no `live-previous`
+  branch yet, or it is the same commit as `live`; the run list can't be read; the first attempt used up more than
+  150 seconds (no room left in the job's 10 minutes); exit 4 (the private-words guard, section e) or any other
+  failure that isn't the update crashing. If the old code fails too, the data or an outside source is at fault, not
+  the release: the store is reset, nothing is saved and the tick is red. One attempt per tick, never a loop.
+- **How Claude fixes it (fix forward):** find the crash in the first failed tick of the pair (step "Tick and
+  private-words guard"), fix it on `main` (or `git revert` the bad commit, section d), run
+  `scripts/security_check.sh`, push. CI checks it and moves `live`; the next tick runs the fix and the `rollback`
+  line clears. Never push to `live` or `live-previous` by hand. Note: that promote moves `live-previous` to the bad
+  release, so if the fix crashes too, the rollback would run the bad release and most likely fail as well (no worse
+  than without a rollback).
+- **Owner, one time:** add `live-previous` to the branch ruleset so it can't be force-pushed or deleted: Settings >
+  Rules > Rulesets > protect-branches > Target branches > add `live-previous` (Claude's sessions can't change
+  rulesets). Until then the branch works but has no protection.
+- **Test it (Dec 29, practice):** the hermetic tests are `tests/test_tick_rollback.py`. In real Actions, push a
+  commit that makes `arena.live` raise, let two ticks fail and confirm the third saves with the `Rollback`
+  annotation and `status.json` shows the WARN; then revert.
+
 ## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
 
 - **What it is:** a practice run of the switch from practice to Season 1 (Dec 31 close, the Jan 1-3 holiday and

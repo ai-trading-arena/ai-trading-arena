@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 OFFLINE_TIMEOUT_S = 180   # a market-hours pass calls no outside service: a few seconds of engine time, 180 s is a hang
-TICK_TIMEOUT_S = 420   # the tick job is killed at 8 minutes (tick.yml) and its setup takes about 1: past this it would be
+TICK_TIMEOUT_S = 420   # one update's share of the tick job's 10 minutes (tick.yml; the rest is setup and room for a rollback): past this it would be
 # Error types that mean an outside source failed, not our code (requests, urllib, socket and ssl names).
 OUTSIDE_ERRORS = {
     "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "TimeoutError", "timeout", "HTTPError",

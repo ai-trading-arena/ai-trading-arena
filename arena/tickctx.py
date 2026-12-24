@@ -1,7 +1,7 @@
 """What the whole tick shares with code deep below it: one time budget, and warnings raised where the tick's
 report isn't at hand (architecture review S3, Dec 23).
 
-The tick job is killed at its workflow timeout (8 minutes, tick.yml), and a killed job saves nothing. So the tick
+The tick job is killed at its workflow timeout (10 minutes, tick.yml, with room for one rollback update), and a killed job saves nothing. So the tick
 starts one deadline (`start`), and every outside call that can be slow asks how much is left (`left`) before it
 starts: the Kalshi scan and its fallback, rival scoreboards, quote and option-chain requests. Optional steps are
 skipped with a warning when the budget runs low, so the bots' trades are still saved.
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 
-TICK_BUDGET_S = 240   # 4 minutes of engine time, well inside the job's 8 (checkout and installs take about 1)
+TICK_BUDGET_S = 240   # 4 minutes of engine time, well inside the job's 10 (checkout and installs take about 1; a rollback needs a second update)
 
 _end: float | None = None
 _warnings: list[str] = []

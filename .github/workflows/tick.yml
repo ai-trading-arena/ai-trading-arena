@@ -16,7 +16,7 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10   # 8 was enough for one update; a rollback needs room for a second (P0-3, Dec 24)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: live, persist-credentials: false }
@@ -53,8 +53,20 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        id: tick
         run: |
-          if [ -f scripts/tick_update.sh ]; then exec scripts/tick_update.sh store; fi
+          if [ -f scripts/tick_update.sh ]; then
+            rc=0; scripts/tick_update.sh store || rc=$?
+            # Exit 3: the update itself crashed (nothing saved). With live's rollback script, let the next step decide
+            # whether to run once on the previous release (owner approved, Dec 24; RUNBOOK section k). Only if enough
+            # of the job's 10 minutes is left for a second full update.
+            if [ "$rc" = 3 ] && [ -x scripts/tick_rollback.sh ] && [ "$SECONDS" -lt 150 ]; then
+              echo "crashed=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::the update crashed (nothing saved); checking whether to run once on the previous release"
+              exit 0
+            fi
+            exit "$rc"
+          fi
           # Only until live has the script (the release that adds it): the same two steps inline. Remove after.
           env -u PRIVATE_WORDS python -m arena.live
           env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy --redact store && exit 0
@@ -62,6 +74,45 @@ jobs:
           git -C store checkout -q -- site 2>/dev/null || true
           git -C store clean -fdq -- site
           env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy store
+      # Automatic rollback (architecture review P0-3, owner approved Dec 24): when the update crashed and the previous
+      # tick run failed too, or the previous update was already a rollback, run ONE update on `live-previous` (the
+      # release before live, written only by CI's promote job) and save it marked rolled_back. If live-previous is
+      # missing or equals live, or the old code fails too, the tick fails as it always did. Never loops.
+      - name: Rollback decision
+        id: decide
+        if: steps.tick.outputs.crashed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          scripts/tick_rollback.sh decide store >> "$GITHUB_OUTPUT" && exit 0
+          scripts/tick_rollback.sh reset store
+          echo "::error::the update crashed and no rollback applies, so nothing is saved this update"
+          exit 3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.decide.outputs.previous_sha != ''
+        with: { ref: "${{ steps.decide.outputs.previous_sha }}", path: rollback-code, persist-credentials: false }
+      - name: Rollback, one update on the previous release
+        if: steps.decide.outputs.previous_sha != ''
+        env:
+          STORE_DIR: store
+          RIVALS_FETCH: "1"
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          PREV_SHA: ${{ steps.decide.outputs.previous_sha }}
+        run: |
+          export LIVE_SHA; LIVE_SHA=$(git rev-parse HEAD)
+          # The same setup as the normal path: content from main, its own locked packages if they differ, the
+          # whale data and the price cache this job already has.
+          (cd rollback-code && scripts/overlay_content.sh) || { scripts/tick_rollback.sh reset store; exit 3; }
+          if ! cmp -s rollback-code/requirements.lock requirements.lock; then
+            pip install --require-hashes -r rollback-code/requirements.lock || { sleep 15; pip install --require-hashes -r rollback-code/requirements.lock; } || { scripts/tick_rollback.sh reset store; exit 3; }
+          fi
+          mkdir -p rollback-code/data
+          for d in insiders cache; do if [ -d "data/$d" ]; then rm -rf "rollback-code/data/$d"; cp -a "data/$d" rollback-code/data/; fi; done
+          scripts/tick_rollback.sh run store rollback-code
       # The end-of-tick self-check: the monitor (limits in config/schedule.json) writes store/status.json and
       # store/site/status.json, saved with this tick and published with the site. It never fails the tick.
       - name: Self-check (status.json)
