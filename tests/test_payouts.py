@@ -260,3 +260,67 @@ def test_implausible_payout_is_dropped_as_a_data_error(fh, capsys):
     ser = fh.payouts_in(df)
     assert list(ser.index.strftime("%Y-%m-%d")) == ["2026-11-02"]
     assert "data error" in capsys.readouterr().out
+
+
+# ---- Exact tax on payouts (owner approved Dec 24, Control room P-20261223-7): payouts are ordinary income on their
+# own; trading losses offset them only up to the yearly loss limit.
+def _tax_cfg(**over):
+    t = json.loads(json.dumps(config.arena()["tax"]))
+    t.update(over)
+    return t
+
+
+def test_payout_with_no_trading_losses_taxes_as_before():
+    # Old way: the payout was added to the short-term bucket. With gains (or nothing) beside it, same bill.
+    for st, lt in ((0.0, 0.0), (5_000.0, 0.0), (12_000.0, 3_000.0), (40_000.0, -2_000.0)):
+        new = taxes.estimate(st, lt, ordinary=800.0)
+        old = taxes.estimate(st + 800.0, lt)
+        assert new["total"] == pytest.approx(old["total"], abs=0.02), (st, lt)
+    assert taxes.estimate(0.0, 0.0, ordinary=800.0)["total"] > 0
+
+
+def test_no_payouts_is_exactly_the_old_estimate():
+    for st, lt in ((0.0, 0.0), (5_000.0, 1_000.0), (-2_000.0, 0.0), (-50_000.0, 4_000.0), (300_000.0, 0.0)):
+        a, b = taxes.estimate(st, lt), taxes.estimate(st, lt, ordinary=0.0)
+        assert {k: v for k, v in a.items() if k != "ordinary"} == {k: v for k, v in b.items() if k != "ordinary"}
+
+
+def test_payout_plus_short_term_loss_still_owes_tax_on_the_payout():
+    limit = config.arena()["tax"]["capital_loss_limit"]
+    pay = 10_000.0
+    # A $20,000 trading loss: the old shortcut netted it all against the payout (a tax saving). Now only the yearly
+    # loss limit offsets the payout; the rest carries forward.
+    t = taxes.estimate(-20_000.0, 0.0, ordinary=pay)
+    assert t["total"] == pytest.approx(taxes.estimate(0.0, 0.0, ordinary=pay - limit)["total"], abs=0.02)
+    assert t["total"] > 0 > taxes.estimate(-20_000.0 + pay, 0.0)["total"]
+    assert t["carryforward"] == pytest.approx(20_000.0 - limit)
+    # A loss under the limit offsets the payout dollar for dollar, as before.
+    assert taxes.estimate(-1_000.0, 0.0, ordinary=pay)["total"] == pytest.approx(
+        taxes.estimate(pay - 1_000.0, 0.0)["total"], abs=0.02)
+
+
+def test_payouts_are_investment_income_for_niit_and_state():
+    t = _tax_cfg(base_magi=260_000, state="X", state_rates={"X": 0.05}, state_rate=0.05)
+    # Over the NIIT threshold: the whole payout pays 3.8%, a trading loss can't reduce it.
+    a = taxes.estimate(0.0, 0.0, t, ordinary=1_000.0)
+    b = taxes.estimate(-20_000.0, 0.0, t, ordinary=1_000.0)
+    assert a["niit"] == pytest.approx(38.0, abs=0.01) and b["niit"] == pytest.approx(38.0, abs=0.01)
+    assert a["state"] == pytest.approx(50.0) and b["state"] == pytest.approx((1_000.0 - 3_000.0) * 0.05)
+    # With gains too, NIIT and state tax the gains plus the payout.
+    c = taxes.estimate(5_000.0, 0.0, t, ordinary=1_000.0)
+    assert c["niit"] == pytest.approx(0.038 * 6_000, abs=0.01) and c["state"] == pytest.approx(300.0)
+
+
+def test_after_tax_value_and_april_bill_keep_payouts_out_of_loss_netting():
+    a = Account(100_000)
+    a.trade("SPY", 100, 500.0, "2027-01-04T10:00:00", slip=0.0)
+    a.trade("SPY", -100, 400.0, "2027-01-05T10:00:00", slip=0.0)   # about a $10,000 short-term loss
+    a.payout("BIL", 1_000.0, 5.0, "2027-01-06", "2027-01-06T00:05:00")   # $5,000 payout
+    st, lt = a.realized_by_year(2027)
+    assert st < -9_000 and a.payouts_by_year(2027) == pytest.approx(5_000.0) and a.payouts_by_year(2026) == 0.0
+    limit = config.arena()["tax"]["capital_loss_limit"]
+    want = taxes.estimate(0.0, 0.0, ordinary=5_000.0 - limit)["total"]
+    assert a.tax_estimate(2027, liquidate=False)["total"] == pytest.approx(want, abs=0.02) and want > 0
+    at, t = backtest.after_tax_value(a)
+    assert t["total"] == pytest.approx(want, abs=0.02) and t["ordinary"] == pytest.approx(5_000.0)
+    assert at == pytest.approx(a.equity() - want, abs=0.02)

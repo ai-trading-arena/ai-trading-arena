@@ -94,7 +94,7 @@ class Sim:
             d = date.fromisoformat(self.day[i])
             if pay_taxes and d.month >= 4 and (d.month > 4 or d.day >= 15) and d.year - 1 not in paid_years:
                 st, lt = acct.realized_by_year(d.year - 1)
-                bill = taxes.estimate(st, lt)["total"]
+                bill = taxes.estimate(st, lt, ordinary=acct.payouts_by_year(d.year - 1))["total"]
                 if bill > 0:
                     acct.s["cash"] -= bill
                     acct.s.setdefault("taxes_paid", []).append({"date": self.day[i], "year": d.year - 1, "amount": bill})
@@ -137,10 +137,12 @@ def drawdown(eq: np.ndarray) -> float:
 
 
 def after_tax_value(acct: Account) -> tuple[float, dict]:
-    """Equity minus the tax owed if everything were sold now (all short-term)."""
-    st = sum(r["gain"] for r in acct.s["realized"] if r["term"] == "ST") + acct.unrealized()
-    lt = sum(r["gain"] for r in acct.s["realized"] if r["term"] == "LT")
-    t = taxes.estimate(st, lt)
+    """Equity minus the tax owed if everything were sold now (all short-term). Fund payouts are ordinary income
+    on their own, never netted against trading losses (owner, Dec 24, P-20261223-7)."""
+    trading = [r for r in acct.s["realized"] if r.get("kind") != "payout"]
+    st = sum(r["gain"] for r in trading if r["term"] == "ST") + acct.unrealized()
+    lt = sum(r["gain"] for r in trading if r["term"] == "LT")
+    t = taxes.estimate(st, lt, ordinary=acct.payouts_by_year())
     return acct.equity() - t["total"], t
 
 

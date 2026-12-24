@@ -104,14 +104,21 @@ class Account:
         return sum(v * margin_reqs(s)[0] for s, v in self.market_value(prices).items())
 
     def realized_by_year(self, year: int) -> tuple[float, float]:
+        """This year's realized trading gains (short, long term). Fund payouts are left out: see payouts_by_year."""
         st = lt = 0.0
         for r in self.s["realized"]:
-            if r["date"][:4] == str(year):
+            if r["date"][:4] == str(year) and r.get("kind") != "payout":
                 if r["term"] == "LT":
                     lt += r["gain"]
                 else:
                     st += r["gain"]
         return st, lt
+
+    def payouts_by_year(self, year: int | None = None) -> float:
+        """Fund payouts (ordinary income, taxed on their own, never netted against trading losses) in `year`
+        (every year with None)."""
+        return sum(r["gain"] for r in self.s["realized"]
+                   if r.get("kind") == "payout" and (year is None or r["date"][:4] == str(year)))
 
     def unrealized(self, prices: dict | None = None) -> float:
         px = prices or self.s["last_prices"]
@@ -122,7 +129,7 @@ class Account:
         st, lt = self.realized_by_year(year)
         if liquidate:
             st += self.unrealized(prices)
-        return taxes.estimate(st, lt)
+        return taxes.estimate(st, lt, ordinary=self.payouts_by_year(year))
 
     # ------------------------------------------------------------ marking
     def mark(self, prices: dict, today: str) -> None:
@@ -226,8 +233,9 @@ class Account:
     def payout(self, sym: str, shares: float, per_share: float, ex_date: str, when: str) -> dict | None:
         """A cash payout (dividend): shares x per_share in cash, no fees. Written to the trades ledger as a
         "DIVIDEND" row (qty = shares, price = dollars per share) so the replay check can add it up, and to the tax
-        record as ordinary income (term "ST", kind "payout": the generic setting treats it as non-qualified, since
-        the bots rarely hold a fund the 61 days a qualified dividend needs). Use arena.step.payouts, which decides
+        record as ordinary income (term "ST", kind "payout": taxed on its own via payouts_by_year, never netted against
+        trading losses; the generic setting treats it as non-qualified, since the bots rarely hold a fund the 61 days
+        a qualified dividend needs). Use arena.step.payouts, which decides
         who is owed what and pays each ex-date once."""
         if shares <= EPS or per_share <= 0 or self.s["busted"]:
             return None
