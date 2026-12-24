@@ -1,5 +1,6 @@
 name: Arena monitor
-# Every hour: is everything OK right now? (arena/monitor.py: trading updates on time, every bot made its decision,
+# On demand (and hourly as a backup; every tick now runs the same check at its end and writes status.json,
+# scripts/tick_status.sh): is everything OK right now? (arena/monitor.py: trading updates on time, every bot made its decision,
 # Crystal Ball's bets settle, books match the ledgers, prices, Claude's Pick, the website, data releases, the
 # latest runs of the other workflows). Read-only: it pushes nothing and holds no secrets.
 # It never fails and never emails (owner, Dec 23: "I want you to notice things and fix it"): problems are shown as
@@ -52,6 +53,7 @@ jobs:
         env: { STORE_DIR: store }
         run: |
           if [ ! -f arena/monitor.py ]; then echo "::notice::the live branch has no monitor yet (waiting for CI to promote it)"; exit 0; fi
+          export LIVE_SHA="$(git rev-parse HEAD 2>/dev/null || true)"   # the live checkout: judged against CI's newest green commit
           args=()
           for f in runs releases site; do [ -s "out/$f.json" ] && args+=("--$f" "out/$f.json"); done
           set +e
@@ -60,7 +62,7 @@ jobs:
           set -e
           cat out/status.txt
           { echo '```'; cat out/status.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          # 0 = OK or WARN only, 1 = a FAIL; anything else means the check itself broke, which is worth an email too.
+          # 0 = OK or WARN only, 1 = a FAIL; anything else means the check itself broke, which Claude's checks fix too.
           if [ "$code" != 0 ] && [ "$code" != 1 ] || [ ! -f out/fail_key.txt ]; then
             echo "::warning::the monitor itself failed (exit $code): a job for Claude's next check"; exit 0
           fi

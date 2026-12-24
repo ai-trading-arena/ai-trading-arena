@@ -9,6 +9,7 @@ import { route, showTab, tabHints, tabsA11y } from "./js/router.js";
 import { renderHeadline, renderHealth, renderIntro, renderReport, selectSeason } from "./js/leaderboard.js";
 import { renderRivals } from "./js/rivals.js";
 import { renderAboutBots, renderGlossary } from "./js/learn.js";
+import { renderStatus } from "./js/status.js";
 // ---------------------------------------------------------------- boot
 async function boot() {
   try {
@@ -38,6 +39,7 @@ async function boot() {
   renderHeadline();
   renderGlossary();
   renderAboutBots();
+  renderStatus();   // not awaited: the status file never holds up the page
   tabHints();
   tabsA11y();
   renderIntro();

@@ -1,0 +1,83 @@
+{
+  "_doc": "What should happen when: the one expected-schedule table (SLOs) for every recurring process. Times are New York local time (America/New_York), so daylight saving needs no change. Day words: 'trading' = an NYSE trading day (arena/calendar.py, half days included, the close comes from close_time), 'every' = every day, weekends and market holidays too. Read by arena/schedule.py, arena/monitor.py, arena/health.py and scripts/heartbeat_mode.py; the watchdog reads the result in status.json. Each check has an expectation ('by') and WARN / FAIL limits. Changing a number here changes the alarms, never trading.",
+  "timezone": "America/New_York",
+  "heartbeat": {
+    "_doc": "The clock (heartbeat.yml). Market mode on trading days from 'market_from' to the close plus 'after_close_min'; off-hours mode every other time.",
+    "market_from": "09:00",
+    "after_close_min": 50,
+    "market_every_min": 15,
+    "offhours_every_min": 60
+  },
+  "tick": {
+    "_doc": "Trading updates (tick.yml). Gap = time since the last run-log line. Market limits apply inside the heartbeat's market mode, once it has run long enough for a market tick to be due.",
+    "market": {"every_min": 15, "warn_gap_min": 25, "fail_gap_min": 45},
+    "offhours": {"every_min": 60, "warn_gap_min": 90, "fail_gap_min": 150},
+    "first_tick": {"days": "trading", "by": "09:05", "warn": "09:15", "fail": "09:30"},
+    "slow_seconds": 90,
+    "warn_seconds": 240,
+    "data_commit_fail_hours": {"market": 3, "offhours": 6},
+    "market_hours_for_commits": {"from": "09:30", "until": "16:15"}
+  },
+  "decisions": {
+    "_doc": "Each live, non-pending account's daily decision (state last_decision). Stock bots decide at the first regular-hours tick after 'at'. A decision missing at 'fail' is a FAIL the same day.",
+    "stock": {"days": "trading", "at": "09:45", "by": "09:50", "warn": "10:05", "fail": "10:30"},
+    "crystal_ball": {"days": "every", "from": "10:00", "until": "16:00", "warn": "10:30", "fail": "11:00",
+                     "skipped_scans_fail_share": 0.5, "min_scans": 2, "settle_grace_hours": 36}
+  },
+  "bot_skips": {
+    "_doc": "A bot whose update crashed ('<bot> skipped this update') on the latest ticks in a row. Kalshi outages have their own check.",
+    "warn_in_a_row": 1,
+    "fail_in_a_row": 2
+  },
+  "prices": {
+    "_doc": "Yahoo is the backup when Alpaca fails. One backup update is a WARN; more than 'backup_fail_per_day' updates in 24 hours is a FAIL.",
+    "backup_fail_per_day": 3,
+    "history_due_hours_after_close": 10,
+    "stale_history_days": 4
+  },
+  "nightly": {
+    "_doc": "Nightly data and backtest (nightly.yml), Mon to Fri evenings. The heartbeat starts it at 02:00 UTC if it has not begun. No success since the last weekday evening by 'fail_next_day' is a FAIL.",
+    "days": "Mon-Fri",
+    "starts": "20:37",
+    "by": "22:00",
+    "window_from": "19:00",
+    "fail_next_day": "04:00"
+  },
+  "official_finals": {"_doc": "Official final results after a season ends (nightly job).", "warn_hours_after_end": 30, "fail_hours_after_end": 54},
+  "family_card": {"_doc": "Family card (family-card.yml), Saturday mornings; the phone Shortcut sends it at 10:00.", "days": "Sat", "at": "09:41", "by": "09:55", "warn": "10:00"},
+  "claude_pick": {"_doc": "config/claude_pick.json as_of: the previous trading day. WARN after 'warn_trading_days' trading days without a new one, FAIL after more than 'fail_after_trading_days' (or at the bot's own stale_days).", "warn_trading_days": 2, "fail_after_trading_days": 2},
+  "content": {"_doc": "Files the nightly job and nightly session put on main.", "events_warn_days": 4, "backtest_warn_days": 4, "changelog_warn_days": 2},
+  "data_releases": {"_doc": "GitHub releases the tick reads.", "insider_recent_warn_days": 4, "kalshi_warn_days": 40},
+  "live_vs_main": {
+    "_doc": "live must equal the commit of the newest green CI run on main within 'grace_min'. A red CI on main is a WARN, and a FAIL inside 'season_start_fail_hours' before a season starts (old code would open the season). Content-only nightly commits on main never run CI, so they never count.",
+    "grace_min": 30,
+    "season_start_fail_hours": 16
+  },
+  "website": {"site_data_warn_min": 20, "site_data_fail_min": 60, "site_live_warn_min": 30, "site_live_fail_min": 60},
+  "status": {
+    "_doc": "status.json is written by every tick, so its age is the dead-man signal: older than max_age x warn_factor is a WARN, x fail_factor a FAIL (the arena is down).",
+    "market_max_age_min": 20,
+    "offhours_max_age_min": 75,
+    "warn_factor": 1.5,
+    "fail_factor": 3
+  },
+  "other_runs": {"_doc": "Side workflows: a failed latest run in the last 'warn_days' days is a WARN.", "workflows": ["kalshi.yml", "insiders.yml", "codeql.yml", "roster-check.yml"], "warn_days": 2},
+  "workflows": {
+    "_doc": "Every workflow that runs on its own (a cron, or the heartbeat's dispatch) and the section above that judges it. tests/test_status.py checks that none is missing.",
+    "heartbeat.yml": "heartbeat",
+    "tick.yml": "tick",
+    "nightly.yml": "nightly",
+    "family-card.yml": "family_card",
+    "monitor.yml": "status",
+    "insiders.yml": "data_releases",
+    "kalshi.yml": "data_releases",
+    "roster-check.yml": "other_runs",
+    "codeql.yml": "other_runs",
+    "ci.yml": "live_vs_main",
+    "pages.yml": "website"
+  },
+  "owner_only": {
+    "_doc": "Checks only the owner can fix (a secret, a GitHub setting, an approval). status.json marks them needs_owner.",
+    "keys": ["roster", "entries_closed"]
+  }
+}

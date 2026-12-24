@@ -13,17 +13,19 @@ import sys
 from collections import Counter
 from datetime import datetime, timedelta
 
-from . import calendar as cal, store
+from . import calendar as cal, schedule, store
 
-EXPECTED_PER_DAY = 26   # every 15 minutes, 9:30 AM to 4 PM ET on a full day (fewer on an early-close day)
-SLOW_SECONDS = 90       # tick budget (performance review, Dec 21); the tick workflow's hard limit is 8 minutes
+# Limits come from config/schedule.json (the one expected-schedule table): "tick" and "prices".
+SLOW_SECONDS = schedule.load()["tick"]["slow_seconds"]   # tick budget (performance review, Dec 21); hard limit 8 minutes
+EXPECTED_PER_DAY = (16 * 60 - (9 * 60 + 30)) // schedule.load()["tick"]["market"]["every_min"]   # 26 on a full day
 
 
 def expected_ticks(d) -> int:
-    """Market-hour ticks expected on trading day d: one every 15 minutes from 9:30 AM ET to the close (26 on a
-    full day, 14 on a 1 PM early close such as Dec 24)."""
+    """Market-hour ticks expected on trading day d: one every 15 minutes (schedule.json) from 9:30 AM ET to the close
+    (26 on a full day, 14 on a 1 PM early close such as Dec 24)."""
     close = cal.close_time(d)
-    return max(0, (close.hour * 60 + close.minute - (9 * 60 + 30)) // 15)
+    every = schedule.load()["tick"]["market"]["every_min"]
+    return max(0, (close.hour * 60 + close.minute - (9 * 60 + 30)) // every)
 
 
 _NUMBER = re.compile(r"(?<![A-Za-z0-9_])\d[\d.,:%$-]*")
@@ -89,7 +91,10 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     out["slow_ticks"] = slow_n
     ok = (out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])) and slow_n <= len(runs) * 0.1
     backup = out["sources"].get("yahoo (backup)", 0)
-    out["verdict"] = ("Healthy" if ok and not backup else "Needs a look") + (
+    # One Yahoo-backup update is normal (Alpaca blips): only more than schedule.json's prices.backup_fail_per_day
+    # a day needs a look. Before Dec 24 a single one made the monitor FAIL for 24 hours (architecture review).
+    backup_bad = backup > schedule.load()["prices"]["backup_fail_per_day"] * max(1, days)
+    out["verdict"] = ("Healthy" if ok and not backup_bad else "Needs a look") + (
         (f": {len(market)} of {expected} market-hour updates ran" if len(market) < expected
          else f": all {expected} expected market-hour updates ran ({len(market)} in all)") if expected else ": no market days in this window")
     if out["missed_days"]:

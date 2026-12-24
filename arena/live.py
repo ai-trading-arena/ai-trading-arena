@@ -645,8 +645,8 @@ def _tick(now: datetime | None = None) -> dict:
         report["seasons"].append(srep)
 
     report["seconds"] = round(_time.time() - t0, 1)
-    # Nothing saved: every competitor that ran failed. The job then goes red (an email to the owner) instead of
-    # committing a tick in which no bot moved.
+    # Nothing saved: every competitor that ran failed. The job then goes red (status.json goes stale, which Claude's
+    # scheduled checks notice and fix) instead of committing a tick in which no bot moved.
     report["nothing_saved"] = bool(failed) and not saved
     publish(report, sess)
     return report
