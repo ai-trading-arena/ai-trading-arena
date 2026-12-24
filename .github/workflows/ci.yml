@@ -1,6 +1,10 @@
 name: CI
+# Pushes to main only, plus pull requests (efficiency scan E1, Dec 24): Claude sessions push their session branch
+# and then main with the same commits, so CI on every branch ran each commit twice (about 45% of CI minutes). Only
+# main is promoted to `live`, and the monitor only reads main's runs. Pull requests never get the target-branch variant.
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
@@ -14,7 +18,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements-dev.lock
-      - run: python -m pytest -q
+      - run: python -m pytest -q -n auto --dist loadgroup   # every core (pytest-xdist); tests are hermetic (tmp paths)
       - name: Removed history stays out
         # Commits removed from history (owner decision) must never come back through an old clone's merge.
         # Only a SHA-256 fingerprint of each removed commit's id is kept here, so this file doesn't point at it.

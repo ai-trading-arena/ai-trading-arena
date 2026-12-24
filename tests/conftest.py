@@ -10,9 +10,28 @@ a module's safe_get, kalshi.series_in and so on): fakes are set after this fixtu
 """
 from __future__ import annotations
 
+import os
 import socket
 
 import pytest
+
+
+# CI runs the suite on every core with pytest-xdist (`-n auto --dist loadgroup`, performance scan P3, Dec 24); a plain
+# `python -m pytest -q` still runs it in one process. The longest tests go first, so no worker starts one of them
+# last and leaves the others idle; tests that share a module-scoped fixture carry `xdist_group` so it is built once.
+_LONGEST_FIRST = ("test_season_walk.py", "test_reset_rehearsal.py", "test_opening_week.py", "test_insider_data.py",
+                  "test_release_check.py", "test_engine.py", "test_opening_day.py", "test_latest_targets.py")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "xdist_group(name): run these tests on one xdist worker (shared fixture)")
+
+
+def pytest_collection_modifyitems(config, items):
+    if not os.environ.get("PYTEST_XDIST_WORKER"):   # only in parallel runs: the serial order stays as it was
+        return
+    rank = {name: i for i, name in enumerate(_LONGEST_FIRST)}
+    items.sort(key=lambda it: rank.get(it.path.name, len(rank)))   # stable: the same order on every worker
 
 
 class NetworkBlocked(RuntimeError):

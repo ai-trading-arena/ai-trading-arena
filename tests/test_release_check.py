@@ -2,6 +2,7 @@
 `promote` moves live, and the tick and the check run the same update-and-guard script."""
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from datetime import date, datetime
@@ -15,6 +16,9 @@ WF = ROOT / ".github" / "workflows"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import release_check  # noqa: E402
+
+# One xdist worker runs this module, so the shared store below is built once (see conftest.py).
+pytestmark = pytest.mark.xdist_group("release_check")
 
 AT = "2026-12-23T10:30"
 NIGHT = "2026-12-23T21:00"   # when most pushes land: the real-time pass sees only the off-hours path
@@ -35,20 +39,38 @@ def _tree(d: Path) -> str:
     return h.hexdigest()
 
 
-@pytest.fixture
-def store(tmp_path, monkeypatch):
-    """A dress-rehearsal store (two days of ticks) committed as a git repo, like a data-branch checkout."""
+_SECRETS = ("PRIVATE_WORDS", "RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY")
+
+
+@pytest.fixture(scope="module")
+def _built_store(tmp_path_factory):
+    """A dress-rehearsal store (two days of ticks) committed as a git repo, like a data-branch checkout. Built once
+    per module (about 4 s each, performance scan P3, Dec 24); every test gets its own copy from `store`."""
     import dry_run
-    for k in ("PRIVATE_WORDS", "RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY"):
-        monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
-    d = tmp_path / "store"
-    monkeypatch.setenv("STORE_DIR", str(d))   # dry_run sets it too; monkeypatch puts it back afterwards
-    dry_run.run(str(d), days=2)
+    d = tmp_path_factory.mktemp("release-check") / "store"
+    with pytest.MonkeyPatch.context() as mp:   # dry_run sets STORE_DIR itself: put the environment back afterwards
+        for k in _SECRETS:
+            mp.delenv(k, raising=False)
+        mp.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+        mp.setenv("STORE_DIR", str(d))
+        dry_run.run(str(d), days=2)
     git = ["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run(["git", "init", "-q", str(d)], check=True)
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "data"], check=True)
+    return d
+
+
+@pytest.fixture
+def store(_built_store, tmp_path, monkeypatch):
+    """This test's own copy of the module's store (git history included), so tests stay independent."""
+    import dry_run
+    for k in _SECRETS:
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    d = tmp_path / "store"
+    shutil.copytree(_built_store, d, symlinks=True)
+    monkeypatch.setenv("STORE_DIR", str(d))
     monkeypatch.setenv("ARENA_DRY_RUN_AT", AT)   # tick_update.sh runs the offline tick instead of arena.live
     return d
 
