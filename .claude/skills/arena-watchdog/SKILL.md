@@ -13,7 +13,7 @@ what was fixed. Simulated trading only. Follow CLAUDE.md for every change.
   `gh api repos/ai-trading-arena/ai-trading-arena/contents/status.json?ref=data -H "Accept: application/vnd.github.raw"`
   (REST only; GraphQL is blocked). Fields: `generated`, `overall` (OK, WARN, FAIL), `checks[]` (`id`, `level`,
   `text`, `since`, `needs_owner`), `stale_warn_after`, `stale_fail_after`, `rolled_back` if present.
-- Dead man: if `generated` is older than `stale_fail_after` (market hours about 1 hour, off-hours about 4 hours),
+- Dead man: `stale_warn_after` and `stale_fail_after` are times (New York). If now is past `stale_fail_after`,
   nothing is saving: treat it as a FAIL ("status file stale") and go to step 2.
 - If `overall` is OK, or WARN only with no line older than 2 hours, end with exactly `OK` and stop.
 
