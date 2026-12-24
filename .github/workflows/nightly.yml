@@ -58,9 +58,12 @@ jobs:
     # default (architecture review, Dec 24); the heartbeat's 02:00 UTC backstop sees a run already made tonight.
     timeout-minutes: 60
     steps:
+      # No saved token in either checkout (security scan M1, Dec 24): this job reads Yahoo, Alpaca, SEC, BLS and
+      # Kalshi data, so only the two steps that push ("Save final results", "Commit") get the token, for git alone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: data, path: store }   # credentials kept: the official final results are pushed to data below
+        with: { ref: data, path: store, persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements.lock
@@ -83,7 +86,8 @@ jobs:
           # The recent SEC filings are best-effort: if SEC is down, warn and carry on so the backtest, odds and
           # price commit below still run (Whale Watcher keeps the filings it already has).
           if [ -n "$SEC_CONTACT" ] && [ -f data/insiders/purchases.csv.gz ]; then
-            if python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz; then
+            # The SEC parser never sees the token (security scan L3): it is needed only for the uploads.
+            if env -u GH_TOKEN python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz; then
               gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload the recent SEC filings"
               if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload insider stock prices"; fi
             else
@@ -107,31 +111,38 @@ jobs:
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: python -m arena.privacy store
+      # The token reaches git only (as in the tick's Save state): a credential helper for github.com reads it from
+      # this step's environment; hooks and the checkout's own helpers are off; the redo's Python never sees it.
       - name: Save final results
         working-directory: store
         env:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          PUSH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "arena-bot"
-          git config user.email "arena-bot@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet && exit 0
-          git commit -qm "Official final results $(date -u +%Y-%m-%d)"
+          sgit() {
+            git -c core.hooksPath=/dev/null -c credential.helper= -c credential.https://github.com.helper= \
+              -c 'credential.https://github.com.helper=!f() { if [ "$1" = get ]; then echo username=x-access-token; echo "password=$PUSH_TOKEN"; fi; }; f' "$@"
+          }
+          sgit config user.name "arena-bot"
+          sgit config user.email "arena-bot@users.noreply.github.com"
+          sgit add -A
+          sgit diff --cached --quiet && exit 0
+          sgit commit -qm "Official final results $(date -u +%Y-%m-%d)"
           # A tick can push at the same time (the nightly has its own queue). If a tick changed the same account file
           # (its provisional final), the rebase stops: drop our commit, take the data branch as it is now and work
           # out the official finals again on top of it (arena.final is idempotent), then push that.
           redo() {
-            git rebase --abort 2>/dev/null || true
-            { git fetch -q origin data && git reset -q --hard FETCH_HEAD && git clean -fdq; } || return 1
-            (cd ../livecode && STORE_DIR="$GITHUB_WORKSPACE/store" python -m arena.final) || return 1
-            (cd .. && python -m arena.privacy store) || return 1
-            git add -A
-            git diff --cached --quiet || git commit -qm "Official final results $(date -u +%Y-%m-%d)"
+            sgit rebase --abort 2>/dev/null || true
+            { sgit fetch -q origin data && sgit reset -q --hard FETCH_HEAD && sgit clean -fdq; } || return 1
+            (cd ../livecode && STORE_DIR="$GITHUB_WORKSPACE/store" env -u PUSH_TOKEN python -m arena.final) || return 1
+            (cd .. && env -u PUSH_TOKEN python -m arena.privacy store) || return 1
+            sgit add -A
+            sgit diff --cached --quiet || sgit commit -qm "Official final results $(date -u +%Y-%m-%d)"
           }
           ok=0
           for i in 1 2 3 4; do
-            if git pull -q --rebase origin data || redo; then
-              git push -q origin HEAD:data && ok=1 && break
+            if sgit pull -q --rebase origin data || redo; then
+              sgit push -q origin HEAD:data && ok=1 && break
             fi
             sleep $((i*5))
           done
@@ -149,10 +160,15 @@ jobs:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: python -m arena.privacy data/backtest
       - name: Commit
+        env: { PUSH_TOKEN: "${{ github.token }}" }   # for git alone, as in "Save final results"
         run: |
-          git config user.name "arena-bot"
-          git config user.email "arena-bot@users.noreply.github.com"
-          git add data/history data/backtest
-          if [ -f data/events.json ]; then git add data/events.json; fi
-          git diff --cached --quiet || git commit -m "Nightly price history and backtest"
-          ok=0; for i in 1 2 3; do git pull --rebase -q && git push -q && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
+          sgit() {
+            git -c core.hooksPath=/dev/null -c credential.helper= -c credential.https://github.com.helper= \
+              -c 'credential.https://github.com.helper=!f() { if [ "$1" = get ]; then echo username=x-access-token; echo "password=$PUSH_TOKEN"; fi; }; f' "$@"
+          }
+          sgit config user.name "arena-bot"
+          sgit config user.email "arena-bot@users.noreply.github.com"
+          sgit add data/history data/backtest
+          if [ -f data/events.json ]; then sgit add data/events.json; fi
+          sgit diff --cached --quiet || sgit commit -m "Nightly price history and backtest"
+          ok=0; for i in 1 2 3; do sgit pull --rebase -q && sgit push -q && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }

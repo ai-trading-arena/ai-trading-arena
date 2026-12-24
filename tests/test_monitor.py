@@ -238,20 +238,37 @@ def test_monitor_workflow_never_fails_or_emails(tmp_path):
     (tmp_path / "out").mkdir()
     (tmp_path / "bin").mkdir()
     fake = tmp_path / "bin" / "python"
-    fake.write_text('#!/bin/sh\necho "Arena status: 1 problem, 0 to watch"\necho "FAIL  Qx broke"\n'
+    # The fake python is the monitor and also the private-words guard (L4): the guard "finds" a word when HIT is set.
+    guard = 'if [ "$2" = arena.privacy ]; then [ -n "$HIT" ] && exit 1; exit 0; fi\n'
+    fake.write_text('#!/bin/sh\n' + guard + 'echo "Arena status: 1 problem, 0 to watch"\necho "FAIL  Qx broke"\n'
                     'printf 2026-12-22-abc > out/fail_key.txt\nexit 1\n')
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "gho"),
            "GITHUB_STEP_SUMMARY": str(tmp_path / "sum")}
     r = subprocess.run([bash, "-e", "-c", _step_script("monitor.yml", "Check")], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert r.returncode == 0 and "::warning::FAIL  Qx broke" in r.stdout, r.stdout + r.stderr
-    fake.write_text("#!/bin/sh\necho Traceback\nexit 1\n")
+    # A private word in the text: nothing of it reaches the log, the summary or an annotation, only the counts.
+    r = subprocess.run([bash, "-e", "-c", _step_script("monitor.yml", "Check")], cwd=tmp_path, env={**env, "HIT": "1"},
+                       capture_output=True, text=True)
+    summary = (tmp_path / "sum").read_text().split("```")[-2]
+    assert r.returncode == 0 and "Qx broke" not in r.stdout + summary, r.stdout
+    assert "1 FAIL, 0 WARN (text hidden" in summary and "held a private word" in r.stdout
+    fake.write_text("#!/bin/sh\n" + guard + "echo Traceback\nexit 1\n")
     (tmp_path / "out" / "fail_key.txt").unlink(missing_ok=True)
     r = subprocess.run([bash, "-e", "-c", _step_script("monitor.yml", "Check")], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert r.returncode == 0 and "monitor itself failed" in r.stdout
     import yaml
     steps = [st.get("name") for j in yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/monitor.yml").read_text())["jobs"].values() for st in j["steps"]]
     assert "Alert" not in steps
+    doc = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github/workflows/monitor.yml").read_text())
+    check = next(st for j in doc["jobs"].values() for st in j["steps"] if st.get("name") == "Check")
+    assert check["env"]["PRIVATE_WORDS"] == "${{ secrets.PRIVATE_WORDS }}"
+    assert "env -u PRIVATE_WORDS python -m arena.monitor" in check["run"]        # the monitor never gets the list
+    run = check["run"]
+    assert run.index("arena.privacy out/status.txt") < run.index("cat out/status.txt") < run.index("GITHUB_STEP_SUMMARY")
+    # Once a day plus by hand (efficiency scan E7, Dec 24): every tick runs the same check at its end.
+    crons = [c["cron"] for c in (doc.get("on") or doc.get(True))["schedule"]]
+    assert len(crons) == 1 and crons[0].split()[1].isdigit() and crons[0].split()[2:] == ["*", "*", "*"]
 
 
 def test_ended_season_needs_official_finals(arena):

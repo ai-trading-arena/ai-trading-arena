@@ -8,6 +8,8 @@
 #
 # It NEVER fails the tick: every problem is a ::warning:: and the exit code is always 0. Time budget: about 8 s per
 # GitHub API read and STATUS_BUDGET seconds (default 45) for the monitor itself. Reads no trading secrets.
+# Each part sees only what it needs (security scan L3, Dec 24): GH_TOKEN goes to gh alone (the run list and
+# releases), PRIVATE_WORDS to the guard alone; the monitor itself gets neither.
 set -uo pipefail
 store="${1:-store}"
 budget="${STATUS_BUDGET:-45}"
@@ -30,7 +32,7 @@ for f in runs releases; do [ -s "$tmp/$f.json" ] && args+=("--$f" "$tmp/$f.json"
 live_sha=$(git rev-parse HEAD 2>/dev/null || true)
 content_sha=$(git rev-parse FETCH_HEAD 2>/dev/null || true)
 STORE_DIR="$store" LIVE_SHA="$live_sha" CONTENT_SHA="$content_sha" \
-  timeout "$budget" python -m arena.monitor "${args[@]}" --write-status "$store"
+  timeout "$budget" env -u GH_TOKEN -u GITHUB_TOKEN -u PRIVATE_WORDS python -m arena.monitor "${args[@]}" --write-status "$store"
 code=$?
 # 0 = OK or WARN, 1 = a FAIL (shown in status.json for Claude's watchdog to fix); anything else: the check broke.
 if [ "$code" -gt 1 ]; then
@@ -41,7 +43,7 @@ fi
 # The same private-words guard as every other public file; on a hit (word never printed) leave both copies out.
 files=()
 for f in "$store/status.json" "$store/site/status.json"; do [ -f "$f" ] && files+=("$f"); done
-if [ "${#files[@]}" -gt 0 ] && ! env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy "${files[@]}"; then
+if [ "${#files[@]}" -gt 0 ] && ! env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY -u GH_TOKEN -u GITHUB_TOKEN python -m arena.privacy "${files[@]}"; then
   echo "::warning::status.json held a private word, so this update publishes no status"
   git -C "$store" checkout -q -- status.json site/status.json 2>/dev/null || rm -f "$store/status.json" "$store/site/status.json"
 fi

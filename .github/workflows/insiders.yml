@@ -40,7 +40,8 @@ jobs:
         run: |
           case "$RECENT_DAYS" in ''|*[!0-9]*) echo "recent_days must be a whole number"; exit 1;; esac
           scripts/get_insider_data.sh
-          python scripts/fetch_insiders.py --recent "$RECENT_DAYS"
+          # --full: a manual run (say after a parser fix) fetches the whole window again, not only the missing days.
+          env -u GH_TOKEN python scripts/fetch_insiders.py --recent "$RECENT_DAYS" --full   # the token is for gh only (L3)
           gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
           if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY"; fi
       - name: Fetch insider filings and prices
@@ -54,7 +55,7 @@ jobs:
           # The daily feed first, so the rebuilt prices also cover this month's new clusters (Dec 23).
           mkdir -p data/insiders
           gh release download insider-data -p recent.csv.gz -D data/insiders --clobber -R "$GITHUB_REPOSITORY" || true
-          python scripts/fetch_insiders.py
+          env -u GH_TOKEN python scripts/fetch_insiders.py   # the SEC and price parsers never see the token (L3)
       - name: Publish release
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:

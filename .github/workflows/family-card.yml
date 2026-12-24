@@ -21,16 +21,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: live, persist-credentials: false }
+      # No saved token in store/.git (security scan M1, Dec 24): Chromium renders the card while this job holds a
+      # write token, so only "Save and publish" gets it, for git and gh alone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: data, path: store }
+        with: { ref: data, path: store, persist-credentials: false }
       - name: Code from live (passed CI), content from main
         run: |
           scripts/overlay_content.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       # Every package is checked against its hash in the lock file.
+      # Only the headless shell the card renders with (security scan L5: no published hash; see SECURITY.md).
       - run: |
-          pip install --require-hashes -r requirements-card.lock && python -m playwright install --with-deps chromium
+          pip install --require-hashes -r requirements-card.lock && python -m playwright install --with-deps --only-shell chromium
       - name: Build the site data
         env:
           STORE_DIR: store
@@ -55,17 +58,24 @@ jobs:
         run: |
           python -m arena.privacy store/site/family
           if [ -d store/site/work ]; then python -m arena.privacy store/site/work; fi
+      # The token reaches git through a credential helper for github.com (as in the tick's Save state; hooks and the
+      # checkout's own helpers off), and gh for the redeploy.
       - name: Save and publish
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env:
+          PUSH_TOKEN: ${{ github.token }}
         working-directory: store
         run: |
-          git config user.name "arena-bot"
-          git config user.email "arena-bot@users.noreply.github.com"
-          git add site/family
-          if [ -d site/work ]; then git add site/work; fi
-          git diff --cached --quiet || git commit -qm "family card $(date -u +%F)"
+          sgit() {
+            git -c core.hooksPath=/dev/null -c credential.helper= -c credential.https://github.com.helper= \
+              -c 'credential.https://github.com.helper=!f() { if [ "$1" = get ]; then echo username=x-access-token; echo "password=$PUSH_TOKEN"; fi; }; f' "$@"
+          }
+          sgit config user.name "arena-bot"
+          sgit config user.email "arena-bot@users.noreply.github.com"
+          sgit add site/family
+          if [ -d site/work ]; then sgit add site/work; fi
+          sgit diff --cached --quiet || sgit commit -qm "family card $(date -u +%F)"
           # The site data rebuilt for the card is not saved here (the next tick rebuilds it): drop it so the
           # rebase below has a clean tree (it refused to pull with unstaged changes: code review, Dec 22).
-          git checkout -q -- . && git clean -fdq
-          ok=0; for i in 1 2 3; do git pull -q --rebase origin data && git push -q origin HEAD:data && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
-          gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main
+          sgit checkout -q -- . && sgit clean -fdq
+          ok=0; for i in 1 2 3; do sgit pull -q --rebase origin data && sgit push -q origin HEAD:data && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
+          GH_TOKEN="$PUSH_TOKEN" gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main

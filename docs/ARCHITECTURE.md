@@ -139,8 +139,8 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 ### 4.3 Runner (GitHub Actions)
 | Workflow | When | Typical run |
 |---|---|---|
-| `tick.yml` | Every 15 min on weekdays, about 8 AM to 5 PM ET (an hour later in summer time); hourly on weeknights and every 4 h on weekends (crypto). Its `keepalive` job starts a heartbeat if none is running in market hours | ~3 min |
-| `heartbeat.yml` | Runs around the clock, one at a time: starts `tick.yml` every 15 min in market hours (9 AM to 50 min after the close, New York time, NYSE days) and every 30 min otherwise (crypto marks, stops and margin; 60 min until Dec 24), handing off to a fresh run before GitHub's 6-hour job limit. Any tick that runs starts a heartbeat if none is running (`keepalive` job in tick.yml); several backup start times too. Tick's own schedule is the last backup | up to ~6 h per run, mostly sleeping |
+| `tick.yml` | Every 15 min on weekdays, about 8 AM to 5 PM ET (an hour later in summer time); hourly on weeknights and every 4 h on weekends (crypto). Its `keepalive` job, on scheduled ticks only (efficiency scan E6, Dec 24: a tick the heartbeat started means a heartbeat is running), starts a heartbeat if none is running | ~3 min |
+| `heartbeat.yml` | Runs around the clock, one at a time: starts `tick.yml` every 15 min in market hours (9 AM to 50 min after the close, New York time, NYSE days) and every 30 min otherwise (crypto marks, stops and margin; 60 min until Dec 24), handing off to a fresh run before GitHub's 6-hour job limit. Any scheduled tick starts a heartbeat if none is running (`keepalive` job in tick.yml); three weekday backup start times (13:07, 14:17 and 17:27 UTC; six until Dec 24, scan E11) and two off-hours ones too. Tick's own schedule is the last backup | up to ~6 h per run, mostly sleeping |
 | `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds. A late scheduled run skips itself if the heartbeat already started tonight's run (`once` job) | 11 to 13 min |
 | `pages.yml` | Started by CI's `promote` job once `live` moves to a tested main commit, by the family card, or by hand: one deploy per commit (no push trigger since Dec 24; it deployed old live code first, then promote deployed again). Its deploy job and the tick's share one queue (`pages-deploy`, job level, running deploys finish, the newest waiting one wins). A push that fails CI, and the nightly's own commit (the workflow token starts no workflows), show their content at the next tick | ~1 min |
 | `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
@@ -149,7 +149,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | `ci.yml` | Pushes to `main` and pull requests (not other branches: a Claude session's branch carries the same commits it then pushes to `main`, so CI ran twice; efficiency scan E1, Dec 24): tests (on every core with pytest-xdist, `-n auto --dist loadgroup`), CVE scan, bandit, website check, private-words guard, workflow lint (`workflow-lint`: actionlint pinned by version and SHA-256, with shellcheck's error checks on `run:` steps); on main also `live-data-check` (one real-time update with the new code on a copy of the real data branch, then the next trading day's 9:46 and 10:05 ET updates offline on fresh copies); then `promote` records the old `live` as `live-previous` (the tick's rollback code) and moves `live` to the tested `main` commit | a few min |
 | `roster-check.yml` | By hand, right after updating the `FAMILY_LEAGUE` secret: checks ids, nicknames, recipes, League rules and private words, naming problems by player id only | ~1 min |
 | `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |
-| `monitor.yml` | On demand, plus an hourly backup cron: the same `python -m arena.monitor` every tick already runs at its end (section 4.3a). Read-only; it never fails a run and never emails (owner, Dec 23): FAIL lines show as warnings in the run summary | under 1 min |
+| `monitor.yml` | On demand, plus one backup run a day at 12:26 UTC (hourly until Dec 24, scan E7): the same `python -m arena.monitor` every tick already runs at its end (section 4.3a). Read-only; it never fails a run and never emails (owner, Dec 23): FAIL lines show as warnings in the run summary. Its text passes the private-words guard before it reaches the public log or summary (scan L4); on a hit only the counts are shown | under 1 min |
 
 Ticks share the `arena-writer` concurrency group, so two ticks never write state at the same time. The nightly
 (`arena-nightly`) and the family card (`arena-card`) have their own queues, because GitHub keeps only one waiting
@@ -174,7 +174,25 @@ a queue for GitHub's 6-hour default; the nightly's `fetch` job stops at 60 minut
   on with live's copies.
 - **The insider tarball** (`scripts/get_insider_data.sh`): the nightly's `--clobber` upload deletes and re-uploads
   the file, so a tick can find it missing or cut short. The script tries 3 times, checks the tarball unpacks, swaps
-  it in only then, and never fails the job: Whale Watcher waits if it has no data.
+  it in only then, and never fails the job: Whale Watcher waits if it has no data. Since Dec 24 (efficiency scan E3)
+  the 83 MB tarball is downloaded only when it changed: the tick and the release check first read the release
+  asset's id and upload time ("Whale data version"), an `actions/cache` entry `insider-prices-<id>-<time>` holds the
+  unpacked price files, `price_sources.csv` and `data/insiders/prices.asset` (the version they came from), and on a
+  hit only the small `.csv.gz` filings files are fetched. A changed asset, a missing cache entry or a release that
+  can't be read means the full download, as before. The price-panel cache key hashes `prices.asset` instead of the
+  tarball, which is no longer kept after unpacking.
+
+**Write tokens (security scan M1/L3, Dec 24).** Jobs that read outside data and also push (the tick, the nightly,
+the family card) check every branch out with `persist-credentials: false`, so no token sits in `.git/config` while
+Kalshi, rivals, Yahoo, Alpaca, SEC or Chromium run. Only the push steps (tick "Save state", nightly "Save final
+results" and "Commit", card "Save and publish") get the job token, as `PUSH_TOKEN`, and hand it to git through a
+credential helper for github.com that reads it from the step's environment (never on a command line, printed or
+saved), with the checkout's own hooks and credential helpers switched off. Steps that read the run list or download
+release assets (Whale data, rollback decision, self-check) pass `GH_TOKEN` to `gh` only; the Python they run gets
+`env -u GH_TOKEN`, and the self-check's monitor gets neither the token nor `PRIVATE_WORDS` (only the guard does).
+Residual risk, stated plainly: GitHub gives one token per job, so in a job that must push, the token those `gh`
+steps hold can write, and code that already runs inside the job (a process left running, a changed git config in
+the store) could still reach a later step. Moving the push into its own job would close that (backlog).
 
 **Retries on outside calls**, all inside the tick's 4-minute budget (`arena/tickctx.py`): Alpaca quotes and option
 chains are asked again once after 1 s on a timeout, dropped connection, 429 or 5xx while 45 s of budget remain,

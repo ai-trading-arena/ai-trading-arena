@@ -32,7 +32,7 @@ no() { echo "no rollback: $*" >&2; exit 1; }
 
 # The last saved run-log row's rolled_back flag ("true" or "false"), standard library only.
 last_rolled_back() {
-  python3 - "$1" <<'PY'
+  env -u GH_TOKEN -u GITHUB_TOKEN python3 - "$1" <<'PY'   # the run log needs no token
 import json, pathlib, sys
 files = sorted((pathlib.Path(sys.argv[1]) / "runs").glob("*.jsonl"))
 row = {}

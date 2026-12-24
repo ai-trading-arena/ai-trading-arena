@@ -361,3 +361,28 @@ def test_tick_status_script_writes_real_status(tmp_path, monkeypatch):
     doc = json.loads((store / "status.json").read_text())
     assert doc["overall"] in ("OK", "WARN", "FAIL") and re.match(r"\d{4}-\d\d-\d\dT", doc["generated"])
     assert (store / "site" / "status.json").exists()
+
+
+def test_tick_status_gives_the_token_to_gh_and_the_word_list_to_the_guard_only(tmp_path):
+    """Security scan L3 (Dec 24): the monitor gets neither GH_TOKEN nor PRIVATE_WORDS; gh gets the token, the guard
+    the word list (and never the token)."""
+    bash = shutil.which("bash")
+    (tmp_path / "bin").mkdir()
+    log = tmp_path / "seen"
+    (tmp_path / "bin" / "python").write_text(
+        f'#!/bin/sh\necho "$2 token=${{GH_TOKEN:+yes}} words=${{PRIVATE_WORDS:+yes}}" >> {log}\nexit 0\n')
+    (tmp_path / "bin" / "gh").write_text(f'#!/bin/sh\necho "gh token=${{GH_TOKEN:+yes}}" >> {log}\necho "{{}}"\n')
+    for f in (tmp_path / "bin").iterdir():
+        f.chmod(0o755)
+    (tmp_path / "store" / "site").mkdir(parents=True)
+    (tmp_path / "store" / "status.json").write_text("{}")
+    (tmp_path / "store" / "site" / "status.json").write_text("{}")
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GH_TOKEN": "x", "REPO": "o/r",
+           "PRIVATE_WORDS": "Qxword"}
+    r = subprocess.run([bash, str(ROOT / "scripts" / "tick_status.sh"), str(tmp_path / "store")], cwd=tmp_path,
+                       env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    seen = log.read_text().splitlines()
+    assert "arena.monitor token= words=" in seen and "arena.privacy token= words=yes" in seen
+    if shutil.which("jq"):
+        assert "gh token=yes" in seen
