@@ -69,6 +69,12 @@ simulated money; nothing on this page can move real money.
 - **Alpaca (prices):** ticks fall back to Yahoo prices, about 15 minutes behind. The dashboard footer says
   "Yahoo (backup, Alpaca was down)". If a bot has no price for a holding, it sits out that update instead of
   trading blind. If no source has prices, nobody trades that update.
+- **Alpaca (nightly price history):** the nightly takes the latest 10 trading days of stocks and funds from Alpaca and
+  the long history from Yahoo. If Alpaca fails or lacks a symbol or day, Yahoo's bars are kept and the run log
+  says so ("using Yahoo"); the nightly never fails over it. The line `prices: Alpaca N symbols for the last 10 days,
+  Yahoo M; K close differences over 0.5%` sums it up. A close-difference warning names the symbol, day and both
+  closes: one or two now and then is a late correction in one source; many on the same day means a source
+  problem worth a look (compare with the exchange's close for that day).
 - **Kalshi (prediction markets):** Crystal Ball skips the update and the site shows "Crystal Ball skipped this
   update: prediction-market data problem". The other bots are not affected.
 - **Nothing to do.** Both recover on their own at a later update. The nightly health check says "Needs a look"

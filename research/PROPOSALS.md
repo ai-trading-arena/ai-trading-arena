@@ -26,7 +26,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261223-7 | Decide: tax fund payouts exactly, or keep today's shortcut? | open | | |
 | P-20261224-1 | A "market closed" banner on holidays and half days | open | | |
 | P-20261224-2 | Alert within 15 minutes when trading updates fail | open | | |
-| P-20261224-3 | Make Alpaca the first source for daily stock prices | open | | |
+| P-20261224-3 | Make Alpaca the first source for daily stock prices | done | 2026-12-24 | Owner approved: nightly takes the latest 10 trading days of stocks and funds from Alpaca (SIP, split-adjusted), Yahoo for the long history, crypto, VIX, payouts and as the backup; warns on a close gap over 0.5% (scripts/fetch_history.py) |
 
 ## Waiting for a decision (used only when no page tool was available)
 
