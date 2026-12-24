@@ -15,7 +15,9 @@ what was fixed. Simulated trading only. Follow CLAUDE.md for every change.
   `text`, `since`, `needs_owner`), `stale_warn_after`, `stale_fail_after`, `rolled_back` if present.
 - Dead man: `stale_warn_after` and `stale_fail_after` are times (New York). If now is past `stale_fail_after`,
   nothing is saving: treat it as a FAIL ("status file stale") and go to step 2.
-- If `overall` is OK, or WARN only with no line older than 2 hours, end with exactly `OK` and stop.
+- If `overall` is OK, or WARN only with no line older than 2 hours and no `rollback` line, end with exactly `OK`
+  and stop. A `rollback` line (or `rolled_back: true`) always means work: ticks run on the previous release, so go to
+  step 2 and fix forward.
 
 ## 2. Find the cause
 - `git fetch -q origin main data live && git checkout -q --detach origin/main`, read CLAUDE.md.
