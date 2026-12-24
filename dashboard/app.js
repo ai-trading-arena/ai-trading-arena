@@ -6,7 +6,7 @@
 import { el, getJSON, state, visibleRaces } from "./js/ui.js";
 import { drawCurve } from "./js/charts.js";
 import { route, showTab, tabHints, tabsA11y } from "./js/router.js";
-import { renderHeadline, renderHealth, renderIntro, renderReport, selectSeason } from "./js/leaderboard.js";
+import { renderHeadline, renderHealth, renderIntro, renderMarketDay, renderReport, selectSeason } from "./js/leaderboard.js";
 import { renderRivals } from "./js/rivals.js";
 import { renderAboutBots, renderGlossary } from "./js/learn.js";
 // ---------------------------------------------------------------- boot
@@ -41,6 +41,7 @@ async function boot() {
   tabHints();
   tabsA11y();
   renderIntro();
+  renderMarketDay();
   if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);

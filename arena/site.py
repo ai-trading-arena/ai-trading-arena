@@ -303,6 +303,22 @@ def _market() -> list[dict]:
     return out
 
 
+def market_day(now: datetime | None = None, days: int = 30) -> dict:
+    """The Leaderboard's market-hours banner (P-20261224-1): today's stock-market status in New York time, the next
+    opening bell, and the holidays and half days of the next `days` days. The page re-decides with the visitor's
+    clock from those dates (weekends it works out itself), so the banner stays right when this JSON is hours old."""
+    from datetime import timedelta
+    from . import calendar as cal
+    t = (now or datetime.now().astimezone()).astimezone(cal.ET)
+    today = t.date()
+    ahead = [today + timedelta(days=i) for i in range(days + 1)]
+    return {"today": {"date": today.isoformat(), **cal.day_status(today)},
+            "next_open": cal.next_open(t).isoformat(timespec="minutes"),
+            "closed": {d.isoformat(): cal.HOLIDAY_NAMES[d.isoformat()] for d in ahead if d.isoformat() in cal.HOLIDAYS},
+            "half": {d.isoformat(): cal.close_time(d).strftime("%H:%M") for d in ahead if d.isoformat() in cal.EARLY_CLOSE},
+            "until": ahead[-1].isoformat()}
+
+
 def _events(days: int = 45, back: int = 0) -> list[dict]:
     """Fed decisions and inflation reports from `back` days ago to `days` ahead (data/events.json, nightly job)."""
     from datetime import date, timedelta
@@ -707,6 +723,7 @@ def build(tick_report: dict | None = None) -> dict:
     _write_recipe_prices()
     out["report"] = _latest_report()
     out["market"] = _market()
+    out["market_day"] = market_day(now)   # the Leaderboard's holiday / half-day / weekend banner
     out["events"] = _events()
     out["event_marks"] = _events(days=200, back=120)
     out["fed_days"] = _fed_days()

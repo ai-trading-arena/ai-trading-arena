@@ -18,6 +18,36 @@ export function renderIntro() {
       el("li", {}, el("b", {}, "The bar to beat: "), "the S&P 500. Tap any bot to see why it trades.")));
 }
 
+// Market-hours banner (P-20261224-1): on holidays, half days and weekends the stock bots' numbers freeze while
+// Crystal Ball and crypto keep moving. Decided with the visitor's clock in New York time from the calendar the
+// site carries (summary.market_day), so it stays right when the data is hours old.
+export function renderMarketDay() {
+  const box = document.getElementById("market-day"), m = state.summary.market_day;
+  const text = m ? marketDayText(m, new Date()) : "";
+  box.hidden = !text;
+  box.textContent = text;
+}
+
+export function marketDayText(m, now) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map(x => [x.type, x.value]));
+  const day = `${p.year}-${p.month}-${p.day}`, mins = +p.hour * 60 + +p.minute;
+  if (!m.until || day > m.until) return "";   // calendar too old to trust: say nothing rather than guess
+  const closed = m.closed || {}, half = m.half || {}, also = " Crystal Ball and crypto still trade.";
+  if (closed[day]) return `Stock market closed today (${closed[day]}).` + also;
+  let d = new Date(day + "T12:00:00Z");
+  if (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
+    do d = new Date(d.getTime() + 864e5); while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || closed[d.toISOString().slice(0, 10)]);
+    return `Stock market closed for the weekend. It opens ${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })} at 9:30 AM ET.` + also;
+  }
+  if (half[day]) {
+    const [h, mi] = half[day].split(":").map(Number);
+    const at = `${h > 12 ? h - 12 : h}${mi ? ":" + String(mi).padStart(2, "0") : ""} ${h >= 12 ? "PM" : "AM"} ET`;
+    return mins < h * 60 + mi ? `Half day: the stock market closes at ${at} today.` : `Half day: the stock market closed at ${at} today.` + also;
+  }
+  return "";
+}
+
 export async function selectSeason(id) {
   state.season = state.summary.seasons.find(s => s.id === id);
   document.getElementById("season-switch").replaceChildren(raceSwitch(state.races || [state.season], state.season, selectSeason));
