@@ -49,3 +49,6 @@
 {"time":"2026-12-23T17:51:00-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC23ULLJVST-ULL:no","qty":17881,"price":0.0,"fees":0.0,"gain":-7452.81,"reason":"settled: lost","title":"Louisiana wins"}
 {"time":"2026-12-23T17:51:00-05:00","side":"settle","sym":"KXBTCD-26DEC2317-T46999.99:yes","qty":11125,"price":0.0,"fees":0.0,"gain":-4297.78,"reason":"settled: lost","title":"Bitcoin price on Dec 23, 2026? ($47,000 or above)"}
 {"time":"2026-12-24T08:21:28-05:00","side":"settle","sym":"KXITFMATCH-26DEC23OLSNOR-OLS:yes","qty":14373,"price":0.0,"fees":0.0,"gain":-5552.54,"reason":"settled: lost","title":"Sam Olszakowski wins"}
+{"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNFLGAME-26DEC27JACDAL-JAC:no","qty":35953,"price":0.37,"fees":586.65,"reason":"bold play","title":"Jacksonville wins"}
+{"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC24WYOTULN-TULN:no","qty":25304,"price":0.51,"fees":442.65,"reason":"bold play","title":"Tulane wins"}
+{"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNFLTD-26DEC26CININD-CINSPERINE34-1:no","qty":14052,"price":0.51,"fees":245.82,"reason":"bold play","title":"Samaje Perine: 1+ touchdowns"}
