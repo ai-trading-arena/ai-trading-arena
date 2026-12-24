@@ -91,15 +91,19 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     mv = acct.market_value()
     positions = []
     for sym, q in acct.positions().items():
-        lots = acct.s["lots"][sym]
-        cost = sum(l["qty"] * l["cost"] for l in lots)
+        if q < 0:   # a League short (Dec 24): owes shares; cost = what it sold them for (negative), value negative
+            cost = -sum(l["qty"] * l["price"] for l in acct.s["shorts"][sym])
+        else:
+            cost = sum(l["qty"] * l["cost"] for l in acct.s["lots"][sym])
         positions.append({"sym": sym, "qty": round(q, 4), "price": round(acct.s["last_prices"].get(sym, 0), 4),
                           "value": round(mv.get(sym, 0), 2), "weight": round(mv.get(sym, 0) / eq, 4) if eq else 0,
                           "unrealized": round(mv.get(sym, 0) - cost, 2), "cost": round(cost, 2)})
+        if q < 0:
+            positions[-1]["short"] = True
         if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
             positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
             positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
-    positions.sort(key=lambda p: -p["value"])
+    positions.sort(key=lambda p: -abs(p["value"]))
     goal = comp.get("goal")
     summary = {
         **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
@@ -109,6 +113,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         "positions": positions, "n_trades": n_trades(store.read_jsonl(season["id"], cid, "trades")),
         "payouts": round(sum(r.get("gain", 0.0) for r in acct.s["realized"] if r.get("kind") == "payout"), 2),
         "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
+        "borrowed": round(acct.borrowed(), 2),
         "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
         "stress": stress(acct),
     }

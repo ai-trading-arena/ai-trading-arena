@@ -61,10 +61,18 @@ def _signed(t: dict) -> tuple[float, float]:
     payout pays cash in and leaves the shares alone, so it counts toward that holding's gain."""
     q, px, fee = float(t.get("qty", 0)), float(t.get("price", 0)), float(t.get("fees", 0) or 0)
     if _payout(t):
-        return 0.0, -q * px
-    if str(t.get("side", "")).upper() == "BUY":
+        return 0.0, -q * px   # a short's owed payout has a negative quantity: cash paid out
+    if str(t.get("side", "")).upper() in ("BUY", "COVER"):   # COVER: a League short bought back (Dec 24)
         return q, q * px + fee
-    return -q, -(q * px - fee)
+    return -q, -(q * px - fee)   # SELL, EXPIRE, or SHORT (borrowed shares sold)
+
+
+def held_qty(st: dict) -> dict[str, float]:
+    """Shares held per symbol, negative for a League short."""
+    out = {s: _qty(l) for s, l in (st.get("lots") or {}).items()}
+    for s, l in (st.get("shorts") or {}).items():
+        out[s] = out.get(s, 0.0) - _qty(l)
+    return out
 
 
 def _closes(syms: list[str]):
@@ -111,6 +119,13 @@ def symbol_gains(st: dict) -> list[dict]:
         g = out.setdefault(sym, {"sym": sym, "gain": 0.0, "open": False})
         g["gain"] += q * float(st.get("last_prices", {}).get(sym, 0)) - cost
         g["open"] = True
+    for sym, lots in (st.get("shorts") or {}).items():   # a short gains what it sold for minus the buy-back price
+        q = _qty(lots)
+        if q < 1e-9:
+            continue
+        g = out.setdefault(sym, {"sym": sym, "gain": 0.0, "open": False})
+        g["gain"] += sum(l["qty"] * l["price"] for l in lots) - q * float(st.get("last_prices", {}).get(sym, 0))
+        g["open"] = True
     rows = [{**g, "gain": round(g["gain"], 2)} for g in out.values()]
     return sorted(rows, key=lambda g: -g["gain"])
 
@@ -136,10 +151,11 @@ def contributions(st: dict, trades: list[dict], equity: list[dict], since: str, 
             f = flows.setdefault(t["sym"], [0.0, 0.0])
             f[0] += dq
             f[1] += cash
-    syms = {s for s, l in lots.items() if abs(_qty(l)) > 1e-9} | set(flows)
+    held = held_qty(st)
+    syms = {s for s, q in held.items() if abs(q) > 1e-9} | set(flows)
     rows, unknown = [], []
     for s in syms:
-        q_now = _qty(lots.get(s, []))
+        q_now = held.get(s, 0.0)
         dq, cash = flows.get(s, [0.0, 0.0])
         q0 = q_now - dq
         if abs(q0) > 1e-6 and s not in prev_px:
@@ -160,7 +176,7 @@ def contributions(st: dict, trades: list[dict], equity: list[dict], since: str, 
 def trade_extremes(realized: list[dict]) -> dict:
     """Its biggest single winning and losing sale (a sale can close part of a holding). Cash payouts are not sales."""
     out = {}
-    realized = [r for r in realized if r.get("kind") != "payout"]
+    realized = [r for r in realized if r.get("kind") not in ("payout", "short_payout")]
     if realized:
         best = max(realized, key=lambda r: r.get("gain", 0))
         worst = min(realized, key=lambda r: r.get("gain", 0))
@@ -456,7 +472,7 @@ def _moonshot(p: dict, st: dict, pos: dict, bet: str | None = None) -> list[str]
 
 def _equity(st: dict) -> float:
     lp = st.get("last_prices", {})
-    return float(st.get("cash", 0)) + sum(_qty(l) * float(lp.get(s, 0)) for s, l in (st.get("lots") or {}).items())
+    return float(st.get("cash", 0)) + sum(q * float(lp.get(s, 0)) for s, q in held_qty(st).items())
 
 
 def _aggressive(p: dict, st: dict, pos: dict) -> list[str]:
@@ -587,10 +603,36 @@ def _sp500(p: dict, st: dict, pos: dict, trades: list[dict]) -> list[str]:
             "Every other bot is measured against this line: if a bot can't beat it, its trading isn't helping."]
 
 
+def _recipe(p: dict, st: dict, pos: dict) -> list[str]:
+    """A League player's borrowing, shorts, options and margin calls in plain words (owner decision Dec 24)."""
+    out = []
+    lp = st.get("last_prices") or {}
+    short_v = sum(-q * float(lp.get(s, 0)) for s, q in pos.items() if q < 0)
+    loan = max(0.0, short_v - float(st.get("cash", 0)))
+    if loan > 1:
+        rate = config.arena()["margin"]["annual_rate"]
+        out.append(f"It is borrowing {_money(loan)} on margin, at {rate:.2%} a year "
+                   f"(about {_money(loan * rate / 12)} a month in interest at this size).")
+    for s, q in sorted(pos.items()):
+        if q < 0:
+            out.append(f"It owes {-q:,.0f} shares of {s} (a short worth {_money(-q * float(lp.get(s, 0)))} now): "
+                       f"it gains if {s} falls and loses if it rises, with no limit on the loss.")
+        elif " " in s:
+            u, exp, kind, k = s.split(" ")
+            out.append(f"It holds a {u} {'call' if kind == 'C' else 'put'} option with a ${float(k):g} strike that ends "
+                       f"{_md(exp)}: it pays off only if {u} is {'above' if kind == 'C' else 'below'} ${float(k):g} then, "
+                       "and can expire worthless.")
+    if st.get("margin_calls"):
+        n = st["margin_calls"]
+        out.append(f"It has had {n} margin call{'s' if n != 1 else ''}: the broker forced sales (or bought back "
+                   "shorts) because the account fell too far for what it borrowed.")
+    return out
+
+
 def decides(strategy: str, p: dict, st: dict, trades: list[dict], bet: str | None = None) -> list[str]:
-    pos = {s: _qty(l) for s, l in (st.get("lots") or {}).items() if abs(_qty(l)) > 1e-9}
+    pos = {s: q for s, q in held_qty(st).items() if abs(q) > 1e-9}
     fn = {"steady": _steady, "aggressive": _aggressive, "cautious": _cautious,
-          "whale": _whale, "claude": _claude}.get(strategy)
+          "whale": _whale, "claude": _claude, "recipe": _recipe}.get(strategy)
     try:
         if strategy == "sp500":
             return _sp500(p, st, pos, trades)

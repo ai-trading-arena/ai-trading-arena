@@ -28,6 +28,11 @@ Copy everything in the box into the family group chat.
 > - "Sell anything that drops 15%" (a safety net)
 > - "Rebalance every month" (trade back to your percentages so one winner doesn't take over)
 >
+> **New: the same tools the AI bots use are allowed now**, with the same real rules:
+> - **Borrowing (margin):** "150% S&P 500" borrows $50,000. Warning: you pay interest, losses grow as fast as gains, and a big drop forces sales (a margin call).
+> - **Shorting:** "Short Tesla 20%" bets that a price falls. Warning: if the price rises instead, there's no limit to the loss, and you pay a borrow fee.
+> - **Calls and puts (options):** "10% in calls on Nvidia, 20% above today's price, about 2 months out, roll when they expire." Warning: options can expire worthless, and then that money is gone.
+>
 > **Don't worry about getting it perfect.** Claude (the AI running the arena) turns your idea into a real
 > portfolio: it finds the right stock symbols, makes the percentages add up, and suggests tweaks if something
 > won't work. You get a plain-English readback, plus how your idea would have done in past years, before it's final.
@@ -40,8 +45,11 @@ Copy everything in the box into the family group chat.
 
 - **Translates:** company names to symbols (Nike to NKE, Disney to DIS), themes to 3 to 6 well-known companies
   (and says which), "bonds" to a bond fund, "the market" to the S&P 500.
-- **Fixes:** percentages that add up to more or less than 100% (leftover stays in cash), duplicates, anything not
-  allowed (borrowing, options, shorting) with a close allowed alternative.
+- **Fixes:** percentages that add up to less than 100% (leftover stays in cash), duplicates, and anything past the
+  limits below (too much borrowing, a short on crypto, selling options) with a close allowed alternative.
+- **Translates the grown-up tools** (owner decision Dec 24): "150% S&P 500" to `{"SPY": 1.5}` (borrowing), "short
+  Tesla 20%" to `{"TSLA": -0.2}`, and "10% in calls on Nvidia, 20% above today's price, about 2 months out, rolled
+  when they expire" to an `option_legs` entry (see "Recipe format" below). Always reads back the warnings.
 - **Suggests, never forces:** if a pick has very little history or is extremely risky, Claude says so and offers an
   option; the player decides.
 - **Adds** any stock not tracked yet to `config/universe.json` so its prices get fetched.
@@ -57,6 +65,32 @@ Copy everything in the box into the family group chat.
 4. Before the owner pastes the secret, Claude can check the roster locally: write it to a scratch file outside the repo and run `FAMILY_LEAGUE="$(cat <scratch>/league.json)" python -m arena.roster_check` (prints "N players OK"). After updating the FAMILY_LEAGUE secret, run Actions, "Roster check": it checks ids, nicknames, recipes and the private-words list, names any problem by player id only, and ends with "N players OK" when the roster is clean.
 5. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
    private The League page on claude.ai is just for managing the roster.
+
+## Recipe format
+
+A recipe is JSON in the roster secret's `params`. Old recipes keep working exactly as before (same trades, same
+entries-close fingerprint).
+
+```json
+{"type": "recipe",
+ "holdings": {"SPY": 1.3, "TSLA": -0.2},
+ "option_legs": [{"under": "NVDA", "kind": "call", "otm": 0.20, "months": 2, "weight": 0.10, "roll": "expiry"}],
+ "rebalance": "monthly", "trailing_stop": 1.0}
+```
+
+- `holdings`: symbol to weight (fraction of the account). Over 1.0 in total borrows; a negative weight is a short.
+- `option_legs`: one entry per option bet. `kind` "call" (strike = price x (1 + otm)) or "put" (strike = price x
+  (1 - otm)); `otm` from -0.5 to 1.0 (0.9 for puts; below 0 is in the money); `months` from 0.5 to 12 (expiry: the
+  Friday on or after that); `weight` above 0, at most 0.6; `roll` "expiry" (hold to expiry, then buy a fresh one at
+  the next decision) or a number of days (sell that many days before expiry and buy a fresh one, like Moonshot's 7).
+  Between rolls an option is left alone (no topping up, no trimming). One bet per stock and kind. `side` is reserved
+  for selling options later and must be "buy" (or left out).
+- `orders` is reserved for limit, stop-loss and take-profit orders (tier 2) and is refused for now.
+- A trailing stop also covers shorts: it buys a short back once its price rises that much above its low (or above
+  where it sold, with `"stop_basis": "purchase"`).
+- `python -m arena.recipe --json-file recipe.json` reads it back in plain words with every warning (interest, the
+  drop that would trigger a margin call, "a short can lose more than you put in", "options can expire worthless")
+  and backtests it under The League's rules, the same way as the bots.
 
 ## Privacy: nicknames only
 
@@ -76,7 +110,27 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
 
 - Nicknames only. No real names or initials, ages, schools, towns, teams or photos.
 - Stocks, ETFs and crypto from `config/universe.json`. A stock that isn't listed yet can be added; its price history arrives with the next nightly run.
-- No borrowing (margin), no options, no shorting. Weights add up to 100% or less.
+- **Full legal trading, tier 1 (owner decision, Dec 24):** borrowing (margin), shorts and buying calls and puts are
+  allowed, with the same rules and the same simulated broker as the bots. Still pretend money: no real trades.
+  - **Borrowing:** weights may add up to more than 100%, up to the Reg T limit: the broker lends up to half of what
+    stocks and funds cost (less for leveraged funds, nothing for crypto or options), so at most about 200%
+    (the broker keeps 2% spare, so 200% becomes 196%). Interest is 7.25% a year, charged daily. If the account's own
+    money falls below 25% of what it owns (more for leveraged funds), the broker sells to cover the loan (a margin call).
+    *Warning: losses grow as fast as gains, and a big drop forces sales at the worst time.*
+  - **Shorts:** a negative weight sells borrowed shares, e.g. `{"TSLA": -0.2}`. Reg T: 150% to open (the sale money
+    plus 50%). A margin call buys the shares back when the account's own money falls below 30% of the short's value
+    (more for leveraged funds and cheap stocks, FINRA 4210). The short pays a 0.5% a year borrow fee and pays the
+    lender every dividend. Stocks and funds only (no crypto). Each short at most 50% of the account, all shorts at most
+    100%. Shorts and longs share one margin limit. *Warning: a price can rise without limit, so a short can lose more
+    than you put in.*
+  - **Calls and puts (bought only):** listed options on stocks and funds in the universe, priced like Moonshot's
+    (real quotes where Alpaca has them, the same model otherwise). Paid in cash, never with borrowed money: when the
+    cash runs out, the broker sells a little of the player's stocks and funds to pay for new ones. All option bets
+    together at most 60% of the account. *Warning: options can expire worthless.*
+  - Not yet (tier 2, can switch on at a monthly change): selling options (covered calls, cash-secured puts), spreads,
+    limit and stop orders, prediction-market slices. Tier 3 (only if asked): day-trading buying power, portfolio
+    margin, futures, crypto on margin.
+- Taxes: closing a short is a short-term gain or loss; the wash-sale rule is not applied to shorts (a simplification).
 - **Monthly changes (owner, Dec 20):** a player may send a new portfolio any time; it takes effect on the first trading
   day of the next month (Feb 1, Mar 1). Claude stores it in the roster as `"next": {"effective": "YYYY-MM-DD", "params": {...}}`;
   the engine switches on that date and makes one full rebalance. Claude never changes a family portfolio on its own.

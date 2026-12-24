@@ -29,7 +29,8 @@ marked `"pending"` in a season file shows on the dashboard as "in testing" and d
 
 **The League**: family members enter plain-English portfolio recipes under
 nicknames. It runs beside Season 1 with the same dates and cash, on its own public League tab
-(nicknames only); see `docs/FAMILY.md`.
+(nicknames only); see `docs/FAMILY.md`. Since Dec 24 (owner decision) recipes may borrow, sell short and buy calls
+and puts, under the same broker rules as the bots (section 6).
 
 The goals are deliberately extreme. The point is to see how an agentic system
 attacks an impossible target, how it fails, and what we learn. Every bot is
@@ -90,7 +91,7 @@ flowchart LR
 ### 4.1 Engine (`arena/`, Python 3.12)
 | Module | Job |
 |---|---|
-| `broker.py` | Simulated account: fills, fees, Reg T + FINRA 4210 margin, margin calls, PDT rule, FIFO tax lots, wash sales, option expiry |
+| `broker.py` | Simulated account: fills, fees, Reg T + FINRA 4210 margin, margin calls, PDT rule, FIFO tax lots, wash sales, option expiry; short selling for League accounts (Dec 24: `state["shorts"]`, ledger sides SHORT and COVER) |
 | `taxes.py` | Incremental federal brackets, NIIT, state tax, $3K loss limit, carryforward |
 | `options.py` | Option symbols, Black-Scholes model for backtests, strike/expiry rules |
 | `data.py` | History panel loader (cached in `data/cache`), live quotes (Alpaca, else Yahoo), option quotes (Alpaca) |
@@ -315,11 +316,13 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 | Regulatory fees | SEC Section 31 on sales, FINRA TAF per share (capped) |
 | Spread/slippage | 1 to 10 bps by asset class + square-root market impact; options cross half the bid/ask |
 | Margin | Reg T 50% initial; maintenance 25%, or 25% x leverage for leveraged ETFs (FINRA 4210); crypto and options cash-only; 7.25% interest; margin calls force-sell |
+| Short selling (League accounts only, owner decision Dec 24) | Negative recipe weights on stocks and funds. Reg T 150% to open (proceeds + 50%); FINRA 4210 maintenance: the greater of 30% (x leverage for a leveraged ETF, at most 100%) or $5 a share at $5 and up, the greater of $2.50 a share or 100% under $5; 0.5% a year borrow fee, charged daily; payouts charged to the short on the ex-date; short proceeds never reduce margin interest; margin calls buy back (cover); losses uncapped; closing a short is a short-term gain or loss (no wash sales on shorts). Longs and shorts share one margin limit. No crypto or option shorts |
+| League options (owner decision Dec 24) | Recipes buy calls and puts (`option_legs`): same contracts, chain, prices and settlement as Moonshot; paid in cash only (`options_paid_in_cash`: a League account sells some stocks and funds to raise the cash rather than borrow); selling options not modeled yet |
 | PDT | Day trades blocked under $25K equity |
 | Taxes | FIFO lots; short-term as ordinary income on top of a base income (the generic setting in `config/arena.json`); fund payouts as ordinary income in their own bucket (treated as non-qualified; owner, Dec 24, P-20261223-7: never netted against trading losses, so a net capital loss offsets them only up to the $3K yearly limit; they count as investment income for NIIT); NIIT; state tax; wash sales (not crypto); $3K loss limit |
 | Tax timing | Liability accrues live and is shown at all times. The real Q1 2027 estimated payment is due Apr 15, after the season, so the final score deducts the full liability at the Apr 2 close. |
 | Corporate actions | Splits via adjusted history. Cash payouts (dividends) are credited (owner, Dec 23, P-20261223-4): `scripts/fetch_history.py` saves each stock and fund's ex-dates and dollars per share to `data/history/actions/dividends.csv` (a failed download never wipes it), and `arena.step.payouts`, the one path for live and the backtest, pays shares held at the close before the ex-date x the amount, once per (symbol, ex-date), at the first update on or after the ex-date (live keeps two weeks of start-of-day holdings, since a payout can reach the files a day late). Each one is a `DIVIDEND` row in the trades ledger (qty = shares, price = dollars per share, no fees) and ordinary income in the tax record. Options, crypto and prediction bets get none; Whale Watcher's insider-universe stocks have no payout data yet |
-| Not modeled | Short selling (we use inverse ETFs instead), futures, hard-to-borrow, halts |
+| Not modeled | Short selling by the bots (they use inverse ETFs), writing (selling) options, spreads, limit and stop orders, futures, hard-to-borrow, halts |
 
 The household tax profile (income, filing status, state) is **not stored in the repo**. It lives in a GitHub
 secret (`TAX_PROFILE`). Since Dec 20 every public number (dashboard, backtests, cards) uses the generic

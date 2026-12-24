@@ -8,6 +8,11 @@ Models what a real retail margin account does to you:
     with forced liquidation
   * pattern-day-trader restriction under $25k
   * FIFO tax lots, short-term vs long-term, wash-sale disallowance
+  * short selling (owner decision Dec 24, League accounts only; no bot shorts): Reg T 150% to open, FINRA 4210
+    short maintenance, a daily borrow fee, payouts charged to the short on the ex-date, margin calls that buy
+    back (cover), losses with no cap. Short lots live in state["shorts"] (sym -> [{qty, price, date}], qty > 0,
+    price = net sale proceeds a share); positions() shows them as negative quantities. A state with no shorts
+    has no "shorts" key, so every bot's saved account is exactly as before.
 No real orders are ever sent anywhere.
 """
 from __future__ import annotations
@@ -39,6 +44,25 @@ def margin_reqs(sym: str) -> tuple[float, float]:
     if info["class"] == "cash":
         return m["initial_req"], m["maint_req"]
     maint = min(1.0, m["maint_req"] * info.get("leverage", 1))
+    return max(m["initial_req"], maint), maint
+
+
+def shortable(sym: str) -> bool:
+    """Stocks and funds can be sold short; crypto and options cannot (writing options is not modeled)."""
+    return config.arena()["margin"]["enabled"] and config.sym_info(sym)["class"] not in ("crypto", "option")
+
+
+def short_reqs(sym: str, price: float) -> tuple[float, float]:
+    """(initial, maintenance) requirement for a short, as a fraction of its market value, on top of the sale
+    proceeds the account already holds (Reg T 150% to open = proceeds + 50%). Maintenance is FINRA 4210(c):
+    at $5 or more a share the greater of 30% (x leverage for a leveraged ETF, at most 100%) or $5 a share; under
+    $5 the greater of $2.50 a share or 100%."""
+    m = config.arena()["margin"]
+    lev = abs(config.sym_info(sym).get("leverage", 1) or 1)
+    if price >= m["short_low_price"]:
+        maint = max(min(1.0, m["short_maint_req"] * lev), m["short_min_per_share_high"] / price)
+    else:
+        maint = max(1.0, m["short_min_per_share_low"] / max(price, 1e-9))
     return max(m["initial_req"], maint), maint
 
 
@@ -84,11 +108,36 @@ class Account:
     def cash(self) -> float:
         return self.s["cash"]
 
-    def qty(self, sym: str) -> float:
+    def long_qty(self, sym: str) -> float:
         return sum(l["qty"] for l in self.s["lots"].get(sym, []))
 
+    def short_qty(self, sym: str) -> float:
+        return sum(l["qty"] for l in (self.s.get("shorts") or {}).get(sym, []))
+
+    def qty(self, sym: str) -> float:
+        """Shares held: negative for a short."""
+        if not self.s.get("shorts"):
+            return self.long_qty(sym)
+        return self.long_qty(sym) - self.short_qty(sym)
+
     def positions(self) -> dict:
-        return {s: self.qty(s) for s, lots in self.s["lots"].items() if lots and self.qty(s) > EPS}
+        out = {s: self.long_qty(s) for s, lots in self.s["lots"].items() if lots and self.long_qty(s) > EPS}
+        for s, lots in (self.s.get("shorts") or {}).items():
+            q = self.short_qty(s)
+            if lots and q > EPS:
+                out[s] = out.get(s, 0.0) - q
+        return out
+
+    def short_value(self, prices: dict | None = None) -> float:
+        """What it would cost to buy back every short now (a positive number)."""
+        if not self.s.get("shorts"):
+            return 0.0
+        return sum(-v for v in self.market_value(prices).values() if v < 0)
+
+    def borrowed(self, prices: dict | None = None) -> float:
+        """The margin loan: money borrowed from the broker. Short sale proceeds are held aside by the broker, so
+        they never pay down the loan (a long-only account: simply -cash when cash is negative)."""
+        return max(0.0, self.short_value(prices) - self.cash)
 
     def market_value(self, prices: dict | None = None) -> dict:
         px = prices or self.s["last_prices"]
@@ -97,11 +146,17 @@ class Account:
     def equity(self, prices: dict | None = None) -> float:
         return self.cash + sum(self.market_value(prices).values())
 
+    def _req(self, s: str, v: float, i: int, prices: dict | None) -> float:
+        if v >= 0:
+            return v * margin_reqs(s)[i]
+        px = (prices or {}).get(s) or self.s["last_prices"].get(s, 0.0)
+        return -v * short_reqs(s, px)[i]
+
     def maint_requirement(self, prices: dict | None = None) -> float:
-        return sum(v * margin_reqs(s)[1] for s, v in self.market_value(prices).items())
+        return sum(self._req(s, v, 1, prices) for s, v in self.market_value(prices).items())
 
     def buying_power_used(self, prices: dict | None = None) -> float:
-        return sum(v * margin_reqs(s)[0] for s, v in self.market_value(prices).items())
+        return sum(self._req(s, v, 0, prices) for s, v in self.market_value(prices).items())
 
     def realized_by_year(self, year: int) -> tuple[float, float]:
         """This year's realized trading gains (short, long term). Fund payouts are left out: see payouts_by_year."""
@@ -122,7 +177,10 @@ class Account:
 
     def unrealized(self, prices: dict | None = None) -> float:
         px = prices or self.s["last_prices"]
-        return sum(l["qty"] * (px.get(s, 0.0) - l["cost"]) for s, lots in self.s["lots"].items() for l in lots)
+        out = sum(l["qty"] * (px.get(s, 0.0) - l["cost"]) for s, lots in self.s["lots"].items() for l in lots)
+        for s, lots in (self.s.get("shorts") or {}).items():   # a short gains when the price falls
+            out += sum(l["qty"] * (l["price"] - px.get(s, l["price"])) for l in lots)
+        return out
 
     def tax_estimate(self, year: int, liquidate: bool = True, prices: dict | None = None) -> dict:
         """Tax on this year's realized gains; with liquidate=True also on open positions as if sold now."""
@@ -134,13 +192,18 @@ class Account:
     # ------------------------------------------------------------ marking
     def mark(self, prices: dict, today: str) -> None:
         self.s["last_prices"].update({k: v for k, v in prices.items() if v and v > 0})
-        for sym in self.positions():
+        for sym, q in self.positions().items():
             p = self.s["last_prices"].get(sym)
-            if p:
+            if p and q > 0:
                 self.s["peaks"][sym] = max(self.s["peaks"].get(sym, p), p)
+            elif p:   # a short's low-water mark, for a stop that buys it back after a rise
+                lows = self.s.setdefault("troughs", {})
+                lows[sym] = min(lows.get(sym, p), p)
         self.accrue_interest(today)
 
     def accrue_interest(self, today: str) -> None:
+        if self.s.get("shorts"):
+            return self._accrue_with_shorts(today)
         last = self.s["last_interest_date"]
         self.s["last_interest_date"] = today[:10]
         if not last or self.cash >= 0:
@@ -151,6 +214,23 @@ class Account:
         interest = -self.cash * config.arena()["margin"]["annual_rate"] * days / 360.0
         self.s["cash"] -= interest
         self.s["costs"]["margin_interest"] += interest
+
+    def _accrue_with_shorts(self, today: str) -> None:
+        """Margin interest on the real loan (short proceeds don't count against it) and the stock-borrow fee on the
+        shorts' value, both by calendar day over a 360-day year, as brokers charge."""
+        last = self.s["last_interest_date"]
+        self.s["last_interest_date"] = today[:10]
+        if not last:
+            return
+        days = (_d(today) - _d(last)).days
+        if days <= 0:
+            return
+        m = config.arena()["margin"]
+        interest = self.borrowed() * m["annual_rate"] * days / 360.0
+        fee = self.short_value() * m["short_borrow_rate"] * days / 360.0
+        self.s["cash"] -= interest + fee
+        self.s["costs"]["margin_interest"] += interest
+        self.s["costs"]["borrow_fee"] = self.s["costs"].get("borrow_fee", 0.0) + fee
 
     # ------------------------------------------------------------ trading
     def _slippage(self, sym: str, notional: float, adv: float | None, vol: float | None) -> float:
@@ -170,8 +250,10 @@ class Account:
         f = config.arena()["fees"]
         info = config.sym_info(sym)
         side = "BUY" if qty > 0 else "SELL"
+        if side == "BUY" and self.s.get("shorts") and self.short_qty(sym) > EPS:
+            return self._cover(sym, min(qty, self.short_qty(sym)), price, when, reason, adv, vol, forced, slip)
         if side == "SELL":
-            qty = -min(-qty, self.qty(sym))
+            qty = -min(-qty, self.long_qty(sym))
             if qty > -1e-6:
                 return None
             if not forced and not self._pdt_ok(sym, when):
@@ -209,15 +291,111 @@ class Account:
         else:
             self.s["cash"] += notional - fee_total
             rec["gain"] = round(self._close_lots(sym, -qty, (notional - fee_total) / -qty, when), 2)
-            if self.qty(sym) < EPS:
+            if self.long_qty(sym) < EPS:
                 self.s["lots"].pop(sym, None)
                 self.s["peaks"].pop(sym, None)
         self.s["trades"].append(rec)
         return rec
 
+    # ------------------------------------------------------------ short selling (League accounts, Dec 24)
+    def _sale_fees(self, notional: float, qty: float) -> dict:
+        f = config.arena()["fees"]
+        return {"crypto_fee": 0.0, "commission": f["commission_per_trade"],
+                "sec_fee": math.ceil(notional * f["sec_fee_rate"] * 100) / 100,
+                "finra_taf": min(f["finra_taf_max"], math.ceil(qty * f["finra_taf_per_share"] * 100) / 100)}
+
+    def _book_fees(self, fees: dict, qty: float, fill: float, price: float) -> float:
+        for k, v in fees.items():
+            self.s["costs"][k] += v
+        self.s["costs"]["slippage"] += qty * abs(fill - price)
+        return sum(fees.values())
+
+    def open_short(self, sym: str, qty: float, price: float, when: str, reason: str = "short",
+                   adv: float | None = None, vol: float | None = None, slip: float | None = None) -> dict | None:
+        """Sell `qty` borrowed shares (qty > 0). The proceeds go into cash, held aside by the broker: they never
+        reduce margin interest. A short sale pays the SEC fee and FINRA TAF like any sale. Ledger side "SHORT"."""
+        if qty < 1e-6 or price <= 0 or self.s["busted"] or not shortable(sym) or self.long_qty(sym) > EPS:
+            return None
+        if slip is None:
+            slip = self._slippage(sym, qty * price, adv, vol)
+        fill = price * (1 - slip)
+        notional = qty * fill
+        fee_total = self._book_fees(self._sale_fees(notional, qty), qty, fill, price)
+        self.s["cash"] += notional - fee_total
+        had = self.short_qty(sym) > EPS
+        self.s.setdefault("shorts", {}).setdefault(sym, []).append(
+            {"qty": qty, "price": (notional - fee_total) / qty, "date": when[:10]})
+        lows = self.s.setdefault("troughs", {})
+        lows[sym] = min(lows.get(sym, price), price) if had else price
+        rec = {"time": when, "sym": sym, "side": "SHORT", "qty": round(qty, LEDGER_DP), "price": round(fill, LEDGER_DP),
+               "ref": round(price, LEDGER_DP), "fees": round(fee_total, 6), "reason": reason, "dp": LEDGER_DP}
+        self.s["trades"].append(rec)
+        return rec
+
+    def _cover(self, sym: str, qty: float, price: float, when: str, reason: str, adv, vol, forced: bool,
+               slip: float | None) -> dict | None:
+        """Buy back `qty` shorted shares, oldest short first. Gain = what the short sold for minus what it cost to buy
+        back (no cap on the loss). Always short-term for tax (a short sale's holding period is the closing
+        purchase's). The wash-sale rule is not applied to shorts (a simplification). Ledger side "COVER"."""
+        if qty < 1e-6:
+            return None
+        if not forced and self.equity() < config.arena()["margin"]["pdt_min_equity"] and \
+                any(l["date"] == when[:10] for l in self.s["shorts"].get(sym, [])):
+            return None   # pattern-day-trader rule: under $25k, no buying back a short opened today
+        if slip is None:
+            slip = self._slippage(sym, qty * price, adv, vol)
+        fill = price * (1 + slip)
+        notional = qty * fill
+        f = config.arena()["fees"]
+        fee_total = self._book_fees({"commission": f["commission_per_trade"]}, qty, fill, price)
+        self.s["cash"] -= notional + fee_total
+        cost_ps = (notional + fee_total) / qty
+        lots, remaining, gain = self.s["shorts"][sym], qty, 0.0
+        while remaining > EPS and lots:
+            lot = lots[0]
+            q = min(lot["qty"], remaining)
+            g = q * (lot["price"] - cost_ps)
+            self.s["realized"].append({"date": when[:10], "sym": sym, "qty": round(q, 6),
+                                       "proceeds": round(q * lot["price"], 2), "basis": round(q * cost_ps, 2),
+                                       "gain": round(g, 2), "wash_disallowed": 0.0, "term": "ST", "short": True})
+            gain += g
+            lot["qty"] -= q
+            remaining -= q
+            if lot["qty"] <= EPS:
+                lots.pop(0)
+        if self.short_qty(sym) < EPS:
+            self.s["shorts"].pop(sym, None)
+            self.s.get("troughs", {}).pop(sym, None)
+        if not self.s["shorts"]:
+            self.s.pop("shorts")
+        rec = {"time": when, "sym": sym, "side": "COVER", "qty": round(qty, LEDGER_DP), "price": round(fill, LEDGER_DP),
+               "ref": round(price, LEDGER_DP), "fees": round(fee_total, 6), "reason": reason, "dp": LEDGER_DP,
+               "gain": round(gain, 2)}
+        self.s["trades"].append(rec)
+        return rec
+
+    def payout_owed(self, sym: str, shares: float, per_share: float, ex_date: str, when: str) -> dict | None:
+        """A short pays the lender every payout on the shares it borrowed: shares x per_share out of cash. Ledger:
+        a "DIVIDEND" row with a negative quantity and amount (replay adds it up the same way). Tax: a short-term
+        capital loss (in real life it is added to the buy-back cost when the short is held 45 days or less; booking
+        it at once only moves it earlier in the same year)."""
+        if shares <= EPS or per_share <= 0 or self.s["busted"]:
+            return None
+        shares, per_share = round(shares, LEDGER_DP), round(per_share, LEDGER_DP)
+        cash = shares * per_share
+        self.s["cash"] -= cash
+        rec = {"time": when, "sym": sym, "side": "DIVIDEND", "qty": -shares, "price": per_share, "ref": per_share,
+               "fees": 0.0, "reason": "payout owed on a short", "amount": -round(cash, 2), "ex_date": ex_date,
+               "dp": LEDGER_DP}
+        self.s["realized"].append({"date": when[:10], "sym": sym, "qty": round(shares, 6), "proceeds": 0.0,
+                                   "basis": round(cash, 2), "gain": -round(cash, 2), "wash_disallowed": 0.0,
+                                   "term": "ST", "kind": "short_payout"})
+        self.s["trades"].append(rec)
+        return rec
+
     def expire(self, sym: str, intrinsic: float, when: str) -> dict | None:
         """Option expiration: in-the-money contracts are settled at intrinsic value, the rest expire worthless."""
-        q = self.qty(sym)
+        q = self.long_qty(sym)
         if q <= EPS:
             return None
         if intrinsic > 0.005:
@@ -356,6 +534,11 @@ class Account:
             if " " in sym or sym in skip:
                 continue
             p = prices.get(sym)
+            if q < 0:   # a short: the safety net buys it back after a rise (day lows don't apply)
+                f = self._short_stop(sym, q, p, stop, when, meta, basis)
+                if f:
+                    fills.append(f)
+                continue
             if basis == "purchase":
                 lots = self.s["lots"].get(sym) or []
                 ref = sum(l["qty"] * l["cost"] for l in lots) / q if q else None
@@ -375,9 +558,48 @@ class Account:
                 fills.append(f)
         return fills
 
+    def _short_stop(self, sym, q, p, stop, when, meta, basis) -> dict | None:
+        if basis == "purchase":
+            lots = self.s["shorts"].get(sym) or []
+            ref = sum(l["qty"] * l["price"] for l in lots) / -q if q else None
+            label = f"short stop {stop:.0%} above where it sold"
+        else:
+            ref, label = (self.s.get("troughs") or {}).get(sym), f"short stop {stop:.0%} above its low"
+        if not (ref and p and p > ref * (1 + stop)):
+            return None
+        m = (meta or {}).get(sym, {})
+        f = self.trade(sym, -q, p, when, label, m.get("adv"), m.get("vol"))
+        if f:
+            self.s["stopped"][sym] = when[:10]
+        return f
+
+    def _raise_cash(self, need: float, prices: dict, when: str, meta: dict) -> list:
+        """Options are paid in cash, never with borrowed money (League accounts): when cash on hand is short of an
+        option's cost, sell the stocks and funds it owns, evenly, to raise the difference first. A sale pays back
+        any margin loan before it adds to cash, so with a loan the sale covers the loan too."""
+        short = need / 0.995 - self.free_cash()
+        longs = {k: v for k, v in self.market_value(prices).items()
+                 if v > 0 and " " not in k and config.sym_info(k)["class"] != "crypto" and prices.get(k)}
+        total = sum(longs.values())
+        if short <= 50 or total <= 0:
+            return []
+        f = min(1.0, short * 1.01 / total)
+        out = []
+        for k, v in sorted(longs.items()):
+            m = meta.get(k, {})
+            out.append(self.trade(k, -self.long_qty(k) * f, prices[k], when, "sold to pay for an option in cash",
+                                  m.get("adv"), m.get("vol")))
+        return [x for x in out if x]
+
+    def free_cash(self) -> float:
+        """Cash it can spend without borrowing: short sale proceeds are held aside by the broker."""
+        return self.cash - self.short_value()
+
     def rebalance(self, targets: dict, prices: dict, when: str, band: float, meta: dict | None = None,
-                  stop_cooldown_days: int = 5) -> list:
-        """Move toward target weights (fraction of equity). Sells first, then buys within buying power."""
+                  stop_cooldown_days: int = 5, options_cash_only: bool = False) -> list:
+        """Move toward target weights (fraction of equity). Sells first, then buys within buying power.
+        A negative weight is a short (stocks and funds only). With options_cash_only (League accounts), an option is
+        bought only with cash on hand, never with borrowed money, as at a real broker."""
         meta = meta or {}
         eq = self.equity(prices)
         if eq <= 0 or self.s["busted"]:
@@ -388,9 +610,10 @@ class Account:
                 self.s["stopped"].pop(sym)
             else:
                 targets = {k: v for k, v in targets.items() if k != sym}
-        targets = {s: w for s, w in targets.items() if w > 1e-4 and prices.get(s)}
-        # Cap total initial-margin use at 100% of equity (Reg T / 4210).
-        used = sum(w * margin_reqs(s)[0] for s, w in targets.items())
+        targets = {s: w for s, w in targets.items()
+                   if not s.startswith("_") and (w > 1e-4 or (w < -1e-4 and shortable(s))) and prices.get(s)}
+        # Cap total initial-margin use at 100% of equity (Reg T / 4210). Longs and shorts share the one limit.
+        used = sum(w * margin_reqs(s)[0] if w > 0 else -w * short_reqs(s, prices[s])[0] for s, w in targets.items())
         if used > 0.98:
             targets = {s: w * 0.98 / used for s, w in targets.items()}
         mv = self.market_value(prices)
@@ -402,7 +625,7 @@ class Account:
         for sym in sorted(set(cur) | set(targets), key=lambda s: (targets.get(s, 0) - cur.get(s, 0), s)):
             tw, cw = targets.get(sym, 0.0), cur.get(sym, 0.0)
             diff = tw - cw
-            if tw > 0 and cw > 0 and abs(diff) < band:
+            if tw * cw > 0 and abs(diff) < band:   # same side (both long or both short) and inside the band
                 continue
             if abs(diff) * eq < 50:
                 continue
@@ -410,14 +633,33 @@ class Account:
             if not p:
                 continue   # no live price: leave it as it is (a halted or bought-out stock is not sold at a stale price)
             m = meta.get(sym, {})
+            if tw < 0 and diff < 0:   # open or add to a short (selling any long shares first)
+                if cw > 0:
+                    fills.append(self.trade(sym, -self.long_qty(sym), p, when, "exit", m.get("adv"), m.get("vol")))
+                add = -tw if cw > 0 else -diff
+                room = (self.equity(prices) - self.buying_power_used(prices)) / short_reqs(sym, p)[0]
+                amt = min(add * eq, room * 0.995)
+                if amt > 50:
+                    fills.append(self.open_short(sym, amt / p, p, when, "short" if cw >= 0 else "short more",
+                                                 m.get("adv"), m.get("vol")))
+                continue
+            if cw < 0 and diff > 0:   # buy back (cover) a short, then buy any long shares the target asks for
+                qty = self.short_qty(sym) if tw >= 0 else diff * eq / p
+                fills.append(self.trade(sym, qty, p, when, "cover" if tw >= 0 else "cover some", m.get("adv"), m.get("vol")))
+                if tw * eq <= 50:
+                    continue
+                cw, diff = 0.0, tw
             if diff < 0:
                 qty = -self.qty(sym) if tw == 0 else diff * eq / p
                 fills.append(self.trade(sym, qty, p, when, "rebalance" if tw else "exit", m.get("adv"), m.get("vol")))
             else:
                 # Buying power left after current positions.
                 room = (self.equity(prices) - self.buying_power_used(prices)) / margin_reqs(sym)[0]
-                if config.sym_info(sym)["class"] == "crypto":
-                    room = min(room, max(0.0, self.cash))
+                cls = config.sym_info(sym)["class"]
+                if options_cash_only and cls == "option":
+                    fills += self._raise_cash(min(diff * eq, room * 0.995), prices, when, meta)
+                if cls == "crypto" or (options_cash_only and cls == "option"):
+                    room = min(room, max(0.0, self.free_cash() if self.s.get("shorts") else self.cash))
                 spend = min(diff * eq, room * 0.995)
                 if spend > 50:
                     fills.append(self.trade(sym, spend / p, p, when, "entry" if cw == 0 else "rebalance",

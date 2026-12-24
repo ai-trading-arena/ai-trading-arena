@@ -11,6 +11,12 @@
 Prints the plain-English readback to send back for approval, any problems,
 and how the same recipe did in every 63-trading-day window since 2014
 (after tax), next to simply owning the S&P 500, the Nasdaq-100 or gold. Nothing is saved.
+
+Owner decision Dec 24 (The League, tier 1): a recipe may borrow (weights over 100%, e.g. {"SPY": 1.5}), sell
+short (a negative weight, e.g. {"TSLA": -0.2}) and buy calls and puts ("option_legs", see arena/options.py). The
+readback explains the interest, the drop that would trigger a margin call, that shorts can lose more than they
+put in and that options can expire worthless; the backtest runs under The League's season rules with the same
+broker, margin calls, interest, borrow fees and option model as the bots' backtests.
 """
 from __future__ import annotations
 
@@ -20,27 +26,35 @@ import sys
 from . import config
 from .backtest import Sim, windows
 from .data import load_panel
-from .strategies import check_recipe, describe_recipe
+from .strategies import check_recipe, describe_recipe, league_rules, recipe_legs
+
+
+def symbols(p: dict) -> list[str]:
+    """Every stock, fund or coin the recipe needs prices for: its holdings and its options' underlyings."""
+    return sorted(set(p.get("holdings") or {}) | {l["under"] for l in recipe_legs(p) if isinstance(l, dict)})
 
 
 def report(p: dict) -> dict:
     uni = config.universe()
-    out = {"readback": "", "problems": check_recipe(p, uni)}
+    rules = league_rules()
+    out = {"readback": "", "problems": check_recipe(p, uni, rules)}
     if out["problems"]:
         return out
     out["readback"] = plain_names(describe_recipe(p))
     panel = load_panel()
-    no_hist = [s for s in p["holdings"] if s not in panel.close.columns]
+    no_hist = [s for s in symbols(p) if s not in panel.close.columns]
     if no_hist:
         out["note"] = f"No price history yet for {', '.join(no_hist)}: the nightly job fetches it, then rerun this check."
         return out
     cash = config.arena()["starting_cash"]
     # Only count windows once every holding had a price (young stocks and coins start later).
-    since = max(panel.close[s].first_valid_index() for s in p["holdings"]).strftime("%Y-%m-%d")
+    since = max(panel.close[s].first_valid_index() for s in symbols(p)).strftime("%Y-%m-%d")
     rows = {}
     for name, params in (("recipe", p),) + COMPARE:
-        w = windows(Sim(panel, params), None, cash, since=since)
-        rows[name] = {k: w[k] for k in ("n", "profit", "median", "p10", "p90", "worst", "best", "lose_half")}
+        # The League's season rules, the same broker and the same option model as the bots' backtests.
+        w = windows(Sim(panel, params, rules), None, cash, since=since)
+        rows[name] = {k: w[k] for k in ("n", "profit", "median", "p10", "p90", "worst", "best", "lose_half",
+                                        "wipeout")}
     out["backtest"] = rows
     out["since"] = since
     out["verdict"] = verdict(rows)
@@ -130,6 +144,8 @@ def main(argv: list[str]) -> None:
     if r.get("since"):
         print(f"Windows from {r['since']} on (first date every holding had a price):")
     for name, w in (r.get("backtest") or {}).items():
+        if name == "recipe" and w.get("wipeout"):
+            print(f"WARNING: in {w['wipeout']:.0%} of the windows the recipe lost 95% or more (margin calls, shorts or options)")
         print(f"{name:<9} made money in {w['profit']:.0%} of {w['n']} three-month windows | "
               f"typical ${w['median']:,.0f} | bad case (1 in 10) ${w['p10']:,.0f} | "
               f"good case (1 in 10) ${w['p90']:,.0f} | worst ${w['worst']:,.0f} | best ${w['best']:,.0f}")

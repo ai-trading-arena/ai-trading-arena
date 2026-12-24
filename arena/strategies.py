@@ -278,7 +278,8 @@ _LATEST = {"buy_hold": lambda panel, p: dict(p["holdings"]), "recipe": lambda pa
 #   {"type": "recipe", "holdings": {"AAPL": 0.5, "DIS": 0.25, "BTC-USD": 0.25},
 #    "rebalance": "never" | "weekly" | "monthly" | "quarterly" | "drift",
 #    "trailing_stop": 0.15 (or 1.0 for none), "stay_out_after_stop": true}
-# Unassigned weight stays in cash. No margin, no options, no code from users.
+# Unassigned weight stays in cash. No code from users. Owner decision Dec 24 (The League): weights may add up to
+# more than 100% (margin), be negative (a short), and "option_legs" buys calls and puts (arena/options.py).
 REBALANCE_CHOICES = ("never", "weekly", "monthly", "quarterly", "drift")
 
 
@@ -347,21 +348,140 @@ def park_proceeds(acct, fills: list, p: dict, prices: dict, when: str, meta: dic
         acct.trade(park, spend / prices[park], prices[park], when, f"parked in {park} after a stop", m.get("adv"), m.get("vol"))
 
 
-def check_recipe(p: dict, universe: dict) -> list[str]:
-    """Problems with a recipe, in plain English (empty list = OK)."""
+LEAGUE_SEASON = "family-league"
+MAX_SHORT = 0.5          # one short at most 50% of the account (a sanity cap for a family game)
+MAX_SHORTS = 1.0         # all shorts together at most 100%
+MAX_OPTIONS = 0.6        # all option bets together at most 60% (Moonshot's biggest bet)
+RESERVED = {"orders": "orders (limit, stop-loss and take-profit orders) are not available yet"}
+
+
+def league_rules() -> dict:
+    """The League's season rules (config/seasons/family-league.json), used to check a recipe."""
+    import json
+    from . import config
+    f = config.CONFIG_DIR / "seasons" / f"{LEAGUE_SEASON}.json"
+    return json.loads(f.read_text()).get("rules", {}) if f.exists() else {}
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x
+
+
+def recipe_legs(p: dict) -> list:
+    legs = p.get("option_legs") if isinstance(p, dict) else None
+    return legs if isinstance(legs, list) else []
+
+
+def _short_initial(sym: str) -> float:
+    """Reg T and FINRA 4210 for a short at $5 a share or more: the initial requirement as a share of its value."""
+    from . import config
+    m = config.arena()["margin"]
+    lev = abs(config.sym_info(sym).get("leverage", 1) or 1)
+    return max(m["initial_req"], min(1.0, m["short_maint_req"] * lev))
+
+
+def margin_use(p: dict) -> float:
+    """Share of the account a recipe needs as margin on day one (Reg T): 50% of each stock or fund bought (more for
+    a leveraged fund, 100% for crypto), 50% of each short (more for a leveraged fund), 100% of each option (options
+    have no loan value). Over 100% is more than the broker allows."""
+    from .broker import margin_reqs
+    h = p.get("holdings") or {}
+    used = sum(w * margin_reqs(k)[0] if w > 0 else -w * _short_initial(k) for k, w in h.items() if _num(w))
+    return used + sum(float(l.get("weight", 0)) for l in recipe_legs(p) if isinstance(l, dict) and _num(l.get("weight")))
+
+
+def leg_problems(leg, universe: dict, name: str = "") -> list[str]:
+    """Problems with one option bet; `name` (the underlying, or "" for logs that must not name symbols) prefixes them."""
+    who = f"option on {name}" if name else "an option"
+    if not isinstance(leg, dict):
+        return ["each option must be a JSON object"]
+    errs = []
+    if leg.get("side", "buy") != "buy":
+        errs.append(f"{who}: selling options is not available yet (only buying calls and puts)")
+    u = leg.get("under")
+    info = universe.get(u) if isinstance(u, str) else None
+    if info is None:
+        errs.append(f"{who}: its stock or fund is not in config/universe.json")
+    elif info.get("class") in ("crypto", "cash"):
+        errs.append(f"{who}: options are only on stocks and funds (not crypto or T-bills)")
+    if str(leg.get("kind", "call")).lower() not in ("call", "put"):
+        errs.append(f'{who}: kind must be "call" or "put"')
+    otm = leg.get("otm", 0.0)
+    if not _num(otm) or not -0.5 <= otm <= (0.9 if str(leg.get("kind")).lower() == "put" else 1.0):
+        errs.append(f"{who}: otm (how far from today's price) must be from -0.5 to 1.0 (0.9 for puts)")
+    months = leg.get("months", 1)
+    if not _num(months) or not 0.5 <= months <= 12:
+        errs.append(f"{who}: months must be from 0.5 to 12")
+    w = leg.get("weight")
+    if not _num(w) or not 0 < w <= MAX_OPTIONS:
+        errs.append(f"{who}: weight must be above 0 and at most {MAX_OPTIONS:.0%}")
+    roll = leg.get("roll", "expiry")
+    if roll != "expiry" and not (isinstance(roll, int) and not isinstance(roll, bool) and 0 < roll <= 30
+                                 and _num(months) and roll < months * 30.4):
+        errs.append(f'{who}: roll must be "expiry" or a number of days before expiry (1 to 30, inside its life)')
+    return errs
+
+
+def check_recipe(p: dict, universe: dict, rules: dict | None = None) -> list[str]:
+    """Problems with a recipe, in plain English (empty list = OK). `rules`: the season's rules (The League's by
+    default). Owner decision Dec 24: The League allows margin (weights over 100%), shorts (negative weights) and
+    bought calls and puts ("option_legs"), within the same Reg T limit the bots' broker uses."""
+    rules = league_rules() if rules is None else rules
     errs = []
     h = p.get("holdings") or {}
+    legs = recipe_legs(p)
     if p.get("type") != "recipe":
         errs.append("type must be 'recipe'")
-    if not h:
+    if not h and not legs:
         errs.append("needs at least one holding")
+    for k, why in RESERVED.items():
+        if k in p:
+            errs.append(why)
     for sym, w in h.items():
         if sym not in universe:
             errs.append(f"{sym} is not in config/universe.json yet (add it, then let the nightly job fetch its history)")
-        if not isinstance(w, (int, float)) or w <= 0:
-            errs.append(f"{sym} needs a positive weight")
-    if sum(w for w in h.values() if isinstance(w, (int, float))) > 1.0001:
-        errs.append("weights add up to more than 100% (recipes can't borrow)")
+        if not _num(w) or w == 0:
+            errs.append(f"{sym} needs a weight: a positive number to buy, negative to sell short")
+        elif w < 0:
+            if rules.get("allow_short") is not True:
+                errs.append(f"{sym}: this season does not allow shorts (negative weights)")
+            elif universe.get(sym, {}).get("class") == "crypto":
+                errs.append(f"{sym}: crypto can't be sold short")
+            elif w < -MAX_SHORT:
+                errs.append(f"{sym}: a short can be at most {MAX_SHORT:.0%} of the account")
+    nums = {k: w for k, w in h.items() if _num(w)}
+    longs = sum(w for w in nums.values() if w > 0)
+    shorts = -sum(w for w in nums.values() if w < 0)
+    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight")))
+    if shorts > MAX_SHORTS + 1e-4:
+        errs.append(f"shorts add up to more than {MAX_SHORTS:.0%}")
+    if p.get("option_legs") is not None and not isinstance(p.get("option_legs"), list):
+        errs.append("option_legs must be a list")
+    if legs and rules.get("allow_options") is False:
+        errs.append("this season does not allow options")
+    seen = set()
+    for leg in legs:
+        errs += leg_problems(leg, universe, leg.get("under", "?") if isinstance(leg, dict) else "?")
+        if isinstance(leg, dict):
+            key = (leg.get("under"), str(leg.get("kind", "call")).lower())
+            if key in seen:
+                errs.append(f"{key[0]}: two {key[1]} bets on the same stock (make it one, with the weights added)")
+            seen.add(key)
+    if opt_w > MAX_OPTIONS + 1e-4:
+        errs.append(f"option bets add up to more than {MAX_OPTIONS:.0%}")
+    if rules.get("allow_margin") is False and longs + opt_w > 1.0001:
+        errs.append("weights add up to more than 100% (recipes can't borrow in this season)")
+    cap = rules.get("max_gross")
+    if rules.get("allow_margin") is False and longs + opt_w > 1.0001:
+        pass   # already said: no borrowing in this season
+    elif cap is not None and longs + shorts + opt_w > cap + 1e-4:
+        errs.append(f"longs, shorts and options add up to more than {cap:.0%} of the account (the season's limit)")
+    if rules.get("allow_margin") is not False:
+        used = margin_use(p)
+        if used > 1.0001:
+            errs.append(f"needs {used:.0%} of the account as margin; the broker allows 100% (Reg T: borrow up to "
+                        "half of what stocks and funds cost, less for leveraged funds and shorts, nothing for options "
+                        "or crypto)")
     if p.get("rebalance", "never") not in REBALANCE_CHOICES:
         errs.append(f"rebalance must be one of {', '.join(REBALANCE_CHOICES)}")
     stop = p.get("trailing_stop", 1.0)
@@ -374,14 +494,86 @@ def check_recipe(p: dict, universe: dict) -> list[str]:
     return errs
 
 
+def margin_call_drop(p: dict) -> float | None:
+    """How far everything the recipe owns would have to fall together, from day one, before a margin call (equity
+    under FINRA's 25% maintenance of what it owns, more for leveraged funds). None when it doesn't borrow."""
+    from .broker import margin_reqs
+    h = {k: w for k, w in (p.get("holdings") or {}).items() if _num(w) and w > 0}
+    opt_w = sum(float(l["weight"]) for l in recipe_legs(p) if isinstance(l, dict) and _num(l.get("weight")))
+    L = sum(h.values())
+    if L + opt_w <= 1.0 + 1e-9 or L <= 0:
+        return None
+    m = sum(w * margin_reqs(k)[1] for k, w in h.items()) / L
+    # equity after a drop d (options at zero): 1 - opt_w - L*d ... must stay above m * L * (1 - d)
+    d = (1 - opt_w - m * L) / (L * (1 - m))
+    return max(0.0, min(1.0, d))
+
+
+def short_call_rise(w: float, sym: str) -> float:
+    """How far one short's price would have to rise (everything else flat) before its margin call."""
+    from . import config
+    m = min(1.0, config.arena()["margin"]["short_maint_req"] * abs(config.sym_info(sym).get("leverage", 1) or 1))
+    s_ = -w
+    return (1 - m * s_) / ((1 + m) * s_)
+
+
+def _risk_lines(p: dict) -> list[str]:
+    """Kid-friendly words for borrowing, shorts and options (owner decision Dec 24)."""
+    from . import config
+    cfg = config.arena()["margin"]
+    cash0 = config.arena()["starting_cash"]
+    h = {k: w for k, w in (p.get("holdings") or {}).items() if _num(w)}
+    legs = [l for l in recipe_legs(p) if isinstance(l, dict)]
+    longs = sum(w for w in h.values() if w > 0)
+    opt_w = sum(float(l.get("weight", 0)) for l in legs if _num(l.get("weight")))
+    out = []
+    loan = longs + opt_w - 1.0
+    if loan > 0.005:
+        d = margin_call_drop(p)
+        out.append(f"It borrows about ${loan * cash0:,.0f} on margin ({loan:.0%} of the account). Borrowing costs "
+                   f"{cfg['annual_rate']:.2%} a year in interest (about ${loan * cash0 * cfg['annual_rate'] / 12:,.0f} a month). "
+                   "Gains and losses both get bigger."
+                   + (f" If everything it owns fell about {d:.0%} together, the broker would force sales to cover "
+                      "the loan (a margin call)." if d is not None else ""))
+    for sym, w in sorted(((k, w) for k, w in h.items() if w < 0), key=lambda kv: kv[1]):
+        r = short_call_rise(w, sym)
+        out.append(f"Sells {sym} short ({-w:.0%}): it borrows shares and sells them, so it makes money if {sym} falls "
+                   f"and loses if it rises. A price can rise without limit, so a short can lose more than you put in. "
+                   f"It pays a borrow fee ({cfg['short_borrow_rate']:.1%} a year) and pays the lender any dividend. "
+                   f"If {sym} rose about {r:.0%}, the broker would buy it back for you (a margin call).")
+    for leg in legs:
+        call = str(leg.get("kind", "call")).lower() != "put"
+        otm = float(leg.get("otm", 0))
+        months = float(leg.get("months", 1))
+        where = ("at today's price" if abs(otm) < 0.005 else
+                 f"{abs(otm):.0%} {'above' if (otm > 0) == call else 'below'} today's price")
+        roll = leg.get("roll", "expiry")
+        again = ("when they expire it buys new ones the same way" if roll == "expiry"
+                 else f"{roll} days before they expire it sells them and buys new ones the same way")
+        line = (f"Buys {'calls' if call else 'puts'} on {leg.get('under')} worth {float(leg.get('weight', 0)):.0%} of the "
+                f"account, with a strike {where}, ending about {months:g} month{'s' if months != 1 else ''} out; {again}. "
+                f"{'Calls' if call else 'Puts'} pay off only if {leg.get('under')} "
+                f"{'rises above' if call else 'falls below'} the strike: options can expire worthless, and then that money is gone.")
+        out.append(line)
+    if legs:
+        out.append("Options are paid in cash, never with borrowed money: when the cash runs out, it sells a little of "
+                   "its stocks and funds to pay for new ones.")
+    return out
+
+
 def describe_recipe(p: dict) -> str:
     """Plain-English readback to send back to the family member for approval."""
     h = p["holdings"]
-    parts = [f"{w:.0%} {sym}" for sym, w in sorted(h.items(), key=lambda kv: -kv[1])]
-    cash = 1 - sum(h.values())
+    legs = recipe_legs(p)
+    longs = {k: w for k, w in h.items() if w > 0}
+    shorts = {k: w for k, w in h.items() if w < 0}
+    parts = [f"{w:.0%} {sym}" for sym, w in sorted(longs.items(), key=lambda kv: -kv[1])]
+    cash = 1 - sum(longs.values()) - sum(float(l.get("weight", 0)) for l in legs if isinstance(l, dict))
     if cash > 0.005:
         parts.append(f"{cash:.0%} cash")
-    lines = ["Buys at the opening bell: " + ", ".join(parts) + "."]
+    lines = ["Buys at the opening bell: " + (", ".join(parts) if parts else "nothing but its options") + "."]
+    if shorts:
+        lines.append("Sells short: " + ", ".join(f"{-w:.0%} {sym}" for sym, w in sorted(shorts.items(), key=lambda kv: kv[1])) + ".")
     how = p.get("rebalance", "never")
     lines.append({"never": "Then it holds. No rebalancing.",
                   "weekly": "Every week it trades back to those percentages.",
@@ -398,6 +590,10 @@ def describe_recipe(p: dict) -> str:
         else:
             again = "and may buy it back a week later"
         lines.append(f"If any holding falls {stop:.0%} below {ref}, it sells that holding {again}.")
+        if shorts:
+            sref = "where it sold" if p.get("stop_basis") == "purchase" else "its lowest price"
+            lines.append(f"If a short rises {stop:.0%} above {sref}, it buys it back the same way.")
+    lines += _risk_lines(p)
     return " ".join(lines)
 
 

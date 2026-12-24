@@ -33,12 +33,21 @@ def _stock(st: dict, trades: list[dict]) -> list[str]:
             cash += q * px - fee
         elif side == "EXPIRE":
             qty[t["sym"]] -= q
+        elif side == "SHORT":      # League shorts (Dec 24): sold borrowed shares, the proceeds go into cash
+            qty[t["sym"]] -= q
+            cash += q * px - fee
+        elif side == "COVER":      # bought them back
+            qty[t["sym"]] += q
+            cash -= q * px + fee
         elif side == "DIVIDEND":   # a cash payout: shares x dollars per share in cash, holdings unchanged
-            cash += q * px
+            cash += q * px         # (a short pays it instead: its row has a negative quantity)
     cash -= st.get("costs", {}).get("margin_interest", 0.0)
+    cash -= st.get("costs", {}).get("borrow_fee", 0.0)
     cash -= sum(x.get("amount", 0.0) for x in st.get("taxes_paid", []))
     out = []
     held = {s: sum(l["qty"] for l in lots) for s, lots in st.get("lots", {}).items()}
+    for s, lots in (st.get("shorts") or {}).items():
+        held[s] = held.get(s, 0.0) - sum(l["qty"] for l in lots)
     for s in set(held) | {s for s, q in qty.items() if abs(q) > 1e-4}:
         if abs(held.get(s, 0.0) - qty.get(s, 0.0)) > max(1e-4, 1e-6 * abs(held.get(s, 0.0))):
             out.append(f"{s}: state holds {held.get(s, 0.0):.4f}, ledger adds up to {qty.get(s, 0.0):.4f}")

@@ -16,8 +16,10 @@ def test_valid_recipe_and_readback():
 
 def test_recipe_rejects_bad_input():
     bad = {"type": "recipe", "holdings": {"NOPE": 0.7, "SPY": 0.5}, "rebalance": "hourly", "trailing_stop": 0}
-    errs = check_recipe(bad, config.universe())
-    assert len(errs) == 4
+    no_margin = {"allow_options": False, "allow_margin": False, "max_gross": 1.0}
+    assert len(check_recipe(bad, config.universe(), no_margin)) == 4
+    # The League allows borrowing since Dec 24 (owner decision): 120% is fine there, the rest is still wrong.
+    assert len(check_recipe(bad, config.universe())) == 3
 
 
 def test_rebalance_schedule():

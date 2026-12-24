@@ -153,13 +153,20 @@ def collect_symbols(active: list, panel, states: dict, today=None) -> list:
     for s in active:
         for cid, comp in seasons.competitors(s).items():
             p = seasons.strategy_params(comp)
-            syms |= _pool_syms(p) | set(p.get("holdings", {}))
+            syms |= _pool_syms(p) | set(p.get("holdings", {})) | {leg.get("under") for leg in _legs(p)}
             if p.get("type") in ("insider", "claude_pick"):
                 syms |= set(_strategy_targets(panel, p, today))   # this month's whale picks need live quotes too
             st = states[(s["id"], cid)]
             if st and st.get("kind") != "event":
-                syms |= set(Account(state=st).positions())
-    return sorted(x for x in syms if " " not in x)
+                held = Account(state=st).positions()
+                syms |= set(held) | {k.split(" ")[0] for k in held if " " in k and _legs(p)}
+    return sorted(x for x in syms if x and " " not in x)
+
+
+def _legs(p: dict) -> list:
+    """A League recipe's option legs (owner decision Dec 24), or []."""
+    legs = p.get("option_legs") if p.get("type") == "recipe" else None
+    return [leg for leg in legs if isinstance(leg, dict)] if isinstance(legs, list) else []
 
 
 def fetch_quotes(syms: list, regular: bool, report: dict) -> tuple[dict, dict]:
@@ -187,10 +194,17 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
     opt_tgt = _strategy_targets(t.panel, p)
     v20 = {k: float(v) for k, v in t.panel.vol().iloc[-1].items() if v == v}
     opt.settle_expired(acct, quotes, now.date(), t.ts, now=now)
-    opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), p.get("options", {}))
+    legs = _legs(p)
+    if legs:   # a League recipe's calls and puts (Dec 24): same contracts, chain, prices and settlement as Moonshot
+        opt_tgt = opt.recipe_options(dict(opt_tgt), acct, quotes, now.date(), legs)
+        o = {"dte": round(max(float(leg.get("months", 1)) for leg in legs) * opt.DAYS_PER_MONTH),
+             "otm": legs[0].get("otm", 0.15)}
+    else:
+        o = p.get("options", {})
+        opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), o)
     held = {k for k in acct.positions() if opt.is_option(k)}
     # Real listed contracts and their bid/ask where Alpaca has them; the model fills any gap (Dec 21).
-    chain, dte = {}, p.get("options", {}).get("dte", 30)
+    chain, dte = {}, o.get("dte", 30)
     for u in sorted({opt.parse(k)[0] for k in set(opt_tgt) | held if opt.is_option(k)}):
         if quotes.get(u):
             chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u]))
@@ -200,7 +214,7 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
     real = opt.market_prices(chain, keys)
     # Model check: how far the backtest's pricing model is from real quotes, on every listed contract
     # near the pick (the health log keeps it, to calibrate the backtest later).
-    otm = p.get("options", {}).get("otm", 0.15)
+    otm = o.get("otm", 0.15)
     near = sorted((k for k in chain if k not in keys and quotes.get(opt.parse(k)[0])),
                   key=lambda k: abs(opt.parse(k)[3] / quotes[opt.parse(k)[0]] - 1 - otm))[:40]
     ref = opt.market_prices(chain, near)
@@ -233,7 +247,7 @@ def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dic
     if p.get("type") == "insider" and not _insider_data_ok():   # looked up at call time (tests patch it)
         # The insider-data download failed: its fallback (all SPY) would sell every whale pick.
         return None, f"{_who(s, cid, comp)} waited: insider data didn't download"
-    gap = sum(w for k, w in tgt.items() if k != "_roll" and w > 0 and k not in tradable)
+    gap = sum(abs(w) for k, w in tgt.items() if not k.startswith("_") and k not in tradable)
     if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
         return None, f"{_who(s, cid, comp)} waited: no live price for {gap:.0%} of its plan"
     return tgt, None
@@ -252,7 +266,7 @@ def apply_plan(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dict, t
     acct.s["last_decision"] = today
     eq = acct.equity()
     mv = acct.market_value()
-    store.append(s["id"], cid, "holdings", [{"d": today, "w": {k: round(v / eq, 4) for k, v in mv.items() if eq and v / eq > 0.002}}])
+    store.append(s["id"], cid, "holdings", [{"d": today, "w": {k: round(v / eq, 4) for k, v in mv.items() if eq and abs(v) / eq > 0.002}}])
 
 
 def record(s: dict, cid: str, acct, after_tax: tuple, n_trades: int, ended: bool, ts: str) -> dict:
@@ -287,7 +301,7 @@ def run_competitor(t: Tick, s: dict, cid: str, comp: dict, st: dict | None, star
         return None
     p = seasons.strategy_params(comp)
     marks, tradable, opt_tgt = t.quotes, t.tradable, None
-    if p.get("type") == "options_momentum":
+    if p.get("type") == "options_momentum" or _legs(p):
         # Options are priced from the live underlying quote with the same model the backtest uses.
         marks, tradable, opt_tgt = option_context(t, s, cid, acct, p)
     meta = _meta(t.panel, set(acct.positions()) | _pool_syms(p))

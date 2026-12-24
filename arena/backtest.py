@@ -67,19 +67,22 @@ class Sim:
         curve = []
         paid_years = set()
         p = self.params
+        legs = p.get("option_legs") if p.get("type") == "recipe" else None   # a League recipe's options (Dec 24)
         for i in range(start, end + 1):
             when_open = self.day[i] + "T09:30:00"
             # Payouts first: shares held at yesterday's close get today's ex-date payouts (step.payouts, as live).
             step.payouts(acct, self.divs.get(i, {}), self.day[i], when_open)
             op = {**self.closes[i - 1], **self.opens[i]}
             tgt = dict(self.targets[i - 1])
-            has_opts = any(" " in k for k in tgt) or any(" " in k for k in acct.positions())
+            has_opts = bool(legs) or any(" " in k for k in tgt) or any(" " in k for k in acct.positions())
             if has_opts:
                 from . import options as opt
                 today = date.fromisoformat(self.day[i])
                 v20 = {k: float(v) for k, v in self.vol.iloc[i - 1].items() if v == v}
                 opt.settle_expired(acct, op, today, self.day[i] + "T09:30:00")
-                if p.get("options"):
+                if legs:
+                    tgt = opt.recipe_options(tgt, acct, op, today, legs)
+                elif p.get("options"):
                     tgt = opt.align_with_held(tgt, acct, op, today, p["options"])
                 op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
             # Sorted, so nothing downstream ever sees Python's per-run set order (repeatable backtests, Dec 22).
