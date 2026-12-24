@@ -11,6 +11,9 @@ Outside a tick (tests, `python -m arena.site`, the family card) there is no dead
 It also keeps the tick's per-phase timings (performance scan P1, Dec 24): `timed("quotes")` around a phase adds
 its seconds, `count("kalshi_sweep_pages")` counts things like pages fetched, and the run log line
 (store/runs/*.jsonl) carries both as "phases" and "counts", so a slow tick shows which outside call was slow.
+
+And it lends the tick's price panel to the site build (performance scan P7, Dec 24): `using_panel(panel)` around
+the build lets the bots' Insights read closes from the panel the tick already loaded instead of the history CSVs.
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ _end: float | None = None
 _warnings: list[str] = []
 _phases: dict[str, float] = {}
 _counts: dict[str, int] = {}
+_panel = None
 
 
 def start(seconds: float = TICK_BUDGET_S) -> None:
@@ -91,3 +95,20 @@ def phases() -> dict[str, float]:
 
 def counts() -> dict[str, int]:
     return dict(sorted(_counts.items()))
+
+
+@contextmanager
+def using_panel(panel):
+    """Inside the block, `panel()` is this price panel (load_panel's default symbols, from config.HISTORY_DIR);
+    the one before comes back afterwards, even on an error."""
+    global _panel
+    before, _panel = _panel, panel
+    try:
+        yield
+    finally:
+        _panel = before
+
+
+def panel():
+    """The tick's price panel while the site is built inside `using_panel`, else None (read the CSVs then)."""
+    return _panel

@@ -159,7 +159,7 @@ def day1(tmp_path, monkeypatch):
     import dry_run
     monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
     store = tmp_path / "store"
-    dry_run.run(str(store), days=1)
+    dry_run.run(str(store), days=1, monkeypatch=monkeypatch)   # this test ticks on offline too
     monkeypatch.setenv("STORE_DIR", str(store))
     return store
 

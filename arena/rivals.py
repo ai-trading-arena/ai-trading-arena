@@ -108,19 +108,42 @@ def sanitize(summary, slots: dict | None = None, official: bool | None = None) -
     return {"start": start[:10] if start else None, "official": s.get("mode") == "official", "starting_cash": cash, "bots": bots}
 
 
-def _get_json(url: str, host: str, timeout: float = TIMEOUT):
+def _get_json(url: str, host: str, timeout: float = TIMEOUT, deadline: float | None = None):
+    """One rival file. `timeout` limits each wait for bytes and the whole download too: a server that drips a byte
+    now and then never trips a per-read timeout (security scan L1, Dec 24), so the loop also stops at `timeout`
+    seconds in all, at `deadline` (time.monotonic(), the shared rival budget) and when the tick's own budget is
+    spent (arena.tickctx), with a TimeoutError that callers already count as "couldn't reach"."""
+    end = time.monotonic() + timeout
+    if deadline is not None:
+        end = min(end, deadline)
     r = safety.safe_get(url, rival_hosts=frozenset({host}), timeout=timeout, stream=True, headers={"Accept": "application/json"})
     try:
         if r.status_code != 200:
             raise ValueError(f"status {r.status_code}")
         body = b""
-        for chunk in r.iter_content(65536):
+        for chunk in _chunks(r):
             body += chunk
             if len(body) > MAX_BYTES:
                 raise ValueError("too big")
+            if time.monotonic() > end or tickctx.left() <= 0:
+                raise TimeoutError("rival download ran past its time budget")
         return json.loads(body)
     finally:
         r.close()
+
+
+def _chunks(r, size: int = 65536):
+    """The body as it arrives. read1 returns whatever bytes are there (at most `size`), so a slow drip still comes
+    back to the time checks above after every few bytes; iter_content would wait for a full `size` first."""
+    raw = getattr(r, "raw", None)
+    if raw is None or not hasattr(raw, "read1"):
+        yield from r.iter_content(size)
+        return
+    while True:
+        data = raw.read1(size, decode_content=True)
+        if not data:
+            return
+        yield data
 
 
 _REAL_GET = _get_json
@@ -142,7 +165,7 @@ class Budget:
         if left < 1:
             raise TimeoutError("rival time budget used up")
         if self.get is _REAL_GET:
-            return self.get(url, host, timeout=min(TIMEOUT, left))
+            return self.get(url, host, timeout=min(TIMEOUT, left), deadline=self.end)
         return self.get(url, host)
 
 

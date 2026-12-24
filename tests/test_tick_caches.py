@@ -68,8 +68,8 @@ def test_kalshi_seconds_in_run_log(tmp_path, monkeypatch):
 # ---- per-phase timings in the run log, and the Kalshi series list's own daily cache (performance scan, Dec 24) ----
 
 def _fresh_kalshi():
-    """arena.kalshi as written: scripts/dry_run.py (run in-process by other tests) swaps its functions for offline
-    fakes and leaves them, so these tests load their own copy of the module."""
+    """arena.kalshi as written, in a copy of its own: these tests never depend on what other tests did to the module
+    (scripts/dry_run.py used to leave its offline stand-ins in place; it puts the real functions back since Dec 24)."""
     import importlib.util
     from arena import kalshi
     spec = importlib.util.spec_from_file_location("arena._kalshi_under_test", kalshi.__file__)

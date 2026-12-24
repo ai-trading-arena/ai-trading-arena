@@ -383,14 +383,15 @@ def _restore_site(before: dict) -> None:
             f.write_bytes(b)
 
 
-def publish(report: dict, sess: str) -> None:
+def publish(report: dict, sess: str, panel=None) -> None:
     """Rebuild the site from the public report and append the tick to the run log. A failed build keeps the
     website's last files (a warning says so) and the run log is still written (review M1, Dec 23)."""
     pub = public_report(report)
     before = _site_files()
     try:
         with tickctx.timed("site_build"):   # includes "rivals" (their scoreboards, fetched at most hourly)
-            site.build(pub)
+            with tickctx.using_panel(panel):   # Insights read closes from the tick's panel (P7, Dec 24)
+                site.build(pub)
         report["site_built"] = True
     except Exception as e:   # noqa: BLE001
         traceback.print_exc()
@@ -673,7 +674,7 @@ def _tick(now: datetime | None = None) -> dict:
     # Nothing saved: every competitor that ran failed. The job then goes red (status.json goes stale, which Claude's
     # scheduled checks notice and fix) instead of committing a tick in which no bot moved.
     report["nothing_saved"] = bool(failed) and not saved
-    publish(report, sess)
+    publish(report, sess, panel)
     return report
 
 

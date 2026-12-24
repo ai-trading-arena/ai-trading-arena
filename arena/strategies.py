@@ -16,7 +16,29 @@ import pandas as pd
 from .data import Panel
 
 
+# The settings features() reads. Its result is kept on the panel per these (performance scan P7, Dec 24): a tick
+# asked for the same full-history signals for a bot's trade, its option roll and its page's Insights box.
+_FEATURE_KEYS = ("mom_windows", "mom_weights", "trend_sma", "risk_on_pool", "skip_drop", "skip_days", "true_cov",
+                 "fed_day_scale")
+_FEATURE_MEMO = 8   # parameter sets kept per panel (a backtest sweep over many settings must not hold them all)
+
+
 def features(panel: Panel, p: dict) -> dict:
+    """Full-history momentum signals for these settings. Callers must not modify the frames in the result."""
+    import json
+    from collections import OrderedDict
+    key = json.dumps({k: p.get(k) for k in _FEATURE_KEYS}, sort_keys=True, default=str)
+    memo = panel._cached(("features",), OrderedDict)
+    if key in memo:
+        memo.move_to_end(key)
+    else:
+        memo[key] = _features(panel, p)
+        while len(memo) > _FEATURE_MEMO:
+            memo.popitem(last=False)
+    return dict(memo[key])
+
+
+def _features(panel: Panel, p: dict) -> dict:
     c = panel.close
     mom = sum(w * (c / c.shift(n) - 1) for n, w in zip(p["mom_windows"], p["mom_weights"]))
     sma = c.rolling(p["trend_sma"], min_periods=p["trend_sma"]).mean()
@@ -269,7 +291,8 @@ def _options_latest(panel: Panel, p: dict) -> dict:
 
 
 _LATEST = {"buy_hold": lambda panel, p: dict(p["holdings"]), "recipe": lambda panel, p: dict(p["holdings"]),
-           "insider": _insider_latest, "multi_asset": _multi_asset_latest, "options_momentum": _options_latest}
+           "insider": _insider_latest, "multi_asset": _multi_asset_latest, "options_momentum": _options_latest,
+           "swing": lambda panel, p: _swing_latest(panel, p)}
 
 
 # ---------------------------------------------------------------- family recipes
@@ -818,45 +841,71 @@ def _rsi(c, n: int):
     return 100 - 100 / (1 + up / dn.replace(0, np.nan))
 
 
-def swing_targets(panel: Panel, p: dict) -> list[dict]:
+def _swing_rows(panel: Panel, p: dict, last_only: bool = False) -> list[dict]:
+    """Aggressive's target for every day (or only the last day, for the live tick). The slots held on a day depend
+    on every earlier day, so the loop walks the whole history either way; it reads plain numpy arrays instead of a
+    pandas row per day (performance scan P6, Dec 24: 1.85 s a tick in Actions). Same comparisons in the same order
+    as the row-by-row version it replaced, so the same targets (tests/test_latest_targets.py proves it on the full
+    history against a copy of the old code)."""
     from .broker import margin_reqs
     pool = [s for s in p["pool"] if s in panel.close.columns]
     c = panel.close[pool]
-    rsi = _rsi(c, p.get("rsi_n", 2))
-    trend = c.rolling(p.get("trend_sma", 200), min_periods=p.get("trend_sma", 200)).mean()
-    short = c.rolling(p.get("exit_sma", 5)).mean()
+    rsi = _rsi(c, p.get("rsi_n", 2)).to_numpy()
+    trend = c.rolling(p.get("trend_sma", 200), min_periods=p.get("trend_sma", 200)).mean().to_numpy()
+    short = c.rolling(p.get("exit_sma", 5)).mean().to_numpy()
+    close = c.to_numpy()
+    col = {s: j for j, s in enumerate(pool)}
     slots, gross = p.get("slots", 3), p.get("max_gross", 1.6)
+    exit_rsi, max_hold, entry_rsi = p.get("exit_rsi", 70), p.get("max_hold", 10), p.get("entry_rsi", 10)
+    cap = p.get("max_margin_use")   # headroom below the margin line, so small dips don't force sales
+    hot = p.get("idle_risk_on")     # e.g. a 3x fund, held while waiting only when its own trend is up
+    if hot and hot in panel.close.columns:
+        n_sma = p.get("idle_trend_sma", 200)
+        hot_close = panel.close[hot].to_numpy()
+        hot_trend = panel.close[[hot]].rolling(n_sma, min_periods=n_sma).mean()[hot].to_numpy()
+    else:
+        hot = None
+    req: dict[str, float] = {}   # initial margin per fund, looked up once (the same config numbers every day)
     held: dict[str, int] = {}
     out = []
-    hot = p.get("idle_risk_on")
-    idle_trend = (panel.close[[hot]].rolling(p.get("idle_trend_sma", 200), min_periods=p.get("idle_trend_sma", 200)).mean()
-                  if hot and hot in panel.close.columns else None)
-    for i in range(len(panel.dates)):
-        r, cl, tr, sh = rsi.iloc[i], c.iloc[i], trend.iloc[i], short.iloc[i]
+    n = len(panel.dates)
+    for i in range(n):
+        r, cl, tr, sh = rsi[i], close[i], trend[i], short[i]
         for s in list(held):
-            if (r.get(s, 50) > p.get("exit_rsi", 70) or cl.get(s, 0) > sh.get(s, np.inf)
-                    or i - held[s] >= p.get("max_hold", 10)):
+            j = col[s]
+            if r[j] > exit_rsi or cl[j] > sh[j] or i - held[s] >= max_hold:
                 held.pop(s)
-        cands = [s for s in pool if s not in held and np.isfinite(tr.get(s, np.nan)) and cl[s] > tr[s]
-                 and r.get(s, 50) < p.get("entry_rsi", 10)]
-        for s in sorted(cands, key=lambda s: r[s])[: max(0, slots - len(held))]:
+        cands = [s for s in pool if s not in held and np.isfinite(tr[col[s]]) and cl[col[s]] > tr[col[s]]
+                 and r[col[s]] < entry_rsi]
+        for s in sorted(cands, key=lambda s: r[col[s]])[: max(0, slots - len(held))]:
             held[s] = i
+        if last_only and i < n - 1:
+            continue
         t = {s: gross / slots for s in held}
-        cap = p.get("max_margin_use")   # headroom below the margin line, so small dips don't force sales
-        used = sum(w * margin_reqs(s)[0] for s, w in t.items())
+        for s in t:
+            if s not in req:
+                req[s] = margin_reqs(s)[0]
+        used = sum(w * req[s] for s, w in t.items())
         if cap and used > cap:
             t = {s: w * cap / used for s, w in t.items()}
         spare = 0.99 - sum(t.values())
         idle = p.get("idle")
-        hot = p.get("idle_risk_on")   # e.g. a 3x fund, held while waiting only when its own trend is up
-        if hot and hot in panel.close.columns:
-            hs = idle_trend[hot].iloc[i]
-            if np.isfinite(hs) and panel.close[hot].iloc[i] > hs:
+        if hot is not None:
+            hs = hot_trend[i]
+            if np.isfinite(hs) and hot_close[i] > hs:
                 idle = hot
         if spare > 0.01 and idle:
             t[idle] = t.get(idle, 0) + spare * p.get("idle_scale", 1.0)
         out.append(t)
     return out
+
+
+def swing_targets(panel: Panel, p: dict) -> list[dict]:
+    return _swing_rows(panel, p)
+
+
+def _swing_latest(panel: Panel, p: dict) -> dict:
+    return _swing_rows(panel, p, last_only=True)[-1]
 
 
 # ---------------------------------------------------------------- options convexity (Moonshot)

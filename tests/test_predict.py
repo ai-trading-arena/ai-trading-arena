@@ -119,8 +119,8 @@ def test_scan_falls_back_when_sweep_fails(tmp_path, monkeypatch):
     orig = dry_run.run
 
     def run_with_broken_sweep(store, times):
-        # dry_run installs its stubs, then we break the sweep before the tick runs again
-        orig(store, times=times[:1])
+        # dry_run installs its stand-ins (kept through this test), then we break the sweep before the tick runs again
+        orig(store, times=times[:1], monkeypatch=monkeypatch)   # its stand-ins stay for the tick below
         monkeypatch.setattr(kalshi, "closing_soon", boom)
         from arena import calendar as cal, live
         return live.tick(times[1].replace(tzinfo=cal.ET))
