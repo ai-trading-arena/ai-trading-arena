@@ -249,14 +249,16 @@ def live_quotes(symbols: list[str]) -> tuple[dict, str]:
     out, src = {}, "yahoo"
     if hdr:
         try:
-            out, src = _alpaca_quotes(symbols, hdr), "alpaca"
+            with tickctx.timed("quotes_alpaca"):
+                out, src = _alpaca_quotes(symbols, hdr), "alpaca"
         except Exception as e:  # fall back rather than miss a tick
             print("alpaca quote error:", type(e).__name__)
             src = "yahoo (backup)"
     missing = [s for s in symbols if s not in out]
     if missing:
         try:
-            got = _yahoo_quotes(missing)
+            with tickctx.timed("quotes_yahoo"):
+                got = _yahoo_quotes(missing)
         except Exception as e:
             print("yahoo quote error:", type(e).__name__)
             got = {}
@@ -267,6 +269,12 @@ def live_quotes(symbols: list[str]) -> tuple[dict, str]:
 
 
 def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> dict:
+    """Listed option contracts with bid and ask (see `_option_chain`); its time and pages go in the run log."""
+    with tickctx.timed("option_chain"):
+        return _option_chain(under, exp_from, exp_to, spot, kind)
+
+
+def _option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> dict:
     """Listed option contracts for one underlying with their bid and ask, from Alpaca's option market data
     (read-only): {"NUGT 2027-01-22 C 122": (bid, ask)}. Empty without Alpaca keys or on any error, so the live
     tick falls back to the model price."""
@@ -284,6 +292,7 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
                       "strike_price_gte": round(spot * 0.5, 2), "strike_price_lte": round(spot * 2.0, 2), "limit": 1000,
                       **({"page_token": token} if token else {})}
             r = _alpaca_get(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}", hdr, params)
+            tickctx.count("option_chain_pages")
             j = r.json()
             for code, snap in (j.get("snapshots") or {}).items():
                 q = snap.get("latestQuote") or {}

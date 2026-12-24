@@ -97,12 +97,46 @@ def test_tick_workflow_keeps_its_critical_structure():
     assert "scripts/tick_update.sh store" in guard["run"]
     deploy = doc["jobs"]["deploy"]
     assert deploy["permissions"] == {"pages": "write", "id-token": "write"} and deploy["needs"] == "tick"
+    assert deploy["concurrency"] == PAGES_DEPLOY                            # one queue for every Pages deploy (E4)
+    # Kalshi's series list has its own cache entry keyed on the New York day, restored before the tick (P2/E8):
+    # the panel cache never saves on a hit, so a list kept under its key was fetched again every tick.
+    kc = next(s for s in tick["steps"] if s.get("name") == "Kalshi series cache")
+    assert kc["uses"].startswith("actions/cache@") and kc["with"]["key"] == "kalshi-series-${{ steps.kday.outputs.day }}"
+    day = next(s for s in tick["steps"] if s.get("id") == "kday")
+    assert "TZ=America/New_York date +%F" in day["run"] and "GITHUB_OUTPUT" in day["run"]
+    assert guard["env"]["KALSHI_CACHE_DIR"] == kc["with"]["path"]
+    panel = next(s for s in tick["steps"] if s.get("name") == "Price panel cache")
+    assert not kc["with"]["path"].startswith(panel["with"]["path"])         # not inside the panel cache's folder
+    assert names.index("Kalshi series day") < names.index("Kalshi series cache") < names.index("Tick and private-words guard")
     keep = doc["jobs"]["keepalive"]
     assert keep["permissions"] == {"actions": "write"} and int(keep["timeout-minutes"]) <= 5
     assert "heartbeat.yml/dispatches" in keep["steps"][0]["run"]
     for jname, job in doc["jobs"].items():
         if jname != "tick":
             assert "secrets." not in str(job), f"tick.yml job {jname} must not see secrets"
+
+
+PAGES_DEPLOY = {"group": "pages-deploy", "cancel-in-progress": False}
+
+
+def test_every_pages_deploy_shares_one_queue_and_runs_once_per_commit():
+    """E4 (Dec 24): a main push deployed from pages.yml's push trigger and again from promote's dispatch, in other
+    queues than the tick's deploy, so an older site could finish last. Now every job that deploys Pages is in one
+    group, and pages.yml starts only by dispatch (promote after CI, the family card, by hand)."""
+    deployers = []
+    for f in sorted(WF.glob("*.yml")):
+        doc = _wf(f.name)
+        for jname, job in doc["jobs"].items():
+            if any(s.get("uses", "").startswith("actions/deploy-pages@") for s in job.get("steps", [])):
+                deployers.append(f"{f.name}:{jname}")
+                assert job.get("concurrency") == PAGES_DEPLOY, f"{f.name}:{jname}"
+                assert (doc.get("concurrency") or {}).get("group") != "pages-deploy", f.name   # job level only
+    assert deployers == ["pages.yml:deploy", "tick.yml:deploy"]
+    pages = _wf("pages.yml")
+    assert set(_on(pages)) == {"workflow_dispatch"}                          # no second deploy on push
+    assert pages["jobs"]["build"]["concurrency"]["group"] != "pages-deploy"
+    assert "pages.yml/dispatches" in str(_wf("ci.yml")["jobs"]["promote"])    # promote still redeploys after CI
+    assert "pages.yml" in (WF / "family-card.yml").read_text()
 
 
 def test_heartbeat_workflow_keeps_its_critical_structure():

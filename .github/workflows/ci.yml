@@ -123,6 +123,7 @@ jobs:
           key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
       - name: One trading update on a copy of the real data
         env:
+          KALSHI_CACHE_DIR: .cache/kalshi   # as the tick sets it (its series cache step); empty here, so one fetch
           RIVALS_FETCH: "1"
           FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
