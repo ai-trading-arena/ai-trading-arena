@@ -34,7 +34,7 @@ taken, and some note numbers differ from the topic numbers below).
 - [x] 05 Steady: Regime detection for the trend engine (Dec 21, no change kept; research/05-steady-regime.md)
 - [x] 08 Aggressive: Leveraged-ETF volatility decay (done early, Dec 21: research/08-aggressive-goal-reach.md tested holding a 3x fund while waiting for a dip; no change)
 - [x] 06 Cautious: + 10 Calendar and event tilts (turn of month, pre-FOMC) and tax-aware execution (lots, wash sales, harvesting) (Dec 22: turn of month rejected, research/06-cautious-turn-of-month.md; tax-aware execution moved to the backlog)
-- [ ] 07 Moonshot: Crypto trend and weekend effects as a sleeve
+- [x] 07 Moonshot: Crypto trend and weekend effects as a sleeve (Dec 23: sleeve rejected, weekend effect not testable on trading-day data; research/07-moonshot-crypto-sleeve.md)
 - [x] W1 Whale Watcher: follow-ups (done early, Dec 22: research/W2-whale-watcher-signals.md, no change; the data upgrade followed in research/W3-whale-watcher-titles-size.md)
 - [x] CB1 Crystal Ball: review (done early, Dec 22: research/12-crystal-ball-stakes.md, no change; research/13-crystal-ball-one-game.md, one bet per game adopted)
 - [ ] 11 All: Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2

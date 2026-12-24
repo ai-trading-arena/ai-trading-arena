@@ -187,3 +187,9 @@ def test_turn_of_month_days_and_tilt():
     assert not flags["01-29"] and not flags["02-05"]
     out = _tom_tilt({"SPY": 0.5, "TLT": 0.4, "BIL": 0.09}, {"tom_scale": 1.5, "max_gross": 1.95, "max_weight": 0.6})
     assert out["SPY"] == 0.6 and abs(out["TLT"] - 0.6) < 1e-9 and "BIL" not in out
+
+
+def test_crypto_sleeve_knob_is_off_by_default():
+    """Research 07: Moonshot's crypto sleeve only exists when `crypto_sleeve` is set."""
+    from arena import config
+    assert "crypto_sleeve" not in config.strategies()["moonshot"]

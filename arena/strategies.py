@@ -674,9 +674,19 @@ def options_targets(panel: Panel, p: dict) -> list[dict]:
     from .broker import margin_reqs
     o = p["options"]
     base = target_series(panel, {k: v for k, v in p.items() if k != "type"})
+    cs = p.get("crypto_sleeve")      # research 07 knob (off unless set): a slice in a coin while it is above its trend
+    if cs and cs.get("sym") in panel.close.columns:
+        cc = panel.close[cs["sym"]]
+        c_ok = (cc > cc.rolling(cs.get("sma", 50), min_periods=cs.get("sma", 50)).mean()).values
+    else:
+        cs = None
     out, cur = [], None
     for i, day in enumerate(panel.dates):
         t = dict(base[i])
+        if cs and c_ok[i]:
+            f = cs.get("frac", 0.2)
+            t = {k: v * (1 - f) for k, v in t.items()}
+            t[cs["sym"]] = t.get(cs["sym"], 0.0) + f
         leader = next((s for s, w in sorted(t.items(), key=lambda kv: -kv[1])
                        if s != "BIL" and not s.endswith("-USD") and s in o.get("underlyings", [s])), None)
         d = day.date()
