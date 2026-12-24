@@ -52,3 +52,4 @@
 {"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNFLGAME-26DEC27JACDAL-JAC:no","qty":35953,"price":0.37,"fees":586.65,"reason":"bold play","title":"Jacksonville wins"}
 {"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC24WYOTULN-TULN:no","qty":25304,"price":0.51,"fees":442.65,"reason":"bold play","title":"Tulane wins"}
 {"time":"2026-12-24T10:00:56-05:00","side":"buy","sym":"KXNFLTD-26DEC26CININD-CINSPERINE34-1:no","qty":14052,"price":0.51,"fees":245.82,"reason":"bold play","title":"Samaje Perine: 1+ touchdowns"}
+{"time":"2026-12-24T18:21:13-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC24WYOTULN-TULN:no","qty":25304,"price":1.0,"fees":0.0,"gain":11956.31,"reason":"settled: won","title":"Tulane wins"}
