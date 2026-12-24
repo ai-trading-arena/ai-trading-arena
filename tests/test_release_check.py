@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import release_check  # noqa: E402
 
 AT = "2026-12-23T10:30"
+NIGHT = "2026-12-23T21:00"   # when most pushes land: the real-time pass sees only the off-hours path
+
+
+def _et(iso: str) -> datetime:
+    from arena import calendar as cal
+    return datetime.fromisoformat(iso).replace(tzinfo=cal.ET)
+
+
+NOW = _et(AT)
 
 
 def _tree(d: Path) -> str:
@@ -47,12 +57,96 @@ def test_passes_on_good_data_and_never_touches_the_store(store, tmp_path, capfd)
     before = _tree(store)
     keep = tmp_path / "work"
     keep.mkdir()
-    assert release_check.check(str(store), keep=str(keep)) == 0
+    assert release_check.check(str(store), keep=str(keep), now=NOW) == 0
     assert "Release check passed" in capfd.readouterr().out
-    assert _tree(store) == before                      # only the copy traded
+    assert _tree(store) == before                      # only the copies traded
     assert _tree(keep / "store") != before
     runs = release_check._run_lines(keep / "store")
     assert runs[-1]["t"].startswith(AT)
+
+
+def test_market_passes_run_the_next_mornings_decision_and_scan(store, tmp_path, capfd):
+    """Passes 2 and 3, on fresh copies: the next trading day's 9:46 (every bot decides, Moonshot sees listed
+    options, the League recipe trades) and 10:05 (Crystal Ball scans), offline, and they pass."""
+    keep = tmp_path / "work"
+    keep.mkdir()
+    assert release_check.check(str(store), keep=str(keep), now=_et(NIGHT)) == 0
+    out = capfd.readouterr().out
+    assert "2026-12-24T09:46" in out and "2026-12-24T10:05" in out and "::error::" not in out
+    for name, at in (("store-0946", "2026-12-24T09:46"), ("store-1005", "2026-12-24T10:05")):
+        copy = keep / name
+        row = release_check._run_lines(copy)[-1]
+        assert row["t"].startswith(at) and row["session"] == "regular" and row["trades"] > 0
+        assert row["options"]["rehearsal/moonshot"]["listed"] > 0          # the made-up chain, not Alpaca's
+        for sid in ("rehearsal", "family-practice"):
+            for f in (copy / "seasons" / sid / "state").glob("*.json"):
+                if f.stem != "crystal":
+                    assert json.loads(f.read_text())["last_decision"] == "2026-12-24", f"{sid}/{f.stem}"
+        scan = json.loads((copy / "seasons" / "rehearsal" / "state" / "crystal.json").read_text()).get("scan") or {}
+        assert (scan.get("time", "").startswith(at)) == (name == "store-1005")   # the scan starts at 10
+        assert (copy / "site" / "summary.json").exists()
+    assert release_check._run_lines(keep / "store")[-1]["t"].startswith(AT)   # pass 1 kept its own copy
+
+
+def _crash_at_the_decision(tmp_path, monkeypatch, bot="cautious"):
+    """Break one bot's 9:46 decision in the update's own process (tick_update.sh starts a new Python): a
+    sitecustomize on PYTHONPATH wraps arena.live.plan_for_today, as a bad commit to it would."""
+    d = tmp_path / "inject"
+    d.mkdir()
+    (d / "sitecustomize.py").write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT)!r})\n"
+        "from arena import live\n"
+        "_real = live.plan_for_today\n"
+        "def plan_for_today(t, s, cid, comp, *a, **k):\n"
+        f"    if cid == {bot!r} and t.regular and t.now.time() >= live.DECISION_TIME:\n"
+        "        raise KeyError('qxbroken')\n"
+        "    return _real(t, s, cid, comp, *a, **k)\n"
+        "live.plan_for_today = plan_for_today\n")
+    monkeypatch.setenv("PYTHONPATH", str(d))
+
+
+def test_a_bot_crashing_at_its_946_decision_blocks_the_release(store, tmp_path, monkeypatch, capfd):
+    """The arch review's test (Dec 24, P0 item 5): a commit that breaks only the daily decision. At night the
+    real-time pass never reaches it, so only the market-hours passes can catch it."""
+    _crash_at_the_decision(tmp_path, monkeypatch)
+    monkeypatch.setenv("ARENA_DRY_RUN_AT", NIGHT)
+    assert release_check.check(str(store), now=_et(NIGHT), market=False) == 0   # the old check: passes
+    capfd.readouterr()
+    assert release_check.check(str(store), now=_et(NIGHT)) == 1
+    out = capfd.readouterr().out
+    errors = [x for x in out.splitlines() if x.startswith("::error::")]
+    assert errors and all("(offline)" in x for x in errors)
+    assert any("9:46 ET decision" in x and "Cautious skipped this update: KeyError" in x for x in errors)
+    assert "Release check FAILED" in out
+
+
+def test_same_result_at_night_and_during_the_day(store, monkeypatch, capfd):
+    """The check tests the same next morning whether CI runs at 9 PM or 11 AM: the clock only picks the day."""
+    def passes(now):
+        monkeypatch.setenv("ARENA_DRY_RUN_AT", now)   # the real-time pass runs at the wall-clock time
+        code = release_check.check(str(store), now=_et(now))
+        lines = [x for x in capfd.readouterr().out.splitlines() if x.startswith("Release check")]
+        return code, [x for x in lines if "offline update at" in x]
+    night, day = passes(NIGHT), passes("2026-12-23T11:00")
+    assert night == day and night[0] == 0
+    assert [x.split(" at ")[1].split(" ")[0] for x in night[1]] == ["2026-12-24T09:46", "2026-12-24T10:05"]
+    assert release_check.next_trading_day(_et("2026-12-23T09:00")) == date(2026, 12, 24)   # before today's 9:46
+    assert release_check.next_trading_day(_et("2026-12-24T23:59")) == date(2026, 12, 28)   # Christmas, weekend
+    assert release_check.next_trading_day(_et("2026-12-31T12:00")) == date(2027, 1, 4)     # New Year's Day
+
+
+def test_market_passes_call_no_outside_service_but_keep_the_league_and_guard(store, monkeypatch):
+    seen = []
+    monkeypatch.setattr(release_check, "_one_pass", lambda src, copy, label, env, *a: seen.append(env) or ([], []))
+    for k in ("RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY", "PRIVATE_WORDS"):
+        monkeypatch.setenv(k, "x")
+    assert release_check.check(str(store), now=NOW) == 0
+    assert seen[0] is None                                   # pass 1: exactly the tick's environment
+    for env in seen[1:]:
+        assert not set(release_check.OFFLINE_DROP) & set(env)
+        assert env["PRIVATE_WORDS"] == "x" and env["FAMILY_LEAGUE"] and env["ARENA_DRY_RUN_AT"]
+    assert len(seen) == 3
 
 
 def test_guard_still_blocking_stops_the_release(store, monkeypatch, capfd):
@@ -61,7 +155,7 @@ def test_guard_still_blocking_stops_the_release(store, monkeypatch, capfd):
     (store / "notes").mkdir()
     (store / "notes" / f"{word}.json").write_text("{}")   # a path name can never be hidden
     monkeypatch.setenv("PRIVATE_WORDS", word)
-    assert release_check.check(str(store)) == 1
+    assert release_check.check(str(store), now=NOW) == 1
     out = capfd.readouterr()
     assert "private-words guard still blocked" in out.out
     assert word not in out.out + out.err
@@ -73,7 +167,7 @@ def test_a_bot_crash_stops_the_release(store):
     st = json.loads(f.read_text())
     st["lots"] = "broken"
     f.write_text(json.dumps(st))
-    assert release_check.check(str(store)) == 1
+    assert release_check.check(str(store), now=NOW) == 1
 
 
 def test_classify_outside_failures_only_warn():

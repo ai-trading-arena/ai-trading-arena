@@ -7,13 +7,17 @@ branch read-only and runs this:
 
     python scripts/release_check.py <store>      # <store>: a checkout of the data branch; it is never changed
 
-It copies the store to a temp folder and, on the copy only:
-  1. replays the books against the ledgers (to know which mismatches were already there),
-  2. runs scripts/tick_update.sh, the exact update and private-words guard tick.yml runs,
-  3. replays the books again and checks the website files were written.
-Nothing is committed or pushed; the copy is deleted at the end.
+It runs three passes, each on its own fresh copy of the store in a temp folder:
+  1. the real-time pass: scripts/tick_update.sh, the exact update and private-words guard tick.yml runs, now,
+     with live quotes (at night this is mostly the off-hours, crypto-only path);
+  2. and 3. the market-hours passes: the same script with ARENA_DRY_RUN_AT set to the next trading day's 9:46 ET
+     (every bot's daily decision, Moonshot's options, the League recipes) and 10:05 ET (Crystal Ball's scan),
+     using the dress rehearsal's offline quotes, made-up listed options and sample Kalshi markets, so no outside
+     service can make them flaky. They get the League roster and the private words, as the tick does.
+On each copy it replays the books against the ledgers before and after the update and checks the website files
+were written. Nothing is committed or pushed; the copies are deleted at the end.
 
-Exit 1 (CI refuses to promote) when the candidate code is at fault: the update crashed or saved nothing, a bot
+Exit 1 (CI refuses to promote) when the candidate code is at fault in any pass: the update crashed or saved nothing, a bot
 hit an error the last real tick didn't have, the site build failed, the guard still blocked after hiding, or a
 book stopped matching its ledger. An outside source being down (Kalshi, Yahoo, Alpaca, a rival's site: a
 connection error, a timeout, an HTTP error, no prices) only warns, so it never holds a release back on its own.
@@ -31,11 +35,13 @@ import subprocess  # nosec B404
 # (subprocess runs only our own scripts/tick_update.sh, with an argument list, never shell text)
 import sys
 import tempfile
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+OFFLINE_TIMEOUT_S = 180   # a market-hours pass calls no outside service: a few seconds of engine time, 180 s is a hang
 TICK_TIMEOUT_S = 420   # the tick job is killed at 8 minutes (tick.yml) and its setup takes about 1: past this it would be
 # Error types that mean an outside source failed, not our code (requests, urllib, socket and ssl names).
 OUTSIDE_ERRORS = {
@@ -113,59 +119,111 @@ def _run_lines(store: Path) -> list[dict]:
     return rows
 
 
-def check(store: str, keep: str | None = None) -> int:
-    """Run the check on a copy of `store`; 0 to promote, 1 to refuse. `keep`: copy into this folder (tests)."""
+# The market-hours passes (arch review Dec 24, finding 4): pushes mostly land at night, when the real-time pass
+# only runs the off-hours, crypto-only path. These two run the dress rehearsal's offline tick (offline quotes from
+# the last close, made-up listed options, sample Kalshi markets: scripts/dry_run.py --at) on fresh copies of the
+# real data at the next trading day's 9:46 ET (every bot's daily decision, Moonshot's options, the League recipes)
+# and 10:05 ET (Crystal Ball's market scan; its copy decides there too, as after a missed 9:46 tick).
+MARKET_PASSES = (("9:46 ET decision", time(9, 46)), ("10:05 ET Crystal Ball scan", time(10, 5)))
+# The offline passes call no outside service: rivals, Alpaca quotes and option chains are left out (the dry run
+# swaps in its own). FAMILY_LEAGUE and PRIVATE_WORDS stay, so the League and the guard run on real data.
+OFFLINE_DROP = ("RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY")
+
+
+def next_trading_day(now: datetime | None = None) -> date:
+    """The first NYSE trading day after today (ET). Strictly after, so a check at 8 PM and one at 11 AM on the
+    same day test the same morning (a 9:46 that already passed today would test nothing new)."""
+    from arena import calendar as cal
+    d = (now or datetime.now(cal.ET)).astimezone(cal.ET).date() + timedelta(days=1)
+    while not cal.is_trading_day(d):
+        d += timedelta(days=1)
+    return d
+
+
+def _baseline(rows: list[dict], regular: bool = False) -> list[str]:
+    """Warnings of the last real tick (live code on this data), and for a market-hours pass also those of the
+    last real regular-hours tick, so a bot error live code already has doesn't block an unrelated release."""
+    out = list(rows[-1].get("warnings", [])) if rows else []
+    if regular:
+        reg = [r for r in rows if r.get("session") == "regular"]
+        out += reg[-1].get("warnings", []) if reg else []
+    return out
+
+
+def _one_pass(src: Path, copy: Path, label: str, env: dict | None, baseline: list[str],
+              timeout: int = TICK_TIMEOUT_S) -> tuple[list, list]:
+    """Copy `src` to `copy`, run scripts/tick_update.sh on the copy, and return (blocking problems, warnings),
+    each line prefixed with the pass's label."""
+    shutil.copytree(src, copy, symlinks=True)
+    block, warn = [], []
+    before_bad, _ = _replay(copy)
+    runs_before = _run_lines(copy)
+    try:
+        r = subprocess.run([str(ROOT / "scripts" / "tick_update.sh"), str(copy)], cwd=ROOT, env=env,
+                           timeout=timeout, check=False)
+        code = r.returncode
+    except subprocess.TimeoutExpired:
+        code = None
+        block.append(f"the update ran past {timeout}s: the real tick would be killed at its time limit"
+                     if timeout == TICK_TIMEOUT_S else f"the offline update ran past {timeout}s: something in the code hangs")
+    runs_after = _run_lines(copy)
+    new = runs_after[len(runs_before):]
+    warnings = new[-1].get("warnings", []) if new else []
+    b, w = classify(warnings, baseline)
+    block += b
+    warn += w
+    if code == 3:
+        if not new:
+            block.append("the update crashed before writing its run log (see the error above)")
+        elif not b:   # nothing saved, but every bot error was an outside failure
+            warn.append("no bot could save this update, and every error was an outside source failing")
+        else:
+            block.append("no bot could save this update")
+    elif code == 4:
+        block.append("the private-words guard still blocked after hiding: the real tick would save nothing")
+    elif code not in (0, None):
+        block.append(f"the update and guard script failed (exit {code})")
+    if code is not None:
+        try:
+            json.loads((copy / "site" / "summary.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            block.append("the website's summary.json is missing or unreadable after the update")
+        after_bad, public = _replay(copy)
+        if after_bad is None:
+            (warn if before_bad is None else block).append(
+                "the books check could not read the store after the update" +
+                (" (nor before it, so this release didn't cause it)" if before_bad is None else ""))
+        elif before_bad is not None:
+            moved = new_mismatches(before_bad, after_bad)
+            block += [f"books vs ledger: {x}" for x in _describe(moved, public)]
+        if before_bad and env is None:   # said once, by the real-time pass
+            warn += [f"books vs ledger, already off before this update: {x}" for x in _describe(before_bad, public)]
+    return [f"{label}: {x}" for x in block], [f"{label}: {x}" for x in warn]
+
+
+def check(store: str, keep: str | None = None, now: datetime | None = None, market: bool = True) -> int:
+    """Run the check on copies of `store`; 0 to promote, 1 to refuse. `keep`: make the copies in this folder
+    (tests). `now`: the wall clock (tests); the market passes test the trading day after it. `market`: False runs
+    the real-time pass only."""
     src = Path(store).resolve()
     if not (src / "seasons").is_dir() and not (src / "runs").is_dir():
         print(f"::error::{store} doesn't look like a data-branch checkout")
         return 1
     tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix="arena-release-check-"))
-    copy = tmp / "store"
     try:
-        shutil.copytree(src, copy, symlinks=True)
-        block, warn = [], []
-        before_bad, _ = _replay(copy)
-        runs_before = _run_lines(copy)
-        last_real = runs_before[-1].get("warnings", []) if runs_before else []
-        try:
-            r = subprocess.run([str(ROOT / "scripts" / "tick_update.sh"), str(copy)], cwd=ROOT,
-                               timeout=TICK_TIMEOUT_S, check=False)
-            code = r.returncode
-        except subprocess.TimeoutExpired:
-            code = None
-            block.append(f"the update ran past {TICK_TIMEOUT_S}s: the real tick would be killed at its time limit")
-        runs_after = _run_lines(copy)
-        new = runs_after[len(runs_before):]
-        warnings = new[-1].get("warnings", []) if new else []
-        b, w = classify(warnings, last_real)
-        block += b
-        warn += w
-        if code == 3:
-            if not new:
-                block.append("the update crashed before writing its run log (see the error above)")
-            elif not b:   # nothing saved, but every bot error was an outside failure
-                warn.append("no bot could save this update, and every error was an outside source failing")
-            else:
-                block.append("no bot could save this update")
-        elif code == 4:
-            block.append("the private-words guard still blocked after hiding: the real tick would save nothing")
-        elif code not in (0, None):
-            block.append(f"the update and guard script failed (exit {code})")
-        if code is not None:
-            try:
-                json.loads((copy / "site" / "summary.json").read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                block.append("the website's summary.json is missing or unreadable after the update")
-            after_bad, public = _replay(copy)
-            if after_bad is None:
-                (warn if before_bad is None else block).append(
-                    "the books check could not read the store after the update" +
-                    (" (nor before it, so this release didn't cause it)" if before_bad is None else ""))
-            elif before_bad is not None:
-                moved = new_mismatches(before_bad, after_bad)
-                block += [f"books vs ledger: {x}" for x in _describe(moved, public)]
-            if before_bad:
-                warn += [f"books vs ledger, already off before this update: {x}" for x in _describe(before_bad, public)]
+        rows = _run_lines(src)
+        print("Release check, pass 1: one real-time update on a copy of the real data", flush=True)
+        block, warn = _one_pass(src, tmp / "store", "real-time update", None, _baseline(rows))
+        day = next_trading_day(now)
+        for i, (label, at) in enumerate(MARKET_PASSES if market else (), start=2):
+            stamp = datetime.combine(day, at).isoformat(timespec="minutes")
+            print(f"Release check, pass {i}: offline update at {stamp} ET on a fresh copy", flush=True)
+            env = {k: v for k, v in os.environ.items() if k not in OFFLINE_DROP}
+            env["ARENA_DRY_RUN_AT"] = stamp
+            b, w = _one_pass(src, tmp / f"store-{at:%H%M}", f"{day} {label} (offline)", env,
+                             _baseline(rows, True), OFFLINE_TIMEOUT_S)
+            block += b
+            warn += w
         for x in warn:
             print(f"::warning::release check: {x}")
         for x in block:
@@ -174,6 +232,7 @@ def check(store: str, keep: str | None = None) -> int:
             print("Release check FAILED: live stays on its current code. See docs/RUNBOOK.md (j).")
             return 1
         print("Release check passed: this code ran a full update on a copy of the real data"
+              + (f", and the {day} 9:46 and 10:05 ET updates offline" if market else "")
               + (" (with the warnings above)" if warn else ""))
         return 0
     finally:

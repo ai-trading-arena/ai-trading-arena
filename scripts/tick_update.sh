@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One trading update, then the private-words guard, on a store folder (a checkout of the data branch).
 # tick.yml runs it on the real store before saving; CI's live-data-check runs it on a COPY of the real store
-# before every release (scripts/release_check.py), so the two always run the same steps.
+# before every release (scripts/release_check.py), so the two always run the same steps. The check's market-hours
+# passes set ARENA_DRY_RUN_AT (the dress rehearsal's offline tick at that ET time); tick.yml never does.
 #
 #   scripts/tick_update.sh <store>
 #
@@ -11,7 +12,7 @@
 set -euo pipefail
 store="${1:?usage: scripts/tick_update.sh <store>}"
 
-if [ -n "${ARENA_DRY_RUN_AT:-}" ]; then   # tests only: the dress rehearsal's offline tick at that ET time
+if [ -n "${ARENA_DRY_RUN_AT:-}" ]; then   # release check and tests only: the dress rehearsal's offline tick at that ET time
   tick=(python scripts/dry_run.py "$store" --at "$ARENA_DRY_RUN_AT")
 else
   tick=(python -m arena.live)
