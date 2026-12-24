@@ -283,9 +283,7 @@ def option_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
                       "expiration_date_gte": exp_from.isoformat(), "expiration_date_lte": exp_to.isoformat(),
                       "strike_price_gte": round(spot * 0.5, 2), "strike_price_lte": round(spot * 2.0, 2), "limit": 1000,
                       **({"page_token": token} if token else {})}
-            r = safe_get(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}",
-                         headers=hdr, params=params, timeout=_timeout(20))
-            r.raise_for_status()
+            r = _alpaca_get(f"https://data.alpaca.markets/v1beta1/options/snapshots/{under}", hdr, params)
             j = r.json()
             for code, snap in (j.get("snapshots") or {}).items():
                 q = snap.get("latestQuote") or {}
@@ -310,6 +308,33 @@ def _timeout(seconds: float) -> float:
     return max(2.0, tickctx.cap(seconds))
 
 
+ALPACA_RETRY_STATUS = {429, 500, 502, 503, 504}
+ALPACA_RETRY_RESERVE_S = 45   # a retry only when this much of the tick's budget is left (Yahoo still gets its turn)
+
+
+def _alpaca_get(url: str, hdr: dict, params: dict, seconds: float = 20):
+    """One Alpaca market-data GET (read-only, through safe_get) that raises on failure. A timeout, a dropped
+    connection, a 429 or a 5xx is asked again once after 1 s while the tick has ALPACA_RETRY_RESERVE_S seconds left
+    (architecture review, Dec 24); after that the caller falls back to Yahoo or the model price."""
+    import time
+
+    import requests
+
+    for attempt in (1, 2):
+        retry = attempt == 1 and tickctx.left() > ALPACA_RETRY_RESERVE_S
+        try:
+            r = safe_get(url, headers=hdr, params=params, timeout=_timeout(seconds))
+        except (requests.Timeout, requests.ConnectionError):
+            if not retry:
+                raise
+        else:
+            if getattr(r, "status_code", 200) not in ALPACA_RETRY_STATUS or not retry:
+                r.raise_for_status()
+                return r
+        time.sleep(1)
+    raise RuntimeError("unreachable")
+
+
 def _fresh_trade_price(trade: dict, now: pd.Timestamp | None = None) -> float:
     """Price of an Alpaca snapshot's latestTrade, or 0 when it is missing, undated or older than
     TRADE_MAX_AGE_MIN minutes (`t` is an RFC 3339 time). A 0 leaves the symbol to the Yahoo fill-in."""
@@ -330,18 +355,15 @@ def _alpaca_quotes(symbols, hdr) -> dict:
     stocks = [s for s in symbols if config.sym_info(s)["class"] != "crypto"]
     crypto = [s.replace("-USD", "/USD") for s in symbols if config.sym_info(s)["class"] == "crypto"]
     if stocks:
-        r = safe_get("https://data.alpaca.markets/v2/stocks/snapshots", headers=hdr,
-                     params={"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")}, timeout=_timeout(20))
-        r.raise_for_status()
+        r = _alpaca_get("https://data.alpaca.markets/v2/stocks/snapshots", hdr,
+                        {"symbols": ",".join(stocks), "feed": os.environ.get("ALPACA_FEED", "iex")})
         for s, snap in r.json().items():
             q, t = snap.get("latestQuote") or {}, snap.get("latestTrade") or {}
             bid, ask = q.get("bp") or 0, q.get("ap") or 0
             mid = (bid + ask) / 2 if bid and ask and ask >= bid and (ask - bid) / ask < 0.02 else 0
             out[s] = float(mid or _fresh_trade_price(t) or 0)
     if crypto:
-        r = safe_get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", headers=hdr,
-                     params={"symbols": ",".join(crypto)}, timeout=_timeout(20))
-        r.raise_for_status()
+        r = _alpaca_get("https://data.alpaca.markets/v1beta3/crypto/us/snapshots", hdr, {"symbols": ",".join(crypto)})
         for s, snap in r.json().get("snapshots", {}).items():
             t = snap.get("latestTrade") or {}
             out[s.replace("/USD", "-USD")] = float(_fresh_trade_price(t) or 0)

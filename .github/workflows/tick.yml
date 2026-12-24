@@ -26,9 +26,9 @@ jobs:
           scripts/overlay_content.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
-      # Every package is checked against its hash in the lock file.
+      # Every package is checked against its hash in the lock file. Tried again once after 15 s if PyPI hiccups.
       - run: |
-          pip install --require-hashes -r requirements.lock
+          pip install --require-hashes -r requirements.lock || { sleep 15; pip install --require-hashes -r requirements.lock; }
       - name: Whale bot data
         env: { GH_TOKEN: "${{ github.token }}" }
         run: scripts/get_insider_data.sh
@@ -85,6 +85,7 @@ jobs:
       id-token: write
     needs: tick
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     continue-on-error: true
     environment: { name: github-pages }
     steps:

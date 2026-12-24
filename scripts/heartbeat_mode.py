@@ -2,8 +2,9 @@
 
 Market mode (a tick every 15 minutes) runs 9:00 AM ET to 50 minutes after the close (4:50 PM ET, 1:50 PM ET on
 early-close days) on NYSE trading days, in New York local time, so daylight saving needs no change. Everything else,
-nights, weekends and market holidays, is off-hours mode: a tick every 60 minutes, enough to mark crypto holdings and
-check their trailing stops.
+nights, weekends and market holidays, is off-hours mode: a tick every 30 minutes, to mark crypto holdings and check
+their trailing stops and margin (every 60 minutes until Dec 24: Moonshot holds margined crypto overnight, and an hour
+between margin checks was the real exposure, architecture review P1-10).
 
 Prints shell assignments for `eval`:
     mode=market|offhours   interval=<seconds between ticks>   until=<unix time this mode ends>
@@ -22,7 +23,7 @@ from arena.calendar import ET, close_time, is_trading_day  # noqa: E402
 OPEN = time(9, 0)
 AFTER_CLOSE = timedelta(minutes=50)
 MARKET_INTERVAL = 15 * 60
-OFFHOURS_INTERVAL = 60 * 60
+OFFHOURS_INTERVAL = 30 * 60
 
 
 def _window(d) -> tuple[datetime, datetime]:

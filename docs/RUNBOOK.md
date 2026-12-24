@@ -16,6 +16,9 @@ simulated money; nothing on this page can move real money.
 - **What to do:** fix on `main` and push. CI promotes the fix to `live` once it passes. One missed tick is fine:
   the next one catches up.
 - **CI red at `live-data-check`:** the new code broke on a copy of the real data; see section (j).
+- **CI red at `workflow-lint`:** a workflow file has an error actionlint found (the log names the file and line).
+  Fix it on main at once: `tick.yml` and `heartbeat.yml` run from main as soon as they are pushed, so a broken one
+  can stop ticks before CI finishes. Revert the commit if the fix isn't obvious.
 
 ## (b) A state file is lost or corrupted
 
@@ -64,7 +67,7 @@ simulated money; nothing on this page can move real money.
   id to limit it to one season). That records the new fingerprint; without it the season freeze test fails and
   CI won't promote the change. Log the change and the owner's reason in `reports/CHANGELOG.md`.
 
-## (g) Alpaca or Kalshi is down
+## (g) Alpaca, Kalshi, Yahoo or GitHub is down
 
 - **Alpaca (prices):** ticks fall back to Yahoo prices, about 15 minutes behind. The dashboard footer says
   "Yahoo (backup, Alpaca was down)". If a bot has no price for a holding, it sits out that update instead of
@@ -77,7 +80,18 @@ simulated money; nothing on this page can move real money.
   problem worth a look (compare with the exchange's close for that day).
 - **Kalshi (prediction markets):** Crystal Ball skips the update and the site shows "Crystal Ball skipped this
   update: prediction-market data problem". The other bots are not affected.
-- **Nothing to do.** Both recover on their own at a later update. The nightly health check says "Needs a look"
+- **Short hiccups heal inside the update** (Dec 24): Alpaca is asked again once before Yahoo takes over, and Kalshi
+  is asked again on a server error or timeout, as long as the update's 4-minute budget allows.
+- **GitHub hiccups don't fail the update:** fetching main's content tries 3 times and then uses the live branch's
+  copies (warning "could not fetch main's content"); the insider download tries 3 times and then keeps what it
+  had, so Whale Watcher waits (warning "insider data didn't download"; normal for one update around 8:45 PM ET,
+  when the nightly replaces that file); `pip install` tries twice.
+- **A bad price file from the nightly** (warning "data/history/X.csv from main ..., so this update keeps the live
+  copy"): the bots trade on the live branch's copy of that file, which lacks the newest day. Look at the nightly
+  run that wrote it and rerun the nightly (or fix the file on main). The warning stops once main's copy is good.
+- **Yahoo down at night:** the nightly's price step fails and the bots decide on the last good closes (a warning
+  after 4 days). Rerun `nightly.yml` once Yahoo is back.
+- **Nothing to do** otherwise. All recover on their own at a later update. The nightly health check says "Needs a look"
   when Alpaca was down; if Crystal Ball keeps skipping for days, check the `kalshi.yml` run logs in Actions.
 
 ## (h) Monitoring: what the alerts mean

@@ -1,5 +1,5 @@
 """The heartbeat's clock: market mode (a tick every 15 min) 9:00 AM to 4:50 PM ET on NYSE trading days, in New York
-time so daylight saving needs no change; off-hours mode (every 60 min) at all other times, for crypto."""
+time so daylight saving needs no change; off-hours mode (every 30 min since Dec 24, 60 before) at all other times, for crypto marks, stops and margin."""
 import json
 import os
 import shutil
@@ -46,7 +46,7 @@ def utc(s: str) -> int:
 def test_mode(now, mode, until):
     got = run_helper(now)
     assert got["mode"] == mode
-    assert int(got["interval"]) == (900 if mode == "market" else 3600)
+    assert int(got["interval"]) == (900 if mode == "market" else 1800)
     assert int(got["until"]) == utc(until)
 
 
@@ -55,7 +55,7 @@ def _step_script(name: str) -> str:
     return step("heartbeat.yml", name)
 
 
-STEP = "Start ticks (every 15 min in market hours, every 60 min otherwise), then hand off"
+STEP = "Start ticks (every 15 min in market hours, every 30 min otherwise), then hand off"
 
 
 def _setup(tmp_path, now: str, runs: list | None = None, gh_fails: bool = False):
@@ -96,16 +96,29 @@ def _run_step(tmp_path, env, log) -> tuple[str, list[str]]:
 
 def test_heartbeat_step_ticks_then_hands_off(tmp_path):
     """The workflow step runs the helper, starts a tick, and hands off to a fresh heartbeat when its mode ends."""
-    # Saturday 2026-12-26 20:30 UTC: off-hours until Monday, so the run stops after about 5h45m: 6 hourly ticks.
+    # Saturday 2026-12-26 20:30 UTC: off-hours until Monday, so the run stops after about 5h45m: 12 half-hourly ticks.
     # A Saturday, but the nightly already ran that day, so the only calls are ticks, one nightly check and the hand-off.
     env, log = _setup(tmp_path, "2026-12-26T20:30Z", runs=["2026-12-26T01:40:00Z"])
     out, calls = _run_step(tmp_path, env, log)
-    assert "Mode: offhours, a tick every 60 min" in out
+    assert "Mode: offhours, a tick every 30 min" in out
     ticks = [c for c in calls if "workflows/tick.yml/dispatches" in c]
-    assert len(ticks) == 6
+    assert len(ticks) == 12
     assert "workflows/heartbeat.yml/dispatches" in calls[-1]
     assert sum("nightly.yml/runs" in c for c in calls) == 1     # once it has seen today's run it stops asking
     assert not any("nightly.yml/dispatches" in c for c in calls)
+
+
+def test_heartbeat_accepts_the_hourly_answer_of_an_older_live_helper(tmp_path):
+    """The step comes from main but the helper from live: until live has the 30-minute helper, its 3600 answer
+    still runs (hourly), and anything else still stops the heartbeat."""
+    env, log = _setup(tmp_path, "2026-12-26T20:30Z", runs=["2026-12-26T01:40:00Z"])
+    until = utc("2026-12-28T14:00")
+    (tmp_path / "scripts" / "heartbeat_mode.py").write_text(f"print('mode=offhours\\ninterval=3600\\nuntil={until}')\n")
+    out, calls = _run_step(tmp_path, env, log)
+    assert "a tick every 60 min" in out and sum("tick.yml/dispatches" in c for c in calls) == 6
+    (tmp_path / "scripts" / "heartbeat_mode.py").write_text(f"print('mode=offhours\\ninterval=60\\nuntil={until}')\n")
+    r = subprocess.run(["bash", "-e", "-c", _step_script(STEP)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert r.returncode == 1 and "unexpected answer" in r.stdout
 
 
 def _nightly_kicks(calls):
@@ -129,7 +142,7 @@ def test_heartbeat_starts_a_late_nightly_once(tmp_path, now):
 
 
 def test_heartbeat_waits_for_the_nightly_cron_then_kicks_within_the_hour(tmp_path):
-    """Before 02:00 UTC the 01:37 cron still has its chance; the first hourly beat after 02:00 starts it."""
+    """Before 02:00 UTC the 01:37 cron still has its chance; the first beat after 02:00 starts it."""
     env, log = _setup(tmp_path, "2026-12-23T01:10Z")      # Wednesday
     out, calls = _run_step(tmp_path, env, log)
     kicks = _nightly_kicks(calls)

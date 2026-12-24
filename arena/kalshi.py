@@ -15,16 +15,35 @@ from .predict import rules
 from .safety import check_url, safe_get
 
 
+RETRY_STATUS = {429, 500, 502, 503, 504}   # rate limit, or a Kalshi server hiccup: worth asking again
+
+
 def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
+    """GET one Kalshi public endpoint. A 429, a 5xx, a timeout or a dropped connection is retried with a short
+    backoff (2 s, then 4 s) while the tick's time budget allows (arena.tickctx); a timeout or dropped connection
+    only once, since a second one usually means Kalshi is down and the caller copes. Other errors raise at once."""
+    import requests
+
     url = check_url(rules()["api_base"] + path)
+    net_retries = 1
     for k in range(tries):
         if tickctx.left() < 3:   # the tick's time budget (arena.tickctx) is used up: stop asking, the caller copes
             raise TimeoutError("the update ran out of time for prediction-market requests")
-        r = safe_get(url, params=params or {}, timeout=max(2.0, tickctx.cap(30)), headers={"Accept": "application/json"})
-        if r.status_code == 429:
-            if tickctx.left() < 2 * (k + 1) + 3:
+        wait = 2 * (k + 1)
+        last = k == tries - 1
+        try:
+            r = safe_get(url, params=params or {}, timeout=max(2.0, tickctx.cap(30)),
+                         headers={"Accept": "application/json"})
+        except (requests.Timeout, requests.ConnectionError):
+            if last or net_retries <= 0 or tickctx.left() < wait + 15:
+                raise
+            net_retries -= 1
+            time.sleep(wait)
+            continue
+        if r.status_code in RETRY_STATUS:
+            if last or tickctx.left() < wait + 3:
                 break
-            time.sleep(2 * (k + 1))
+            time.sleep(wait)
             continue
         r.raise_for_status()
         time.sleep(0.08)   # stay well under public rate limits
