@@ -136,6 +136,10 @@ The nightly session checks the **Calendar** below every night and does (or remin
 
 ### Calendar (dated items)
 - [ ] **Dec 22-31, market mornings:** the heartbeat starts on time and ticks run every 15 minutes (my check Dec 22 9:50 AM). If not, fix before Jan 4.
+- [ ] **Dec 24 evening (owner, Dec 24): three scans, findings go into this backlog for future work.**
+  - **Security scan:** fresh reviewer over everything shipped Dec 22-24 (League margin, shorts and options; payouts; the Kalshi privacy allowance; Alpaca price paths; the release check, status.json and new workflows and permissions; scheduled Claude checks). Secrets handling, the private-words guard, allowlist, workflow permissions, supply chain, public data exposure. Fixes for anything serious ship tonight.
+  - **Performance scan:** tick wall time and engine time per step on today's real data (incl. the new status step and the League's option legs), nightly and CI durations, backtest speed, website load size and render time. Targets and regressions as backlog items.
+  - **Efficiency scan:** GitHub Actions minutes and runs per day (30-minute off-hours ticks, release check passes), data-branch growth, Pages deploys, Claude scheduled-session usage (overlapping checks), outside API calls per day vs rate limits. Waste to cut as backlog items.
 - [ ] **Dec 26 (Fri):** first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
 - [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
