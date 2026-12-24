@@ -1,15 +1,16 @@
 name: Arena monitor
-# On demand (and hourly as a backup; every tick now runs the same check at its end and writes status.json,
+# On demand (and once a day as a backup, efficiency scan E7, Dec 24; every tick runs the same check at its end and writes status.json,
 # scripts/tick_status.sh): is everything OK right now? (arena/monitor.py: trading updates on time, every bot made its decision,
 # Crystal Ball's bets settle, books match the ledgers, prices, Claude's Pick, the website, data releases, the
-# latest runs of the other workflows). Read-only: it pushes nothing and holds no secrets.
+# latest runs of the other workflows). Read-only: it pushes nothing. Its one secret is PRIVATE_WORDS, for the guard on
+# its own output (security scan L4): the log and the run summary are public, so the status text passes the guard first.
 # It never fails and never emails (owner, Dec 23: "I want you to notice things and fix it"): problems are shown as
 # FAIL/WARN lines in the run summary, and Claude's scheduled checks (hourly watchdog, morning check) run the same
 # monitor and fix what it finds. A crash of the check itself shows as a warning, also for Claude to fix.
 on:
   workflow_dispatch:
   schedule:
-    - cron: "26 * * * *"   # hourly, off-peak minute
+    - cron: "26 12 * * *"   # daily, 7:26 AM ET in winter (8:26 in summer), before the market day; off-peak minute
 permissions:
   contents: read
   actions: read     # the run list
@@ -50,15 +51,24 @@ jobs:
           if [ -n "$url" ]; then curl -fsS -m 30 "${url%/}/data/summary.json" -o out/site.json || rm -f out/site.json; fi
       - name: Check
         id: check
-        env: { STORE_DIR: store }
+        env:
+          STORE_DIR: store
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}   # the guard's only; the monitor itself never gets it
         run: |
           if [ ! -f arena/monitor.py ]; then echo "::notice::the live branch has no monitor yet (waiting for CI to promote it)"; exit 0; fi
           export LIVE_SHA="$(git rev-parse HEAD 2>/dev/null || true)"   # the live checkout: judged against CI's newest green commit
           args=()
           for f in runs releases site; do [ -s "out/$f.json" ] && args+=("--$f" "out/$f.json"); done
           set +e
-          python -m arena.monitor "${args[@]}" --json out/monitor.json --fail-key out/fail_key.txt > out/status.txt
+          env -u PRIVATE_WORDS python -m arena.monitor "${args[@]}" --json out/monitor.json --fail-key out/fail_key.txt > out/status.txt
           code=$?
+          # The private-words guard on the text before any of it reaches the public log, summary or annotations (L4).
+          # On a hit (the word is never printed) only the counts are shown; the watchdog reads status.json anyway.
+          if ! python -m arena.privacy out/status.txt >/dev/null 2>&1; then
+            n_fail=$(grep -c '^FAIL' out/status.txt); n_warn=$(grep -c '^WARN' out/status.txt)
+            printf 'Arena status: %s FAIL, %s WARN (text hidden: it held a private word)\n' "$n_fail" "$n_warn" > out/status.txt
+            echo "::warning::the monitor's text held a private word, so only the counts are shown"
+          fi
           set -e
           cat out/status.txt
           { echo '```'; cat out/status.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

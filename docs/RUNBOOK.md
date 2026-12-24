@@ -86,7 +86,9 @@ simulated money; nothing on this page can move real money.
 - **GitHub hiccups don't fail the update:** fetching main's content tries 3 times and then uses the live branch's
   copies (warning "could not fetch main's content"); the insider download tries 3 times and then keeps what it
   had, so Whale Watcher waits (warning "insider data didn't download"; normal for one update around 8:45 PM ET,
-  when the nightly replaces that file); `pip install` tries twice.
+  when the nightly replaces that file); `pip install` tries twice. Unchanged insider prices come from the Actions
+  cache (`insider-prices-<asset id>-<time>`, Dec 24): if Whale Watcher's prices ever look wrong while the release is
+  right, delete those cache entries (Actions, Caches) and the next update downloads the tarball again.
 - **A bad price file from the nightly** (warning "data/history/X.csv from main ..., so this update keeps the live
   copy"): the bots trade on the live branch's copy of that file, which lacks the newest day. Look at the nightly
   run that wrote it and rerun the nightly (or fix the file on main). The warning stops once main's copy is good.

@@ -20,6 +20,14 @@ rather than a public issue. Don't include personal information in a report.
   lint and structure tests above catch broken files, and dispatching from `live` is an open owner decision
   (docs/ARCHITECTURE.md 4.3).
 - The release check (`live-data-check` in `ci.yml`) gets the same secrets as the trading tick, and only on pushes to `main`: it checks the data branch out read-only, without credentials, has `contents: read` only, and never commits or pushes. Inside `scripts/tick_update.sh` (shared with the tick) the update never sees `PRIVATE_WORDS` and the guard never sees the League roster or the market-data keys. Its log shows what a tick's log shows; private League accounts appear by id only.
+- Write tokens (Dec 24): jobs that read outside data and push check out with `persist-credentials: false`; only the
+  push steps get the token, through a step-scoped credential helper for github.com with hooks off, and Python steps
+  never get it (`env -u`). One token per job means a job that pushes still holds a writable token in its `gh` steps;
+  docs/ARCHITECTURE.md 4.3 says what remains. The monitor's public output passes the private-words guard.
+- Known gap, browsers: the website check and the family card run Chromium that Playwright downloads from its own
+  CDN over HTTPS. Playwright publishes no checksum for these builds, so there is no hash to verify. What pins it: the
+  Playwright package is hash-locked, each Playwright version names exactly one browser build, only the headless
+  shell is installed (`--only-shell`), and the card job no longer keeps a write token in `.git` while it runs.
 - `scripts/security_check.sh` runs before every push: dependency CVEs, a Python security linter (bandit), the
   simulation-only safety tests, a secret-pattern scan and the private-words guard.
 - Dependencies locked: `requirements*.txt` list the packages we ask for, and `requirements*.lock` pin every

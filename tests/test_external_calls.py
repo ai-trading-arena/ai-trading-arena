@@ -5,6 +5,7 @@ and pip get a retry within the tick's time budget. Everything here is hermetic: 
 fake HTTP responses."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -88,6 +89,7 @@ def test_tick_workflow_keeps_its_critical_structure():
     co = [s for s in tick["steps"] if s.get("uses", "").startswith("actions/checkout@")]
     assert co[0]["with"]["ref"] == "live" and co[0]["with"]["persist-credentials"] is False   # code from live
     assert co[1]["with"]["ref"] == "data" and co[1]["with"]["path"] == "store"
+    assert co[1]["with"]["persist-credentials"] is False                   # no saved write token (M1, Dec 24)
     names = _steps(tick)
     order = ["Code from live (passed CI), content from main", "actions/setup-python", "Whale bot data",
              "Price panel cache", "Tick and private-words guard", "Save state", "Assemble site"]
@@ -110,6 +112,7 @@ def test_tick_workflow_keeps_its_critical_structure():
     assert names.index("Kalshi series day") < names.index("Kalshi series cache") < names.index("Tick and private-words guard")
     keep = doc["jobs"]["keepalive"]
     assert keep["permissions"] == {"actions": "write"} and int(keep["timeout-minutes"]) <= 5
+    assert keep["if"] == "github.event_name == 'schedule'"                 # not on ticks the heartbeat started (E6)
     assert "heartbeat.yml/dispatches" in keep["steps"][0]["run"]
     for jname, job in doc["jobs"].items():
         if jname != "tick":
@@ -154,6 +157,110 @@ def test_heartbeat_workflow_keeps_its_critical_structure():
     assert "tick.yml/dispatches" in run
     assert "heartbeat.yml/dispatches" in run.split("done")[-1]              # hands off after the loop
     assert "python3 scripts/heartbeat_mode.py" in run and 'exit 1' in run   # a broken helper stops, never loops
+    # Backup start times (E11, Dec 24): three on weekdays (six before), the two off-hours ones unchanged.
+    crons = [c["cron"] for c in _on(doc)["schedule"]]
+    weekday = [c for c in crons if c.endswith("* * 1-5")]
+    assert len(weekday) == 3 and len(crons) == 5, crons
+    assert min(int(c.split()[1]) for c in weekday) == 13                    # one before the open in EDT and EST
+
+
+# ---- M1 (security scan, Dec 24): no job that reads outside data keeps a write token in .git ----
+
+PUSHERS = {"tick.yml": {"tick": ["Save state"]},
+           "nightly.yml": {"fetch": ["Save final results", "Commit"]},
+           "family-card.yml": {"card": ["Save and publish"]}}
+
+
+@pytest.mark.parametrize("wf", sorted(PUSHERS))
+def test_write_token_reaches_only_the_push_steps(wf):
+    doc = _wf(wf)
+    for jname, job in doc["jobs"].items():
+        for s in job.get("steps", []):
+            if s.get("uses", "").startswith("actions/checkout@"):
+                assert s["with"]["persist-credentials"] is False, f"{wf}:{jname} keeps a token in .git"
+        pushers = PUSHERS[wf].get(jname, [])
+        for s in job.get("steps", []):
+            name, run, env = s.get("name", ""), s.get("run", ""), s.get("env") or {}
+            if "git push" in run or "push -q" in run:
+                assert name in pushers, f"{wf}:{name} pushes"
+            if name in pushers:
+                assert env.get("PUSH_TOKEN") == "${{ github.token }}"
+                assert "sgit()" in run and re.search(r"(?<![s\w-])git (push|pull|commit|fetch)", run) is None, name
+                assert "credential.helper=" in run and "core.hooksPath=/dev/null" in run
+                assert "credential.https://github.com.helper=!f()" in run and '"password=$PUSH_TOKEN"' in run
+                for line in run.splitlines():
+                    if re.search(r"\bpython3?\b", line):
+                        assert "env -u PUSH_TOKEN" in line, line        # the token never reaches Python
+            else:
+                assert "PUSH_TOKEN" not in json.dumps(s), f"{wf}:{name}"
+            # A step that holds the job token hands it to gh only: Python and the update never get it.
+            if "github.token" in json.dumps(env) and name not in pushers:
+                for line in run.splitlines():
+                    if re.search(r"(^|\s)python3?\s", line):
+                        assert "env -u GH_TOKEN" in line, f"{wf}:{name}: {line}"
+    tick_like = PUSHERS[wf]
+    assert all(n in [s.get("name") for s in doc["jobs"][j]["steps"]] for j, ns in tick_like.items() for n in ns)
+
+
+def test_tick_update_never_holds_the_token():
+    steps = {s.get("name"): s for s in _wf("tick.yml")["jobs"]["tick"]["steps"]}
+    for n in ("Tick and private-words guard", "Rollback, one update on the previous release", "Price panel cache"):
+        assert "github.token" not in json.dumps(steps[n]), n
+
+
+def _save_state_env(tmp_path):
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    (bindir / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (bindir / "sleep").chmod(0o755)
+    return {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1", "PUSH_TOKEN": "Qxt0ken-not-real"}
+
+
+def test_tick_save_state_pushes_without_a_saved_token_or_the_stores_hooks(tmp_path):
+    """The Save state step on a fake remote: it commits and pushes, nothing writes the token into .git, and a hook
+    an earlier step could have planted in the store (pre-commit, pre-push) never runs."""
+    from test_workflows import _step_script
+
+    def git(*a, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True,
+                              capture_output=True, text=True)
+
+    origin, seed = tmp_path / "origin.git", tmp_path / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "data", str(origin)], check=True)
+    git("init", "-q", "-b", "data", str(seed), cwd=tmp_path)
+    (seed / "state.json").write_text("{}")
+    git("add", "-A", cwd=seed)
+    git("commit", "-qm", "seed", cwd=seed)
+    git("push", "-q", str(origin), "data", cwd=seed)
+    git("clone", "-q", "-b", "data", str(origin), "store", cwd=tmp_path)
+    store = tmp_path / "store"
+    (store / "state.json").write_text('{"cash": 1}')
+    planted = tmp_path / "planted"
+    for hook in ("pre-commit", "pre-push", "post-rewrite", "reference-transaction"):
+        h = store / ".git" / "hooks" / hook
+        h.write_text(f"#!/bin/sh\necho {hook} >> {planted}\nenv >> {planted}\n")
+        h.chmod(0o755)
+    r = subprocess.run([BASH, "-e", "-c", _step_script("tick.yml", "Save state")], cwd=store,
+                       env=_save_state_env(tmp_path), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    shown = subprocess.run(["git", "show", "data:state.json"], cwd=origin, capture_output=True, text=True, check=True)
+    assert shown.stdout == '{"cash": 1}'
+    assert not planted.exists()
+    assert "Qxt0ken" not in (store / ".git" / "config").read_text() + r.stdout + r.stderr
+
+
+def test_push_steps_share_one_git_helper():
+    """The four push steps define the same sgit() (one reviewed definition, copied: the tick runs live's scripts,
+    so a helper script would reach it only after CI promotes it)."""
+    from test_workflows import _step_script
+    defs = set()
+    for wf, jobs in PUSHERS.items():
+        for names in jobs.values():
+            for n in names:
+                run = _step_script(wf, n)
+                defs.add(run[run.index("sgit() {"):run.index("}\n", run.index("; f'")) + 2])
+    assert len(defs) == 1, defs
 
 
 # ---- overlay_content.sh: price files from main are checked like JSON ----
@@ -275,19 +382,28 @@ def _tarball(path: Path, n: int = 2) -> None:
         t.add(src / "price_sources.csv", arcname="price_sources.csv")
 
 
-def _insider_env(tmp_path, answers: list[str]):
+def _insider_env(tmp_path, answers: list[str], asset: str | None = None):
     """A fake gh that answers each `release download` from `answers` in turn: ok (full release), missing (no
-    tarball, as mid-clobber), corrupt (a cut-short tarball), down (a network error), none (no release)."""
+    tarball, as mid-clobber), corrupt (a cut-short tarball), down (a network error), none (no release). A download
+    with `-p '*.csv.gz'` (the small files only) gets just those files. `gh api` prints `asset` (the prices.tar.gz
+    id and upload time) or fails when it is None. Every call is logged with whether it saw a token."""
     good = tmp_path / "good.tar.gz"
     _tarball(good)
     bindir, state = tmp_path / "bin", tmp_path / "answers"
-    bindir.mkdir()
+    bindir.mkdir(exist_ok=True)
     state.write_text("\n".join(answers) + "\n")
+    (tmp_path / "asset").write_text(asset or "")
     (bindir / "gh").write_text(f"""#!/bin/bash
+echo "$1 token=${{GH_TOKEN:+yes}} $*" >> {tmp_path / "calls"}
+if [ "$1" = api ]; then
+  [ -s {tmp_path / "asset"} ] || {{ echo "HTTP 502" >&2; exit 1; }}
+  cat {tmp_path / "asset"}; echo; exit 0
+fi
 a=$(head -n 1 {state}); sed -i 1d {state}
-while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done
+small=""
+while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; [ "$1" = -p ] && small=$2; shift; done
 case "$a" in
-  ok) cp {good} "$d/prices.tar.gz"; echo rows > "$d/purchases.csv.gz";;
+  ok) if [ -z "$small" ]; then cp {good} "$d/prices.tar.gz"; fi; echo rows > "$d/purchases.csv.gz"; echo new > "$d/recent.csv.gz";;
   missing) echo rows > "$d/purchases.csv.gz";;
   corrupt) head -c 40 {good} > "$d/prices.tar.gz";;
   down) echo "connection reset" >&2; exit 1;;
@@ -295,16 +411,23 @@ case "$a" in
 esac
 """)
     (bindir / "gh").chmod(0o755)
+    # tar reports whether it was handed the token (it must not be: security scan L3).
+    real_tar = shutil.which("tar")
+    (bindir / "tar").write_text(f'#!/bin/bash\necho "tar token=${{GH_TOKEN:+yes}}" >> {tmp_path / "calls"}\nexec {real_tar} "$@"\n')
+    (bindir / "tar").chmod(0o755)
     (bindir / "sleep").write_text("#!/bin/sh\nexit 0\n")
     (bindir / "sleep").chmod(0o755)
-    return {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r"}
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r", "GH_TOKEN": "t0ken"}
+    env.pop("INSIDER_ASSET_KEY", None)
+    return env
 
 
-def _insiders(tmp_path, answers):
+def _insiders(tmp_path, answers, asset=None, extra_env=None, args=()):
     ws = tmp_path / "ws"
     ws.mkdir(exist_ok=True)
-    r = subprocess.run([BASH, str(ROOT / "scripts" / "get_insider_data.sh")], cwd=ws, capture_output=True,
-                       text=True, env=_insider_env(tmp_path, answers), timeout=60)
+    env = {**_insider_env(tmp_path, answers, asset), **(extra_env or {})}
+    r = subprocess.run([BASH, str(ROOT / "scripts" / "get_insider_data.sh"), *args], cwd=ws, capture_output=True,
+                       text=True, env=env, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
     return ws / "data" / "insiders", r.stdout
 
@@ -337,6 +460,111 @@ def test_insider_download_on_a_fresh_checkout_leaves_whale_waiting(tmp_path):
 def test_insider_download_without_a_release(tmp_path):
     d, out = _insiders(tmp_path, ["none"])
     assert "no insider-data release yet" in out and not (d / "prices").exists()
+
+
+# ---- E3 (efficiency scan, Dec 24): the 83 MB tarball only when the release asset changed ----
+
+ASSET = "123456-2026-12-24T01:55:00Z"
+KEY = "123456-2026-12-24T01-55-00Z"
+
+
+def _calls(tmp_path) -> list[str]:
+    f = tmp_path / "calls"
+    return f.read_text().splitlines() if f.exists() else []
+
+
+def test_insider_asset_key_is_cache_safe_and_never_fails(tmp_path):
+    _, out = _insiders(tmp_path, [], asset=ASSET, args=["--asset-key"])
+    assert out.strip() == KEY
+    (tmp_path / "calls").unlink()
+    _, out = _insiders(tmp_path, [], asset=None, args=["--asset-key"])     # the release can't be read
+    assert out.strip() == ""
+    _, out = _insiders(tmp_path, [], asset="1-x;rm -rf /", args=["--asset-key"])
+    assert out.strip() == ""                                                # anything odd is no key at all
+
+
+def test_insider_full_download_records_the_asset_and_keeps_no_tarball(tmp_path):
+    d, out = _insiders(tmp_path, ["ok"], asset=ASSET)
+    assert (d / "prices.asset").read_text().strip() == KEY
+    assert not (d / "prices.tar.gz").exists()                               # unpacked, never cached twice
+    assert (d / "recent.csv.gz").exists() and (d / "price_sources.csv").exists()
+    assert "insider data ready: 2 price files" in out
+
+
+def test_insider_cache_hit_skips_the_tarball(tmp_path):
+    """The cache step put back the price files of this exact asset: only the small .csv.gz files are fetched."""
+    d = tmp_path / "ws" / "data" / "insiders"
+    (d / "prices").mkdir(parents=True)
+    (d / "prices" / "OLD.csv").write_text(HEAD)
+    (d / "prices.asset").write_text(KEY + "\n")
+    d2, out = _insiders(tmp_path, ["ok"], asset=ASSET, extra_env={"INSIDER_ASSET_KEY": KEY})
+    assert [p.name for p in (d2 / "prices").iterdir()] == ["OLD.csv"]       # the cached files, untouched
+    assert (d2 / "recent.csv.gz").read_text() == "new\n" and not (d2 / "prices.tar.gz").exists()
+    downloads = [c for c in _calls(tmp_path) if c.startswith("release")]
+    assert len(downloads) == 1 and "-p *.csv.gz" in downloads[0]
+    assert not any(c.startswith("api") for c in _calls(tmp_path))          # the workflow's key, not a second read
+    assert "no tarball download" in out
+
+
+def test_insider_changed_asset_downloads_again(tmp_path):
+    d = tmp_path / "ws" / "data" / "insiders"
+    (d / "prices").mkdir(parents=True)
+    (d / "prices" / "OLD.csv").write_text(HEAD)
+    (d / "prices.asset").write_text("999-2026-12-23T01-55-00Z\n")          # an older asset's files
+    d2, _ = _insiders(tmp_path, ["ok"], asset=ASSET)
+    assert sorted(p.name for p in (d2 / "prices").iterdir()) == ["QX0.csv", "QX1.csv"]
+    assert (d2 / "prices.asset").read_text().strip() == KEY
+
+
+def test_insider_cache_hit_keeps_the_files_when_the_small_download_fails(tmp_path):
+    d = tmp_path / "ws" / "data" / "insiders"
+    (d / "prices").mkdir(parents=True)
+    (d / "prices" / "OLD.csv").write_text(HEAD)
+    (d / "purchases.csv.gz").write_text("old")
+    (d / "prices.asset").write_text(KEY + "\n")
+    d2, out = _insiders(tmp_path, ["down", "down", "down"], extra_env={"INSIDER_ASSET_KEY": KEY})
+    assert [p.name for p in (d2 / "prices").iterdir()] == ["OLD.csv"] and (d2 / "purchases.csv.gz").read_text() == "old"
+    assert "::warning::" in out
+
+
+def test_insider_without_a_key_downloads_in_full_and_records_nothing(tmp_path):
+    d = tmp_path / "ws" / "data" / "insiders"
+    (d / "prices").mkdir(parents=True)
+    (d / "prices.asset").write_text(KEY + "\n")
+    d2, _ = _insiders(tmp_path, ["ok"], asset=None)                         # the release can't be read
+    assert sorted(p.name for p in (d2 / "prices").iterdir()) == ["QX0.csv", "QX1.csv"]
+    assert not (d2 / "prices.asset").exists()                               # no stale version left behind
+
+
+def test_insider_token_goes_to_gh_only(tmp_path):
+    _insiders(tmp_path, ["ok"], asset=ASSET)
+    calls = _calls(tmp_path)
+    assert any(c.startswith("tar ") for c in calls)
+    for c in calls:
+        assert ("token=yes" in c) == (not c.startswith("tar ")), c
+
+
+def _whale_steps(wf: str, job: str) -> dict:
+    steps = _wf(wf)["jobs"][job]["steps"]
+    return {s.get("name"): (i, s) for i, s in enumerate(steps) if s.get("name")}
+
+
+@pytest.mark.parametrize("wf, job", [("tick.yml", "tick"), ("ci.yml", "live-data-check")])
+def test_whale_cache_is_keyed_on_the_release_asset(wf, job):
+    st = _whale_steps(wf, job)
+    (iv, ver), (ic, cache), (iw, whale), (ip, panel) = (st["Whale data version"], st["Whale price files cache"],
+                                                        st["Whale bot data"], st["Price panel cache"])
+    assert iv < ic < iw < ip
+    assert ver["id"] == "whale" and "--asset-key" in ver["run"] and "GITHUB_OUTPUT" in ver["run"]
+    # Only with a live script that knows the key (an older one would treat --asset-key as a full download).
+    assert "grep -q INSIDER_ASSET_KEY scripts/get_insider_data.sh" in ver["run"]
+    assert cache["uses"].startswith("actions/cache@") and cache["if"] == "steps.whale.outputs.key != ''"
+    assert cache["with"]["key"] == "insider-prices-${{ steps.whale.outputs.key }}"
+    assert set(cache["with"]["path"].split()) == {"data/insiders/prices", "data/insiders/price_sources.csv",
+                                                  "data/insiders/prices.asset"}
+    assert whale["env"]["INSIDER_ASSET_KEY"] == "${{ steps.whale.outputs.key }}"
+    assert "data/insiders/prices.asset" in panel["with"]["key"] and "prices.tar.gz" not in panel["with"]["key"]
+    assert not panel["with"]["path"].startswith("data/insiders")
 
 
 # ---- retries: Kalshi on 5xx and timeouts, Alpaca once before Yahoo, pip once, all inside the budget ----

@@ -20,8 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: live, persist-credentials: false }
+      # No saved token in store/.git (security scan M1, Dec 24): the update below reads Kalshi, rivals, Yahoo and
+      # Alpaca while this job holds a write token, so only the Save state step gets it, for its own git push.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: data, path: store }
+        with: { ref: data, path: store, persist-credentials: false }
       - name: Code from live (passed CI), content from main
         run: |
           scripts/overlay_content.sh
@@ -30,8 +32,30 @@ jobs:
       # Every package is checked against its hash in the lock file. Tried again once after 15 s if PyPI hiccups.
       - run: |
           pip install --require-hashes -r requirements.lock || { sleep 15; pip install --require-hashes -r requirements.lock; }
-      - name: Whale bot data
+      # The 83 MB insider price tarball is downloaded only when the release asset changed (efficiency scan E3, Dec 24):
+      # its id and upload time key a cache of the unpacked price files, and on a hit only the small filings files
+      # are fetched. The key is empty (no cache, the full download as before) if the release can't be read, or until
+      # live's get_insider_data.sh knows the key.
+      - name: Whale data version
+        id: whale
         env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          key=""
+          if grep -q INSIDER_ASSET_KEY scripts/get_insider_data.sh; then key=$(scripts/get_insider_data.sh --asset-key); fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Whale price files cache
+        if: steps.whale.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/insiders/prices
+            data/insiders/price_sources.csv
+            data/insiders/prices.asset
+          key: insider-prices-${{ steps.whale.outputs.key }}
+      - name: Whale bot data
+        env:
+          GH_TOKEN: ${{ github.token }}   # passed to gh only (the script unsets it for everything else)
+          INSIDER_ASSET_KEY: ${{ steps.whale.outputs.key }}
         run: scripts/get_insider_data.sh
       # Merged price history as one file (data/cache, plain arrays, never pickle); arena/data.py checks its own
       # content key and rebuilds it if any price file differs, so a stale or missing cache only costs time.
@@ -39,7 +63,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/cache
-          key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
+          key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.asset', 'requirements.lock') }}
       # Kalshi's series list, fetched once a New York day (arena/live.py _series_today). Its own cache entry, keyed on
       # the day: the panel cache above never saves on a hit, so the list kept there was fetched again every tick
       # (performance scan P2/E8, Dec 24). The first update that scans writes the file and saves it after the job; later
@@ -138,15 +162,23 @@ jobs:
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: |
           if [ -f scripts/tick_status.sh ]; then scripts/tick_status.sh store || true; fi
+      # The only step that pushes (M1). The token reaches git through a credential helper that reads PUSH_TOKEN from
+      # this step's environment for github.com only: never on a command line, never printed, never saved in .git.
+      # The store's own hooks and credential helpers are switched off for these git calls.
       - name: Save state
         working-directory: store
+        env: { PUSH_TOKEN: "${{ github.token }}" }
         run: |
-          git config user.name "arena-bot"
-          git config user.email "arena-bot@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet && exit 0
-          git commit -qm "tick $(date -u +%Y-%m-%dT%H:%MZ)"
-          ok=0; for i in 1 2 3 4; do git pull -q --rebase origin data && git push -q origin HEAD:data && ok=1 && break; sleep $((i*5)); done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
+          sgit() {
+            git -c core.hooksPath=/dev/null -c credential.helper= -c credential.https://github.com.helper= \
+              -c 'credential.https://github.com.helper=!f() { if [ "$1" = get ]; then echo username=x-access-token; echo "password=$PUSH_TOKEN"; fi; }; f' "$@"
+          }
+          sgit config user.name "arena-bot"
+          sgit config user.email "arena-bot@users.noreply.github.com"
+          sgit add -A
+          sgit diff --cached --quiet && exit 0
+          sgit commit -qm "tick $(date -u +%Y-%m-%dT%H:%MZ)"
+          ok=0; for i in 1 2 3 4; do sgit pull -q --rebase origin data && sgit push -q origin HEAD:data && ok=1 && break; sleep $((i*5)); done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }
       - name: Assemble site
         run: |
           mkdir -p _site/data
@@ -173,7 +205,9 @@ jobs:
   # GitHub skips many scheduled runs (Dec 21: 3 of ~60 ticks started on schedule). Any tick that does start, at any
   # hour, makes sure a heartbeat is running; the heartbeat then starts a tick every 15 minutes in market hours and
   # every 60 minutes otherwise (it works out which itself).
+  # Only on scheduled ticks (efficiency scan E6, Dec 24): a tick the heartbeat started means a heartbeat is running.
   keepalive:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

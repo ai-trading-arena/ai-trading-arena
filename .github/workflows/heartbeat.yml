@@ -7,16 +7,14 @@ name: Market-day heartbeat
 # starts also starts one if none is running (tick.yml, keepalive), so one run getting through is enough.
 # It also starts the nightly job if GitHub hasn't by 02:00 UTC (Tue-Sat).
 # The listed start times are backups. It starts other workflows only (actions: write), reads no secrets and
-# touches no data.
+# touches no data. Three weekday backups since Dec 24 (efficiency scan E11; six before): before the open in both
+# EST and EDT, around the winter open, and midday. Every scheduled tick also starts a heartbeat (tick.yml keepalive).
 on:
   workflow_dispatch:
   schedule:
     - cron: "7 13 * * 1-5"
-    - cron: "37 13 * * 1-5"
     - cron: "17 14 * * 1-5"
-    - cron: "47 15 * * 1-5"
     - cron: "27 17 * * 1-5"
-    - cron: "7 19 * * 1-5"
     - cron: "53 2,8 * * *"         # off-hours backups (nights and weekends)
     - cron: "53 14,20 * * 0,6"
 permissions:

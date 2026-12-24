@@ -37,7 +37,8 @@ jobs:
         run: bandit -q -r arena scripts -ll
       - name: Website check (every tab, phone and desktop, light and dark)
         run: |
-          python -m playwright install --with-deps chromium
+          # Only the headless shell the checks run on (security scan L5: Playwright publishes no hash; SECURITY.md).
+          python -m playwright install --with-deps --only-shell chromium
           python scripts/ui_smoke.py out/ui
       - name: Family card fits (every variant, footer visible)
         run: python -m pytest -q tests/test_card_fit.py   # skipped in the first pytest run, before Chromium is installed
@@ -117,14 +118,33 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements.lock
-      - name: Whale bot data
+      # As the tick does it (E3): the price tarball only when the release asset changed.
+      - name: Whale data version
+        id: whale
         env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          key=""
+          if grep -q INSIDER_ASSET_KEY scripts/get_insider_data.sh; then key=$(scripts/get_insider_data.sh --asset-key); fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Whale price files cache
+        if: steps.whale.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/insiders/prices
+            data/insiders/price_sources.csv
+            data/insiders/prices.asset
+          key: insider-prices-${{ steps.whale.outputs.key }}
+      - name: Whale bot data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSIDER_ASSET_KEY: ${{ steps.whale.outputs.key }}
         run: scripts/get_insider_data.sh
       - name: Price panel cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/cache
-          key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
+          key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.asset', 'requirements.lock') }}
       - name: One trading update on a copy of the real data
         env:
           KALSHI_CACHE_DIR: .cache/kalshi   # as the tick sets it (its series cache step); empty here, so one fetch
