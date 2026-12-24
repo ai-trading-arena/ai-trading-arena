@@ -60,9 +60,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12", cache: pip }
       - run: pip install --require-hashes -r requirements.lock
-      - name: Price history (Yahoo; Alpaca market data fills a finished day Yahoo is missing)
+      - name: Price history (Alpaca market data for the latest days, Yahoo for the long history and as the backup)
         env:
-          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}       # read-only market data; owner approved Dec 23
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}       # read-only market data; owner approved Dec 23 and Dec 24
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python scripts/fetch_history.py
       - name: Event calendar (Fed decisions, inflation reports)
