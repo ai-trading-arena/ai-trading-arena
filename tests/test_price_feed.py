@@ -60,7 +60,8 @@ def test_tick_without_prices_trades_nothing(tmp_path, monkeypatch):
         a = state(sid, cid)
         if a.get("kind") == "event":
             continue
-        assert len(a["trades"]) == len(b["trades"]), f"{sid}/{cid} traded with no prices"
+        trades = lambda st: [t for t in st["trades"] if t.get("side") != "DIVIDEND"]   # a fund payout is not a trade
+        assert len(trades(a)) == len(trades(b)), f"{sid}/{cid} traded with no prices"
         assert a.get("last_prices") == b.get("last_prices"), f"{sid}/{cid} lost its last prices"
 
 
