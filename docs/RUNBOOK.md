@@ -145,8 +145,24 @@ simulated money; nothing on this page can move real money.
   then `python scripts/release_check.py ../store` (it works on a copy; add the secrets as env variables to match).
   Fix on `main` and push; the next CI run checks again. If it looks like an outside hiccup that slipped through
   (an error from a site we read), use "Re-run failed jobs" once. Never push to `live` by hand to get around it.
-- **The check runs at whatever time CI runs:** outside market hours it's a crypto-and-settlement update with the
-  site build, which still exercises the guard, the books and the site on the real data.
+- **Three passes, each on its own fresh copy (Dec 24, arch review finding 4):**
+  1. **Real time:** the update at whatever time CI runs, with live quotes. Pushes mostly land at night, so this is
+     usually a crypto-and-settlement update with the site build (it still exercises the guard, the books and the
+     site on the real data).
+  2. **Next trading day, 9:46 ET, offline:** every bot's daily decision, Moonshot's options (against a made-up
+     listed chain) and the League recipes.
+  3. **Next trading day, 10:05 ET, offline:** the same plus Crystal Ball's market scan.
+
+  Passes 2 and 3 use the dress rehearsal's offline tick (`scripts/dry_run.py --at`, through `ARENA_DRY_RUN_AT`):
+  quotes are the last daily close, Kalshi markets are a small sample, and rivals, Alpaca and the option chain are
+  never called, so an outside service can't make them flaky. They get the League roster and the private words,
+  like the tick. "Next trading day" is always after today, so a check at 9 PM and one at 11 AM test the same
+  morning. The same rules block (crash, guard still blocking, new book mismatch, missing site file, a new bot
+  error) and the same rules warn; a pass that runs past 3 minutes blocks (it calls nothing outside, so that is a
+  hang). An `::error::` line from these passes is labelled with the date, the time and "(offline)".
+- **Reproduce one market pass** on your copy: `ARENA_DRY_RUN_AT=2026-12-28T09:46 scripts/tick_update.sh <copy>`
+  (never on the real store). Together the passes add about a minute to the job (each is one process start, the
+  price panel from the cache and a few seconds of engine time); the job's limit is 16 minutes.
 ## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
 
 - **What it is:** a practice run of the switch from practice to Season 1 (Dec 31 close, the Jan 1-3 holiday and

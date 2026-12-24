@@ -64,10 +64,13 @@ jobs:
   # branch is checked out without credentials and nothing is committed or pushed. Only pushes to main get the
   # secrets (fork pull requests never do, and other branches don't promote). An outside source being down only
   # warns; the candidate crashing, the guard blocking or books not matching their ledgers stops `promote`.
+  # Pushes mostly land at night, so the check then runs two more updates on fresh copies, offline (dress-rehearsal
+  # quotes, options and Kalshi markets), at the next trading day's 9:46 and 10:05 ET: the daily decisions, Moonshot's
+  # options, the League recipes and Crystal Ball's scan run on the real data before every release too.
   live-data-check:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     permissions:
       contents: read
     steps:
