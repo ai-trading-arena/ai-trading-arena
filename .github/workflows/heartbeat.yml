@@ -1,8 +1,8 @@
 name: Market-day heartbeat
 # GitHub often skips frequent scheduled runs, so this job is the arena's clock, around the clock. It stays up and
 # starts the trading tick itself: every 15 minutes in market hours (9:00 AM to 4:50 PM ET on NYSE trading days) and
-# every 60 minutes at other times (nights, weekends, holidays) so crypto holdings are still marked and their stops
-# checked. scripts/heartbeat_mode.py decides the mode in New York time. A job can run 6 hours at most, so each run
+# every 30 minutes at other times (nights, weekends, holidays) so crypto holdings, margined ones included, are still
+# marked and their stops and margin checked (60 minutes until Dec 24; architecture review P1-10). scripts/heartbeat_mode.py decides the mode in New York time. A job can run 6 hours at most, so each run
 # hands off to a fresh one when its time or its mode ends. Only one heartbeat runs at a time, and every tick that
 # starts also starts one if none is running (tick.yml, keepalive), so one run getting through is enough.
 # It also starts the nightly job if GitHub hasn't by 02:00 UTC (Tue-Sat).
@@ -37,7 +37,7 @@ jobs:
           sparse-checkout: |
             arena
             scripts
-      - name: Start ticks (every 15 min in market hours, every 60 min otherwise), then hand off
+      - name: Start ticks (every 15 min in market hours, every 30 min otherwise), then hand off
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -72,7 +72,8 @@ jobs:
           out=$(python3 scripts/heartbeat_mode.py) || { echo "::error::heartbeat_mode.py failed"; exit 1; }
           eval "$out"
           case "${mode:-}:${interval:-}:${until:-}" in
-            market:900:[0-9]*|offhours:3600:[0-9]*|off*:3600:[0-9]*) ;;
+            # 1800 since Dec 24; 3600 is still accepted so this file and a live branch from before then agree.
+            market:900:[0-9]*|offhours:1800:[0-9]*|offhours:3600:[0-9]*) ;;
             *) echo "::error::heartbeat_mode.py gave an unexpected answer"; exit 1;;
           esac
           echo "Mode: $mode, a tick every $((interval / 60)) min until $(date -u -d "@$until" +%H:%MZ)."

@@ -7,6 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }   # full history: the commit-message scan sees every pushed commit
@@ -57,6 +58,32 @@ jobs:
           fi
           git log $range --format='%an%n%ae%n%B' | python -m arena.privacy -
 
+  # Workflow lint (architecture review, Dec 24). The heartbeat dispatches tick.yml from main and GitHub runs
+  # schedules from main, so a typo in a workflow file would reach the trading ticks before any other check: actionlint
+  # catches bad YAML, unknown keys, broken expressions and job graphs, and (through the runner's shellcheck, errors
+  # only) shell syntax errors in `run:` steps. The tool is pinned by version and SHA-256 and runs no repo code.
+  workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: actionlint (pinned release, checksum verified)
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          SHELLCHECK_OPTS: --severity=error
+        run: |
+          tgz="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/$tgz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tgz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/$tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -version
+          "$RUNNER_TEMP/actionlint" -color -pyflakes=
+
   # Release check (after the Dec 23 outage, when a guard change passed every fixture test and then failed every
   # tick on the real data for 30 minutes): one full trading update with this commit's code, set up exactly as
   # tick.yml sets it up, on a COPY of the data branch (scripts/release_check.py runs scripts/tick_update.sh, the
@@ -100,9 +127,10 @@ jobs:
   # The bots run code from the `live` branch. After every check above passes on main, move live forward to the
   # tested commit (fast-forward only: a slower, older run never moves it back), then redeploy the website from it.
   promote:
-    needs: [test, live-data-check]
+    needs: [test, workflow-lint, live-data-check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       actions: write

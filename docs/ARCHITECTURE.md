@@ -139,13 +139,13 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | Workflow | When | Typical run |
 |---|---|---|
 | `tick.yml` | Every 15 min on weekdays, about 8 AM to 5 PM ET (an hour later in summer time); hourly on weeknights and every 4 h on weekends (crypto). Its `keepalive` job starts a heartbeat if none is running in market hours | ~3 min |
-| `heartbeat.yml` | Runs around the clock, one at a time: starts `tick.yml` every 15 min in market hours (9 AM to 50 min after the close, New York time, NYSE days) and every 60 min otherwise (crypto marks and stops), handing off to a fresh run before GitHub's 6-hour job limit. Any tick that runs starts a heartbeat if none is running (`keepalive` job in tick.yml); several backup start times too. Tick's own schedule is the last backup | up to ~6 h per run, mostly sleeping |
+| `heartbeat.yml` | Runs around the clock, one at a time: starts `tick.yml` every 15 min in market hours (9 AM to 50 min after the close, New York time, NYSE days) and every 30 min otherwise (crypto marks, stops and margin; 60 min until Dec 24), handing off to a fresh run before GitHub's 6-hour job limit. Any tick that runs starts a heartbeat if none is running (`keepalive` job in tick.yml); several backup start times too. Tick's own schedule is the last backup | up to ~6 h per run, mostly sleeping |
 | `nightly.yml` | 8:37 PM ET Mon to Fri (9:37 PM in summer time): daily prices, Fed and CPI event calendar, insider and Kalshi data, official final results for a finished season, then the official backtest and goal odds. A late scheduled run skips itself if the heartbeat already started tonight's run (`once` job) | 11 to 13 min |
 | `pages.yml` | When the dashboard, engine, config, backtests or reports change on main (and after the family card). The nightly's own commit uses the workflow token, which starts no push workflows, so new backtests and odds show up at the next tick | ~1 min |
 | `family-card.yml` | Saturday 9:41 AM ET: the family card, plus the work card on the first Saturday of a month | a few min |
 | `insiders.yml` | Quarterly, or on demand: SEC insider purchases (with officer title and market cap at filing time) + prices (Yahoo, then Alpaca's read-only market data for stocks Yahoo lacks, owner approved Dec 23), published as the `insider-data` release | ~15 to 20 min |
 | `kalshi.yml` | Monthly, or on demand: settled Kalshi markets for Crystal Ball's backtest, published as the `kalshi-data` release | hours (5.5 h limit) |
-| `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard; on main also `live-data-check` (one update with the new code on a copy of the real data branch); then `promote` moves `live` to the tested `main` commit | a few min |
+| `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard, workflow lint (`workflow-lint`: actionlint pinned by version and SHA-256, with shellcheck's error checks on `run:` steps); on main also `live-data-check` (one update with the new code on a copy of the real data branch); then `promote` moves `live` to the tested `main` commit | a few min |
 | `roster-check.yml` | By hand, right after updating the `FAMILY_LEAGUE` secret: checks ids, nicknames, recipes, League rules and private words, naming problems by player id only | ~1 min |
 | `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |
 | `monitor.yml` | Hourly: `python -m arena.monitor` (is everything OK right now: updates on time, every bot decided today, bets settling, books match ledgers, prices, Claude's Pick, website, data releases, other workflows' latest runs). Read-only; fails (so GitHub emails the owner) only on a FAIL, once a day per set of problems | under 1 min |
@@ -154,7 +154,34 @@ Ticks share the `arena-writer` concurrency group, so two ticks never write state
 (`arena-nightly`) and the family card (`arena-card`) have their own queues, because GitHub keeps only one waiting
 run per group; each writes files a tick doesn't and retries its push with `pull --rebase`. GitHub's scheduler can be late by a few minutes; the engine
 uses the actual quote time, never the scheduled time. A health check flags
-missed ticks on the dashboard.
+missed ticks on the dashboard. Every job has a `timeout-minutes` (a test checks it), so a hung download can't hold
+a queue for GitHub's 6-hour default; the nightly's `fetch` job stops at 60 minutes (it takes about 12).
+
+**What reaches the bots without passing CI, and how each is guarded (architecture review, Dec 24):**
+- **Workflow files.** The heartbeat starts `tick.yml` with `ref=main`, and GitHub always runs schedules from main,
+  so `tick.yml` and `heartbeat.yml` themselves run from main the moment they are pushed (the code they run still
+  comes from `live`). Guards: CI's `workflow-lint` job (actionlint) and `tests/test_external_calls.py`, which
+  parses every workflow, runs `bash -n` on every `run:` step, and checks that `tick.yml` and `heartbeat.yml` keep
+  their critical structure (live checkout, step order, permissions, queues, timeouts, hand-off). Residual risk: a
+  push to main reaches the next tick before CI finishes, so a workflow change that is valid but wrong still runs
+  once. Closing it needs ticks dispatched with `ref=live`, which needs an owner setting (BACKLOG, owner decisions).
+  The nightly must stay on `ref=main` because it commits prices to the branch it was started on.
+- **Nightly content from main** (`scripts/overlay_content.sh`): JSON files must parse, and price files
+  (`data/history/*.csv`) must have the usual columns, dates in increasing order, a finite positive close on every
+  row, no day-to-day move over 5x, and must not end earlier than the live copy. A file that fails keeps the live
+  copy (or is left out if live has none) with a warning. If main can't be fetched after 3 tries, the update goes
+  on with live's copies.
+- **The insider tarball** (`scripts/get_insider_data.sh`): the nightly's `--clobber` upload deletes and re-uploads
+  the file, so a tick can find it missing or cut short. The script tries 3 times, checks the tarball unpacks, swaps
+  it in only then, and never fails the job: Whale Watcher waits if it has no data.
+
+**Retries on outside calls**, all inside the tick's 4-minute budget (`arena/tickctx.py`): Alpaca quotes and option
+chains are asked again once after 1 s on a timeout, dropped connection, 429 or 5xx while 45 s of budget remain,
+then fall back to Yahoo or the model price; Kalshi retries a 429 or 5xx up to twice and a timeout or dropped
+connection once (2 s, then 4 s backoff); `git fetch` of main's content tries 3 times; the tick's `pip install`
+tries twice (pip also retries each download itself); saving state retries its push 4 times. If Yahoo is fully
+down at night, the nightly's price step is being changed to take recent daily bars from Alpaca first
+(`scripts/fetch_history.py`, separate change).
 
 ### 4.4 Claude loop (scheduled cloud sessions on your account)
 Each job is a **repo skill** in `.claude/skills/`, so every session follows the
@@ -340,6 +367,7 @@ the two scheduled tasks at it (claude.ai, Routines). Trading itself never depend
 - **What becomes visible:** code, strategies, simulated trades and balances.
 - **Never visible:** API keys and your tax profile (GitHub Secrets, encrypted, not exposed to forks or pull requests), and the Control Room (private claude.ai page).
 - **Future competitors:** use nicknames on the public dashboard.
+- **Outside calls:** every request we make goes through `arena/safety.py`'s `safe_get` (host allowlist, https only, redirects checked hop by hop), with one honest exception: yfinance has its own HTTP stack (curl_cffi), so its Yahoo price reads don't pass through `safe_get`. It is only used to read prices from Yahoo's hosts, in four files a test lists (`tests/test_external_calls.py`), sends no keys, and Yahoo can't take orders. Wrapping its session was judged not robust enough (its redirects and cookie fetches happen inside curl).
 - **Rival arenas:** the only network reads besides market data are the rival scoreboards in `config/rivals.json` (exact `*.github.io` hosts, https, timeout and size cap via `arena/safety.py`), fetched on our side; the page's `connect-src` stays `'self'`.
 - **Hardening:** no `pull_request_target` workflows; fork PRs need approval to run; Issues and Projects are off (no public comments); no secrets in code.
 - **Private-words guard:** the `PRIVATE_WORDS` secret lists real names, schools and towns. Every tick, nightly run and push is checked (`arena/privacy.py`), including JSON- and HTML-escaped forms and code files. In ticks, the website and the family card a match is hidden first (a League player shows by id, other text becomes "(hidden)") and checked again; if anything is still left, the website keeps its last version and the bots' trades are still saved. See docs/RUNBOOK.md for what to do when it trips.

@@ -20,6 +20,7 @@ jobs:
   # always run in full.
   once:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: { actions: read }
     outputs:
       skip: ${{ steps.check.outputs.skip }}
@@ -53,6 +54,9 @@ jobs:
     needs: once
     if: needs.once.outputs.skip != 'true'
     runs-on: ubuntu-latest
+    # About 12 minutes on a normal night. A hung download must not hold the nightly queue for GitHub's 6-hour
+    # default (architecture review, Dec 24); the heartbeat's 02:00 UTC backstop sees a run already made tonight.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

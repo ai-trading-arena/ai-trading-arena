@@ -9,7 +9,16 @@ rather than a public issue. Don't include personal information in a report.
 ## How it is protected
 - Simulation only: brokerage order and account addresses are blocked in code (`arena/safety.py`) and by tests.
 - Least-privilege GitHub Actions: each job gets only the permissions it needs; fork pull requests need approval
-  and never see secrets; no `pull_request_target` workflows.
+  and never see secrets; no `pull_request_target` workflows. Every action is pinned to a commit SHA, every job has
+  a timeout, and CI lints every workflow with actionlint (pinned by version and SHA-256) before `live` moves.
+- Outside calls: our code reads the network only through `arena/safety.py`'s `safe_get` (host allowlist, https,
+  redirects checked). One exception, stated plainly: yfinance uses its own HTTP stack, so its reads of Yahoo
+  prices don't pass the allowlist in code. It is used only for Yahoo prices, in the files `tests/test_external_calls.py`
+  lists, and sends no keys.
+- Known gap: workflow files run from `main` as soon as they are pushed (the heartbeat dispatches ticks with
+  `ref=main`, and schedules always use main), before CI has passed. The bots' code still comes from `live`; the
+  lint and structure tests above catch broken files, and dispatching from `live` is an open owner decision
+  (docs/ARCHITECTURE.md 4.3).
 - The release check (`live-data-check` in `ci.yml`) gets the same secrets as the trading tick, and only on pushes to `main`: it checks the data branch out read-only, without credentials, has `contents: read` only, and never commits or pushes. Inside `scripts/tick_update.sh` (shared with the tick) the update never sees `PRIVATE_WORDS` and the guard never sees the League roster or the market-data keys. Its log shows what a tick's log shows; private League accounts appear by id only.
 - `scripts/security_check.sh` runs before every push: dependency CVEs, a Python security linter (bandit), the
   simulation-only safety tests, a secret-pattern scan and the private-words guard.

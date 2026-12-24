@@ -27,7 +27,7 @@ def _today_et() -> date:
 
 def _market_day(t: str) -> str | None:
     """The New York date of an equity point taken on a trading day at or after the 9:30 AM open, else None.
-    Off-hours ticks write a point every hour at night and on weekends; those don't make a day "today"."""
+    Off-hours ticks write a point every 30 minutes at night and on weekends; those don't make a day "today"."""
     try:
         dt = datetime.fromisoformat(str(t))
     except ValueError:
