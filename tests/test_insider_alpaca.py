@@ -216,3 +216,15 @@ def test_picks_unchanged_when_alpaca_adds_nothing(tmp_path, keys, monkeypatch):
         assert strategies.whale_picks(df, a.close.iloc[i], a.adv().iloc[i], day, p) == \
             strategies.whale_picks(df, b.close.iloc[i], b.adv().iloc[i], day, p)
     assert strategies.whale_picks(df, a.close.iloc[20], a.adv().iloc[20], a.dates[20], p) == ["QXBIG", "QXMID"]
+
+
+def test_one_company_cuts_a_reused_ticker():
+    """Backlog Dec 23: two companies on one ticker, years apart. Keep the stretch with the filing date."""
+    old = pd.DataFrame({"Close": 0.1}, index=pd.bdate_range("2023-06-01", "2023-10-31"))
+    new = pd.DataFrame({"Close": 25.0}, index=pd.bdate_range("2026-11-02", "2026-12-22"))
+    both = pd.concat([old, new])
+    assert fi.one_company(both, "2023-09-15")["Close"].eq(0.1).all()          # filed during the first company
+    assert fi.one_company(both, "2026-12-01")["Close"].eq(25.0).all()         # filed during the second
+    assert fi.one_company(both, "2024-05-01")["Close"].eq(0.1).all()          # in the gap: the stretch before it
+    assert len(fi.one_company(both, None)) == len(both)                        # no filing date: unchanged
+    assert len(fi.one_company(old, "2023-09-15")) == len(old)                  # no gap: unchanged

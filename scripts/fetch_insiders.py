@@ -344,6 +344,26 @@ def plausible_bars(d: pd.DataFrame) -> pd.DataFrame:
     return out[~out.index.duplicated(keep="last")].sort_index()
 
 
+GAP_DAYS = 30   # a gap longer than this in a stock's daily bars means the ticker changed hands
+
+
+def one_company(d: pd.DataFrame, asof: str | None) -> pd.DataFrame:
+    """Alpaca can return one ticker's bars for two different companies that used it years apart (SDC ended at
+    $0.075 in Oct 2023 and the ticker restarted at $24.93 in Nov 2026; backlog, Dec 23). Cut the bars at every gap
+    longer than GAP_DAYS and keep the stretch that holds `asof` (the symbol's last filing date), or the last
+    stretch that started before it. With no asof, or no gap, the bars are unchanged."""
+    if d is None or len(d) < 2 or not asof:
+        return d
+    starts = [0] + [i for i in range(1, len(d)) if (d.index[i] - d.index[i - 1]).days > GAP_DAYS]
+    if len(starts) == 1:
+        return d
+    when = pd.Timestamp(asof)
+    pieces = [d.iloc[a:b] for a, b in zip(starts, starts[1:] + [len(d)])]
+    hold = [x for x in pieces if x.index[0] <= when <= x.index[-1] + pd.Timedelta(days=GAP_DAYS)]
+    before = [x for x in pieces if x.index[0] <= when]
+    return (hold or before or pieces[:1])[-1]
+
+
 def _bars_frame(bars: list[dict]) -> pd.DataFrame | None:
     from arena import calendar as cal
     recs = []
@@ -438,6 +458,8 @@ def alpaca_prices(tickers: list[str], dest: Path, asof: dict | None = None, *, c
         for t, bars in rows.items():
             d = _bars_frame(bars)
             if d is not None:
+                d = one_company(d, key)
+            if d is not None and len(d) > 20:
                 d.round(4).to_csv(dest / f"{t}.csv")
                 got.append(t)
 
