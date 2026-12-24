@@ -30,6 +30,9 @@ class Panel:
     # adv()/vol() results by window (performance review, Dec 23): a tick asked for the same full-panel rolling
     # averages once per bot. Same numbers, computed once per panel. Callers must not modify what they get back.
     _memo: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    # The hash of every input file (_input_key) when load_panel built it with the cache on; None otherwise. Lets a
+    # caller cache results computed from this exact history (arena/recipe.py's comparison windows, Dec 24).
+    key: str | None = field(default=None, repr=False, compare=False)
 
     @property
     def dates(self) -> pd.DatetimeIndex:
@@ -228,6 +231,7 @@ def load_panel(symbols: list[str] | None = None, calendar: str = "SPY", insiders
     if panel is None:
         panel = _build_panel(files, calendar)
         _save_cache(path, key, panel)
+    panel.key = key
     return panel
 
 

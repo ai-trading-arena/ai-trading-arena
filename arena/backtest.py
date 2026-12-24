@@ -38,6 +38,21 @@ def _row(df, i) -> dict:
     return {k: float(v) for k, v in r.items() if isinstance(v, (int, float)) and math.isfinite(v) and v > 0}
 
 
+def _rows(df) -> list[dict]:
+    """[_row(df, i) for every row], built from one numpy array (performance scan P4, Dec 24: the per-row .iloc
+    took about 1.3 s per Sim). Same dicts: same keys in column order, same values. Frames with any column that
+    is not float64 (whose row values _row would treat differently) take the plain per-row path."""
+    if not all(d == np.float64 for d in df.dtypes):
+        return [_row(df, i) for i in range(len(df.index))]
+    arr = df.to_numpy(dtype=float)
+    cols = list(df.columns)
+    ok = np.isfinite(arr) & (arr > 0)
+    out = []
+    for r, m in zip(arr.tolist(), ok.tolist()):
+        out.append({c: v for c, v, g in zip(cols, r, m) if g})
+    return out
+
+
 class Sim:
     def __init__(self, panel: Panel, params: dict, rules: dict | None = None, intraday_stops: bool = False):
         self.p = panel
@@ -46,18 +61,25 @@ class Sim:
         self.targets = target_series(panel, params)
         self.adv = panel.adv()
         self.vol = panel.vol()
-        self.opens = [_row(panel.open, i) for i in range(len(panel.dates))]
-        self.closes = [_row(panel.close, i) for i in range(len(panel.dates))]
+        # Plain arrays and column positions for the per-day lookups in meta() and the options' volatility row.
+        self._adv_a, self._adv_c = self.adv.to_numpy(dtype=float), {c: j for j, c in enumerate(self.adv.columns)}
+        self._vol_a, self._vol_c = self.vol.to_numpy(dtype=float), {c: j for j, c in enumerate(self.vol.columns)}
+        self.opens = _rows(panel.open)
+        self.closes = _rows(panel.close)
         self.day = [d.strftime("%Y-%m-%d") for d in panel.dates]
-        self.lows = [_row(panel.low, i) for i in range(len(panel.dates))] if intraday_stops else None
+        self.lows = _rows(panel.low) if intraday_stops else None
         self.divs = _day_payouts(panel, self.day)
+
+    def vol_row(self, i) -> dict:
+        """{symbol: 20-day volatility} on day i, leaving out the missing ones (the option model's input)."""
+        return {c: v for c, v in zip(self._vol_c, self._vol_a[i].tolist()) if v == v}
 
     def meta(self, i, syms) -> dict:
         out = {}
         for s in syms:
-            if s not in self.adv.columns:
+            if s not in self._adv_c:
                 continue   # options: priced by the model, slippage from the option fee schedule
-            a, v = self.adv.iat[i, self.adv.columns.get_loc(s)], self.vol.iat[i, self.vol.columns.get_loc(s)]
+            a, v = self._adv_a[i, self._adv_c[s]], self._vol_a[i, self._vol_c[s]]
             out[s] = {"adv": float(a) if math.isfinite(a) else None, "vol": float(v) if math.isfinite(v) else None}
         return out
 
@@ -78,7 +100,7 @@ class Sim:
             if has_opts:
                 from . import options as opt
                 today = date.fromisoformat(self.day[i])
-                v20 = {k: float(v) for k, v in self.vol.iloc[i - 1].items() if v == v}
+                v20 = self.vol_row(i - 1)
                 opt.settle_expired(acct, op, today, self.day[i] + "T09:30:00")
                 if legs:
                     tgt = opt.recipe_options(tgt, acct, op, today, legs)
@@ -175,19 +197,30 @@ def _workers(n_jobs: int) -> int:
     return min(want, 8)
 
 
-def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None, length: int = WINDOW) -> dict:
+def window_starts(sim: Sim, step: int = 5, since: str | None = None, length: int = WINDOW) -> list[int]:
+    """The day numbers windows() starts a fresh account on."""
+    return [i for i in range(max(WARMUP, 1), len(sim.day) - length, step) if not since or sim.day[i] >= since]
+
+
+def window_rows(sim: Sim, goal: float, cash: float, starts: list[int], length: int = WINDOW) -> list[dict]:
+    """One result row per start day (each window is its own account, so a row never depends on the others)."""
     global _SIM
-    n = len(sim.day)
-    starts = [i for i in range(max(WARMUP, 1), n - length, step) if not since or sim.day[i] >= since]
     jobs = [(i, length, cash, goal) for i in starts]
     _SIM = sim
     w = _workers(len(jobs))
     if w > 1:
         import multiprocessing as mp
         with mp.get_context("fork").Pool(w) as pool:
-            res = pool.map(_one_window, jobs, chunksize=max(1, len(jobs) // (w * 4)))   # map keeps the order
-    else:
-        res = [_one_window(j) for j in jobs]
+            return pool.map(_one_window, jobs, chunksize=max(1, len(jobs) // (w * 4)))   # map keeps the order
+    return [_one_window(j) for j in jobs]
+
+
+def windows(sim: Sim, goal: float, cash: float, step: int = 5, since: str | None = None, length: int = WINDOW) -> dict:
+    return summarize(window_rows(sim, goal, cash, window_starts(sim, step, since, length), length), goal, cash)
+
+
+def summarize(res: list[dict], goal: float, cash: float) -> dict:
+    """windows()' summary of the window rows."""
     at = np.array([r["after_tax"] for r in res])
     mult = at / cash
     return {

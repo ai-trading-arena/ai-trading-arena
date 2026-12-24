@@ -121,7 +121,7 @@ class Account:
         return self.long_qty(sym) - self.short_qty(sym)
 
     def positions(self) -> dict:
-        out = {s: self.long_qty(s) for s, lots in self.s["lots"].items() if lots and self.long_qty(s) > EPS}
+        out = {s: q for s, lots in self.s["lots"].items() if lots and (q := self.long_qty(s)) > EPS}
         for s, lots in (self.s.get("shorts") or {}).items():
             q = self.short_qty(s)
             if lots and q > EPS:

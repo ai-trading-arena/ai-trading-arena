@@ -277,7 +277,7 @@ Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site 
 - [ ] **P1:** per-phase timings in the run log (Kalshi series vs sweep with page count, quotes, rivals, site build, option chain).
 - [ ] **P2 (same as E8):** the Kalshi series list's daily cache likely never survives between ticks (actions/cache never saves on a hit), so it's refetched on every scan tick: give it its own cache keyed on the ET date. Likely several seconds on about 24 ticks a day.
 - [ ] **P3:** CI: one shared store across tests/test_release_check.py (194 s of 630 s locally) and pinned pytest-xdist: test job about 360 s to 150-200 s.
-- [ ] **P4:** recipe check: cache the S&P, Nasdaq and gold comparison windows and build Sim price dicts with numpy: 21-27 s to about 7-10 s per check (matters while entries are open, to Jan 2).
+- [x] Done Dec 24: **P4:** recipe check: cache the S&P, Nasdaq and gold comparison windows (data/cache/compare-*.json, plain JSON keyed on the history hash, engine code, settings and rules) and build Sim price dicts with numpy: 21-29 s to about 5-9 s per check on one core, outputs byte-identical.
 - [ ] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night.
 - [ ] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick).
 - [ ] **P8:** cache the installed Python environment keyed on the lock hash (6-8 s per tick job; supply-chain care).
