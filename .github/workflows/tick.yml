@@ -114,6 +114,7 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          KALSHI_CACHE_DIR: .cache/kalshi   # same as the update step (test_tick_rollback checks the env matches)
           PREV_SHA: ${{ steps.decide.outputs.previous_sha }}
         run: |
           export LIVE_SHA; LIVE_SHA=$(git rev-parse HEAD)
