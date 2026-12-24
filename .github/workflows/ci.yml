@@ -132,6 +132,9 @@ jobs:
 
   # The bots run code from the `live` branch. After every check above passes on main, move live forward to the
   # tested commit (fast-forward only: a slower, older run never moves it back), then redeploy the website from it.
+  # First the commit live is leaving is recorded as `live-previous` (owner approved, Dec 24): the code the tick's
+  # automatic rollback runs if the new release crashes twice in a row. This job is the only writer of both branches,
+  # and both move by fast-forward only (no force push; the ruleset blocks one anyway).
   promote:
     needs: [test, workflow-lint, live-data-check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -150,5 +153,20 @@ jobs:
           if git rev-parse -q --verify origin/live >/dev/null && ! git merge-base --is-ancestor origin/live "$GITHUB_SHA"; then
             echo "live already has a newer tested commit: leaving it"; exit 0
           fi
+          # live-previous: the current live, as a fast-forward (created the first time). If that fails, warn and
+          # still promote: the release matters more, and only the rollback is unavailable until the next one.
+          if old=$(git rev-parse -q --verify origin/live) && [ "$old" != "$GITHUB_SHA" ]; then
+            git fetch -q origin live-previous 2>/dev/null || true
+            if git rev-parse -q --verify origin/live-previous >/dev/null && ! git merge-base --is-ancestor origin/live-previous "$old"; then
+              msg="live-previous is not behind live, so it was not moved (no force push): no rollback for this release"
+              echo "::warning::$msg"; echo "- $msg" >> "$GITHUB_STEP_SUMMARY"
+            elif git push origin "$old:refs/heads/live-previous"; then
+              echo "- live-previous recorded: \`${old:0:12}\` (the tick's rollback code if this release crashes twice)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              msg="could not record live-previous: this release is promoted without a rollback (the next release tries again)"
+              echo "::warning::$msg"; echo "- $msg" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           git push origin "$GITHUB_SHA:refs/heads/live"
+          echo "- live moved to \`${GITHUB_SHA:0:12}\`" >> "$GITHUB_STEP_SUMMARY"
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main

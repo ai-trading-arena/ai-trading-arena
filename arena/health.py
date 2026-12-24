@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from . import calendar as cal, schedule, store
 
 # Limits come from config/schedule.json (the one expected-schedule table): "tick" and "prices".
-SLOW_SECONDS = schedule.load()["tick"]["slow_seconds"]   # tick budget (performance review, Dec 21); hard limit 8 minutes
+SLOW_SECONDS = schedule.load()["tick"]["slow_seconds"]   # tick budget (performance review, Dec 21); hard limit 10 minutes (the tick job, rollback included)
 EXPECTED_PER_DAY = (16 * 60 - (9 * 60 + 30)) // schedule.load()["tick"]["market"]["every_min"]   # 26 on a full day
 
 

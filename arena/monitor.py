@@ -207,8 +207,12 @@ class Checks:
         if len(scans) >= cb["min_scans"] and len(skipped) > len(scans) * cb["skipped_scans_fail_share"]:
             self.add(FAIL, "kalshi", f"Crystal Ball: skipped {len(skipped)} of its {len(scans)} scans today "
                                      "(prediction-market data problem; Kalshi may be down; RUNBOOK section g).")
+        if last.get("rolled_back"):   # tick.yml's automatic rollback (P0-3): the bots run the release before live
+            self.add(WARN, "rollback", "Running on the previous code: the newest release failed twice; Claude's checks will fix it "
+                     f"(release {last.get('live_code') or '?'} crashed, the latest update ran {last.get('previous_code') or '?'}; "
+                     "fix forward on main, RUNBOOK section k).")
         if (last.get("seconds") or 0) > self.sc["tick"]["warn_seconds"]:
-            self.add(WARN, "slow", f"Trading updates: the latest one took {last['seconds']:.0f} seconds (the limit is 8 minutes).")
+            self.add(WARN, "slow", f"Trading updates: the latest one took {last['seconds']:.0f} seconds (one update should stay under 7 minutes; the job stops at 10).")
         self.last_tick = last
 
     def skips(self) -> None:
@@ -602,13 +606,17 @@ class Checks:
 def status(now: datetime | None = None, root: Path | None = None, runs=None, releases=None, site=None,
            live_sha: str | None = None) -> dict:
     now = (now or datetime.now(timezone.utc)).astimezone(cal.ET)
-    checks = Checks(now, root or config.ROOT, runs, releases, site, live_sha).run()
+    c = Checks(now, root or config.ROOT, runs, releases, site, live_sha)
+    checks = c.run()
+    last = getattr(c, "last_tick", None) or {}
+    rollback = ({"live": last.get("live_code"), "previous": last.get("previous_code"), "at": last.get("t")}
+                if last.get("rolled_back") else None)
     fails = [c for c in checks if c["level"] == FAIL]
     warns = [c for c in checks if c["level"] == WARN]
     head = ("All OK" if not fails and not warns else
             f"{len(fails)} problem{'s' * (len(fails) != 1)}, {len(warns)} to watch")
     return {"checked": now.isoformat(timespec="seconds"), "verdict": head, "fails": len(fails), "warns": len(warns),
-            "checks": checks, "fail_key": fail_key(now, checks)}
+            "checks": checks, "fail_key": fail_key(now, checks), "rollback": rollback}
 
 
 def fail_key(now: datetime, checks: list[dict]) -> str:
@@ -708,7 +716,8 @@ def build_status(res: dict, prev=None, live_sha: str | None = None, content_sha:
             "verdict": res["verdict"], "fail_key": res["fail_key"], "day": schedule.day_kind(now.date()), "mode": mode,
             "next": _next_event(now), "stale_warn_after": warn_at, "stale_fail_after": fail_at,
             "needs_owner": any(l["needs_owner"] for l in lines),
-            "code": (live_sha or "")[:12] or None, "content": (content_sha or "")[:12] or None, "checks": lines}
+            "code": (live_sha or "")[:12] or None, "content": (content_sha or "")[:12] or None,
+            "rolled_back": bool(res.get("rollback")), "rollback": res.get("rollback"), "checks": lines}
 
 
 def write_status(store_dir: Path, res: dict, live_sha: str | None = None, content_sha: str | None = None) -> dict:
@@ -720,7 +729,7 @@ def write_status(store_dir: Path, res: dict, live_sha: str | None = None, conten
     prev = _read_json(store_dir / "status.json")
     doc = build_status(res, prev, live_sha, content_sha, pat)
     if pat is not None and privacy.scan_text(json.dumps(doc, indent=1), pat):
-        doc = {k: doc[k] for k in ("schema", "generated", "overall", "stale_warn_after", "stale_fail_after")}
+        doc = {k: doc[k] for k in ("schema", "generated", "overall", "stale_warn_after", "stale_fail_after", "rolled_back")}
         doc.update(summary=HIDDEN, checks=[])
         print("::warning::status.json matched the private-words list after hiding its lines; only the overall level is kept")
     (store_dir / "status.json").write_text(json.dumps(doc, indent=1) + "\n")
