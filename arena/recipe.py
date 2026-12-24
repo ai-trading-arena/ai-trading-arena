@@ -20,12 +20,14 @@ broker, margin calls, interest, borrow fees and option model as the bots' backte
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import sys
 
 from . import config
-from .backtest import Sim, windows
-from .data import load_panel
+from .backtest import WINDOW, Sim, summarize, window_rows, window_starts, windows
+from .data import Panel, _cache_dir, load_panel
 from .strategies import check_recipe, describe_recipe, league_rules, recipe_legs
 
 
@@ -52,7 +54,10 @@ def report(p: dict) -> dict:
     rows = {}
     for name, params in (("recipe", p),) + COMPARE:
         # The League's season rules, the same broker and the same option model as the bots' backtests.
-        w = windows(Sim(panel, params, rules), None, cash, since=since)
+        if name == "recipe":
+            w = windows(Sim(panel, params, rules), None, cash, since=since)
+        else:
+            w = summarize([r for r in compare_rows(panel, params, rules, cash) if r["start"] >= since], None, cash)
         rows[name] = {k: w[k] for k in ("n", "profit", "median", "p10", "p90", "worst", "best", "lose_half",
                                         "wipeout")}
     out["backtest"] = rows
@@ -79,6 +84,59 @@ def _hold(sym: str) -> dict:
 
 # Simple things anyone could do instead, so a player sees whether the clever mix beat them.
 COMPARE = (("S&P 500", _hold("SPY")), ("Nasdaq", _hold("QQQ")), ("Gold", _hold("GLD")))
+
+
+# The comparison windows are the same for every recipe (only the start date filter differs), so they are cached
+# (performance scan P4, Dec 24): one JSON file per benchmark in data/cache/ (git-ignored), holding the rows of
+# every window from the first possible start. The key covers everything a row depends on: the price history
+# (the panel cache's hash of every input file), the engine's code, the effective fee/margin/tax settings, the
+# universe, the season rules, the benchmark, the cash and the window length. JSON only: loading a file can never
+# run code, and one whose key does not match is ignored and rewritten. ARENA_PANEL_CACHE=0 turns it off too.
+_COMPARE_VERSION = 1
+
+
+def _engine_hash() -> str:
+    h = hashlib.blake2b(digest_size=16)
+    for f in sorted((config.ROOT / "arena").glob("*.py")):
+        b = f.read_bytes()
+        h.update(f"|{f.name}|{len(b)}|".encode())
+        h.update(b)
+    return h.hexdigest()
+
+
+def _compare_key(panel: Panel, params: dict, rules: dict, cash: float) -> str:
+    parts = {"v": _COMPARE_VERSION, "panel": panel.key, "engine": _engine_hash(), "arena": config.arena(),
+             "universe": config.universe(), "rules": rules, "params": params, "cash": cash, "length": WINDOW}
+    return hashlib.blake2b(json.dumps(parts, sort_keys=True, default=str).encode(), digest_size=20).hexdigest()
+
+
+def compare_rows(panel: Panel, params: dict, rules: dict, cash: float) -> list[dict]:
+    """backtest.window_rows for a comparison holding, every window from the first start (filter by "start" for
+    a later since), read from the cache when the key matches. Same rows as computing them afresh."""
+    use = panel.key is not None and os.environ.get("ARENA_PANEL_CACHE", "1") != "0"
+    if use:
+        key = _compare_key(panel, params, rules, cash)
+        path = _cache_dir() / f"compare-{hashlib.blake2b(key.encode(), digest_size=8).hexdigest()}.json"
+        try:
+            got = json.loads(path.read_text())
+            if (isinstance(got, dict) and got.get("key") == key and isinstance(got.get("rows"), list) and all(
+                    isinstance(r, dict) and isinstance(r.get("start"), str)
+                    and all(isinstance(r.get(k), (int, float)) for k in ("after_tax", "min_equity"))
+                    for r in got["rows"])):
+                return got["rows"]
+        except (OSError, ValueError):
+            pass
+    sim = Sim(panel, params, rules)
+    rows = window_rows(sim, None, cash, window_starts(sim))
+    if use:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"key": key, "rows": rows}))
+            os.replace(tmp, path)   # atomic: a second check running at the same time never reads half a file
+        except OSError:
+            pass
+    return rows
 
 
 def verdict(rows: dict) -> str:

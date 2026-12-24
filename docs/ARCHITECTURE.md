@@ -283,7 +283,7 @@ main branch                              data branch (written by workflows only)
 ```
 
 Insider filings and Kalshi history are GitHub release files (`insider-data`, `kalshi-data`), downloaded when needed.
-The merged price panel is cached in `data/cache/` (not committed; ticks keep it with the Actions cache).
+The merged price panel is cached in `data/cache/` (not committed; ticks keep it with the Actions cache). The recipe check's S&P 500, Nasdaq-100 and gold comparison windows are cached there too (`compare-*.json`, plain JSON, keyed on the panel's input hash, the engine's code, the effective settings and the season rules).
 
 - **Size:** a season with 4 competitors produces about 5 MB of ledgers; the daily price files on `main` are about 13 MB in all, rewritten nightly. The data branch is not squashed: workflows check out only its latest snapshot, state files total about 22 KB, so it grows roughly 15 to 30 MB a season (measured Dec 21), and branch protection forbids rewriting its history.
 - **Scaling to more competitors:** state is one small JSON per competitor, so each tick costs about +1 s per 10 competitors. A season with 20 competitors still finishes a tick in under a minute.
