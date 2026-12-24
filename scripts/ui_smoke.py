@@ -198,6 +198,38 @@ def timeline_day_problems(browser, url: str) -> list[str]:
     return out
 
 
+# The market-hours banner (P-20261224-1), decided in the browser from the calendar dates: visitors in any time zone
+# get New York's day. A hand-made calendar, so the check doesn't depend on today's date.
+MARKET_CAL = {"until": "2027-01-20", "closed": {"2026-12-25": "Christmas", "2027-01-01": "New Year's Day",
+                                                "2027-01-18": "Martin Luther King Jr. Day"}, "half": {"2026-12-24": "13:00"}}
+MARKET_CASES = (
+    ("2026-12-25T17:00:00Z", "Stock market closed today (Christmas). Crystal Ball and crypto still trade."),
+    ("2026-12-26T17:00:00Z", "Stock market closed for the weekend. It opens Monday at 9:30 AM ET. Crystal Ball and crypto still trade."),
+    ("2027-01-16T17:00:00Z", "Stock market closed for the weekend. It opens Tuesday at 9:30 AM ET. Crystal Ball and crypto still trade."),
+    ("2026-12-24T15:00:00Z", "Half day: the stock market closes at 1 PM ET today."),
+    ("2026-12-24T19:30:00Z", "Half day: the stock market closed at 1 PM ET today. Crystal Ball and crypto still trade."),
+    ("2026-12-25T04:00:00Z", "Half day: the stock market closed at 1 PM ET today. Crystal Ball and crypto still trade."),
+    ("2026-12-28T15:00:00Z", ""),
+    ("2027-02-06T17:00:00Z", ""),   # past the calendar's end: say nothing
+)
+
+
+def market_day_problems(browser, url: str) -> list[str]:
+    out = []
+    for tz in ("Asia/Tokyo", "America/Los_Angeles"):
+        ctx = browser.new_context(timezone_id=tz)
+        page = ctx.new_page()
+        page.route(lambda u: not u.startswith(url), lambda r: r.fulfill(status=404, body="not available in tests"))
+        page.goto(url)
+        got = page.evaluate("""async ([cal, cases]) => {
+            const m = await import("./js/leaderboard.js");
+            return cases.map(([t]) => m.marketDayText(cal, new Date(t)));
+        }""", [MARKET_CAL, [list(c) for c in MARKET_CASES]])
+        out += [f"market banner in {tz} at {t}: got {g!r}, wanted {w!r}" for (t, w), g in zip(MARKET_CASES, got) if g != w]
+        ctx.close()
+    return out
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -284,6 +316,7 @@ def main(out_dir: str = "out/ui") -> int:
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
         problems += timeline_day_problems(b, url)
+        problems += market_day_problems(b, url)
         b.close()
     srv.shutdown()
     print("\n".join(problems) or f"website check passed: {len(TABS)} tabs x phone/desktop x light/dark")
