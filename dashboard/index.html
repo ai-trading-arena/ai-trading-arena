@@ -125,6 +125,10 @@
         <h3>The benchmark</h3>
         <p>"S&amp;P 500 (buy &amp; hold)" buys an S&amp;P 500 ETF on day one and never trades. Any bot that can't beat it after costs and taxes isn't adding value.</p>
 
+        <h3>System status</h3>
+        <!-- data/status.json: every trading update checks the whole arena against its schedule (js/status.js). -->
+        <p id="system-status" class="sys-status" role="status">Checking...</p>
+
         <h3>Safety</h3>
         <p>Simulation only. The code can only read market data; brokerage trading endpoints are blocked and checked automatically on every change. No real money exists anywhere in this system.</p>
       </div>

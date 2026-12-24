@@ -148,7 +148,7 @@ budget, so a beginner's agent and a Claude agent compete on equal terms.
 | `ci.yml` | Every push: tests, CVE scan, bandit, website check, private-words guard, workflow lint (`workflow-lint`: actionlint pinned by version and SHA-256, with shellcheck's error checks on `run:` steps); on main also `live-data-check` (one real-time update with the new code on a copy of the real data branch, then the next trading day's 9:46 and 10:05 ET updates offline on fresh copies); then `promote` moves `live` to the tested `main` commit | a few min |
 | `roster-check.yml` | By hand, right after updating the `FAMILY_LEAGUE` secret: checks ids, nicknames, recipes, League rules and private words, naming problems by player id only | ~1 min |
 | `codeql.yml` | Every push to main and weekly: CodeQL security scan | a few min |
-| `monitor.yml` | Hourly: `python -m arena.monitor` (is everything OK right now: updates on time, every bot decided today, bets settling, books match ledgers, prices, Claude's Pick, website, data releases, other workflows' latest runs). Read-only; fails (so GitHub emails the owner) only on a FAIL, once a day per set of problems | under 1 min |
+| `monitor.yml` | On demand, plus an hourly backup cron: the same `python -m arena.monitor` every tick already runs at its end (section 4.3a). Read-only; it never fails a run and never emails (owner, Dec 23): FAIL lines show as warnings in the run summary | under 1 min |
 
 Ticks share the `arena-writer` concurrency group, so two ticks never write state at the same time. The nightly
 (`arena-nightly`) and the family card (`arena-card`) have their own queues, because GitHub keeps only one waiting
@@ -182,6 +182,31 @@ connection once (2 s, then 4 s backoff); `git fetch` of main's content tries 3 t
 tries twice (pip also retries each download itself); saving state retries its push 4 times. If Yahoo is fully
 down at night, the nightly's price step is being changed to take recent daily bars from Alpaca first
 (`scripts/fetch_history.py`, separate change).
+
+### 4.3a Monitoring: the schedule and status.json (Dec 24)
+The principle (architecture review, Dec 24): GitHub Actions heals infrastructure, Claude heals code, and the owner is
+contacted only for what only the owner can do. Each layer watches the one below it through one file.
+
+- **Expected schedule:** `config/schedule.json` is the one table of what should happen when, in New York time and
+  calendar-aware (trading day, half day, holiday, weekend, season start and end): tick cadence and gap limits in and
+  out of market mode, the first tick by 9:05, every live non-pending bot decided by 9:50 (FAIL the same day at
+  10:30), Crystal Ball's daily scan, consecutive bot skips, Yahoo-backup limits, the nightly, official finals, the
+  family card, Claude's Pick, content and data-release freshness, `live` against CI's newest green commit, the
+  website's lag and status.json's own age. `arena/schedule.py` loads it (built-in defaults with the same numbers if it
+  is broken); `arena/monitor.py`, `arena/health.py` and `scripts/heartbeat_mode.py` read their limits from it, so the
+  alarms and the clock always agree. `python -m arena.schedule [date]` prints a day's plan.
+- **Self-check in every tick:** after the update and the private-words guard, the tick's `Self-check (status.json)`
+  step (`scripts/tick_status.sh`, `continue-on-error`, 2-minute limit, no trading secrets) reads the run list and
+  releases with the workflow token (`actions: read`), runs the monitor and writes `status.json` on the data branch
+  and `site/status.json`, which the Save state step commits and the Pages artifact publishes as `data/status.json`.
+- **status.json:** generated time, overall OK/WARN/FAIL and since when, a one-line summary, day type and mode, the
+  next expected event, `stale_warn_after` and `stale_fail_after`, code and content commits, and one line per check
+  (`id`, `level`, plain `text`, `since`, `needs_owner`). Ids only; lines matching the private-words list are hidden.
+- **Dead-man:** every tick rewrites it, so its age says whether the arena is alive (20 minutes in market hours, 75
+  otherwise; WARN at 1.5x, FAIL at 3x). `python -m arena.monitor --watch status.json` is the whole watchdog check,
+  on the public file, with no credentials. The About tab's System status line (`dashboard/js/status.js`) reads it too.
+- **Nothing emails.** The monitor and the self-check never fail a run; Claude's scheduled checks read status.json and
+  fix what they can, and tell the owner only about `needs_owner` lines or a FAIL they could not fix.
 
 ### 4.4 Claude loop (scheduled cloud sessions on your account)
 Each job is a **repo skill** in `.claude/skills/`, so every session follows the

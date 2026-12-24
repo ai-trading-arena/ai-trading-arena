@@ -81,7 +81,7 @@ def _steps(job: dict) -> list[str]:
 def test_tick_workflow_keeps_its_critical_structure():
     doc = _wf("tick.yml")
     assert "workflow_dispatch" in _on(doc)                                 # the heartbeat starts it
-    assert doc["permissions"] == {"contents": "write"}
+    assert doc["permissions"] == {"contents": "write", "actions": "read"}   # actions: read for the self-check (status.json)
     assert doc["concurrency"] == {"group": "arena-writer", "cancel-in-progress": False}
     tick = doc["jobs"]["tick"]
     assert int(tick["timeout-minutes"]) <= 10 and "permissions" not in tick

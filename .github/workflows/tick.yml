@@ -9,6 +9,7 @@ on:
     - cron: "23 */4 * * 0,6"             # weekends every 4 h (crypto)
 permissions:
   contents: write     # the tick pushes state to the data branch; Pages rights live only on the deploy job
+  actions: read       # the self-check reads the run list (CI on main for live vs main, the nightly, the clock)
 concurrency:
   group: arena-writer
   cancel-in-progress: false
@@ -61,6 +62,17 @@ jobs:
           git -C store checkout -q -- site 2>/dev/null || true
           git -C store clean -fdq -- site
           env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy store
+      # The end-of-tick self-check: the monitor (limits in config/schedule.json) writes store/status.json and
+      # store/site/status.json, saved with this tick and published with the site. It never fails the tick.
+      - name: Self-check (status.json)
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: |
+          if [ -f scripts/tick_status.sh ]; then scripts/tick_status.sh store || true; fi
       - name: Save state
         working-directory: store
         run: |

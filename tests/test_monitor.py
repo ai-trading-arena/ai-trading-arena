@@ -53,14 +53,17 @@ def test_healthy_arena_is_all_ok(arena):
 
 def test_late_ticks_warn_then_fail_by_market_hours(arena):
     root = arena[1]
-    assert _levels(_run(root, NOW + timedelta(minutes=40)))["tick_age"] == "WARN"
-    res = _run(root, NOW + timedelta(minutes=70))
+    # config/schedule.json: in market hours WARN after 25 minutes (one tick missed), FAIL after 45 (two in a row).
+    assert _levels(_run(root, NOW + timedelta(minutes=10)))["tick_age"] == "OK"
+    assert _levels(_run(root, NOW + timedelta(minutes=25)))["tick_age"] == "WARN"
+    res = _run(root, NOW + timedelta(minutes=40))
     assert _levels(res)["tick_age"] == "FAIL" and res["fail_key"].startswith("2026-12-22-")
     # Overnight one tick an hour is normal: 70 minutes is fine, 5 hours is not.
     night = datetime(2026, 12, 22, 22, 0, tzinfo=cal.ET)
     runs = arena[0] / "runs" / "2026-12.jsonl"
     runs.write_text(json.dumps({"t": (night - timedelta(minutes=70)).isoformat(), "warnings": []}) + "\n")
     assert _levels(_run(root, night))["tick_age"] == "OK"
+    assert _levels(_run(root, night + timedelta(minutes=30)))["tick_age"] == "WARN"    # 100 minutes
     assert _levels(_run(root, night + timedelta(hours=4)))["tick_age"] == "FAIL"
 
 
@@ -71,8 +74,11 @@ def test_green_tick_that_trades_nothing_is_caught(arena):
     st = json.loads(f.read_text())
     st["last_decision"] = "2026-12-21"
     f.write_text(json.dumps(st))
+    # Due by 9:50 AM ET: still nothing at 10:05 is a WARN, at 10:30 a FAIL the same day (not only the next day).
+    assert "late_decision" not in _levels(_run(root, datetime(2026, 12, 22, 10, 0, tzinfo=cal.ET)))
+    assert _levels(_run(root, datetime(2026, 12, 22, 10, 10, tzinfo=cal.ET)))["late_decision"] == "WARN"
     res = _run(root)
-    assert _levels(res)["late_decision"] == "WARN" and "rehearsal/qxbot" in monitor.text(res)
+    assert _levels(res)["missed_decision"] == "FAIL" and "rehearsal/qxbot" in monitor.text(res)
     # The next trading day it has missed a whole day: that's a FAIL.
     nxt = datetime(2026, 12, 23, 9, 50, tzinfo=cal.ET)
     (store / "runs" / "2026-12.jsonl").write_text(json.dumps({"t": (nxt - timedelta(minutes=5)).isoformat(), "warnings": []}) + "\n")

@@ -583,3 +583,7 @@ details.allhist > div { margin-top: 12px; }
 .pick-diary h4 { margin: 0 0 6px; font-size: 14px; }
 .pick-diary p { margin: 6px 0 0; text-wrap: pretty; }
 .pick-diary b { font-variant-numeric: tabular-nums; }
+/* System status line (About tab, js/status.js) */
+.sys-status { padding-left: 10px; border-left: 4px solid var(--good); }
+.sys-status[data-level="WARN"] { border-left-color: var(--series-4); }
+.sys-status[data-level="FAIL"] { border-left-color: var(--bad); }

@@ -2,6 +2,13 @@
 
     STORE_DIR=../store python -m arena.monitor [--runs runs.json] [--releases releases.json] [--site summary.json]
                                                [--json out.json] [--fail-key out.txt] [--now ISO]
+                                               [--live-sha SHA] [--write-status STORE]
+    python -m arena.monitor --watch status.json [--now ISO]      # the dead-man check a watchdog runs
+
+Every limit comes from config/schedule.json (arena/schedule.py), the one table of what should happen when.
+Every tick runs this at its end (scripts/tick_status.sh) and writes STORE/status.json and STORE/site/status.json:
+the arena's one status file (time, overall OK/WARN/FAIL, one plain line per check with since-when and needs_owner).
+Its age is also the dead-man signal: `--watch` reads one and says FAIL when it is older than the schedule allows.
 
 Reads only local files: the data branch checkout (STORE_DIR), this checkout's content from main (price history,
 event calendar, backtest, Claude's Pick, changelog) and, when given, three JSON files a workflow or the watchdog
@@ -18,18 +25,17 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import re
 import sys
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import calendar as cal, config, store
+from . import calendar as cal, config, schedule, store
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
 _RANK = {FAIL: 0, WARN: 1, OK: 2}
-
-DECIDE_BY = time(10, 30)        # stock bots decide on the first regular-hours update after 9:45 AM ET
-CRYSTAL_BY = time(11, 0)        # Crystal Ball looks for bets from 10 AM ET, every day
-SETTLE_GRACE = timedelta(hours=36)   # a bet whose market closed this long ago should have settled
+_SKIP = re.compile(r"^(.+?) skipped this update: (.*)$")
 
 
 def _dt(s) -> datetime | None:
@@ -63,6 +69,63 @@ def _read_json(p: Path):
         return None
 
 
+def _mins(td: timedelta) -> float:
+    return td.total_seconds() / 60
+
+
+def gap_limits(now: datetime, kind: str = "tick") -> tuple[str, timedelta, timedelta, timedelta]:
+    """(mode, expected interval, WARN age, FAIL age) for ticks or for status.json at `now`, from the schedule.
+    Market limits apply in the heartbeat's market mode once it has run long enough for a market update to be due,
+    so the last off-hours tick is not judged by the 15-minute rule at 9:01."""
+    sc = schedule.load()
+    t = now.astimezone(cal.ET)
+    if kind == "status":
+        st = sc["status"]
+        m_every, o_every = st["market_max_age_min"], st["offhours_max_age_min"]
+        m = (m_every, m_every * st["warn_factor"], m_every * st["fail_factor"])
+        o = (o_every, o_every * st["warn_factor"], o_every * st["fail_factor"])
+    else:
+        mk, of = sc["tick"]["market"], sc["tick"]["offhours"]
+        m = (mk["every_min"], mk["warn_gap_min"], mk["fail_gap_min"])
+        o = (of["every_min"], of["warn_gap_min"], of["fail_gap_min"])
+    w = schedule.market_window(t.date())
+    mode, (every, warn, fail) = ("offhours", o)
+    if w and w[0] <= t < w[1]:
+        mode = "market"
+        if t - w[0] >= timedelta(minutes=m[1]):
+            every, warn, fail = m
+    return mode, timedelta(minutes=every), timedelta(minutes=warn), timedelta(minutes=fail)
+
+
+def _display_names() -> dict[str, str]:
+    """Nickname -> id for every family competitor this process can see: League players from the FAMILY_LEAGUE
+    roster when it happens to be set (the tick's self-check never gets it), and any family-owned entry in the season
+    files. status.json speaks in ids only, so a line that somehow names a player is rewritten with the id. Bot names
+    (Moonshot, Claude's Pick ...) are not nicknames and stay."""
+    out = {}
+    try:
+        roster = json.loads(os.environ.get("FAMILY_LEAGUE") or "{}").get("competitors") or {}
+    except (ValueError, AttributeError):
+        roster = {}
+    seasons = [roster]
+    for p in sorted((config.CONFIG_DIR / "seasons").glob("*.json")):
+        s = _read_json(p) or {}
+        seasons.append({k: v for k, v in (s.get("competitors") or {}).items() if (v or {}).get("owner") == "family"})
+    for comps in seasons:
+        for cid, c in (comps or {}).items():
+            name = (c or {}).get("name") if isinstance(c, dict) else None
+            if isinstance(name, str) and len(name) >= 2 and name != cid:
+                out.setdefault(name, cid)
+    return out
+
+
+def ids_only(text: str, names: dict[str, str] | None = None) -> str:
+    names = _display_names() if names is None else names
+    for name in sorted(names, key=len, reverse=True):
+        text = re.sub(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", names[name], text, flags=re.I)
+    return text
+
+
 def _prev_trading_day(d: date) -> date:
     d -= timedelta(days=1)
     while not cal.is_trading_day(d):
@@ -71,7 +134,10 @@ def _prev_trading_day(d: date) -> date:
 
 
 class Checks:
-    def __init__(self, now: datetime, root: Path, runs=None, releases=None, site=None):
+    def __init__(self, now: datetime, root: Path, runs=None, releases=None, site=None, live_sha: str | None = None):
+        self.sc = schedule.load()
+        self.live_sha = live_sha
+        self.rows: list[dict] = []
         self.now = now.astimezone(cal.ET)
         self.today = self.now.date()
         self.root = root                 # checkout with main's content (data/, config/, reports/)
@@ -90,31 +156,34 @@ class Checks:
         rows = [r for r in store.read_runs(months) if _dt(r.get("t")) and _dt(r["t"]) <= self.now]
         return sorted(rows, key=lambda r: _dt(r["t"]))
 
-    def market_window(self) -> tuple[datetime, datetime] | None:
-        """Regular hours plus 15 minutes, when ticks come every 15 minutes."""
-        if not cal.is_trading_day(self.today):
-            return None
-        start = datetime.combine(self.today, time(9, 30), cal.ET)
-        end = datetime.combine(self.today, cal.close_time(self.today), cal.ET) + timedelta(minutes=15)
-        return (start, end) if start <= self.now <= end else None
-
     def ticks(self) -> None:
         rows = self._run_log()
+        self.rows = rows
         if not rows:
             self.add(FAIL, "tick_age", "Trading updates: the run log on the data branch has no updates at all in the last few days.")
             return
         last = rows[-1]
         age = self.now - _dt(last["t"])
-        win = self.market_window()
-        if win and self.now - win[0] >= timedelta(minutes=35):
-            warn, fail, every = timedelta(minutes=35), timedelta(minutes=60), "15 minutes in market hours"
-        else:
-            warn, fail, every = timedelta(minutes=150), timedelta(hours=4), "hour outside market hours"
+        mode, every, warn, fail = gap_limits(self.now)
+        every_txt = f"{int(_mins(every))} minutes in market hours" if every < timedelta(minutes=60) else "hour outside market hours"
         lvl = FAIL if age > fail else WARN if age > warn else OK
-        self.add(lvl, "tick_age", f"Trading updates: the last one ran {_ago(age)} ago (one should run every {every}).")
+        self.add(lvl, "tick_age", f"Trading updates: the last one ran {_ago(age)} ago (one should run every {every_txt}).")
+        ft = self.sc["tick"]["first_tick"]
+        if schedule._days_match(ft["days"], self.today) and self.now >= schedule.at(self.today, ft["warn"]):
+            w0 = schedule.market_window(self.today)
+            if w0 and self.now < w0[1] and not any(_dt(r["t"]) >= w0[0] for r in rows):
+                lvl = FAIL if self.now >= schedule.at(self.today, ft["fail"]) else WARN
+                self.add(lvl, "first_tick", f"Trading updates: no market-day update since {w0[0]:%I:%M %p} ET "
+                         f"(the first should run by {schedule.hm(ft['by']):%I:%M %p}; the heartbeat may be stopped).")
         ws = last.get("warnings") or []
+        day = [r for r in rows if self.now - _dt(r["t"]) <= timedelta(hours=24)]
+        backups = sum(1 for r in day if r.get("source") == "yahoo (backup)")
+        limit = self.sc["prices"]["backup_fail_per_day"]
         if any(w.startswith("no prices from any source") for w in ws):
             self.add(FAIL, "no_prices", "Prices: the latest update got no prices from any source, so nobody traded.")
+        elif backups > limit:
+            self.add(FAIL, "backup_prices", f"Prices: Alpaca failed at {backups} updates in the last 24 hours (more than {limit}); "
+                     "Yahoo's backup prices (about 15 minutes behind) were used. Check the Alpaca keys and status.")
         elif last.get("source") == "yahoo (backup)":
             self.add(WARN, "backup_prices", "Prices: Alpaca failed at the latest update; Yahoo's backup prices (about 15 minutes behind) were used.")
         if any("roster secret" in w for w in ws):
@@ -125,20 +194,52 @@ class Checks:
             self.add(WARN, "entries_closed", "The League: entries are closed, so these players sit out: " + "; ".join(late[:4])
                      + ". Fix the FAMILY_LEAGUE secret, or accept on purpose (RUNBOOK, entries close).")
         if any(w.startswith("price history is stale") for w in ws):
-            self.add(WARN, "stale_history", "Prices: the bots' daily price history is more than 4 days old (the nightly job may be failing).")
+            self.add(WARN, "stale_history", f"Prices: the bots' daily price history is more than {self.sc['prices']['stale_history_days']} "
+                     "days old (the nightly job may be failing).")
         held = [w for w in ws if " held off trading" in w or " waited:" in w or " held: no fresh pick" in w]
         if held:
             self.add(WARN, "held", "Bots sitting out at the latest update: " + "; ".join(held[:4]) + ".")
         # Crystal Ball's scans today (10 AM to 4 PM ET, every day): more than half skipped means Kalshi trouble.
-        scans = [r for r in rows if _dt(r["t"]).astimezone(cal.ET).date() == self.today
-                 and 10 <= _dt(r["t"]).astimezone(cal.ET).hour < 16]
+        cb = self.sc["decisions"]["crystal_ball"]
+        lo, hi = schedule.at(self.today, cb["from"]), schedule.at(self.today, cb["until"])
+        scans = [r for r in rows if lo <= _dt(r["t"]).astimezone(cal.ET) < hi]
         skipped = [r for r in scans if any(w.startswith("Crystal Ball skipped") for w in r.get("warnings") or [])]
-        if len(scans) >= 2 and len(skipped) * 2 > len(scans):
+        if len(scans) >= cb["min_scans"] and len(skipped) > len(scans) * cb["skipped_scans_fail_share"]:
             self.add(FAIL, "kalshi", f"Crystal Ball: skipped {len(skipped)} of its {len(scans)} scans today "
                                      "(prediction-market data problem; Kalshi may be down; RUNBOOK section g).")
-        if (last.get("seconds") or 0) > 240:
+        if (last.get("seconds") or 0) > self.sc["tick"]["warn_seconds"]:
             self.add(WARN, "slow", f"Trading updates: the latest one took {last['seconds']:.0f} seconds (the limit is 8 minutes).")
         self.last_tick = last
+
+    def skips(self) -> None:
+        """A bot whose update crashed on the latest ticks in a row: nothing is saved for it, so its stops and margin go
+        unchecked even on days it already decided. Kalshi outages are the kalshi check's job."""
+        if not self.rows:
+            return
+        sk = self.sc["bot_skips"]
+
+        def skipped(r) -> dict[str, str]:
+            out = {}
+            for w in r.get("warnings") or []:
+                m = _SKIP.match(w)
+                if m and "prediction-market data problem" not in m.group(2):
+                    out[m.group(1)] = m.group(2)
+            return out
+        latest = skipped(self.rows[-1])
+        bad, watch = [], []
+        for who, why in sorted(latest.items()):
+            n = 0
+            for r in reversed(self.rows):
+                if who not in skipped(r):
+                    break
+                n += 1
+            line = f"{who} ({n} in a row: {why[:80]})"
+            (bad if n >= sk["fail_in_a_row"] else watch if n >= sk["warn_in_a_row"] else []).append(line)
+        if bad:
+            self.add(FAIL, "bot_skips", "Bots whose update keeps crashing (nothing saved for them, stops not checked): "
+                     + "; ".join(bad[:4]) + ". A code bug: fix it on main (RUNBOOK section b).")
+        if watch:
+            self.add(WARN, "bot_skip", "Bots that skipped the latest update after an error: " + "; ".join(watch[:4]) + ".")
 
     # ---- each bot's daily decision and the books ----
     def _live_seasons(self) -> list[dict]:
@@ -151,11 +252,22 @@ class Checks:
         return out
 
     def decisions(self) -> None:
+        """Every live, non-pending account's daily decision. Stock bots: due at the first regular-hours tick after
+        9:45 AM ET; missing at 10:05 is a WARN, at 10:30 a FAIL the same day. Crystal Ball: a scan from 10 AM ET every
+        day; missing at 10:30 is a WARN, at 11:00 a FAIL. A whole day missed is always a FAIL."""
         from . import replay
         late, missed, settle, mism, n = [], [], [], [], 0
+        today_fail = []
+        st_rule, cb = self.sc["decisions"]["stock"], self.sc["decisions"]["crystal_ball"]
+        pending = set()
+        for p in (config.CONFIG_DIR / "seasons").glob("*.json"):
+            sj = _read_json(p) or {}
+            pending |= {(sj.get("id", p.stem), k) for k, v in (sj.get("competitors") or {}).items() if (v or {}).get("pending")}
         for s in self._live_seasons():
             d = self.store / "seasons" / s["id"] / "state"
             for f in sorted(d.glob("*.json")) if d.exists() else []:
+                if (s["id"], f.stem) in pending:
+                    continue
                 st = _read_json(f)
                 if not isinstance(st, dict):
                     mism.append(f"{s['id']}/{f.stem} (state file unreadable)")
@@ -168,44 +280,60 @@ class Checks:
                 if st.get("final") or st.get("busted"):
                     continue
                 last = st.get("last_decision") or ""
+                tag = f"{who} (last {last or 'never'})"
                 if st.get("kind") == "event":
+                    grace = timedelta(hours=cb["settle_grace_hours"])
                     for k, pos in (st.get("positions") or {}).items():
                         c = _dt(pos.get("close_time"))
-                        if c and self.now - c > SETTLE_GRACE:
+                        if c and self.now - c > grace:
                             settle.append(who)
                             break
                     # Crystal Ball looks every day from 10 AM ET
-                    if s["start"].date() < self.today and self.now.time() >= CRYSTAL_BY and last != self.today.isoformat():
-                        (missed if last < (self.today - timedelta(days=1)).isoformat() else late).append(f"{who} (last {last or 'never'})")
+                    if s["start"].date() < self.today and schedule._days_match(cb["days"], self.today) and last != self.today.isoformat():
+                        if last < (self.today - timedelta(days=1)).isoformat():
+                            if self.now >= schedule.at(self.today, cb["warn"]):
+                                missed.append(tag)
+                        elif self.now >= schedule.at(self.today, cb["fail"]):
+                            today_fail.append(tag)
+                        elif self.now >= schedule.at(self.today, cb["warn"]):
+                            late.append(tag)
                     continue
                 prev = _prev_trading_day(self.today)
-                due_today = cal.is_trading_day(self.today) and self.now.time() >= DECIDE_BY and s["start"].date() <= self.today
+                due_today = schedule._days_match(st_rule["days"], self.today) and s["start"].date() <= self.today
                 due_prev = s["start"].date() <= prev
                 if due_prev and last < prev.isoformat():
-                    missed.append(f"{who} (last {last or 'never'})")
+                    missed.append(tag)
                 elif due_today and last != self.today.isoformat():
-                    late.append(f"{who} (last {last or 'never'})")
+                    if self.now >= schedule.at(self.today, st_rule["fail"]):
+                        today_fail.append(tag)
+                    elif self.now >= schedule.at(self.today, st_rule["warn"]):
+                        late.append(tag)
         if n == 0:
             self.add(OK, "decisions", "Bots: no season is live right now.")
             return
         if missed:
             self.add(FAIL, "missed_day", "Bots that missed a whole day's decision: " + _names(missed) + ". Check the latest update's warnings.")
+        if today_fail:
+            self.add(FAIL, "missed_decision", "Bots that missed today's decision (due by "
+                     f"{schedule.hm(st_rule['by']):%I:%M %p} ET; Crystal Ball by {schedule.hm(cb['fail']):%I:%M %p}): "
+                     + _names(today_fail) + ". Check the latest update's warnings.")
         if late:
             self.add(WARN, "late_decision", "Bots that haven't made today's decision yet: " + _names(late) + ".")
-        if not missed and not late:
+        if not missed and not late and not today_fail:
             self.add(OK, "decisions", f"Bots: all {n} accounts in live seasons are up to date with their decisions.")
         if settle:
-            self.add(WARN, "unsettled", "Crystal Ball: bets on markets that closed over 36 hours ago are still unsettled (" + ", ".join(settle) + ").")
+            self.add(WARN, "unsettled", f"Crystal Ball: bets on markets that closed over {cb['settle_grace_hours']} hours ago are still unsettled (" + ", ".join(settle) + ").")
         if mism:
             self.add(FAIL, "ledger", "Books: these accounts no longer match their trade ledgers: " + ", ".join(mism)
                      + ". Run python -m arena.replay (RUNBOOK section b).")
 
     def finals(self) -> None:
         """A season that ended should get its official final results from the nightly job within about a day."""
+        fi = self.sc["official_finals"]
         for p in sorted((config.CONFIG_DIR / "seasons").glob("*.json")):
             s = _read_json(p) or {}
             end = _dt(s.get("end"))
-            if not end or not timedelta(hours=30) < self.now - end < timedelta(days=30):
+            if not end or not timedelta(hours=fi["warn_hours_after_end"]) < self.now - end < timedelta(days=30):
                 continue
             sid = s.get("id", p.stem)
             d = self.store / "seasons" / sid / "state"
@@ -216,7 +344,7 @@ class Checks:
                 if not fin or (st.get("kind") != "event" and fin.get("source") != "official_close"):
                     missing.append(f.stem)
             if missing:
-                lvl = FAIL if self.now - end > timedelta(hours=54) else WARN
+                lvl = FAIL if self.now - end > timedelta(hours=fi["fail_hours_after_end"]) else WARN
                 self.add(lvl, f"final:{sid}", f"Final results: {sid} ended {_ago(self.now - end)} ago but "
                          f"{len(missing)} accounts have no official final yet (the nightly job's Official final results step).")
 
@@ -233,8 +361,9 @@ class Checks:
         if not t:
             return
         age = self.now - t
-        market = cal.is_trading_day(self.today) and time(9, 30) <= self.now.time() <= time(16, 15)
-        limit = timedelta(hours=3 if market else 6)
+        mh, lim = self.sc["tick"]["market_hours_for_commits"], self.sc["tick"]["data_commit_fail_hours"]
+        market = cal.is_trading_day(self.today) and schedule.hm(mh["from"]) <= self.now.time() <= schedule.hm(mh["until"])
+        limit = timedelta(hours=lim["market"] if market else lim["offhours"])
         if age > limit:
             self.add(FAIL, "data_commit", f"Data branch: nothing saved for {_ago(age)} (limit {limit.seconds // 3600} hours"
                      f"{' in market hours' if market else ''}). Ticks are failing to save or not running (RUNBOOK section a).")
@@ -244,7 +373,7 @@ class Checks:
         from . import health
         h = health.summary(1, self.now)
         v = h.get("verdict", "")
-        if v.startswith("Needs a look"):
+        if v.startswith("Needs a look"):   # a single Yahoo-backup update no longer counts (backup_prices covers it)
             self.add(FAIL, "health", "Health check (last 24 hours): " + v + ".")
 
     def nightly(self) -> None:
@@ -252,10 +381,11 @@ class Checks:
         if self.runs is None:
             return
         # The latest weekday evening whose run should be done by 4 AM ET the next morning (GitHub can start it hours late).
+        ni = self.sc["nightly"]
         d = self.today
-        while not (d.weekday() < 5 and self.now >= datetime.combine(d + timedelta(days=1), time(4, 0), cal.ET)):
+        while not (schedule._days_match(ni["days"], d) and self.now >= schedule.at(d + timedelta(days=1), ni["fail_next_day"])):
             d -= timedelta(days=1)
-        due = datetime.combine(d, time(19, 0), cal.ET)
+        due = schedule.at(d, ni["window_from"])
         runs = self.runs.get("workflow_runs", []) if isinstance(self.runs, dict) else []
         ok = [r for r in runs if (r.get("path") or "").endswith("nightly.yml") and r.get("conclusion") == "success"
               and _dt(r.get("created_at")) and _dt(r["created_at"]) >= due]
@@ -271,8 +401,9 @@ class Checks:
         built = _read_json(self.store / "site" / "summary.json") or {}
         bt = _dt((built.get("tick") or {}).get("time"))
         lt = _dt(last["t"])
-        if bt and lt and lt - bt > timedelta(minutes=20):
-            self.add(FAIL if lt - bt > timedelta(hours=1) else WARN, "site_data", f"Website data: the latest update ({lt:%H:%M} ET) did not rebuild it; it still shows {bt.astimezone(cal.ET):%b %d %H:%M} ET "
+        ws = self.sc["website"]
+        if bt and lt and lt - bt > timedelta(minutes=ws["site_data_warn_min"]):
+            self.add(FAIL if lt - bt > timedelta(minutes=ws["site_data_fail_min"]) else WARN, "site_data", f"Website data: the latest update ({lt:%H:%M} ET) did not rebuild it; it still shows {bt.astimezone(cal.ET):%b %d %H:%M} ET "
                                         "(usually the private-words guard holding the site back).")
         if self.site is None:
             return
@@ -281,7 +412,7 @@ class Checks:
             self.add(WARN, "site_live", "Website: could not read the public site's data.")
             return
         lag = lt - pt
-        lvl = FAIL if lag > timedelta(hours=1) else WARN if lag > timedelta(minutes=30) else OK
+        lvl = FAIL if lag > timedelta(minutes=ws["site_live_fail_min"]) else WARN if lag > timedelta(minutes=ws["site_live_warn_min"]) else OK
         self.add(lvl, "site_live", f"Website: shows the update of {pt.astimezone(cal.ET):%b %d %H:%M} ET"
                  + (f", {_ago(lag)} behind the latest one (the deploy step may be failing)." if lvl != OK else ", the latest one."))
 
@@ -289,7 +420,9 @@ class Checks:
     def content(self) -> None:
         now = self.now
         d = self.today
-        while not (cal.is_trading_day(d) and datetime.combine(d, cal.close_time(d), cal.ET) + timedelta(hours=10) <= now):
+        due = timedelta(hours=self.sc["prices"]["history_due_hours_after_close"])
+        cn = self.sc["content"]
+        while not (cal.is_trading_day(d) and datetime.combine(d, cal.close_time(d), cal.ET) + due <= now):
             d -= timedelta(days=1)
         want = d   # the nightly job runs after the close (8:37 PM ET); 10 hours allows for GitHub's delays
         bar = None
@@ -306,14 +439,14 @@ class Checks:
                      f"; the nightly job should have added {want} by now (Actions, Nightly data and backtest)."))
         ev = _read_json(self.root / "data" / "events.json") or {}
         eu = _dt(ev.get("updated"))
-        if not eu or now - eu > timedelta(days=4):
-            self.add(WARN, "events", "Event calendar (Fed and inflation dates): not refreshed for over 4 days.")
+        if not eu or now - eu > timedelta(days=cn["events_warn_days"]):
+            self.add(WARN, "events", f"Event calendar (Fed and inflation dates): not refreshed for over {cn['events_warn_days']} days.")
         elif ev.get("problems"):
             self.add(WARN, "events", "Event calendar: the last refresh reported a problem: " + str(ev["problems"][0])[:160])
         bt = _read_json(self.root / "data" / "backtest" / "results.json") or {}
         g = _dt(bt.get("generated"))
-        if not g or now - g > timedelta(days=4):
-            self.add(WARN, "backtest", "Backtest and goal odds: not refreshed by the nightly job for over 4 days.")
+        if not g or now - g > timedelta(days=cn["backtest_warn_days"]):
+            self.add(WARN, "backtest", f"Backtest and goal odds: not refreshed by the nightly job for over {cn['backtest_warn_days']} days.")
         self.pick()
         self.changelog()
 
@@ -338,7 +471,9 @@ class Checks:
         # Trading days since the night it was made (a Friday pick is fresh all weekend and Monday).
         d0 = date.fromisoformat(pick["as_of"])
         tdays = sum(cal.is_trading_day(d0 + timedelta(days=k)) for k in range(1, age + 1))
-        lvl = FAIL if age >= stale or tdays > 2 else WARN if age >= 2 and tdays >= 2 else OK
+        cp = self.sc["claude_pick"]
+        lvl = (FAIL if age >= stale or tdays > cp["fail_after_trading_days"]
+               else WARN if age >= 2 and tdays >= cp["warn_trading_days"] else OK)
         msg = f"Claude's Pick: made for {pick['as_of']}"
         if lvl == OK:
             self.add(OK, "pick", msg + ".")
@@ -354,7 +489,7 @@ class Checks:
             return
         dates = re.findall(r"^- (\d{4}-\d{2}-\d{2}):", text, re.M)
         newest = max(dates) if dates else None
-        if not newest or (self.today - date.fromisoformat(newest)).days > 2:
+        if not newest or (self.today - date.fromisoformat(newest)).days > self.sc["content"]["changelog_warn_days"]:
             self.add(WARN, "sessions", f"Claude sessions: nothing logged in reports/CHANGELOG.md since {newest or 'ever'}; "
                                        "the nightly or early-morning session may not be running.")
 
@@ -375,22 +510,59 @@ class Checks:
                 lvl = WARN if wf == "pages.yml" else FAIL
                 self.add(lvl, f"run:{wf}", f"Actions: the latest '{name}' run {done[0]['conclusion'].replace('_', ' ')} "
                          f"({_ago(self.now - _dt(done[0]['created_at']))} ago).")
-        for wf in ("kalshi.yml", "insiders.yml", "codeql.yml", "roster-check.yml"):
+        other = self.sc["other_runs"]
+        for wf in other["workflows"]:
             done = [r for r in by.get(wf, []) if r.get("status") == "completed" and r.get("conclusion") != "cancelled"]
-            if done and done[0].get("conclusion") in bad and self.now - _dt(done[0]["created_at"]) < timedelta(days=2):
+            if done and done[0].get("conclusion") in bad and self.now - _dt(done[0]["created_at"]) < timedelta(days=other["warn_days"]):
                 self.add(WARN, f"run:{wf}", f"Actions: the latest '{done[0].get('name', wf)}' run failed.")
         ci = [r for r in by.get("ci.yml", []) if r.get("head_branch") == "main" and r.get("status") == "completed"
               and r.get("conclusion") != "cancelled"]
         if ci and ci[0].get("conclusion") in bad:
-            self.add(WARN, "run:ci.yml", "Actions: CI failed on the latest push to main; the bots keep running the last version that passed.")
+            soon = self._season_starting_within(timedelta(hours=self.sc["live_vs_main"]["season_start_fail_hours"]))
+            self.add(FAIL if soon else WARN, "run:ci.yml", "Actions: CI failed on the latest push to main; the bots keep running the last version that passed"
+                     + (f", and {soon} starts within {self.sc['live_vs_main']['season_start_fail_hours']} hours: fix main now." if soon else "."))
         hb = by.get("heartbeat.yml", [])
         if runs and not any(r.get("status") in ("in_progress", "queued", "waiting", "pending", "requested") for r in hb):
             self.add(WARN, "heartbeat", "Actions: no Market-day heartbeat is running or queued (the next tick restarts it).")
-        if self.today.weekday() == 5 and self.now.time() >= time(11, 0):
+        fc = self.sc["family_card"]
+        if schedule._days_match(fc["days"], self.today) and self.now >= schedule.at(self.today, fc["warn"]):
             ok = [r for r in by.get("family-card.yml", []) if r.get("conclusion") == "success"
                   and _dt(r.get("created_at")) and _dt(r["created_at"]).astimezone(cal.ET).date() == self.today]
             if not ok:
-                self.add(WARN, "family_card", "Family card: no successful run this Saturday morning (Actions, Family card (Saturday), Run workflow).")
+                self.add(WARN, "family_card", f"Family card: no successful run this Saturday morning (due by {schedule.hm(fc['by']):%I:%M %p} ET; "
+                         "Actions, Family card (Saturday), Run workflow).")
+
+    def _season_starting_within(self, td: timedelta) -> str | None:
+        for p in sorted((config.CONFIG_DIR / "seasons").glob("*.json")):
+            s = _read_json(p) or {}
+            st = _dt(s.get("start"))
+            if st and self.now < st <= self.now + td:
+                return s.get("id", p.stem)
+        return None
+
+    def live_vs_main(self) -> None:
+        """The bots run the live branch, which CI's promote moves to each main commit that passes. live should equal
+        the newest green CI run's commit within 30 minutes of that run finishing. (Content-only commits the nightly
+        job pushes never run CI, so live legitimately trails main's tip by those.)"""
+        if self.runs is None or not self.live_sha:
+            return
+        runs = self.runs.get("workflow_runs", []) if isinstance(self.runs, dict) else []
+        ci = [r for r in runs if (r.get("path") or "").split("/")[-1].split("@")[0] == "ci.yml" and r.get("head_branch") == "main"
+              and r.get("event", "push") == "push" and r.get("status") == "completed" and r.get("conclusion") == "success"
+              and r.get("head_sha")]
+        if not ci:
+            return
+        g = max(ci, key=lambda r: r.get("created_at") or "")
+        live = self.live_sha.strip()
+        if g["head_sha"].startswith(live) or live.startswith(g["head_sha"]):
+            self.add(OK, "live_lag", f"Release: the bots run {live[:7]}, the newest commit that passed CI.")
+            return
+        done = _dt(g.get("updated_at")) or _dt(g.get("created_at"))
+        lag = self.now - done if done else timedelta(0)
+        grace = timedelta(minutes=self.sc["live_vs_main"]["grace_min"])
+        if lag > grace:
+            self.add(FAIL, "live_lag", f"Release: CI passed {g['head_sha'][:7]} on main {_ago(lag)} ago but the bots still run "
+                     f"{live[:7]} (the promote step did not move live; Actions, CI, re-run the promote job).")
 
     # ---- data releases (optional) ----
     def data_releases(self) -> None:
@@ -408,14 +580,17 @@ class Checks:
             self.add(FAIL, "insider_data", "Whale Watcher data: the insider-data release is missing, so Whale Watcher waits.")
         else:
             r = asset_age("insider-data", "recent.csv.gz")
-            if r is not None and r > timedelta(days=4):
+            if r is not None and r > timedelta(days=self.sc["data_releases"]["insider_recent_warn_days"]):
                 self.add(WARN, "insider_recent", f"Whale Watcher data: the latest SEC filings are {_ago(r)} old (the nightly job refreshes them).")
         k = asset_age("kalshi-data", "kalshi_daily.csv.gz")
-        if k is None or k > timedelta(days=40):
+        if k is None or k > timedelta(days=self.sc["data_releases"]["kalshi_warn_days"]):
             self.add(WARN, "kalshi_data", "Crystal Ball history (kalshi-data release): missing or over 40 days old; only its backtest uses it.")
 
     def run(self) -> list[dict]:
-        for step in (self.ticks, self.data_branch, self.health, self.decisions, self.finals, self.website, self.nightly, self.content, self.actions, self.data_releases):
+        for p in schedule.problems():
+            self.add(WARN, "schedule", "Monitor: " + p + ".")
+        for step in (self.ticks, self.skips, self.data_branch, self.health, self.decisions, self.finals, self.website, self.nightly,
+                     self.content, self.actions, self.live_vs_main, self.data_releases):
             try:
                 step()
             except Exception as e:   # a broken check is itself a finding, never a crash
@@ -424,9 +599,10 @@ class Checks:
         return self.out
 
 
-def status(now: datetime | None = None, root: Path | None = None, runs=None, releases=None, site=None) -> dict:
+def status(now: datetime | None = None, root: Path | None = None, runs=None, releases=None, site=None,
+           live_sha: str | None = None) -> dict:
     now = (now or datetime.now(timezone.utc)).astimezone(cal.ET)
-    checks = Checks(now, root or config.ROOT, runs, releases, site).run()
+    checks = Checks(now, root or config.ROOT, runs, releases, site, live_sha).run()
     fails = [c for c in checks if c["level"] == FAIL]
     warns = [c for c in checks if c["level"] == WARN]
     head = ("All OK" if not fails and not warns else
@@ -450,6 +626,110 @@ def text(res: dict) -> str:
     return "\n".join(lines)
 
 
+# ---- status.json: the arena's one status file (every tick writes it; the watchdog and the website read it) ----
+HIDDEN = "A status line was hidden because it matched the private-words list (RUNBOOK section h)."
+
+
+def _owner_only() -> set:
+    return set(schedule.load()["owner_only"]["keys"])
+
+
+def staleness(st, now: datetime | None = None) -> tuple[str, str]:
+    """The dead-man check: (level, plain line) for a status.json document at `now`. Every tick writes a new one, so
+    one older than the schedule allows (20 minutes in market hours, 75 otherwise; WARN at 1.5x, FAIL at 3x) means
+    ticks have stopped or are failing before their end."""
+    now = (now or datetime.now(timezone.utc)).astimezone(cal.ET)
+    g = _dt(st.get("generated")) if isinstance(st, dict) else None
+    if not g:
+        return FAIL, "Arena status: status.json is missing or unreadable, so nobody can tell whether the arena is running."
+    age = now - g
+    mode, every, warn, fail = gap_limits(now, "status")
+    lvl = FAIL if age > fail else WARN if age > warn else OK
+    tail = {OK: ".", WARN: ": the latest trading updates may have failed or been skipped.",
+            FAIL: ": the arena looks down (trading updates stopped or failing; RUNBOOK sections a and h)."}[lvl]
+    return lvl, f"Arena status: written {_ago(age)} ago (a new one is expected about every {int(_mins(every))} minutes){tail}"
+
+
+def _stale_times(g: datetime) -> tuple[str | None, str | None]:
+    """When a status.json written at g turns WARN and FAIL, so a reader (the website) needs no schedule of its own."""
+    out = {WARN: None, FAIL: None}
+    for k in range(1, 12 * 60 + 1):
+        t = g + timedelta(minutes=k)
+        lvl = staleness({"generated": g.isoformat()}, t)[0]
+        for L in (WARN, FAIL):
+            if out[L] is None and _RANK[lvl] <= _RANK[L]:
+                out[L] = t.isoformat(timespec="minutes")
+        if out[FAIL]:
+            break
+    return out[WARN], out[FAIL]
+
+
+def _next_event(now: datetime) -> str | None:
+    t = now.astimezone(cal.ET)
+    for d in (t.date(), t.date() + timedelta(days=1)):
+        for e in schedule.plan(d):
+            if e["at"] == "00:00":
+                continue
+            when = schedule.at(d, e["at"])
+            if when > t:
+                return f"{when:%a %I:%M %p} ET: {e['what']}"
+    return None
+
+
+def build_status(res: dict, prev=None, live_sha: str | None = None, content_sha: str | None = None,
+                 words_pattern=None) -> dict:
+    """The status.json document: ids only (bots and League players by id, never a display name or nickname), one
+    plain line per check, each with since-when (carried from the previous file while its level stays the same) and
+    needs_owner (true only for what only the owner can do: a secret, a GitHub setting)."""
+    now = _dt(res["checked"]).astimezone(cal.ET)
+    names = _display_names()
+    before = {c.get("id"): c for c in (prev.get("checks") or [])} if isinstance(prev, dict) else {}
+    owner = _owner_only()
+    stamp = now.isoformat(timespec="seconds")
+    lines = []
+    for c in res["checks"]:
+        txt = ids_only(c["text"], names)
+        if words_pattern is not None:
+            from . import privacy
+            if privacy.scan_text(txt, words_pattern):
+                txt = HIDDEN
+        old = before.get(c["key"]) or {}
+        since = old.get("since") if old.get("level") == c["level"] and old.get("since") else stamp
+        lines.append({"id": c["key"], "level": c["level"], "text": txt, "since": since,
+                      "needs_owner": c["key"] in owner and c["level"] != OK})
+    overall = FAIL if res["fails"] else WARN if res["warns"] else OK
+    po = prev.get("overall") if isinstance(prev, dict) else None
+    overall_since = prev.get("overall_since") if po == overall and prev.get("overall_since") else stamp
+    top = next((l for l in lines if l["level"] == overall), None) if overall != OK else None
+    summary = "All systems normal" if overall == OK else top["text"] if top else res["verdict"]
+    warn_at, fail_at = _stale_times(now)
+    mode = gap_limits(now, "status")[0]
+    return {"schema": 1, "generated": stamp, "overall": overall, "overall_since": overall_since, "summary": summary,
+            "verdict": res["verdict"], "fail_key": res["fail_key"], "day": schedule.day_kind(now.date()), "mode": mode,
+            "next": _next_event(now), "stale_warn_after": warn_at, "stale_fail_after": fail_at,
+            "needs_owner": any(l["needs_owner"] for l in lines),
+            "code": (live_sha or "")[:12] or None, "content": (content_sha or "")[:12] or None, "checks": lines}
+
+
+def write_status(store_dir: Path, res: dict, live_sha: str | None = None, content_sha: str | None = None) -> dict:
+    """Write STORE/status.json (data branch) and STORE/site/status.json (the website); both are public. Lines that
+    match the private-words list (PRIVATE_WORDS) are hidden; if anything still matches, both copies carry only the
+    time and the overall level (still a dead-man signal). The matched word is never printed."""
+    from . import privacy
+    pat = privacy.pattern(privacy.words())
+    prev = _read_json(store_dir / "status.json")
+    doc = build_status(res, prev, live_sha, content_sha, pat)
+    if pat is not None and privacy.scan_text(json.dumps(doc, indent=1), pat):
+        doc = {k: doc[k] for k in ("schema", "generated", "overall", "stale_warn_after", "stale_fail_after")}
+        doc.update(summary=HIDDEN, checks=[])
+        print("::warning::status.json matched the private-words list after hiding its lines; only the overall level is kept")
+    (store_dir / "status.json").write_text(json.dumps(doc, indent=1) + "\n")
+    site = store_dir / "site" / "status.json"
+    site.parent.mkdir(parents=True, exist_ok=True)
+    site.write_text(json.dumps(doc, separators=(",", ":")))
+    return doc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--runs")
@@ -458,10 +738,21 @@ def main(argv=None) -> int:
     ap.add_argument("--json")
     ap.add_argument("--fail-key")
     ap.add_argument("--now")
+    ap.add_argument("--live-sha", default=os.environ.get("LIVE_SHA"))
+    ap.add_argument("--content-sha", default=os.environ.get("CONTENT_SHA"))
+    ap.add_argument("--write-status", metavar="STORE", help="write STORE/status.json and STORE/site/status.json")
+    ap.add_argument("--watch", metavar="STATUS_JSON", help="only the dead-man check on a status.json file")
     a = ap.parse_args(argv)
+    if a.watch:
+        lvl, line = staleness(_read_json(Path(a.watch)), _dt(a.now) if a.now else None)
+        print(f"{lvl:<4}  {line}")
+        return 1 if lvl == FAIL else 0
     load = lambda p: _read_json(Path(p)) if p else None
-    res = status(_dt(a.now) if a.now else None, runs=load(a.runs), releases=load(a.releases), site=load(a.site))
+    res = status(_dt(a.now) if a.now else None, runs=load(a.runs), releases=load(a.releases), site=load(a.site),
+                 live_sha=a.live_sha)
     print(text(res))
+    if a.write_status:
+        write_status(Path(a.write_status), res, a.live_sha, a.content_sha)
     if a.json:
         Path(a.json).write_text(json.dumps(res, indent=1))
     if a.fail_key:

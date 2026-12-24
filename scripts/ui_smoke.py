@@ -230,10 +230,27 @@ def market_day_problems(browser, url: str) -> list[str]:
     return out
 
 
+def status_file(store: Path) -> None:
+    """The tick's self-check output (site/status.json) for the sample store, as scripts/tick_status.sh writes it."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from arena import monitor
+    old = os.environ.get("STORE_DIR")
+    os.environ["STORE_DIR"] = str(store)
+    try:
+        monitor.write_status(store, monitor.status())
+    finally:
+        if old is None:
+            os.environ.pop("STORE_DIR", None)
+        else:
+            os.environ["STORE_DIR"] = old
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
     dry_run.run(str(store), days=2)
+    status_file(store)
     site = tmp / "site"
     shutil.copytree(ROOT / "dashboard", site)
     shutil.copytree(store / "site", site / "data")
@@ -297,6 +314,11 @@ def main(out_dir: str = "out/ui") -> int:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                # The System status line (About tab): filled from data/status.json, never left at "Checking...".
+                page.click('[data-tab="about"]')
+                line = page.inner_text("#system-status")
+                if line.strip() in ("", "Checking...") or not re.search(r"checked|System status", line):
+                    problems.append(f"{name}/{scheme}/about: system status line not filled ({line[:60]!r})")
                 # The practice wrap-up (P-20261223-1): no tab button of its own, opened from About by its link.
                 page.click('[data-tab="about"]')
                 page.click('#tab-about a[href="#practice"]')
