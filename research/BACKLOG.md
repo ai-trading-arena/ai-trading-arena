@@ -264,7 +264,7 @@ Security (fresh reviewer; full report kept by the session):
 - [ ] **L1-L5:** rival download loop ignores the time budget (slow drip); Kalshi responses have no size cap; the status step and Whale data steps get secrets/tokens they don't need; monitor.yml's step summary skips the guard; CI's playwright install has no hash check.
 
 Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude sessions are the scarce resource):
-- [ ] **E1:** run CI on push to main only (plus pull_request): the session branch doubles about 45% of CI minutes.
+- [x] **E1:** run CI on push to main only (plus pull_request): the session branch doubles about 45% of CI minutes. Done Dec 24 (`on: push: branches: [main]`, plus `pull_request`).
 - [ ] **E2:** consolidate the Claude checks into one fresh-session watchdog reading status.json (market days 9:12, 9:52, then hourly; off-hours every 4 h) plus the nightly worker and the Jan 4 one-shot: about 32 wake-ups a day to about 15. Needs the owner to retire the worker-session hourly watchdog in the app.
 - [ ] **E3:** download the 83 MB insider prices tarball only when the price cache misses (about 6 GB a day today).
 - [ ] **E4:** one Pages deploy per commit, one concurrency group with tick deploys (also fixes an old-site-wins race).
@@ -276,7 +276,7 @@ Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude se
 Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site loads in 80 ms desktop, 145 ms phone; CI test job up 50% in two days):
 - [ ] **P1:** per-phase timings in the run log (Kalshi series vs sweep with page count, quotes, rivals, site build, option chain).
 - [ ] **P2 (same as E8):** the Kalshi series list's daily cache likely never survives between ticks (actions/cache never saves on a hit), so it's refetched on every scan tick: give it its own cache keyed on the ET date. Likely several seconds on about 24 ticks a day.
-- [ ] **P3:** CI: one shared store across tests/test_release_check.py (194 s of 630 s locally) and pinned pytest-xdist: test job about 360 s to 150-200 s.
+- [x] **P3:** CI: one shared store across tests/test_release_check.py (194 s of 630 s locally) and pinned pytest-xdist: test job about 360 s to 150-200 s. Done Dec 24: module-scoped store copied per test (release-check tests 73 s to 48 s), pytest-xdist 3.9.0 in requirements-dev.lock, CI runs `-n auto --dist loadgroup` with the longest tests first (full suite 389 s to 166 s on 4 cores here). Left: the long pole is three single integration tests (season walk, reset rehearsal, opening week, 30-50 s each serially), mostly CSV reads in insights and the site build (P6/P7).
 - [ ] **P4:** recipe check: cache the S&P, Nasdaq and gold comparison windows and build Sim price dicts with numpy: 21-27 s to about 7-10 s per check (matters while entries are open, to Jan 2).
 - [ ] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night.
 - [ ] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick).
