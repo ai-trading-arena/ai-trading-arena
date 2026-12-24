@@ -172,7 +172,8 @@ def _legs(p: dict) -> list:
 def fetch_quotes(syms: list, regular: bool, report: dict) -> tuple[dict, dict]:
     """Live quotes for `syms` (warnings for a backup source or missing prices go in the report), and the subset
     that can trade now: everything in regular hours, only crypto outside them."""
-    quotes, src = live_quotes(syms)   # looked up at call time, so tests and the dry run can swap the feed
+    with tickctx.timed("quotes"):   # Alpaca and Yahoo's own shares are "quotes_alpaca" and "quotes_yahoo"
+        quotes, src = live_quotes(syms)   # looked up at call time, so tests and the dry run can swap the feed
     report["quote_source"] = src
     if src == "yahoo (backup)":
         report["warnings"].append("Alpaca prices failed, so this update used Yahoo's (about 15 minutes behind) as a backup")
@@ -388,7 +389,8 @@ def publish(report: dict, sess: str) -> None:
     pub = public_report(report)
     before = _site_files()
     try:
-        site.build(pub)
+        with tickctx.timed("site_build"):   # includes "rivals" (their scoreboards, fetched at most hourly)
+            site.build(pub)
         report["site_built"] = True
     except Exception as e:   # noqa: BLE001
         traceback.print_exc()
@@ -403,6 +405,7 @@ def publish(report: dict, sess: str) -> None:
                    "trades": sum(c.get("new_trades", 0) for r in report["seasons"] for c in r["competitors"].values() if isinstance(c, dict)),
                    "warnings": pub["warnings"], **({"options": pub["options"]} if pub.get("options") else {}),
                    **({"kalshi_seconds": report["kalshi_seconds"]} if "kalshi_seconds" in report else {}),
+                   "phases": tickctx.phases(), **({"counts": tickctx.counts()} if tickctx.counts() else {}),
                    **({"entries": report["entries"]} if report.get("entries") else {})})
 
 
@@ -419,7 +422,8 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
     n_trades = len(acct.s["trades"])
     t_k = _time.time()
     try:
-        _settle_and_mark_bets(acct, kalshi, ts)
+        with tickctx.timed("kalshi_settle_mark"):
+            _settle_and_mark_bets(acct, kalshi, ts)
         _unhide_bet_records(acct, s["id"], cid)
         r = rules()
         st_ = r["strategy"]
@@ -430,16 +434,19 @@ def _tick_prediction(s, cid, comp, st, now, started, ended, ts, today, report):
             tickctx.warn("Crystal Ball skipped its market scan: this update was running low on time")
         elif not ended and scan_hours:
             before = len(acct.s["trades"])
-            series = _series_today(kalshi, r["allowed_categories"], today)
+            with tickctx.timed("kalshi_series"):
+                series = _series_today(kalshi, r["allowed_categories"], today)
             try:   # one sweep of markets closing in the window; the old series-by-series scan is the fallback
-                mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"],
-                                         tickctx.cap(st_.get("sweep_seconds", 45), SCAN_RESERVE_S))
+                with tickctx.timed("kalshi_sweep"):
+                    mk = kalshi.closing_soon(series, st_["min_hours_to_close"], st_["max_days_to_close"],
+                                             tickctx.cap(st_.get("sweep_seconds", 45), SCAN_RESERVE_S))
             except Exception:
                 mk = []
             if not mk:
                 fallback = tickctx.cap(st_.get("scan_seconds", 120), SCAN_RESERVE_S)
                 if fallback >= 5:
-                    mk = kalshi.markets(series, budget_s=fallback)
+                    with tickctx.timed("kalshi_scan_fallback"):
+                        mk = kalshi.markets(series, budget_s=fallback)
                 else:   # budget_s=0 would mean "no limit" to kalshi.markets
                     tickctx.warn("Crystal Ball looked at fewer markets: this update was running low on time")
             tally: dict = {}
@@ -465,7 +472,8 @@ def _series_today(kalshi, categories, today: str) -> dict:
     it barely changes, and fetching it every tick cost requests and time (review S3, Dec 23). A missing or
     unreadable cache just means one fresh fetch. The cache stays out of the store (data branch): it is Kalshi's
     raw list, nothing the site shows, and in the store the private-words guard blocked every tick on a word in
-    it (Dec 23). An old copy left in the store is removed."""
+    it (Dec 23). An old copy left in the store is removed. The tick sets KALSHI_CACHE_DIR to a folder with its own
+    Actions cache entry per New York day (tick.yml, Dec 24), so the list survives from one update to the next."""
     import os
     from pathlib import Path
     f = Path(os.environ.get("KALSHI_CACHE_DIR") or (config.DATA_DIR / "cache")) / "kalshi_series.json"
@@ -629,7 +637,8 @@ def _tick(now: datetime | None = None) -> dict:
 
     needs_insiders = any(seasons.strategy_params(c).get("type") == "insider"
                          for s in active for c in seasons.competitors(s).values())
-    panel = load_panel(insiders=needs_insiders)
+    with tickctx.timed("panel"):
+        panel = load_panel(insiders=needs_insiders)
     last_bar = panel.dates[-1].date()
     if (now.date() - last_bar).days > 4:
         report["warnings"].append(f"price history is stale (last bar {last_bar})")
@@ -642,6 +651,7 @@ def _tick(now: datetime | None = None) -> dict:
              payouts=recent_payouts(now.date()))
 
     saved = failed = 0
+    t_bots = _time.perf_counter()
     for s in active:
         srep = {"id": s["id"], "competitors": {}}
         started = now >= s["start_dt"]
@@ -657,6 +667,7 @@ def _tick(now: datetime | None = None) -> dict:
             if res is not None:
                 srep["competitors"][cid] = res
         report["seasons"].append(srep)
+    tickctx.add("competitors", _time.perf_counter() - t_bots)   # every bot's update, Kalshi and option chains included
 
     report["seconds"] = round(_time.time() - t0, 1)
     # Nothing saved: every competitor that ran failed. The job then goes red (status.json goes stale, which Claude's

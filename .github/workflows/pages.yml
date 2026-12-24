@@ -1,18 +1,19 @@
 name: Publish dashboard
-# Redeploys the website as soon as anything it shows changes on main (code, bots, backtests, reports), without waiting
-# for the next trading tick. Uses the latest data the tick saved on the data branch.
+# Redeploys the website without waiting for the next trading tick, from the latest data the tick saved on the data
+# branch. One deploy per commit (performance scan E4, Dec 24): CI's promote job starts this once it has moved live to
+# a tested commit, and the family card starts it after a card. There is no push trigger any more: on a push it ran
+# with the old live code before promote ran it again with the new code, so each main push deployed twice and the older
+# build could finish last. A push that fails CI keeps the site on live's code, and its content (reports, backtests)
+# shows at the next tick. The nightly's own commit uses the workflow token, which starts no workflows (it never ran
+# this on push either), so its backtests and odds show at the next tick, within the hour.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [dashboard/**, arena/**, config/**, data/backtest/**, reports/**, .github/workflows/pages.yml]
 permissions:
   contents: read
-concurrency:
-  group: pages-deploy
-  cancel-in-progress: true
 jobs:
   build:
+    # A newer start replaces an older build still running; deploys share one queue with the tick's (below).
+    concurrency: { group: pages-build, cancel-in-progress: true }
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -47,6 +48,9 @@ jobs:
         with: { path: _site }
   deploy:
     needs: build
+    # Every Pages deploy (this one and tick.yml's) is in this one group: one at a time, a running deploy finishes, and
+    # a newer waiting deploy replaces an older waiting one, so the newest site is the one left live.
+    concurrency: { group: pages-deploy, cancel-in-progress: false }
     permissions:
       pages: write
       id-token: write

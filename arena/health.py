@@ -37,6 +37,17 @@ def warning_key(w: str) -> str:
     return _NUMBER.sub("#", w)
 
 
+def phase_medians(runs: list[dict]) -> dict:
+    """Median seconds per tick phase (the run log's "phases", Dec 24), over the updates that ran it, slowest first."""
+    by: dict[str, list[float]] = {}
+    for r in runs:
+        for k, v in (r.get("phases") or {}).items():
+            if isinstance(v, (int, float)):
+                by.setdefault(k, []).append(float(v))
+    med = {k: round(sorted(v)[len(v) // 2], 2) for k, v in by.items()}
+    return dict(sorted(med.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
 def summary(days: int = 7, now: datetime | None = None) -> dict:
     now = (now or datetime.now(cal.ET)).astimezone(cal.ET)
     start = now - timedelta(days=days)
@@ -87,6 +98,7 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     }
     gaps = sorted(o["model_gap_median"] for r in runs for o in (r.get("options") or {}).values() if o.get("model_gap_median") is not None)
     out["option_model_gap"] = round(gaps[len(gaps) // 2], 3) if gaps else None   # real option price / model price - 1
+    out["phase_medians"] = phase_medians(runs)
     slow_n = sum(1 for r in runs if (r.get("seconds") or 0) > SLOW_SECONDS)
     out["slow_ticks"] = slow_n
     ok = (out["coverage"] is None or (out["coverage"] >= 0.8 and not out["missed_days"])) and slow_n <= len(runs) * 0.1

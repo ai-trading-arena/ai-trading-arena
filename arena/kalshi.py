@@ -87,6 +87,7 @@ def normalize(m: dict, category: str | None) -> dict:
 def series_in(categories: list[str]) -> dict[str, str]:
     """series ticker -> category, for the allowed (kid-friendly) categories."""
     out = {}
+    tickctx.count("kalshi_series_fetches")   # a warm daily cache (arena.live._series_today) never gets here
     if categories == "all":   # every topic (the title filter still skips violence, crime and death)
         for s in _get("/series").get("series", []) or []:
             out[s["ticker"]] = s.get("category") or "Other"
@@ -111,6 +112,7 @@ def markets(series: dict[str, str], status: str = "open", limit_pages: int = 20,
         cursor = None
         for _ in range(limit_pages):
             j = _get("/markets", {"series_ticker": st, "status": status, "limit": 1000, **({"cursor": cursor} if cursor else {})})
+            tickctx.count("kalshi_scan_pages")
             out += [normalize({**m, "series_ticker": st}, cat) for m in j.get("markets", [])]
             cursor = j.get("cursor")
             if not cursor:
@@ -131,6 +133,7 @@ def closing_soon(series: dict[str, str], min_hours: float, max_days: float, budg
         if time.time() - now > budget_s:
             break
         j = _get("/markets", {**params, **({"cursor": cursor} if cursor else {})})
+        tickctx.count("kalshi_sweep_pages")
         for m in j.get("markets", []):
             st = m.get("series_ticker") or m.get("event_ticker", "").split("-")[0]
             if st in series:

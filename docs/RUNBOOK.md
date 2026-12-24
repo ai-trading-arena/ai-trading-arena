@@ -123,6 +123,7 @@ simulated money; nothing on this page can move real money.
 - **Who reads it:** Claude's scheduled checks read status.json (no credentials needed) and fix what it shows. The
   `Arena monitor` workflow still runs the same check on demand (Actions, "Arena monitor", Run workflow). Locally:
   `STORE_DIR=../store python -m arena.monitor`.
+- **Which part of an update is slow** (Dec 24): each run log line has `phases` (seconds per part: `panel`, `quotes`, `quotes_alpaca`, `quotes_yahoo`, `competitors`, `option_chain`, `kalshi_settle_mark`, `kalshi_series`, `kalshi_sweep`, `kalshi_scan_fallback`, `site_build`, `rivals`; a part inside another counts in both) and `counts` (`kalshi_sweep_pages`, `kalshi_scan_pages`, `kalshi_series_fetches`, `option_chain_pages`). `STORE_DIR=../store python -m arena.health 1` lists the median of each, slowest first (`phase_medians`). `kalshi_series_fetches` should show at most once a day: more means the series cache (tick.yml, `kalshi-series-<day>`) is not being restored. `kalshi_seconds` is still there for older readers.
 - **No emails, on purpose** (owner, Dec 23): nothing here fails a run or emails anyone. You hear from Claude only
   when a line says `needs_owner`, or a FAIL has lasted and Claude could not fix it.
 - **What each line means and the fix Claude applies (or you can):**

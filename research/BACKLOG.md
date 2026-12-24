@@ -268,15 +268,15 @@ Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude se
 - [ ] **E1:** run CI on push to main only (plus pull_request): the session branch doubles about 45% of CI minutes.
 - [ ] **E2:** consolidate the Claude checks into one fresh-session watchdog reading status.json (market days 9:12, 9:52, then hourly; off-hours every 4 h) plus the nightly worker and the Jan 4 one-shot: about 32 wake-ups a day to about 15. Needs the owner to retire the worker-session hourly watchdog in the app.
 - [ ] **E3:** download the 83 MB insider prices tarball only when the price cache misses (about 6 GB a day today).
-- [ ] **E4:** one Pages deploy per commit, one concurrency group with tick deploys (also fixes an old-site-wins race).
+- [x] **E4:** one Pages deploy per commit, one concurrency group with tick deploys (also fixes an old-site-wins race). Done Dec 24: pages.yml runs only by dispatch (promote, family card, by hand); both deploy jobs in `pages-deploy`.
 - [ ] **E5:** compress the price-panel cache and make it restore-only off main (494 MB uncompressed, likely near the 10 GB cache limit).
 - [ ] **E6/E7/E11:** keepalive only on scheduled ticks; monitor.yml daily/manual; trim backup heartbeat crons 6 to 3.
-- [ ] **E8:** confirm the Kalshi series list cache survives between ticks (it may be refetched on every scan tick); if not, give it a date-keyed cache.
+- [x] **E8:** confirm the Kalshi series list cache survives between ticks (it may be refetched on every scan tick); if not, give it a date-keyed cache. Done Dec 24 with P2: own cache entry `kalshi-series-<day>`.
 - [ ] **E9 (later):** skip tests and CodeQL on content-only commits. E10 (Apr): archive data-branch history at season close.
 
 Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site loads in 80 ms desktop, 145 ms phone; CI test job up 50% in two days):
-- [ ] **P1:** per-phase timings in the run log (Kalshi series vs sweep with page count, quotes, rivals, site build, option chain).
-- [ ] **P2 (same as E8):** the Kalshi series list's daily cache likely never survives between ticks (actions/cache never saves on a hit), so it's refetched on every scan tick: give it its own cache keyed on the ET date. Likely several seconds on about 24 ticks a day.
+- [x] **P1:** per-phase timings in the run log (Kalshi series vs sweep with page count, quotes, rivals, site build, option chain). Done Dec 24: `phases` and `counts` on every run log line; medians in `arena.health`.
+- [x] **P2 (same as E8):** the Kalshi series list's daily cache likely never survives between ticks (actions/cache never saves on a hit), so it's refetched on every scan tick: give it its own cache keyed on the ET date. Likely several seconds on about 24 ticks a day.
 - [ ] **P3:** CI: one shared store across tests/test_release_check.py (194 s of 630 s locally) and pinned pytest-xdist: test job about 360 s to 150-200 s.
 - [x] Done Dec 24: **P4:** recipe check: cache the S&P, Nasdaq and gold comparison windows (data/cache/compare-*.json, plain JSON keyed on the history hash, engine code, settings and rules) and build Sim price dicts with numpy: 21-29 s to about 5-9 s per check on one core, outputs byte-identical.
 - [ ] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night.

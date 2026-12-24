@@ -40,6 +40,18 @@ jobs:
         with:
           path: data/cache
           key: panel-${{ hashFiles('data/history/*.csv', 'data/history/actions/*.csv', 'data/insiders/prices.tar.gz', 'requirements.lock') }}
+      # Kalshi's series list, fetched once a New York day (arena/live.py _series_today). Its own cache entry, keyed on
+      # the day: the panel cache above never saves on a hit, so the list kept there was fetched again every tick
+      # (performance scan P2/E8, Dec 24). The first update that scans writes the file and saves it after the job; later
+      # updates that day restore it and skip the request. No file yet (no scan so far today) means nothing is saved.
+      - name: Kalshi series day
+        id: kday
+        run: echo "day=$(TZ=America/New_York date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Kalshi series cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/kalshi
+          key: kalshi-series-${{ steps.kday.outputs.day }}
       - name: Tick and private-words guard
         # scripts/tick_update.sh: one update, then the guard (one bad nickname must not stop every bot's trades
         # being saved: it hides the match, and only if something is still there keeps the website's last version).
@@ -48,6 +60,7 @@ jobs:
         # the roster or the market-data keys.
         env:
           STORE_DIR: store
+          KALSHI_CACHE_DIR: .cache/kalshi   # the series cache step above
           RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
           FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -147,6 +160,8 @@ jobs:
       pages: write
       id-token: write
     needs: tick
+    # One queue for every Pages deploy (pages.yml's too): the newest waiting deploy wins (E4, Dec 24).
+    concurrency: { group: pages-deploy, cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true

@@ -220,7 +220,8 @@ def publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
     """Write site/rivals.json (only when RIVALS_FETCH=1). Returns what was written, or None when the last file is
     kept (no fetch here, fetched under an hour ago, the tick short of time, or any error). Never raises."""
     try:
-        return _publish(site_dir, our_season, cfg_path)
+        with tickctx.timed("rivals"):
+            return _publish(site_dir, our_season, cfg_path)
     except Exception as e:   # noqa: BLE001 - rivals must never fail a tick (review S1)
         tickctx.warn(f"rival scoreboards were not refreshed this update ({type(e).__name__})")
         return None
