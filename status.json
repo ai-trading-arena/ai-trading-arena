@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-24T12:16:32-05:00",
+ "generated": "2026-12-24T12:31:40-05:00",
  "overall": "OK",
  "overall_since": "2026-12-24T11:16:43-05:00",
  "summary": "All systems normal",
@@ -9,11 +9,11 @@
  "day": "half day",
  "mode": "market",
  "next": "Thu 01:00 PM ET: the market closes early (half day)",
- "stale_warn_after": "2026-12-24T12:47-05:00",
- "stale_fail_after": "2026-12-24T13:17-05:00",
+ "stale_warn_after": "2026-12-24T13:02-05:00",
+ "stale_fail_after": "2026-12-24T13:32-05:00",
  "needs_owner": false,
- "code": "8a2c36af40c7",
- "content": "8a2c36af40c7",
+ "code": "006bc48cf776",
+ "content": "0488c47912a3",
  "checks": [
   {
    "id": "tick_age",
@@ -40,13 +40,6 @@
    "id": "pick",
    "level": "OK",
    "text": "Claude's Pick: made for 2026-12-23.",
-   "since": "2026-12-24T11:16:43-05:00",
-   "needs_owner": false
-  },
-  {
-   "id": "live_lag",
-   "level": "OK",
-   "text": "Release: the bots run 8a2c36a, the newest commit that passed CI.",
    "since": "2026-12-24T11:16:43-05:00",
    "needs_owner": false
   }
