@@ -172,6 +172,17 @@ def _pick_diary(season: dict, equity: list, start: float) -> list:
 
 
 _BETA: dict = {}
+_HISTORY_CLOSE: dict = {}   # symbol -> its raw daily closes, read once per build (P7, Dec 24: SPY was read per symbol)
+
+
+def _history_close(sym: str):
+    """A symbol's Close column as its history file has it, on the symbol's own calendar (crypto trades on weekends,
+    so a beta needs these rather than the panel's NYSE-day rows). Read once per site build; don't modify it."""
+    import pandas as pd
+    if sym not in _HISTORY_CLOSE:
+        f = config.HISTORY_DIR / f"{sym.replace('^', '_')}.csv"
+        _HISTORY_CLOSE[sym] = pd.read_csv(f, index_col=0, parse_dates=True)["Close"]
+    return _HISTORY_CLOSE[sym]
 
 
 def _beta(sym: str) -> tuple[float, float] | None:
@@ -182,9 +193,7 @@ def _beta(sym: str) -> tuple[float, float] | None:
     import pandas as pd
     out = None
     try:
-        f, spy = (config.HISTORY_DIR / f"{x.replace('^', '_')}.csv" for x in (sym, "SPY"))
-        a = pd.read_csv(f, index_col=0, parse_dates=True)["Close"].pct_change()
-        b = pd.read_csv(spy, index_col=0, parse_dates=True)["Close"].pct_change()
+        a, b = (_history_close(x).pct_change() for x in (sym, "SPY"))
         j = pd.concat([a, b], axis=1, join="inner").dropna().iloc[-252:]
         if len(j) > 60:
             out = (float(np.cov(j.iloc[:, 0], j.iloc[:, 1])[0, 1] / j.iloc[:, 1].var()), float(j.iloc[:, 0].std() * 252 ** 0.5))
@@ -693,6 +702,7 @@ def build(tick_report: dict | None = None) -> dict:
         tick_report = {**tick_report, "seasons": [r for r in tick_report.get("seasons", []) if r["id"] in public_ids]}
     out = {"generated": now.isoformat(timespec="seconds"), "tick": tick_report, "seasons": []}
     _BET_NOTES.clear()
+    _HISTORY_CLOSE.clear()
     for s in seasons.all_seasons():
         if not seasons.is_public(s):
             continue  # private leagues are never published

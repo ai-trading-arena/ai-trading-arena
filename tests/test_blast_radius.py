@@ -51,6 +51,7 @@ def day1(_day1_base, tmp_path, monkeypatch):
     shutil.copytree(_day1_base, store)
     monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
     monkeypatch.setenv("STORE_DIR", str(store))
+    dry_run.stay_offline(monkeypatch, settled=True)   # the day-2 tick runs offline, as the rehearsal's second day does
     return store
 
 

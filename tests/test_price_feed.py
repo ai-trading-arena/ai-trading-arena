@@ -48,7 +48,7 @@ def test_both_feeds_down_returns_empty(monkeypatch):
 def test_tick_without_prices_trades_nothing(tmp_path, monkeypatch):
     import dry_run
     monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
-    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)])
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live, season
     state = lambda sid, cid: json.loads((tmp_path / "seasons" / sid / "state" / f"{cid}.json").read_text())
     before = {(sid, cid): state(sid, cid) for sid in ("rehearsal", "family-practice")
@@ -69,7 +69,7 @@ def test_first_trade_waits_for_prices(tmp_path, monkeypatch):
     """A price outage at the first decision of the day postpones it to the next update instead of skipping the day."""
     import dry_run
     monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
-    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)])
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live
     good = live.live_quotes
     state = lambda cid: json.loads((tmp_path / "seasons" / "rehearsal" / "state" / f"{cid}.json").read_text())
@@ -114,7 +114,7 @@ def test_whale_waits_when_insider_data_missing(tmp_path, monkeypatch):
     """A failed insider-data download must not liquidate Whale Watcher into its SPY fallback."""
     import dry_run
     monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
-    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)])
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live
     monkeypatch.setattr(live, "_insider_data_ok", lambda: False)
     rep = live.tick(datetime(2026, 12, 21, 10, 5, tzinfo=cal.ET))

@@ -16,6 +16,30 @@ from .safety import check_url, safe_get
 
 
 RETRY_STATUS = {429, 500, 502, 503, 504}   # rate limit, or a Kalshi server hiccup: worth asking again
+# Largest response read (security scan L2, Dec 24). A full page of 1,000 markets or the whole series list is a few
+# MB; anything past this is an error (ValueError, like unreadable JSON), so a broken or hostile answer can't fill
+# the runner's memory. Every caller already copes with a failed request.
+MAX_BYTES = 32 * 1024 * 1024
+
+
+def _json(r):
+    """The response body as JSON, read in pieces and refused past MAX_BYTES or once the tick's time is spent. A
+    stand-in response without a body stream (tests) is read with .json()."""
+    import json
+    raw = getattr(r, "raw", None)
+    if raw is None or not hasattr(raw, "read1"):
+        return r.json()
+    body = bytearray()
+    while True:
+        data = raw.read1(65536, decode_content=True)
+        if not data:
+            break
+        body += data
+        if len(body) > MAX_BYTES:
+            raise ValueError(f"Kalshi response larger than {MAX_BYTES // (1024 * 1024)} MB")
+        if tickctx.left() <= 0:
+            raise TimeoutError("the update ran out of time reading a prediction-market response")
+    return json.loads(bytes(body))
 
 
 def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
@@ -32,7 +56,7 @@ def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
         wait = 2 * (k + 1)
         last = k == tries - 1
         try:
-            r = safe_get(url, params=params or {}, timeout=max(2.0, tickctx.cap(30)),
+            r = safe_get(url, params=params or {}, timeout=max(2.0, tickctx.cap(30)), stream=True,
                          headers={"Accept": "application/json"})
         except (requests.Timeout, requests.ConnectionError):
             if last or net_retries <= 0 or tickctx.left() < wait + 15:
@@ -40,14 +64,19 @@ def _get(path: str, params: dict | None = None, tries: int = 3) -> dict:
             net_retries -= 1
             time.sleep(wait)
             continue
-        if r.status_code in RETRY_STATUS:
-            if last or tickctx.left() < wait + 3:
-                break
-            time.sleep(wait)
-            continue
-        r.raise_for_status()
+        try:
+            if r.status_code in RETRY_STATUS:
+                if last or tickctx.left() < wait + 3:
+                    break
+                time.sleep(wait)
+                continue
+            r.raise_for_status()
+            body = _json(r)
+        finally:
+            if hasattr(r, "close"):
+                r.close()   # streamed: hand the connection back whatever happened
         time.sleep(0.08)   # stay well under public rate limits
-        return r.json()
+        return body
     r.raise_for_status()
     return {}
 

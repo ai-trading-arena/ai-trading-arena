@@ -75,12 +75,41 @@ def held_qty(st: dict) -> dict[str, float]:
     return out
 
 
+def _history_file(s: str):
+    return config.HISTORY_DIR / f"{s.replace('^', '_')}.csv"
+
+
+def _panel_closes(syms: list[str]):
+    """The tick's loaded panel (tickctx.using_panel) and the symbols of `syms` that have a history file, when the
+    panel holds exactly what _closes would read from those files; else (None, None). The panel's columns for
+    load_panel's default symbols come from the same CSVs on the SPY calendar, so the closes are the same numbers;
+    a panel built any other way (rows not in date order, a missing SPY close) is not used."""
+    from . import tickctx
+    panel = tickctx.panel()
+    if panel is None:
+        return None, None
+    present = [s for s in dict.fromkeys(syms) if _history_file(s).exists()]
+    default = set(config.universe()) | {"^VIX"}
+    c = panel.close
+    if (any(s not in default or s not in c.columns for s in present) or "SPY" not in c.columns
+            or not c.index.is_unique or not c.index.is_monotonic_increasing):
+        return None, None
+    return panel, present
+
+
 def _closes(syms: list[str]):
-    """Daily closes from data/history for these symbols (missing files are skipped); None when SPY is missing."""
+    """Daily closes from data/history for these symbols (missing files are skipped); None when SPY is missing.
+    Inside a tick's site build, read from the tick's panel instead of the files (performance scan P7, Dec 24)."""
     import pandas as pd
+    panel, present = _panel_closes(syms)
+    if panel is not None:
+        if "SPY" not in present:
+            return None
+        c = panel.close
+        return c.loc[c["SPY"].notna().to_numpy(), present]
     cols = {}
     for s in syms:
-        f = config.HISTORY_DIR / f"{s.replace('^', '_')}.csv"
+        f = _history_file(s)
         if f.exists():
             c = pd.read_csv(f, index_col=0, parse_dates=True)["Close"].dropna()
             cols[s] = c[~c.index.duplicated()]
@@ -256,9 +285,17 @@ def _names(syms: list[str]) -> str:
 
 def _panel(syms: list[str]):
     from .data import Panel
-    c = _closes(sorted(set(syms)))
+    syms = sorted(set(syms))
+    c = _closes(syms)
     if c is None or len(c) < 60:
         return None
+    tick, present = _panel_closes(syms)
+    if (tick is not None and len(c) == len(tick.dates)
+            and all((s in present) == (s in tick.close.columns) for s in syms)):
+        # Every row and every asked-for symbol is in the tick's panel: use it whole, so features() comes from the
+        # panel's memo (the bot's own trade computed the same signals this tick). Signals are per column, and the
+        # momentum lines read only these symbols, so the numbers are the same.
+        return tick
     return Panel(open=c, high=c, low=c, close=c, volume=c)
 
 
