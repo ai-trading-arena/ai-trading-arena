@@ -136,7 +136,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 
 ### Calendar (dated items)
 - [ ] **Dec 22-31, market mornings:** the heartbeat starts on time and ticks run every 15 minutes (my check Dec 22 9:50 AM). If not, fix before Jan 4.
-- [ ] **Dec 24 evening (owner, Dec 24): three scans, findings go into this backlog for future work.**
+- [x] **Dec 24 evening (owner, Dec 24): three scans, findings go into this backlog for future work.** Done Dec 24; findings in "Scans, Dec 24" below.
   - **Security scan:** fresh reviewer over everything shipped Dec 22-24 (League margin, shorts and options; payouts; the Kalshi privacy allowance; Alpaca price paths; the release check, status.json and new workflows and permissions; scheduled Claude checks). Secrets handling, the private-words guard, allowlist, workflow permissions, supply chain, public data exposure. Fixes for anything serious ship tonight.
   - **Performance scan:** tick wall time and engine time per step on today's real data (incl. the new status step and the League's option legs), nightly and CI durations, backtest speed, website load size and render time. Targets and regressions as backlog items.
   - **Efficiency scan:** GitHub Actions minutes and runs per day (30-minute off-hours ticks, release check passes), data-branch growth, Pages deploys, Claude scheduled-session usage (overlapping checks), outside API calls per day vs rate limits. Waste to cut as backlog items.
@@ -254,3 +254,21 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 - [ ] **Owner decision: start ticks from `live` (P1-12).** Today the heartbeat dispatches `tick.yml` with `ref=main`, so a pushed workflow file runs before CI passes (code still comes from `live`; lint and structure tests are the guard). To close it: owner checks Settings, Environments, `github-pages`, Deployment branches and tags, and allows `live` (the tick's deploy job runs in that environment, and a run started on `live` would be refused today). Then Claude changes the heartbeat's tick dispatch to `ref=live`, plus the heartbeat hand-off and the keepalive's heartbeat dispatch, so `heartbeat.yml` is gated too. The nightly dispatch must stay `ref=main` (it commits prices to the branch it started on). Schedules always run from main, so the backup crons stay ungated; they are only backups.
 - [ ] **Insider asset upload without a gap:** upload the nightly's `prices.tar.gz` under a temporary name and rename it (release asset PATCH), so ticks never see the delete-then-upload window. The download retry already covers it; low priority.
 - [ ] **Nightly with Yahoo fully down:** being handled in `scripts/fetch_history.py` (Alpaca first for recent daily bars, separate change). Check after it lands that a Yahoo outage leaves the nightly green.
+
+## Scans, Dec 24 (security, efficiency, performance; owner asked for them)
+
+Security (fresh reviewer; full report kept by the session):
+- [x] **H1 fixed Dec 24: the Kalshi allowance could let a private word through.** It was global and matched substrings, so a bet whose subtitle was just a private word (or a position key like "WORD:yes") opened that word up in nicknames and reports. Now only question/code fields of bet records and Kalshi-shaped codes count, text that is little more than a private word never counts, and two regression tests cover the scan's cases.
+- [x] **M2 fixed Dec 24:** CI's live-data-check now waits for the tests and the workflow lint, so the real secrets only reach code that passed them.
+- [ ] **M1:** the tick checks out the data branch with a saved write token while it parses outside data (Kalshi, rivals, Yahoo, Alpaca). Check out with persist-credentials: false and give the token only to the Save state step (same for the nightly and family card). Careful change to the save/push step; test with a dispatched tick.
+- [ ] **L1-L5:** rival download loop ignores the time budget (slow drip); Kalshi responses have no size cap; the status step and Whale data steps get secrets/tokens they don't need; monitor.yml's step summary skips the guard; CI's playwright install has no hash check.
+
+Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude sessions are the scarce resource):
+- [ ] **E1:** run CI on push to main only (plus pull_request): the session branch doubles about 45% of CI minutes.
+- [ ] **E2:** consolidate the Claude checks into one fresh-session watchdog reading status.json (market days 9:12, 9:52, then hourly; off-hours every 4 h) plus the nightly worker and the Jan 4 one-shot: about 32 wake-ups a day to about 15. Needs the owner to retire the worker-session hourly watchdog in the app.
+- [ ] **E3:** download the 83 MB insider prices tarball only when the price cache misses (about 6 GB a day today).
+- [ ] **E4:** one Pages deploy per commit, one concurrency group with tick deploys (also fixes an old-site-wins race).
+- [ ] **E5:** compress the price-panel cache and make it restore-only off main (494 MB uncompressed, likely near the 10 GB cache limit).
+- [ ] **E6/E7/E11:** keepalive only on scheduled ticks; monitor.yml daily/manual; trim backup heartbeat crons 6 to 3.
+- [ ] **E8:** confirm the Kalshi series list cache survives between ticks (it may be refetched on every scan tick); if not, give it a date-keyed cache.
+- [ ] **E9 (later):** skip tests and CodeQL on content-only commits. E10 (Apr): archive data-branch history at season close.

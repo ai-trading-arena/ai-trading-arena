@@ -95,6 +95,9 @@ jobs:
   # quotes, options and Kalshi markets), at the next trading day's 9:46 and 10:05 ET: the daily decisions, Moonshot's
   # options, the League recipes and Crystal Ball's scan run on the real data before every release too.
   live-data-check:
+    # Waits for the tests and the workflow lint, so the real secrets (League roster, market-data keys, private words)
+    # only ever reach code that passed them (security scan, Dec 24).
+    needs: [test, workflow-lint]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 16

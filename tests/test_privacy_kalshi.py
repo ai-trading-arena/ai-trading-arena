@@ -104,7 +104,7 @@ def test_kalshi_text_with_an_ampersand_still_passes(tmp_path, monkeypatch):
     monkeypatch.setenv("PRIVATE_WORDS", W)
     d = tmp_path / "store"
     d.mkdir()
-    q = f"{W}&notes wins?"
+    q = f"Will {W}&notes win the big game?"
     (d / "c.json").write_text(json.dumps({"trades": [{"bet": "yes", "title": q, "sym": "KXA-1:yes"}]}))
     assert privacy.main([str(d)]) == 0
     assert privacy.main(["--redact", str(d)]) == 0
@@ -138,3 +138,23 @@ def test_hidden_holdings_key_is_restored(tmp_path, monkeypatch):
     store.append("s1", "crystal", "holdings", [{"d": "2026-12-23", "w": {"Old question?": 0.1, "(hidden)": 0.2}}])
     live._unhide_holdings(acct, "s1", "crystal")
     assert store.read_jsonl("s1", "crystal", "holdings")[0]["w"] == {"Old question?": 0.1, "Will it snow on Christmas?": 0.2}
+
+
+def test_a_short_kalshi_subtitle_does_not_open_a_private_word_elsewhere(tmp_path, monkeypatch):
+    # Security scan Dec 24: a bet whose subtitle is just the private word must not let it through in our own text.
+    monkeypatch.setenv("PRIVATE_WORDS", W)
+    d = tmp_path / "store"
+    (d / "site").mkdir(parents=True)
+    (d / "site" / "crystal.json").write_text(json.dumps({"trades": [{"bet": "yes", "title": "Snow on Christmas?",
+                                                                     "subtitle": W, "sym": "KXSNOW-26DEC25-QX:yes"}]}))
+    (d / "site" / "summary.json").write_text(json.dumps({"players": [{"name": f"{W} Kid"}], "note": f"Our player from {W}"}))
+    assert privacy.main([str(d)]) == 1
+
+
+def test_a_position_key_that_is_just_a_word_is_not_kalshi_text(tmp_path, monkeypatch):
+    monkeypatch.setenv("PRIVATE_WORDS", W)
+    d = tmp_path / "store"
+    d.mkdir()
+    (d / "state.json").write_text(json.dumps({"positions": {f"{W}:yes": {}}}))
+    (d / "report.json").write_text(json.dumps({"note": f"Hello from {W}"}))
+    assert privacy.main([str(d)]) == 1

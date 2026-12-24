@@ -20,8 +20,10 @@ Keys inside account state files (seasons/*/state/) are never renamed, since the 
 
 Kalshi's own text passes (owner, Dec 23): a prediction market's question, subtitle and code come from Kalshi,
 not from us, so a private word inside them (a team, a town) is not ours to hide. kalshi_texts() collects those
-exact strings from Crystal Ball's records in the scanned files (bets: side or bet "yes"/"no") and from Kalshi
-data files (kalshi*.json), and the guard ignores them and only them. Everything we write, including our own
+exact strings from Crystal Ball's records in the scanned files (the question and code fields of bets: side or bet
+"yes"/"no", and position keys shaped like Kalshi codes), and the guard ignores them and only them. Text that is little
+more than a private word is never allowed (security scan, Dec 24), so a short subtitle can't open a private word up
+in our own text. Everything we write, including our own
 words around a market's question (a reason, a report, a card, a nickname), is still checked.
 """
 from __future__ import annotations
@@ -188,6 +190,10 @@ HIDDEN = "(hidden)"
 # Kalshi text (see the module notes): fields of a bet record that are Kalshi's words or codes.
 KALSHI_FIELDS = {"title", "subtitle", "q", "question", "sym", "ticker", "event", "event_title"}
 _BET_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*:(yes|no)$")   # positions keyed "TICKER:side"
+_TICKER_SHAPE = re.compile(r"-[A-Za-z0-9]*\d")                       # Kalshi codes: SERIES-26DEC25-..., never a plain word
+# Security scan Dec 24: an allowed string that is little more than a private word (a subtitle that is just a town)
+# would let that word through everywhere. Only allow text with at least this many other letters and digits.
+MIN_OTHER_CHARS = 12
 
 
 def kalshi_texts(paths: list[str]) -> set[str]:
@@ -200,18 +206,18 @@ def kalshi_texts(paths: list[str]) -> set[str]:
             if _BET_KEY.match(v):
                 out.add(v.rsplit(":", 1)[0])          # the market code alone
 
-    def walk(o, everything=False):
+    def walk(o):
         if isinstance(o, dict):
             bet = o.get("bet") in ("yes", "no") or o.get("side") in ("yes", "no")
             for k, v in o.items():
-                if everything or _BET_KEY.match(str(k)):
+                if _BET_KEY.match(str(k)) and _TICKER_SHAPE.search(str(k)):
                     add(k)
-                if (everything or bet) and k in KALSHI_FIELDS or everything:
+                if bet and k in KALSHI_FIELDS:
                     add(v)
-                walk(v, everything)
+                walk(v)
         elif isinstance(o, list):
             for v in o:
-                walk(v, everything)
+                walk(v)
 
     for arg in paths:
         if arg == "-":
@@ -220,14 +226,13 @@ def kalshi_texts(paths: list[str]) -> set[str]:
             suffix = f.suffix.lower()
             if suffix not in (".json", ".jsonl"):
                 continue
-            everything = f.name.lower().startswith("kalshi")
             try:
                 text = f.read_text(encoding="utf-8")
                 docs = [json.loads(text)] if suffix == ".json" else [json.loads(l) for l in text.splitlines() if l.strip()]
             except (ValueError, OSError, UnicodeDecodeError):
                 continue
             for d in docs:
-                walk(d, everything)
+                walk(d)
     return out
 
 
@@ -242,7 +247,14 @@ class Masked:
         raw = {f for a in allow for f in (a, html.escape(a), html.escape(a, quote=False),
                                           json.dumps(a)[1:-1], json.dumps(a, ensure_ascii=False)[1:-1])}
         forms = {v for f in raw for v in views(f)}
-        self.forms = sorted((f for f in forms if len(f.strip()) >= 4), key=len, reverse=True)
+        self.forms = sorted((f for f in forms if len(f.strip()) >= 4 and self._mostly_other(f)), key=len, reverse=True)
+
+    def _mostly_other(self, text: str) -> bool:
+        """True unless the text is little more than a private word (see MIN_OTHER_CHARS)."""
+        if not any(self.pat.search(v) for v in views(text)):
+            return True
+        rest = self.pat.sub(" ", fold(text))
+        return len(re.sub(r"[^0-9a-z]", "", rest)) >= MIN_OTHER_CHARS
 
     def _mask(self, text: str) -> tuple[str, list[str]]:
         kept: list[str] = []
