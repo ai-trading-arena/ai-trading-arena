@@ -1,5 +1,5 @@
 /* The League tab (nicknames only) and Try your own recipe. */
-import { el, fmtDate, getJSON, nyDate, pct, pctFine, raceSwitch, stack, state, symInfo, term, usd, visibleRaces } from "./ui.js";
+import { el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, stack, state, symInfo, term, usd, visibleRaces } from "./ui.js";
 import { compareChart, renderRace, sparkline } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // ---------------------------------------------------------------- try your own recipe (owner-approved, Dec 21)
@@ -65,7 +65,7 @@ export function tryRecipePanel() {
       el("td", {}, usd(v.median)), el("td", {}, usd(v.p10)), el("td", {}, usd(v.p90)));
     box.replaceChildren(
       el("h3", {}, "Try your own recipe"),
-      el("p", { class: "muted" }, "Pick funds and percentages and see how the mix did in every 3-month stretch since 2014, next to simply owning the S&P 500, the Nasdaq-100 or gold. A quick guide before taxes and trading costs. To join, tell the person who runs The League your idea."),
+      el("p", { class: "muted" }, "Pick funds and percentages and see how the mix did in every 3-month stretch since 2014, next to simply owning the S&P 500, the Nasdaq-100 or gold. A quick guide before taxes and trading costs, for plain mixes only: borrowing, shorts and options get a full backtest from Claude when you send your idea. To join, tell the person who runs The League your idea."),
       el("div", { class: "try-rows" }, rows),
       el("p", { class: "muted small try-total" }, `Total: ${total}%` + (total === 100 ? "" : " (it will be scaled to 100%)")),
       el("div", { class: "try-actions" },
@@ -192,11 +192,15 @@ export async function renderFamily() {
         c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
           el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
           : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
-      (c.positions || []).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.slice(0, 6).map(p => `${(symInfo(p.sym) || [p.sym])[0]} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
+      (c.positions || []).filter(p => !p.short).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.filter(p => !p.short).slice(0, 6).map(p => `${optName(p.sym) || (symInfo(p.sym) || [p.sym])[0]} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
+      // Owner decision Dec 24: borrowing and shorts, in plain words.
+      (c.positions || []).some(p => p.short) ? el("p", { class: "muted small" }, "Owes (short): " + c.positions.filter(p => p.short).slice(0, 4).map(p => `${Math.abs(p.qty).toLocaleString("en-US", { maximumFractionDigits: 0 })} shares of ${(symInfo(p.sym) || [p.sym])[0]}, ${usd(Math.abs(p.value))}`).join(" · ")) : null,
+      c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
       sparkline(c)))),
     tryRecipePanel(),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
+      el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless)."),
       el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();

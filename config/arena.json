@@ -28,7 +28,13 @@
     "maint_req": 0.25,
     "crypto_req": 1.0,
     "annual_rate": 0.0725,
-    "pdt_min_equity": 25000
+    "pdt_min_equity": 25000,
+    "_short_doc": "Short selling (owner decision Dec 24: League accounts only; the bots never short). Reg T: opening a short needs the sale proceeds plus initial_req (50%) of its value, so 150% in all. FINRA 4210 maintenance on a short: the greater of short_maint_req (30%) of its value (times the leverage for a leveraged ETF, at most 100%) or short_min_per_share_high a share at prices of short_low_price or more; under short_low_price, the greater of short_min_per_share_low a share or 100% of its value. A daily stock-borrow fee of short_borrow_rate a year on the short's value (one flat rate, a simplification: no hard-to-borrow stocks). Short sale proceeds earn nothing and never reduce margin interest. No shorting crypto or options.",
+    "short_maint_req": 0.3,
+    "short_min_per_share_high": 5.0,
+    "short_min_per_share_low": 2.5,
+    "short_low_price": 5.0,
+    "short_borrow_rate": 0.005
   },
   "payouts": {
     "_doc": "Fund and stock cash payouts (dividends), owner approved Dec 23 (Control room P-20261223-4). A holder at the close before the ex-date gets shares x amount in cash, in live trading and the backtest alike, at the first update on or after the ex-date. Taxed as ordinary income (non-qualified) under the generic tax setting. Options, crypto and prediction bets get none.",

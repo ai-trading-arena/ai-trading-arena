@@ -193,7 +193,17 @@ export function why(x, c) {
 }
 function whyText(x, c) {
   const r = (x.reason || "").toLowerCase(), buy = isBuy(x);
+  if (isPayout(x) && +x.qty < 0) return `Paid ${usd(Math.abs(x.amount != null ? x.amount : x.qty * x.price), 2)} to the lender: a short owes every payout ${x.sym} makes (${usdPx(x.price)} a share on ${qtyText(-x.qty)} borrowed shares).`;
   if (isPayout(x)) return `Fund payout: ${usd(x.amount != null ? x.amount : x.qty * x.price, 2)} from ${x.sym} (${usdPx(x.price)} a share on ${qtyText(x.qty)} shares it held).`;
+  // League shorts (owner decision Dec 24): sold borrowed shares, later bought back.
+  const sstop = r.match(/short stop (\d+)% above (its low|where it sold)/);
+  if (sstop) return `Safety net: ${x.sym} rose ${sstop[1]}% above ${sstop[2] === "its low" ? "its low" : "where it sold short"}, so it bought the shares back.`;
+  if (r === "short") return `Sold ${symName(x.sym)} short: it borrowed shares and sold them, betting the price falls. It owes the shares back.`;
+  if (r === "short more") return `Sold more ${symName(x.sym)} short, back to its share of the mix.`;
+  if (r === "cover") return `Bought back ${symName(x.sym)} to close its short${x.gain != null ? (x.gain >= 0 ? `, a gain of ${usd(x.gain)}` : `, a loss of ${usd(-x.gain)}`) : ""}.`;
+  if (r === "cover some") return `Bought back some ${symName(x.sym)} to shrink its short to its share of the mix.`;
+  if (r === "sold to pay for an option in cash") return `Sold some ${symName(x.sym)}: options are paid in cash, never with borrowed money.`;
+  if (r === "margin call" && String(x.side).toUpperCase() === "COVER") return `Forced buy-back of ${x.sym}: the short rose too far for the account (a margin call).`;
   const stop = r.match(/trailing stop (\d+)%/);
   if (stop) return `Safety net: ${x.sym} fell ${stop[1]}% from its high, so it sold.`;
   const pstop = r.match(/stop (\d+)% below purchase/);
@@ -240,6 +250,7 @@ export const GLOSSARY = {
   "safety net": "A stop-loss: an automatic sale when something falls a set percent from its highest price, to limit the damage.",
   "leverage": "Investing borrowed money on top of your own. Gains and losses both get bigger.",
   "margin call": "When an account that borrowed money drops too far, the broker forces a sale to cover the loan.",
+  "short": "Selling borrowed shares, betting the price falls, then buying them back later. If the price rises instead, the loss has no limit.",
   "backtest": "Running a strategy on past prices to see how it would have done. Useful, but the past never repeats exactly.",
   "S&P 500": "An index of 500 big US companies. Buying it is the simplest way to invest in the whole market.",
   "insider buying": "When a company's own executives buy its stock with their own money. They must report it publicly within 2 business days.",
@@ -259,8 +270,9 @@ export function term(word, label = word, cls = "") {
   } }, label);
 }
 
-// Ledger sides: "BUY"/"SELL" or "buy"/"settle" (bets); qty is always positive.
-export const isBuy = t => String(t.side || "").toLowerCase() === "buy";
+// Ledger sides: "BUY"/"SELL", "SHORT"/"COVER" (League shorts) or "buy"/"settle" (bets); qty is positive except on a
+// payout a short owes. A cover is a buy.
+export const isBuy = t => ["buy", "cover"].includes(String(t.side || "").toLowerCase());
 // A cash payout (dividend) row: side "DIVIDEND", qty = shares held, price = dollars per share, amount = cash received.
 export const isPayout = t => String(t.side || "").toUpperCase() === "DIVIDEND";
 const qtyText = q => (+q).toLocaleString("en-US", { maximumFractionDigits: 2 });

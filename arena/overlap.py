@@ -16,8 +16,17 @@ from . import season as seasons, store
 CASH_LIKE = {"BIL"}
 
 
+def _same_side(x: float, y: float) -> float:
+    """The shared part of two weights: both long, or both short (a League recipe's negative weight), else 0."""
+    if x > 0 and y > 0:
+        return min(x, y)
+    if x < 0 and y < 0:
+        return min(-x, -y)
+    return 0.0
+
+
 def overlap(a: dict, b: dict) -> float:
-    return sum(min(a.get(s, 0), b.get(s, 0)) for s in set(a) | set(b) if s not in CASH_LIKE and not s.startswith("_"))
+    return sum(_same_side(a.get(s, 0), b.get(s, 0)) for s in set(a) | set(b) if s not in CASH_LIKE and not s.startswith("_"))
 
 
 def pairs(season_id: str, limit: float = 0.5) -> list[tuple[str, str, float]]:

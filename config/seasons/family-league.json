@@ -18,10 +18,13 @@
     }
   },
   "rules": {
-    "allow_options": false,
+    "_trading": "Owner decision Dec 24: full legal trading for The League, tier 1 (simulation only, no real money). The same margin rules the bots' broker uses (config/arena.json: Reg T 50% to buy on margin, 150% to open a short, FINRA 4210 maintenance, margin interest, margin calls that force sales), so max_gross 2.0 like Season 1. Shorts (negative recipe weights) on stocks and funds, not crypto. Bought calls and puts only (no selling options yet), paid in cash, never with borrowed money.",
+    "allow_options": true,
     "allow_crypto": true,
-    "allow_margin": false,
-    "max_gross": 1.0,
+    "allow_margin": true,
+    "allow_short": true,
+    "options_paid_in_cash": true,
+    "max_gross": 2.0,
     "param_tuning": "none",
     "structural_changes": "owner-only",
     "changes": "monthly: a new recipe takes effect on the first trading day of the next month",

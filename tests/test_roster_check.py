@@ -77,9 +77,11 @@ def test_duplicate_id(monkeypatch, capsys):
 
 
 def test_weights_over_100(monkeypatch, capsys):
-    code, out = run(monkeypatch, capsys, roster(p01=player(holdings={"SPY": 0.7, "QQQ": 0.7})))
+    # Owner decision Dec 24: The League may borrow, up to the bots' margin limit (Reg T: 200% of the account).
+    assert run(monkeypatch, capsys, roster(p01=player(holdings={"SPY": 0.7, "QQQ": 0.7})))[0] == 0
+    code, out = run(monkeypatch, capsys, roster(p01=player(holdings={"SPY": 1.5, "QQQ": 0.7})))
     assert code == 1
-    assert "p01: weights add up to more than 100%" in out
+    assert "p01: longs, shorts and options add up to more than 200% of the account" in out
     assert_private(out)
 
 
@@ -94,7 +96,7 @@ def test_unknown_symbol(monkeypatch, capsys):
 def test_option_symbol_rejected(monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, roster(p01=player(holdings={"QQQ 2027-01-15 C 500": 0.1, "SPY": 0.5})))
     assert code == 1
-    assert "p01: 1 holding(s) are options, which The League does not allow" in out
+    assert "p01: 1 holding(s) are option symbols: options go in option_legs" in out
     assert_private(out)
 
 
@@ -108,10 +110,10 @@ def test_recipe_settings(monkeypatch, capsys):
 
 def test_next_change_needs_a_date_and_a_valid_recipe(monkeypatch, capsys):
     p = player()
-    p["next"] = {"params": {"type": "recipe", "holdings": {"SPY": 0.7, "QQQ": 0.7}}}
+    p["next"] = {"params": {"type": "recipe", "holdings": {"SPY": 1.5, "QQQ": 0.7}}}
     code, out = run(monkeypatch, capsys, roster(p01=p))
     assert code == 1
-    assert '"effective" date' in out and "p01: next recipe: weights add up" in out
+    assert '"effective" date' in out and "p01: next recipe: longs, shorts and options add up" in out
     p["next"] = {"effective": "2027-02-01", "params": {"type": "recipe", "holdings": {"SPY": 0.5}}}
     assert run(monkeypatch, capsys, roster(p01=p))[0] == 0
 

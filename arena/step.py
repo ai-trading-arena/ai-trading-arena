@@ -7,8 +7,8 @@ bug of Dec 21). Both now call these two functions, in this order:
   guard(...)   mark to market, trailing stops (money parked if the recipe says so), margin calls
   decide(...)  goal lock-in, stay-out-after-stop exits, option roll freeze, season rules, then rebalance
 
-Season rules (config/seasons/*.json "rules": allow_options, allow_crypto, allow_margin, max_gross) are enforced
-here, the one place targets become trades for live and backtest alike (architecture review, Dec 21).
+Season rules (config/seasons/*.json "rules": allow_options, allow_crypto, allow_margin, allow_short, max_gross,
+options_paid_in_cash) are enforced here, the one place targets become trades for live and backtest alike (architecture review, Dec 21).
 """
 from __future__ import annotations
 
@@ -20,19 +20,22 @@ NO_RULES: dict = {}   # default: nothing restricted (backtests run before a seas
 
 
 def apply_season_rules(tgt: dict, rules: dict | None) -> dict:
-    """Targets a season allows: no options or crypto where the season bans them, and gross exposure (the sum of
-    target weights, as a fraction of equity) at most max_gross, and at most 1.0 without margin.
-    Money a rule removes stays in cash. Keys starting with "_" (like "_roll") are passed through untouched."""
+    """Targets a season allows: no options or crypto where the season bans them, no shorts (negative weights) unless
+    the season says allow_short (only The League, owner decision Dec 24), and gross exposure (the sum of the target
+    weights' sizes, longs and shorts alike, as a fraction of equity) at most max_gross, and at most 1.0 without
+    margin. Money a rule removes stays in cash. Keys starting with "_" (like "_roll") are passed through untouched."""
     rules = rules or NO_RULES
     out = dict(tgt)
     if rules.get("allow_options") is False:
         out = {k: w for k, w in out.items() if k.startswith("_") or config.sym_info(k)["class"] != "option"}
     if rules.get("allow_crypto") is False:
         out = {k: w for k, w in out.items() if k.startswith("_") or config.sym_info(k)["class"] != "crypto"}
+    if rules.get("allow_short") is not True:
+        out = {k: w for k, w in out.items() if k.startswith("_") or w >= 0}
     caps = [c for c in (rules.get("max_gross"), 1.0 if rules.get("allow_margin") is False else None) if c is not None]
     if caps:
         cap = min(caps)
-        gross = sum(w for k, w in out.items() if not k.startswith("_") and w > 0)
+        gross = sum(abs(w) for k, w in out.items() if not k.startswith("_"))
         if gross > cap + 1e-9:
             out = {k: (w if k.startswith("_") else w * cap / gross) for k, w in out.items()}
     return out
@@ -47,7 +50,7 @@ def payouts(acct: Account, divs: dict, today: str, when: str) -> list:
     "DIVIDEND" ledger row and an ordinary-income tax record. The backtest passes each day's own ex-dates; the live
     tick passes the last two weeks', since a payout can reach the price files a day after its ex-date, and the
     record of paid (symbol, ex-date) pairs makes repeated updates pay it once. Shares bought with borrowed money get
-    the payout too, as at a real broker."""
+    the payout too, as at a real broker. A short (League accounts) pays the same amount to the lender instead."""
     if not config.arena().get("payouts", {}).get("credit"):
         return []
     from datetime import date, timedelta
@@ -67,8 +70,12 @@ def payouts(acct: Account, divs: dict, today: str, when: str) -> list:
         if ex > today or ex < first or key in done or not amt or amt <= 0:
             continue
         snap = held[min(d for d in held if d >= ex)]
-        if snap.get(sym, 0.0) > 0:
-            out.append(acct.payout(sym, snap[sym], float(amt), ex, when))
+        q = snap.get(sym, 0.0)
+        if q > 0:
+            out.append(acct.payout(sym, q, float(amt), ex, when))
+        elif q < 0:
+            out.append(acct.payout_owed(sym, -q, float(amt), ex, when))
+        if q:
             paid.append(key)
             done.add(key)
     acct.s["payouts_paid"] = [k for k in paid if k.split("|", 1)[1] >= first]   # older ones can never pay again
@@ -106,6 +113,9 @@ def decide(acct: Account, tgt: dict, px: dict, marks: dict, when: str, day: str,
     if "_roll" in tgt:
         from .options import freeze_held_options
         tgt = freeze_held_options(tgt, acct, marks)
+    if "_hold" in tgt:   # a League recipe's options between rolls: left as they are (options.recipe_options)
+        from .options import freeze_options
+        tgt = freeze_options(tgt, acct, marks)
     tgt = apply_season_rules(tgt, rules)
-    acct.rebalance(tgt, px, when, band, meta)
+    acct.rebalance(tgt, px, when, band, meta, options_cash_only=bool((rules or {}).get("options_paid_in_cash")))
     return tgt

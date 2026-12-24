@@ -162,6 +162,74 @@ def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
     return targets
 
 
+# ---------------------------------------------------------------- League recipe options (owner decision, Dec 24)
+# A recipe's "option_legs" list, one entry per option bet, for example "10% in calls on Nvidia, 20% above today's
+# price, about 2 months out, rolled when they expire":
+#   {"under": "NVDA", "kind": "call", "otm": 0.20, "months": 2, "weight": 0.10, "roll": "expiry"}
+# kind "call" (strike = price x (1 + otm)) or "put" (strike = price x (1 - otm)); otm below 0 is in the money.
+# roll "expiry" holds each contract until it expires (settled at its value, or worthless), then buys a fresh one at
+# the next decision; a number N sells it N days before expiry and buys the fresh one then (Moonshot rolls at 7).
+# "side" is reserved for selling options later (Tier 2) and must be "buy" (the default) for now.
+DAYS_PER_MONTH = 30.4
+
+
+def leg_kind(leg: dict) -> str:
+    return "P" if str(leg.get("kind", "call")).lower() == "put" else "C"
+
+
+def leg_roll_days(leg: dict) -> int:
+    r = leg.get("roll", "expiry")
+    return 0 if r == "expiry" else int(r)
+
+
+def leg_symbol(leg: dict, S: float, today: date) -> str:
+    """The contract a leg buys today: strike from today's price, expiry the Friday on or after `months` from now."""
+    kind, otm = leg_kind(leg), float(leg.get("otm", 0.0))
+    strike = S * (1 + otm) if kind == "C" else S * (1 - otm)
+    days = max(1, round(float(leg.get("months", 1)) * DAYS_PER_MONTH))
+    return make_symbol(leg["under"], expiry_on_or_after(today + timedelta(days=days)), kind,
+                       max(strike_step(S), round_strike(strike, S)))
+
+
+def recipe_options(targets: dict, acct, prices: dict, today: date, legs: list) -> dict:
+    """Turn a recipe's option legs into today's option targets for THIS account. Per leg (same underlying and
+    call/put): a contract it holds that is not yet in its roll window is kept as it is ("_hold", sized to its current
+    value by freeze_options, so a winner is not trimmed and a loser not topped up); otherwise it sells what it holds
+    and buys a fresh contract worth `weight` of the account. Used by the backtest and the live tick alike."""
+    out = dict(targets)
+    held = sorted(k for k in acct.positions() if is_option(k))
+    hold = []
+    for leg in legs or []:
+        u, kind = leg["under"], leg_kind(leg)
+        mine = [k for k in held if parse(k)[0] == u and parse(k)[2] == kind]
+        keep = [k for k in mine if (parse(k)[1] - today).days > leg_roll_days(leg)]
+        for k in mine:
+            out[k] = 0.0
+        if keep:
+            hold += keep
+            continue
+        S = prices.get(u)
+        if not S:
+            continue
+        sym = leg_symbol(leg, S, today)
+        out[sym] = out.get(sym, 0.0) + float(leg["weight"])
+    if hold:
+        out["_hold"] = hold
+    return out
+
+
+def freeze_options(targets: dict, acct, prices: dict) -> dict:
+    """The "_hold" contracts keep their current share of the account (recipe_options)."""
+    out = dict(targets)
+    hold = out.pop("_hold", None) or []
+    eq = acct.equity(prices)
+    mv = acct.market_value(prices)
+    for s in hold:
+        if s in mv and eq > 0:
+            out[s] = mv[s] / eq
+    return out
+
+
 # ---------------------------------------------------------------- real listed contracts (live tick only, Dec 21)
 def occ(sym: str) -> str:
     """Our symbol to the standard OCC code Alpaca uses: NUGT 2027-01-22 C 122 -> NUGT270122C00122000."""

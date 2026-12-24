@@ -2,28 +2,28 @@
   "_doc": "Approved fingerprints of the money rules (config/arena.json minus _doc keys; each season's rules, starting_cash, scoring, start, end). Written by python -m arena.freeze --approve; checked by tests/test_season_freeze.py. Never edit by hand.",
   "seasons": {
     "family-league": {
-      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
-      "season": "34b5737d2c1083a31a2bdc93bacbd897a1ea98159f62de19d9a1833d0ed19ef5",
-      "approved": "2026-12-23",
-      "reason": "owner approved entries close enforcement, Control room P-20261223-6, Dec 23"
+      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "season": "65e15fb85cf5609beadfb8d25eede5fa36832c3c31a8578e50c2d07adaba383d",
+      "approved": "2026-12-24",
+      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
     },
     "family-practice": {
-      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
-      "season": "5fb3eefb518413260303e14f4ecf6bbd59ce800b7ad2418ebce4ce70c1a6c5b7",
-      "approved": "2026-12-23",
-      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
+      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "season": "2bca8cdca1a317e5b42b2cf965a5bcec7c7f549f87f4010d75c16964b3569ea9",
+      "approved": "2026-12-24",
+      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
     },
     "rehearsal": {
-      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
+      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
       "season": "546cad84fea72404b1e2696076a6bac36af2709f163941f7afe13ced778e926f",
-      "approved": "2026-12-23",
-      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
+      "approved": "2026-12-24",
+      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
     },
     "season-1": {
-      "arena": "1ac0bdaa5b2da08de68154518c488002bc0bf27e7025603b8a2f47d5c016d6ab",
+      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
       "season": "4e72bfef253813a86ff082619822dc5bc91a50c30baec15eb1fa45d21acc92e6",
-      "approved": "2026-12-23",
-      "reason": "owner approved fund payouts, Control room P-20261223-4, Dec 23"
+      "approved": "2026-12-24",
+      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
     }
   }
 }

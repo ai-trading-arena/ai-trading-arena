@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import config
 from .season import ROSTER_ID, SEASON_DIR
-from .strategies import REBALANCE_CHOICES, check_recipe
+from .strategies import MAX_OPTIONS, MAX_SHORT, MAX_SHORTS, REBALANCE_CHOICES, RESERVED, check_recipe, leg_problems, margin_use
 
 SECRET = "FAMILY_LEAGUE"
 SEASONS = ("family-league", "family-practice")   # the seasons that read the roster secret
@@ -40,9 +40,10 @@ def _no_dupes(pairs):
 
 
 def season_rules() -> dict:
-    """The strictest rules of the seasons the roster plays in."""
-    allow_options = allow_crypto = True
-    max_gross = 1.0
+    """The strictest rules of the seasons the roster plays in (both allow margin, shorts and options since the
+    owner's decision of Dec 24)."""
+    allow_options = allow_crypto = allow_margin = allow_short = True
+    max_gross = None
     for sid in SEASONS:
         f = SEASON_DIR / f"{sid}.json"
         if not f.exists():
@@ -50,10 +51,13 @@ def season_rules() -> dict:
         r = json.loads(f.read_text()).get("rules", {})
         allow_options &= r.get("allow_options", True) is not False
         allow_crypto &= r.get("allow_crypto", True) is not False
+        allow_margin &= r.get("allow_margin", True) is not False
+        allow_short &= r.get("allow_short") is True
         caps = [c for c in (r.get("max_gross"), 1.0 if r.get("allow_margin") is False else None) if c is not None]
         if caps:
-            max_gross = min(max_gross, *caps)
-    return {"allow_options": allow_options, "allow_crypto": allow_crypto, "max_gross": max_gross}
+            max_gross = min([max_gross, *caps] if max_gross is not None else caps)
+    return {"allow_options": allow_options, "allow_crypto": allow_crypto, "allow_margin": allow_margin,
+            "allow_short": allow_short, "max_gross": 1.0 if max_gross is None else max_gross}
 
 
 def _num(x) -> bool:
@@ -68,18 +72,55 @@ def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
     if p.get("type") != "recipe":
         errs.append('params "type" must be "recipe"')
     h = p.get("holdings")
-    if not isinstance(h, dict) or not h:
+    legs = p.get("option_legs", [])
+    if not isinstance(legs, list):
+        errs.append("option_legs must be a list")
+        legs = []
+    if not isinstance(h, dict) or (not h and not legs):
         errs.append("needs at least one holding")
+    if not isinstance(h, dict):
         h = {}
-    bad_w = sum(1 for w in h.values() if not _num(w) or w <= 0)
+    for k, why in RESERVED.items():
+        if k in p:
+            errs.append(why)
+    bad_w = sum(1 for w in h.values() if not _num(w) or w == 0)
     if bad_w:
-        errs.append(f"{bad_w} holding(s) need a positive number as weight")
-    total = sum(w for w in h.values() if _num(w) and w > 0)
+        errs.append(f"{bad_w} holding(s) need a number as weight (positive to buy, negative to sell short)")
+    shorts = {s: -w for s, w in h.items() if _num(w) and w < 0}
+    if shorts and not rules["allow_short"]:
+        errs.append(f"{len(shorts)} holding(s) are shorts (negative weights), which The League does not allow")
+    elif shorts:
+        n = sum(1 for s in shorts if uni.get(s, {}).get("class") == "crypto")
+        if n:
+            errs.append(f"{n} short(s) are crypto, which can't be sold short")
+        n = sum(1 for w in shorts.values() if w > MAX_SHORT + 1e-9)
+        if n:
+            errs.append(f"{n} short(s) are over {MAX_SHORT:.0%} of the account (the most for one short)")
+        if sum(shorts.values()) > MAX_SHORTS + 1e-4:
+            errs.append(f"shorts add up to more than {MAX_SHORTS:.0%}")
+    if legs and not rules["allow_options"]:
+        errs.append(f"{len(legs)} option bet(s), which The League does not allow")
+    for i, leg in enumerate(legs, 1):
+        errs += [f"option #{i}: {e.split(': ', 1)[-1]}" for e in leg_problems(leg, uni)]
+    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight")))
+    if opt_w > MAX_OPTIONS + 1e-4:
+        errs.append(f"option bets add up to more than {MAX_OPTIONS:.0%}")
+    total = sum(abs(w) for w in h.values() if _num(w)) + opt_w
     if total > rules["max_gross"] + 1e-4:
-        errs.append(f"weights add up to more than {rules['max_gross']:.0%} (no borrowing in The League)")
+        errs.append(f"longs, shorts and options add up to more than {rules['max_gross']:.0%} of the account")
+    if not rules["allow_margin"] and sum(w for w in h.values() if _num(w) and w > 0) + opt_w > 1.0001:
+        errs.append("weights add up to more than 100% (no borrowing in The League)")
+    elif not errs:
+        try:
+            used = margin_use(p)
+        except (TypeError, ValueError, KeyError, AttributeError):
+            used = 0.0
+        if used > 1.0001:
+            errs.append(f"needs {used:.0%} of the account as margin; the broker allows 100% (Reg T)")
     opts = [s for s in h if " " in s]
-    if opts and not rules["allow_options"]:
-        errs.append(f"{len(opts)} holding(s) are options, which The League does not allow")
+    if opts:
+        errs.append(f"{len(opts)} holding(s) are option symbols: options go in option_legs")
+    under = [l.get("under") for l in legs if isinstance(l, dict) and isinstance(l.get("under"), str)]
     unknown = [s for s in h if " " not in s and s not in uni]
     if unknown:
         errs.append(f"{len(unknown)} holding(s) not in config/universe.json")
@@ -87,7 +128,7 @@ def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
         n = sum(1 for s in h if uni.get(s, {}).get("class") == "crypto")
         if n:
             errs.append(f"{n} holding(s) are crypto, which The League does not allow")
-    no_hist = [s for s in h if s in uni and not (history / f"{s.replace('^', '_')}.csv").exists()]
+    no_hist = [s for s in sorted(set(h) | set(under)) if s in uni and not (history / f"{s.replace('^', '_')}.csv").exists()]
     if no_hist:
         errs.append(f"{len(no_hist)} holding(s) have no price history in data/history yet (the nightly job fetches it)")
     if p.get("rebalance", "never") not in REBALANCE_CHOICES:
@@ -107,7 +148,7 @@ def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
     if not errs:
         # Belt and braces: the engine's own recipe check must agree. Its messages name symbols, so count only.
         try:
-            n = len(check_recipe(p, uni))
+            n = len(check_recipe(p, uni, rules))
         except (TypeError, ValueError, AttributeError) as e:
             errs.append(f"the engine's recipe check failed ({type(e).__name__})")
         else:
