@@ -835,6 +835,27 @@ def preview(s1: dict | None = None) -> dict | None:
             "bots": rows, "card": {"likely": likely, "long_shot": long_shot}}
 
 
+def _add_sp_base(season: dict, comps: list) -> None:
+    """Each competitor's fair S&P 500 yardstick (Dec 25: League players who joined after the S&P 500's first day all
+    showed the same "loss", the S&P 500's gain from before they joined). sp_base is the S&P 500's after-tax value at
+    the competitor's first saved update, so the page compares each one with what the S&P 500 did since it started."""
+    bench = next((c for c in comps if c.get("benchmark") and c.get("started")), None)
+    if not bench:
+        return
+    sp = [(r["t"], r["after_tax"]) for r in store.read_jsonl(season["id"], bench["id"], "equity") if "after_tax" in r]
+    if not sp:
+        return
+    for c in comps:
+        if c.get("benchmark") or not c.get("started"):
+            continue
+        rows = store.read_jsonl(season["id"], c["id"], "equity")
+        if not rows:
+            continue
+        first = rows[0]["t"]
+        base = next((v for t, v in reversed(sp) if t <= first), sp[0][1])
+        c["sp_base"] = round(base, 2)
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     if tick_report:
@@ -860,6 +881,7 @@ def build(tick_report: dict | None = None) -> dict:
             comps.append(summary)
             if detail:
                 store.write_site(f"{s['id']}/{cid}.json", detail)
+        _add_sp_base(s, comps)
         entry = {"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
                  "end": s["end"], "status": status, "starting_cash": s["starting_cash"], "competitors": comps}
         if (s.get("rules") or {}).get("entries_close"):

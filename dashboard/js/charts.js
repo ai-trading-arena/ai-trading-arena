@@ -217,17 +217,19 @@ export function renderRace(s = state.season, box = document.getElementById("race
   const drawLanes = day => {
     const spV = bench ? valueOn(bench, day, s) : start;
     const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
-    const vals = lanes.map(c => valueOn(c, day, s)), span = Math.max(start * 0.005, ...lanes.filter(c => c.started).map(c => Math.abs(valueOn(c, day, s) - spV)));
+    const vals = lanes.map(c => valueOn(c, day, s)), span = Math.max(start * 0.005, ...lanes.filter(c => c.started).map(c => Math.abs(valueOn(c, day, s) - (c.sp_base ? start * spV / c.sp_base : spV))));
     const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
     // No goal: a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
     const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
     lanesBox.replaceChildren(...lanes.map(c => {
-      const v = valueOn(c, day, s), r = vs ? (c.started ? v - spV : 0) : v / start - 1;
+      // Against the S&P 500 since this player's own first day (sp_base, Dec 25), not since the S&P 500's first day.
+      const v = valueOn(c, day, s), spFair = c.sp_base ? start * spV / c.sp_base : spV;
+      const r = vs ? (c.started ? v - spFair : 0) : v / start - 1;
       const len = vs ? 100 : Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
       const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? 50 + 45 * r / span + "%" : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
       const ghost = bench && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(spV, start, top))}` }) : null;
-      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? "the line" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r))) : pctFine(r);
-      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note + " vs the S&P 500" : ""}` },
+      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? "the line" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r)) + " vs S&P") : pctFine(r);
+      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note.replace(" vs S&P", "") + " vs the S&P 500" : ""}` },
         el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
           vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
         vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }), marker)

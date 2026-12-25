@@ -52,6 +52,9 @@ def _built_store(tmp_path_factory):
         for k in _SECRETS:
             mp.delenv(k, raising=False)
         mp.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+        # Module fixtures run outside conftest's per-test _no_real_roster: point the roster file away here too, or
+        # the store is built from the real League (config/league_roster.json) and the tests' sample roster disagrees.
+        mp.setenv("ARENA_ROSTER_FILE", str(tmp_path_factory.getbasetemp() / "no-league-roster.json"))
         mp.setenv("STORE_DIR", str(d))
         dry_run.run(str(d), days=2)
     git = ["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]

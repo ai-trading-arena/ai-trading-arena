@@ -37,6 +37,7 @@ def _day1_base(tmp_path_factory):
     base = tmp_path_factory.mktemp("day1")
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+        mp.setenv("ARENA_ROSTER_FILE", str(tmp_path_factory.getbasetemp() / "no-league-roster.json"))   # module fixture: not the real League
         mp.setenv("STORE_DIR", str(base))   # dry_run sets it too; the context puts the old value back
         dry_run.run(str(base), days=1)
     return base
