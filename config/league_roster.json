@@ -1,4 +1,122 @@
 {
   "_doc": "The League roster (owner decision, Dec 25): nicknames and recipes only, never real names, initials, ages, schools, towns or anything that ties a nickname to a person. Ids are opaque (p01, p02 ...) and never reused. A monthly change goes in a player's \"next\" with a change day as its effective date. CI runs the roster check and the private-words guard on every commit. See docs/FAMILY.md.",
-  "competitors": {}
+  "competitors": {
+    "p01": {
+      "name": "Wizard of Odds",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "AVGO": 0.0834,
+          "BTC-USD": 0.1,
+          "GLD": 0.05,
+          "MSFT": 0.0833,
+          "NVDA": 0.0833,
+          "QQQ": 0.4,
+          "SPY": 0.2
+        },
+        "park_in": "SPY",
+        "rebalance": "monthly",
+        "stop_basis": "purchase",
+        "trailing_stop": 0.15,
+        "type": "recipe"
+      }
+    },
+    "p02": {
+      "name": "Volatility Vampire",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "BTC-USD": 0.35,
+          "GLD": 0.3,
+          "SOXL": 0.35
+        },
+        "rebalance": "weekly",
+        "type": "recipe"
+      }
+    },
+    "p03": {
+      "name": "Blinged Up",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "AGQ": 0.25,
+          "GLD": 0.15,
+          "NUGT": 0.25,
+          "PPLT": 0.2,
+          "SIL": 0.15
+        },
+        "rebalance": "weekly",
+        "type": "recipe"
+      }
+    },
+    "p04": {
+      "name": "The Kneecapper",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "COIN": 0.1,
+          "FAS": 0.5,
+          "MSTR": 0.1,
+          "PLTR": 0.1,
+          "SMCI": 0.1,
+          "TSLA": 0.1
+        },
+        "rebalance": "monthly",
+        "type": "recipe"
+      }
+    },
+    "p05": {
+      "name": "Well, Actually...",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "AAPL": 0.1,
+          "AMD": 0.1,
+          "GOOGL": 0.2,
+          "MSFT": 0.2,
+          "NFLX": 0.1,
+          "NVDA": 0.3
+        },
+        "rebalance": "monthly",
+        "type": "recipe"
+      }
+    },
+    "p06": {
+      "name": "Hype Hunter",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "COIN": -0.2,
+          "MSTR": -0.2,
+          "PLTR": -0.2,
+          "SMCI": -0.2,
+          "TSLA": -0.2
+        },
+        "park_in": "BIL",
+        "rebalance": "monthly",
+        "stop_basis": "purchase",
+        "trailing_stop": 0.1,
+        "type": "recipe"
+      }
+    },
+    "p07": {
+      "name": "Do Better",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "AAPL": 0.1,
+          "AMZN": 0.1,
+          "LULU": 0.15,
+          "LVMUY": 0.1,
+          "ONON": 0.15,
+          "SBUX": 0.1,
+          "TQQQ": 0.3
+        },
+        "park_in": "SPY",
+        "rebalance": "monthly",
+        "trailing_stop": 0.15,
+        "type": "recipe"
+      }
+    }
+  }
 }
