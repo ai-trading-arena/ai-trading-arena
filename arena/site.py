@@ -695,6 +695,146 @@ def practice_wrapup(built: list[dict]) -> dict | None:
             "text_updated": text.get("updated"), "bugs": bugs, "bots": bots}
 
 
+PREVIEW_NOTE = "Past markets aren't a promise; this is a game with pretend money."
+SHORT_TEST = 30   # fewer past stretches than this and a backtest is called short (Crystal Ball: a few months of markets)
+
+
+def _one_in(p: float) -> str:
+    """A share of past stretches in plain words: "about 1 in 8", "about 7 in 10"."""
+    return f"about {round(p * 10)} in 10" if p >= 0.5 else f"about 1 in {max(2, round(1 / p))}"
+
+
+def _money(v: float) -> str:
+    """Dollars to the nearest $100."""
+    r = round(v, -2)
+    return f"${r:,.0f}"
+
+
+def _vs_start(v: float, start: float) -> str:
+    d = round(v - start, -2)
+    return "about even" if d == 0 else f"{'up' if d > 0 else 'down'} ${abs(d):,.0f}"
+
+
+def _personality(p: dict) -> str:
+    """One sentence on a bot's personality: the first sentence of its card bio (two if the first is very short)."""
+    import re
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z$])", (p.get("bio") or "").strip())
+    out = parts[0] if parts else ""
+    if len(out) < 40 and len(parts) > 1:
+        out += " " + parts[1]
+    return out
+
+
+def preview(s1: dict | None = None) -> dict | None:
+    """The Season 1 preview screen (P-20261225-2, owner-approved Dec 25): for each bot and the S&P 500, its goal, how
+    often it reached that goal in past 3-month stretches, what a typical and a bad season looked like (after tax) and
+    one sentence on its personality. Built from the nightly's files (data/backtest/results.json, odds.json) so it
+    stays current; either file missing or unreadable still gives the goals and personalities, with the numbers left
+    out. The chance is the goal odds from the start (odds.json, which checks stops against each day's low as live
+    does) while that file is about this season from $100,000, else the official backtest's hit rate. Also picks the
+    family card's preview box: the 3 likeliest to reach their goal and one long shot."""
+    if s1 is None:
+        s1 = next((s for s in seasons.all_seasons() if s.get("mode") == "official"), None)
+    if not s1:
+        return None
+    start = s1.get("starting_cash", 100_000)
+    res = _load_optional(config.DATA_DIR / "backtest" / "results.json", None,
+                         lambda v: isinstance(v, dict) and isinstance(v.get("portfolios"), dict))
+    odds = _load_optional(config.DATA_DIR / "backtest" / "odds.json", None,
+                          lambda v: isinstance(v, dict) and isinstance(v.get("bots"), dict))
+    try:
+        pers = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if isinstance(v, dict)}
+    except (OSError, ValueError):
+        pers = {}
+    ports = (res or {}).get("portfolios", {})
+    bench_id = next((cid for cid, c in s1["competitors"].items() if c.get("benchmark")), None)
+
+    def stats(cid):
+        w = (ports.get(cid) or {}).get("windows_all")
+        return w if isinstance(w, dict) and isinstance(w.get("n"), int) and w["n"] > 0 else None
+
+    def beat_bench(cid):
+        """Share of the same past stretches in which this bot ended ahead of the S&P 500, after tax."""
+        a, b = (stats(cid) or {}).get("windows"), (stats(bench_id) or {}).get("windows") if bench_id else None
+        if not a or not b:
+            return None
+        by = {x.get("start"): x.get("after_tax") for x in b}
+        pairs = [(x["after_tax"], by[x.get("start")]) for x in a if by.get(x.get("start")) is not None]
+        return (sum(1 for m, s in pairs if m > s) / len(pairs), len(pairs)) if pairs else None
+
+    rows = []
+    for cid, comp in s1["competitors"].items():
+        if comp.get("pending"):
+            continue
+        p, goal, w = pers.get(cid, {}), comp.get("goal"), None
+        try:
+            w = stats(cid)
+            row = {"id": cid, "name": comp["name"].replace(" (buy & hold)", ""), "avatar": p.get("avatar", ""),
+                   "tagline": p.get("tagline", ""), "personality": _personality(p), "goal": goal,
+                   "benchmark": bool(comp.get("benchmark")), "p": None, "n": w["n"] if w else 0,
+                   "short_test": bool(w and w["n"] < SHORT_TEST)}
+            row["goal_text"] = (f"Goal: {_money(goal)} by the last day, from {_money(start)}." if goal else
+                                "No goal: it is the yardstick every bot is measured against." if comp.get("benchmark") else
+                                "No dollar goal: it tries to beat the S&P 500.")
+            o = ((odds or {}).get("bots") or {}).get(cid)
+            fresh = (odds and odds.get("season") == s1["id"] and isinstance(o, dict) and o.get("value") == start
+                     and isinstance(o.get("p"), (int, float)) and isinstance(o.get("n"), int) and o["n"] > 0)
+            if goal and fresh:
+                row["p"], row["n"], row["source"] = float(o["p"]), o["n"], "odds"
+            elif goal and w and isinstance(w.get("hit_goal"), (int, float)):
+                row["p"], row["source"] = float(w["hit_goal"]), "backtest"
+            if cid == "claude" or comp.get("strategy") == "claude":
+                row["chance_text"] = "Past markets can't say: Claude picks by judgment every night, so there is no backtest."
+            elif not w:
+                row["chance_text"] = "The nightly backtest isn't ready yet."
+            elif goal and row["p"] is not None:
+                k = round(row["p"] * row["n"])
+                where = "in its short test" if row["short_test"] else "in past markets"
+                row["chance_text"] = (f"Never reached its goal {where}: 0 of {row['n']} past 3-month stretches." if k == 0 else
+                                      f"Reached its goal in {k} of {row['n']} past 3-month stretches, {_one_in(row['p'])}.")
+            elif comp.get("benchmark"):
+                row["chance_text"] = (f"Made money in {round(w['profit'] * w['n'])} of {w['n']} past 3-month stretches, {_one_in(w['profit'])}."
+                                      if isinstance(w.get("profit"), (int, float)) else "It buys once and holds.")
+            else:
+                bb, sw = beat_bench(cid), stats(bench_id) if bench_id else None
+                row["chance_text"] = (f"Beat the S&P 500 in {round(bb[0] * bb[1])} of {bb[1]} past 3-month stretches, {_one_in(bb[0])}."
+                                      if bb and bb[0] > 0 else "Never beat the S&P 500 in past markets." if bb else
+                                      "The nightly backtest isn't ready yet.")
+                if bb:
+                    row["beat_sp500"] = round(bb[0], 4)
+                    if sw and isinstance(sw.get("median"), (int, float)) and isinstance(w.get("median"), (int, float)):
+                        row["chance_text"] += (" Its typical season trails the S&P 500's." if w["median"] < sw["median"]
+                                               else " Its typical season beats the S&P 500's.")
+            if w and isinstance(w.get("median"), (int, float)) and isinstance(w.get("p10"), (int, float)):
+                row["median"], row["p10"] = round(w["median"], 2), round(w["p10"], 2)
+                row["typical_text"] = f"Typical season: ends near {_money(w['median'])} ({_vs_start(w['median'], start)})."
+                row["bad_text"] = f"Bad season (1 in 10 did worse): {_money(max(0.0, w['p10']))} ({_vs_start(max(0.0, w['p10']), start)})."
+            if row["short_test"]:
+                first = min((x.get("start", "") for x in w.get("windows", []) if isinstance(x, dict)), default="")
+                since = f", all starting after {datetime.fromisoformat(first).strftime('%B %Y')}" if first else ""
+                row["note"] = (f"Its test is short: only {w['n']} past 3-month stretches{since}, because busy prediction markets "
+                               "are new. Treat these numbers as a rough guess.")
+        except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError) as e:
+            tickctx.warn(f"the Season 1 preview skipped {cid}'s backtest numbers ({type(e).__name__})")
+            row = {"id": cid, "name": comp["name"].replace(" (buy & hold)", ""), "avatar": p.get("avatar", ""),
+                   "tagline": p.get("tagline", ""), "personality": _personality(p), "goal": goal,
+                   "benchmark": bool(comp.get("benchmark")), "p": None, "n": 0, "short_test": False,
+                   "chance_text": "The nightly backtest isn't ready yet."}
+        rows.append(row)
+    # Most likely first: bots with a goal by their chance (a short test after the rest), then no-goal bots, then the yardstick.
+    order = {cid: i for i, cid in enumerate(s1["competitors"])}
+    rows.sort(key=lambda r: (r["benchmark"], not r["goal"], r["short_test"], -(r["p"] or 0), order[r["id"]]))
+    # Family card box: the 3 likeliest (a chance above zero, a full-length test), and the biggest goal left as the long shot.
+    likely = [r["id"] for r in rows if r["goal"] and r["p"] and not r["short_test"]][:3]
+    rest = [r for r in rows if r["goal"] and r["id"] not in likely and r["p"] is not None]
+    long_shot = max(rest, key=lambda r: r["goal"])["id"] if rest else None
+    stock = max([w["n"] for w in map(stats, s1["competitors"]) if w], default=0)   # the stock bots' stretches
+    return {"season": s1["id"], "name": s1.get("name"), "start": s1.get("start"), "starting_cash": start,
+            "generated": (res or {}).get("generated"), "data_end": (res or {}).get("data_end"),
+            "odds_generated": (odds or {}).get("generated"), "stretches": stock, "note": PREVIEW_NOTE,
+            "bots": rows, "card": {"likely": likely, "long_shot": long_shot}}
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     if tick_report:
@@ -782,6 +922,13 @@ def build(tick_report: dict | None = None) -> dict:
         out["tick"] = {**out["tick"], "warnings": [*out["tick"].get("warnings", []), *tickctx.peek()]}
     store.write_site("summary.json", out)
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
+    try:
+        pv = preview(s1)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:   # never stops the tick
+        tickctx.warn(f"the Season 1 preview could not be built ({type(e).__name__})")
+        pv = None
+    if pv:
+        store.write_site("preview.json", pv)   # the Season 1 preview screen (#preview) and the family card read it
     bt = _backtest()
     if bt:
         store.write_site("backtest.json", bt)

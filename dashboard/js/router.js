@@ -4,9 +4,10 @@ import { renderBots, renderOdds } from "./bots.js";
 import { renderFamily } from "./league.js";
 import { renderLearn } from "./learn.js";
 import { renderPractice } from "./practice.js";
+import { renderPreview } from "./preview.js";
 // Shareable links (new, Dec 21): #bots, #league, #learn, #about, or a bot's id (#moonshot) open that
 // view directly, so a link in the family chat lands in the right place.
-export const HASH_OF = { board: "", family: "league" }, TAB_OF = { league: "family", bots: "bots", learn: "learn", about: "about", practice: "practice" };   // #practice: the practice wrap-up, opened from About
+export const HASH_OF = { board: "", family: "league" }, TAB_OF = { league: "family", bots: "bots", learn: "learn", about: "about", practice: "practice", preview: "preview" };   // #practice: the practice wrap-up, opened from About; #preview: the Season 1 preview
 export function setHash(name) {
   const h = name in HASH_OF ? HASH_OF[name] : name;
   if (("#" + h) === location.hash || (!h && !location.hash)) return;
@@ -39,6 +40,7 @@ export function showTab(name) {
   if (name === "learn") renderLearn();
   if (name === "family") renderFamily();
   if (name === "practice") { renderPractice(); scrollTo(0, 0); }
+  if (name === "preview") { renderPreview(); scrollTo(0, 0); }
 }
 
 // Keyboard and screen readers: real tabs (arrow keys move between them) and labelled panels.

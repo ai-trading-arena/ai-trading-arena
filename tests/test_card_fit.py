@@ -108,6 +108,11 @@ def test_every_card_fits_with_its_footer(tmp_path, monkeypatch):
             assert got["mBottom"] <= got["fTop"] + 1 and 0 < got["fTop"] and got["fBottom"] <= 675, (name, got)
             assert URL in got["footer"] and "No real trades. Not investment advice." in got["footer"], (name, got)
             assert got["rows"] >= 8 and got["hiddenRows"] == 0, (name, got)   # every bot's standings row stays
+            if name == "meet":   # the Jan 2 card carries the Season 1 preview box (P-20261225-2) and keeps the practice run
+                txt = pg.inner_text("body")
+                assert "Season 1 preview" in txt and "Long shot" in txt and "aren't a promise" in txt, got
+                assert pg.evaluate("[...document.querySelectorAll('.b')].some(e => e.innerText.includes('Season 1 preview') && e.offsetHeight > 0)"), got
+                assert "4" not in got["dropped"] and "Practice run so far" in txt, got
             if name == "weekly":
                 assert got["dropped"] == [] and "Coming up" in pg.inner_text("body"), got   # a normal Saturday keeps every box
             if name == "weekly-overfull":

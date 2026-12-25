@@ -246,6 +246,44 @@ def status_file(store: Path) -> None:
             os.environ["STORE_DIR"] = old
 
 
+def preview_problems(page, where: str, out: Path, full: bool) -> list[str]:
+    """The Season 1 preview (P-20261225-2): linked from the Leaderboard until the opening bell (by this machine's
+    clock), and always from About; every bot and the S&P 500 with a goal line, a chance line and the no-promises line."""
+    problems = []
+    page.click('[data-tab="board"]')
+    page.wait_for_timeout(300)
+    before = page.evaluate("() => { const s = document.querySelector('#preview-cta'); return s ? !s.hidden : null; }")
+    upcoming = page.evaluate("async () => { const r = await fetch('data/summary.json'); const j = await r.json();"
+                             " const s = j.seasons.find(x => x.mode === 'official'); return !!s && Date.now() < new Date(s.start); }")
+    if before is None or before != upcoming:
+        problems.append(f"{where}/preview: the Leaderboard link should show exactly until Season 1 starts (shown={before}, upcoming={upcoming})")
+    for how in (["#preview-cta a"] if before else []) + ['#tab-about a[href="#preview"]']:
+        if how.startswith("#tab-about"):
+            page.click('[data-tab="about"]')
+            page.wait_for_timeout(300)
+        page.click(how)
+        page.wait_for_timeout(700)
+        text = page.inner_text("#tab-preview") if page.is_visible("#tab-preview") else ""
+        bad = re.search(r"\b(undefined|NaN|null)\b", text)
+        need = ["Moonshot", "Cautious", "Crystal Ball", "S&P 500", "Goal:", "Chance:", "aren't a promise", "pretend money"]
+        miss = [w for w in need if w not in text]
+        if len(text.strip()) < 400 or bad or miss:
+            problems.append(f"{where}/preview via {how}: looks empty or broken"
+                            + (f" (shows '{bad.group(1)}')" if bad else f" (missing {miss})" if miss else f" ({len(text)} chars)"))
+        if "\u2014" in text:
+            problems.append(f"{where}/preview: has an em dash")
+    problems += [f"{where}/preview: accessibility: {x}" for x in page.evaluate(A11Y, "#tab-preview")]
+    wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    if wide > 2:
+        problems.append(f"{where}/preview: page scrolls sideways by {wide}px")
+    page.screenshot(path=str(out / f"{where.replace('/', '-')}-preview.png"), full_page=full)
+    page.click('#tab-preview a[href="#about"]')
+    page.wait_for_timeout(300)
+    if not page.is_visible("#tab-about"):
+        problems.append(f"{where}/preview: 'Back to About' did not go back")
+    return problems
+
+
 def build_site(tmp: Path) -> Path:
     import dry_run
     store = tmp / "store"
@@ -334,6 +372,7 @@ def main(out_dir: str = "out/ui") -> int:
                 page.wait_for_timeout(300)
                 if not page.is_visible("#tab-about"):
                     problems.append(f"{name}/{scheme}/practice wrap-up: 'Back to About' did not go back")
+                problems += preview_problems(page, f"{name}/{scheme}", out, name == "desktop")
                 problems += rivals_problems(page, site, url, f"{name}/{scheme}", out, teams)
                 problems += [f"{name}/{scheme}: script error: {e}" for e in errs]
                 ctx.close()
