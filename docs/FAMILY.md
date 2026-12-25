@@ -61,14 +61,20 @@ Copy everything in the box into the family group chat.
 2. Claude turns it into a recipe, saves it and the current players as JSON files, and runs
    `python -m arena.recipe --json-file recipe.json --roster-file roster.json` (files, so no quote in a nickname can break the command): a readback, a backtest, how it compares with simply owning the S&P 500, the Nasdaq-100 or gold, and whether it nearly copies someone already in The League.
    That prints the readback and how the recipe did in every three-month window since 2014, next to the S&P 500.
-3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**.
-4. Before the owner pastes the secret, Claude can check the roster locally: write it to a scratch file outside the repo and run `FAMILY_LEAGUE="$(cat <scratch>/league.json)" python -m arena.roster_check` (prints "N players OK"). After updating the FAMILY_LEAGUE secret, run Actions, "Roster check": it checks ids, nicknames, recipes and the private-words list, names any problem by player id only, and ends with "N players OK" when the roster is clean.
+3. Forward the readback to the family member. Once they say yes, Claude adds them to the **roster**:
+   `config/league_roster.json`, one entry under the next unused id (owner decision, Dec 25). That is an ordinary
+   commit to `main`, its message naming the id only ("League roster: add p08").
+4. Before committing, Claude runs `python -m arena.roster_check` (prints "N players OK"). CI runs the same check and
+   the private-words guard on every commit: ids, nicknames, recipes against The League's rules and the private-words
+   list, problems named by player id only. A commit that fails never reaches the trading ticks, and once CI passes the
+   ticks and the League tab use the new roster within minutes. Actions, "Roster check" also compares the roster with
+   the data branch (new vs existing players, and after entries close the record of who is in).
 5. Everyone follows the race on the public site's **The League** tab (nicknames only) and the Saturday card. The owner's
    private The League page on claude.ai is just for managing the roster.
 
 ## Recipe format
 
-A recipe is JSON in the roster secret's `params`. Old recipes keep working exactly as before (same trades, same
+A recipe is JSON in a player's `params` in `config/league_roster.json`. Old recipes keep working exactly as before (same trades, same
 entries-close fingerprint).
 
 ```json
@@ -95,14 +101,23 @@ entries-close fingerprint).
 ## Privacy: nicknames only
 
 The League shows on the public **The League** tab under nicknames (owner, Dec 21). Nothing ties a nickname to a person:
-- The roster (nicknames and recipes) lives only in the `FAMILY_LEAGUE` GitHub secret, as JSON:
-  `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}}}}`.
-- Ids are opaque (`p01`, `p02`, ...), so the trade ledgers on the `data` branch say "p03 bought AAPL", never who.
+- The roster (nicknames and recipes) lives in `config/league_roster.json` in this public repo (owner decision,
+  Dec 25: the League has been public since Dec 21, so a secret protected nothing, and pasting it by hand once missed
+  a player). Same JSON as the old `FAMILY_LEAGUE` secret:
+  `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}, "next": {...}}}}`.
+  Nicknames and recipes only: never real names, initials, ages, schools, towns or anything that ties a nickname to
+  a person, there or in a commit message.
+- Ids are opaque (`p01`, `p02`, ...) and never reused (the roster check reads the file's history), so the trade
+  ledgers on the `data` branch say "p03 bought AAPL", never who.
+- **Adding a player or a monthly change is a commit to that file.** CI runs `arena.roster_check` on it (ids,
+  nicknames, recipes, League rules, private words) and the private-words guard on the whole repo; a bad nickname or
+  recipe can't reach the ticks. A monthly change goes in the player's `"next"` with `"effective"` set to a change day
+  (`rules.change_days`), keeping `params` as it is until that day.
 - `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the League tab,
   with each player's portfolio in plain words. Real names, schools and towns are blocked by the private-words guard.
-- The master copy of the roster lives in the owner's private **The League** page on claude.ai, which also
-  shows the standings. Its **Copy secret value** button builds the JSON; the owner pastes it into the secret
-  (Settings, Secrets and variables, Actions, `FAMILY_LEAGUE`, Update).
+- The owner's private **The League** page on claude.ai keeps the readbacks, notes and standings. The roster of
+  record is `config/league_roster.json`; there is nothing to paste any more. Until the file has the players, the
+  ticks still read the old `FAMILY_LEAGUE` secret (transition); after that the owner deletes the secret.
 - The **private-words guard** (`PRIVATE_WORDS` secret: real names, schools, towns) blocks any publish or
   commit that contains one of them. It covers the Saturday card too.
 

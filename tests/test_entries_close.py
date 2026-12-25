@@ -1,6 +1,7 @@
 """Entries close (owner approved, Control room P-20261223-6): after Jan 2 a new player or a recipe changed outside
 the monthly change window is refused, by id only; players already in are never affected; the owner can override."""
 import json
+import os
 
 import pytest
 
@@ -144,7 +145,7 @@ def test_roster_check_refuses_by_id_and_prints_the_override(store, monkeypatch, 
     put(monkeypatch, league(p01=recipe()))
     tick_record("2027-01-03")
     put(monkeypatch, league(p01=recipe(SPY=1.0), p02=recipe()))
-    raw = entries.os.environ["FAMILY_LEAGUE"]
+    raw = os.environ["FAMILY_LEAGUE"]
     probs, notes, ok = roster_check.check(raw, store, day="2027-01-10")
     assert ok == 0 and len(probs) == 2
     assert probs[0].startswith("p01: changed its recipe outside") and probs[1].startswith("p02: joined after")
@@ -156,7 +157,7 @@ def test_roster_check_refuses_by_id_and_prints_the_override(store, monkeypatch, 
     assert probs == [] and ok == 2 and any("entries close 2027-01-02" in n for n in notes)
     # Unchanged roster after close: clean.
     put(monkeypatch, league(p01=recipe()))
-    probs, _, ok = roster_check.check(entries.os.environ["FAMILY_LEAGUE"], store, day="2027-01-10")
+    probs, _, ok = roster_check.check(os.environ["FAMILY_LEAGUE"], store, day="2027-01-10")
     assert probs == [] and ok == 1
 
 

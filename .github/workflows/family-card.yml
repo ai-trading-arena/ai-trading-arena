@@ -37,7 +37,7 @@ jobs:
       - name: Build the site data
         env:
           STORE_DIR: store
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
         run: python -m arena.site
       - name: Private-words guard (site data, before the card is drawn)
         # The card is a picture the guard can't read, so the data it is drawn from is checked first:

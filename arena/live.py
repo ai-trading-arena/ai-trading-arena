@@ -623,9 +623,9 @@ def _tick(now: datetime | None = None) -> dict:
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
         report["warnings"].append(f"the entries-close record could not be updated ({type(e).__name__})")
     active = seasons.active(now)
-    for s in active:   # a typo in the League secret: its players sit out, and the site's health line says why
+    for s in active:   # a typo in the League roster: its players sit out, and the site's health line says why
         if s.get("roster_error"):
-            report["warnings"].append(f"{s['name']}: the player list (roster secret) could not be read, so its players sat out this update")
+            report["warnings"].append(f"{s['name']}: the player list (roster file) could not be read, so its players sat out this update")
         for cid, why in sorted((s.get("entries_refused") or {}).items()):   # ids only: the run log is public
             report["warnings"].append(f"{s['name']}: {cid} {why}, so it sits out")
     if not active:

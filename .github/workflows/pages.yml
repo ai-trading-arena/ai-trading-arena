@@ -6,6 +6,8 @@ name: Publish dashboard
 # build could finish last. A push that fails CI keeps the site on live's code, and its content (reports, backtests)
 # shows at the next tick. The nightly's own commit uses the workflow token, which starts no workflows (it never ran
 # this on push either), so its backtests and odds show at the next tick, within the hour.
+# A League roster commit (config/league_roster.json, owner decision Dec 25) is a normal push to main: CI checks the
+# roster, promote moves live to it and starts this, so the League tab shows it as soon as CI passes.
 on:
   workflow_dispatch:
 permissions:
@@ -33,7 +35,7 @@ jobs:
         env:
           STORE_DIR: store
           RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
         run: python -m arena.site
       - name: Assemble site
         run: |

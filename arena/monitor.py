@@ -98,18 +98,20 @@ def gap_limits(now: datetime, kind: str = "tick") -> tuple[str, timedelta, timed
 
 
 def _display_names() -> dict[str, str]:
-    """Nickname -> id for every family competitor this process can see: League players from the FAMILY_LEAGUE
-    roster when it happens to be set (the tick's self-check never gets it), and any family-owned entry in the season
-    files. status.json speaks in ids only, so a line that somehow names a player is rewritten with the id. Bot names
+    """Nickname -> id for every family competitor this process can see: League players from the roster file
+    (config/league_roster.json, or the FAMILY_LEAGUE secret while the file has none and it happens to be set), and
+    any family-owned entry in the season files. status.json speaks in ids only, so a line that somehow names a player is rewritten with the id. Bot names
     (Moonshot, Claude's Pick ...) are not nicknames and stay."""
     out = {}
-    try:
-        roster = json.loads(os.environ.get("FAMILY_LEAGUE") or "{}").get("competitors") or {}
-    except (ValueError, AttributeError):
-        roster = {}
-    seasons = [roster]
+    from . import season as _season
+    seasons = []
     for p in sorted((config.CONFIG_DIR / "seasons").glob("*.json")):
         s = _read_json(p) or {}
+        if s.get("roster_file"):
+            try:
+                seasons.append(json.loads(_season.roster_source(s)[0] or "{}").get("competitors") or {})
+            except (ValueError, AttributeError, TypeError):
+                pass
         seasons.append({k: v for k, v in (s.get("competitors") or {}).items() if (v or {}).get("owner") == "family"})
     for comps in seasons:
         for cid, c in (comps or {}).items():
@@ -186,13 +188,13 @@ class Checks:
                      "Yahoo's backup prices (about 15 minutes behind) were used. Check the Alpaca keys and status.")
         elif last.get("source") == "yahoo (backup)":
             self.add(WARN, "backup_prices", "Prices: Alpaca failed at the latest update; Yahoo's backup prices (about 15 minutes behind) were used.")
-        if any("roster secret" in w for w in ws):
-            self.add(FAIL, "roster", "The League: the player list (FAMILY_LEAGUE secret) could not be read, so the players are sitting out. "
-                                     "Fix the secret with the League page's Copy secret value button.")
+        if any("roster file" in w or "roster secret" in w for w in ws):   # "secret": run logs before Dec 25
+            self.add(FAIL, "roster", "The League: the player list (config/league_roster.json) could not be read, so the players are sitting out. "
+                                     "Fix the file; the Roster check names the problem by player id.")
         late = [w.split(": ", 1)[-1] for w in ws if "after entries closed" in w or "outside the monthly change window" in w]
         if late:   # ids only (the run log is public); arena/entries.py
             self.add(WARN, "entries_closed", "The League: entries are closed, so these players sit out: " + "; ".join(late[:4])
-                     + ". Fix the FAMILY_LEAGUE secret, or accept on purpose (RUNBOOK, entries close).")
+                     + ". Fix config/league_roster.json, or accept on purpose (RUNBOOK, entries close).")
         if any(w.startswith("price history is stale") for w in ws):
             self.add(WARN, "stale_history", f"Prices: the bots' daily price history is more than {self.sc['prices']['stale_history_days']} "
                      "days old (the nightly job may be failing).")

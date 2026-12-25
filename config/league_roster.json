@@ -1,0 +1,4 @@
+{
+  "_doc": "The League roster (owner decision, Dec 25): nicknames and recipes only, never real names, initials, ages, schools, towns or anything that ties a nickname to a person. Ids are opaque (p01, p02 ...) and never reused. A monthly change goes in a player's \"next\" with a change day as its effective date. CI runs the roster check and the private-words guard on every commit. See docs/FAMILY.md.",
+  "competitors": {}
+}

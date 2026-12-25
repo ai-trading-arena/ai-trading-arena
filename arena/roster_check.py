@@ -1,18 +1,26 @@
-"""Roster check: validate the FAMILY_LEAGUE secret right after updating it.
+"""Roster check: validate The League roster, config/league_roster.json (owner decision, Dec 25).
 
-    python -m arena.roster_check                 # reads FAMILY_LEAGUE (and PRIVATE_WORDS, if set)
+    python -m arena.roster_check                 # the roster the League trades on (and PRIVATE_WORDS, if set)
+    python -m arena.roster_check --file <path>   # a roster file somewhere else (a scratch copy before committing)
     python -m arena.roster_check --store store   # also compares ids with the data branch's accounts
                                                  # and, after entries close, with the entries record
+    python -m arena.roster_check --allow-empty   # a roster with no players yet is a note, not a problem
 
-Run from Actions ("Roster check") after every change to the secret. Action logs are public, so every line
-names a player by id (p01, p02 ...) only: never a nickname, a recipe, a symbol or the secret itself.
-Exit code 1 if anything is wrong, 0 when clean.
+CI runs it on every commit (ci.yml, scripts/security_check.sh), so a bad id, nickname or recipe never reaches
+`live`; the "Roster check" Action runs it by hand with the data branch. For the repository's roster file it also
+reads the file's git history: an id that left the roster never comes back for someone else. Action logs are
+public, so every line names a player by id (p01, p02 ...) only: never a nickname, a recipe, a symbol or a matched
+private word. Exit code 1 if anything is wrong, 0 when clean.
+
+Transition (Dec 25): while the file has no players the League still reads the FAMILY_LEAGUE secret
+(season.roster_source), and so does this check without --file.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import subprocess  # nosec B404
 import sys
 from datetime import date
 from pathlib import Path
@@ -21,8 +29,9 @@ from . import config
 from .season import ROSTER_ID, SEASON_DIR
 from .strategies import MAX_OPTIONS, MAX_SHORT, MAX_SHORTS, REBALANCE_CHOICES, RESERVED, check_recipe, leg_problems, margin_use
 
-SECRET = "FAMILY_LEAGUE"
-SEASONS = ("family-league", "family-practice")   # the seasons that read the roster secret
+SECRET = "FAMILY_LEAGUE"   # transition only (season.LEGACY_SECRET)
+ROSTER_FILE = "config/league_roster.json"
+SEASONS = ("family-league", "family-practice")   # the seasons that read the roster
 MAX_NAME = 30
 
 
@@ -203,31 +212,79 @@ def entries_lines(comps: dict, store: Path | None, day: str | None = None) -> tu
     return probs, notes
 
 
+def _git(root: Path, *args: str) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _players(text: str | None) -> dict:
+    try:
+        doc = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    comps = doc.get("competitors") if isinstance(doc, dict) else None
+    return {k: (v.get("name") if isinstance(v, dict) else None) for k, v in comps.items()} if isinstance(comps, dict) else {}
+
+
+def history_lines(comps: dict, root: Path | None = None, rel: str = ROSTER_FILE) -> tuple[list[str], list[str]]:
+    """(problems, notes) from the roster file's git history, by id: ids are never reused. An id that left the roster
+    in an earlier commit may come back only as the same player (same nickname as when it left, e.g. a mistake put
+    right); for anyone else it is a problem. A nickname that changed since the last commit is a note. Nicknames are
+    compared here and never printed."""
+    root = root or config.ROOT
+    log = _git(root, "log", "--format=%H", "--", rel)
+    if log is None:
+        return [], ["git history not available: reused ids not checked"]
+    versions = [_players(_git(root, "show", f"{sha}:{rel}")) for sha in reversed(log.split())]
+    now = {k: (v.get("name") if isinstance(v, dict) else None) for k, v in comps.items() if isinstance(k, str)}
+    left: dict[str, str | None] = {}   # id -> nickname it had when it last left the roster
+    for prev, cur in zip(versions, versions[1:]):
+        for cid in set(prev) - set(cur):
+            left[cid] = prev[cid]
+        for cid in set(cur) & set(left):
+            if cur[cid] == left[cid]:
+                left.pop(cid)          # came back as the same player
+    probs, notes = [], []
+    last = versions[-1] if versions else {}
+    for cid in sorted(now):
+        if cid in left and cid not in last and now[cid] != left[cid]:
+            probs.append(f"{cid}: this id left the roster in an earlier commit, and ids are never reused: give a new "
+                         "player the next unused id")
+        elif cid in last and last[cid] != now[cid]:
+            notes.append(f"{cid}: nickname changed since the last commit; make sure it is still the same person "
+                         "(ids are never reused)")
+    return probs, notes
+
+
 def check(raw: str | None, store: Path | None = None, private_words: str | None = None,
-          history: Path | None = None, day: str | None = None) -> tuple[list[str], list[str], int]:
-    """(problems, notes, players OK). Lines name players by id only."""
+          history: Path | None = None, day: str | None = None, label: str = "the roster",
+          allow_empty: bool = False) -> tuple[list[str], list[str], int]:
+    """(problems, notes, players OK). Lines name players by id only. `label` names the source in messages."""
     probs: list[str] = []
     notes: list[str] = []
     if not raw or not raw.strip():
-        return [f"{SECRET} is not set or empty"], notes, 0
+        return [f"{label} is not set or empty"], notes, 0
     try:
         doc = json.loads(raw, object_pairs_hook=_no_dupes)
     except _DuplicateKey as e:
         k = str(e)
         what = f"player id {k}" if ROSTER_ID.match(k) else "a key"
-        return [f"{SECRET} lists {what} twice (the engine would silently keep only the last one)"], notes, 0
+        return [f"{label} lists {what} twice (the engine would silently keep only the last one)"], notes, 0
     except ValueError as e:
         # Position only, never the text around it.
         pos = f" at line {e.lineno}, column {e.colno}" if hasattr(e, "lineno") else ""
-        return [f"{SECRET} is not valid JSON{pos} (look for a trailing comma or a missing quote)"], notes, 0
+        return [f"{label} is not valid JSON{pos} (look for a trailing comma or a missing quote)"], notes, 0
     if not isinstance(doc, dict) or not isinstance(doc.get("competitors"), dict):
-        return [f'{SECRET} must look like {{"competitors": {{"p01": {{...}}, ...}}}}'], notes, 0
-    extra = [k for k in doc if k != "competitors"]
+        return [f'{label} must look like {{"competitors": {{"p01": {{...}}, ...}}}}'], notes, 0
+    extra = [k for k in doc if k != "competitors" and not k.startswith("_")]   # "_doc" and the like: notes
     if extra:
         notes.append(f"{len(extra)} top-level key(s) besides \"competitors\" are ignored")
     comps = doc["competitors"]
     if not comps:
-        probs.append("the roster has no players")
+        (notes if allow_empty else probs).append("the roster has no players" + (" yet" if allow_empty else ""))
     uni = config.universe()
     rules = season_rules()
     history = history or config.HISTORY_DIR
@@ -310,15 +367,45 @@ def check(raw: str | None, store: Path | None = None, private_words: str | None 
     return probs, notes, ok
 
 
+def source(argv: list[str]) -> tuple[str | None, str, Path | None]:
+    """(roster text, what to fix, the roster file if it is the one checked)."""
+    from . import season
+    if "--file" in argv:
+        path = Path(argv[argv.index("--file") + 1])
+        try:
+            return path.read_text(encoding="utf-8"), str(path), path
+        except OSError:
+            return None, str(path), None
+    s = json.loads((SEASON_DIR / "family-league.json").read_text())
+    raw, where = season.roster_source(s)
+    if where == "secret":
+        return raw, f"the {SECRET} secret", None
+    return raw, ROSTER_FILE, season.roster_path(s)
+
+
 def main(argv: list[str]) -> int:
     store = Path(argv[argv.index("--store") + 1]) if "--store" in argv else None
-    probs, notes, ok = check(os.environ.get(SECRET), store, os.environ.get("PRIVATE_WORDS") or None)
+    raw, fix, path = source(argv)
+    print("NOTE: checking", fix)
+    probs, notes, ok = check(raw, store, os.environ.get("PRIVATE_WORDS") or None, label=fix,
+                             allow_empty="--allow-empty" in argv)
+    if path is not None and raw and not probs:
+        try:
+            rel = path.resolve().relative_to(config.ROOT).as_posix()
+        except ValueError:
+            rel = None   # a scratch file outside the repository has no history here
+        if rel:
+            comps = json.loads(raw).get("competitors") or {}
+            p, n = history_lines(comps, config.ROOT, rel)
+            probs += p
+            notes += n
+            ok -= len({line.split(":", 1)[0] for line in p})
     for line in notes:
         print("NOTE:", line)
     for line in probs:
         print("PROBLEM:", line)
     if probs:
-        print(f"::error::Roster check found {len(probs)} problem(s); {ok} player(s) OK. Fix the {SECRET} secret "
+        print(f"::error::Roster check found {len(probs)} problem(s); {ok} player(s) OK. Fix {fix} "
               "and run this check again.")
         return 1
     print(f"{ok} players OK")

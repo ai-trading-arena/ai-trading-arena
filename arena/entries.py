@@ -1,13 +1,13 @@
 """Entries close: after a season's rules.entries_close date, no new players and no recipe changes outside the
 monthly change window (owner approved, Control room P-20261223-6, Dec 23).
 
-The roster secret has no history, so the first trading tick after entries close records each player's id and a
-fingerprint of its recipe (a hash of the canonical JSON, never the nickname or the recipe itself) in the data branch:
+Any commit can change the roster (config/league_roster.json), so the first trading tick after entries close
+records each player's id and a fingerprint of its recipe (a hash of the canonical JSON, never the nickname or the recipe itself) in the data branch:
 
     store/seasons/<season>/entries_lock.json
     {"closed": "2027-01-02", "made": "2027-01-03", "players": {"p01": {"now": "<hash>", "next": null}, ...}}
 
-From then on every load of the season compares the secret with that record:
+From then on every load of the season compares the roster with that record:
   * an id not in the record joined after entries closed: it sits out (no account, no trades);
   * a player whose recipe in effect today differs from the recorded one changed it outside the change window: it
     sits out (keeps its account, does not trade) until the recipe is put back or the owner accepts the change;
@@ -28,7 +28,6 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import os
 from datetime import date, datetime
 from pathlib import Path
 
@@ -123,7 +122,7 @@ def _pending(c: dict, day: str, days: list[str]) -> tuple[tuple[str, str] | None
 def evaluate(season: dict, comps: dict, lock: dict | None, day: str) -> tuple[dict[str, str], dict | None, list[str]]:
     """(refused {id: why}, the record as it should be after `day`, notes). Pure: reads and writes nothing.
 
-    `comps` is the roster secret's "competitors" as written (before "next" is applied). Before entries close
+    `comps` is the roster's "competitors" as written (before "next" is applied). Before entries close
     nothing is refused and there is no record. Reasons and notes name players by id only."""
     close = closes(season)
     if not close or day <= close:
@@ -179,8 +178,10 @@ def evaluate(season: dict, comps: dict, lock: dict | None, day: str) -> tuple[di
 
 
 def raw_roster(season: dict) -> dict | None:
-    """The roster secret's competitors as written, or None if it is unset or unreadable."""
-    raw = os.environ.get(season.get("roster_secret") or "")
+    """The roster's competitors as written (config/league_roster.json; season.roster_source), or None if it is
+    empty or unreadable."""
+    from .season import roster_source
+    raw, _ = roster_source(season)
     if not raw:
         return None
     try:

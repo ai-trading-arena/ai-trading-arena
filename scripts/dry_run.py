@@ -105,8 +105,9 @@ def run(store: str, days: int = 2, times: list | None = None, listed_options: bo
     ones are back afterwards (Dec 24: they used to stay, so a later test's result depended on the test order). A
     test that keeps ticking after this passes its `monkeypatch`: the stand-ins then stay until that test ends."""
     os.environ["STORE_DIR"] = store
-    os.environ.setdefault("FAMILY_LEAGUE", SAMPLE_LEAGUE)
-    from arena import calendar as cal, kalshi, live
+    from arena import calendar as cal, kalshi, live, season
+    if not season.file_has_players():   # no League players in config/league_roster.json yet: the sample stands in
+        os.environ.setdefault("FAMILY_LEAGUE", SAMPLE_LEAGUE)
     with _swapped(offline_fakes(times, listed_options), monkeypatch) as put:
         if times:
             return [live.tick(t.replace(tzinfo=cal.ET) if t.tzinfo is None else t) for t in times]

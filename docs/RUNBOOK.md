@@ -56,9 +56,8 @@ simulated money; nothing on this page can move real money.
 
 - The guard found a real name, school or town in something about to go public. It never says which word, on
   purpose.
-- Most likely a League nickname. Change that player's nickname on the private "The League" page, click
-  **Copy secret value** there, and update the `FAMILY_LEAGUE` secret (Settings, Secrets and variables, Actions).
-  The next run publishes again.
+- Most likely a League nickname. Ask Claude to change that player's nickname in `config/league_roster.json` and
+  commit it (CI's private-words guard and roster check confirm it). The next run publishes again.
 - If it's not a nickname, look at what changed in that run (a report, a reason, a news line) and reword it.
   Never weaken the guard or edit `PRIVATE_WORDS` to get past it.
 
@@ -114,7 +113,7 @@ simulated money; nothing on this page can move real money.
   `data/status.json` on the website. It holds the time it was written, the overall level (OK, WARN or FAIL), a
   one-line summary, the day type and mode, what should happen next, when the file itself counts as stale, the code
   and content commits, and one line per check with `level`, plain-English `text`, `since` (when it reached that
-  level) and `needs_owner` (true only for what only the owner can do, such as the FAMILY_LEAGUE secret). Ids only:
+  level) and `needs_owner` (true only for what only the owner can do, such as approving a League roster change). Ids only:
   League players by id, never a nickname, and the private-words guard runs on it like every public file.
 - **Dead-man signal:** a new file every tick, so an old one means the arena is down. In market hours it should be at
   most 20 minutes old (WARN after 30, FAIL after 60); otherwise 75 minutes (WARN after about 2 hours, FAIL after
@@ -136,7 +135,7 @@ simulated money; nothing on this page can move real money.
     Actions, "Market-day heartbeat", Run workflow. Then section (a).
   - *Bots that missed today's decision* (FAIL from 10:30, or 11:00 for Crystal Ball) or *missed a whole day's
     decision*: the latest update's warnings say why (no price, no fresh pick, insider data, a crash). If it is The
-    League, check the FAMILY_LEAGUE secret (section e and the roster check).
+    League, check `config/league_roster.json` (section e and the roster check).
   - *Bots whose update keeps crashing* (2 updates in a row): a code bug; nothing is saved for that bot, so its stops go
     unchecked. Fix on main (section a); one skip alone is a WARN.
   - *Release: CI passed ... but the bots still run ...*: the promote job did not move `live`. Actions, CI, re-run the
@@ -149,8 +148,9 @@ simulated money; nothing on this page can move real money.
   - *Data branch: nothing saved for ...*: ticks aren't saving: section (a).
   - *Crystal Ball: skipped N of its M scans today*: Kalshi trouble, section (g). Nothing to do unless it lasts days.
   - *Nightly job: no successful run since ...*: Actions, "Nightly data and backtest", Run workflow.
-  - *The League: the player list could not be read* (needs_owner): update FAMILY_LEAGUE with the League page's
-    "Copy secret value" button, then run "Roster check".
+  - *The League: the player list could not be read* (needs_owner): `config/league_roster.json` does not parse
+    (CI's roster check should have stopped that; while the file has no players, the old FAMILY_LEAGUE secret is read
+    instead). Run "Roster check", fix the file by commit.
   - *The League: entries are closed, so these players sit out* (needs_owner): section (i).
   - *Books: accounts no longer match their trade ledgers*: section (b).
   - *Price history* or *Actions: the latest 'Nightly data and backtest' run failed*: Actions, "Nightly data and
@@ -171,8 +171,8 @@ simulated money; nothing on this page can move real money.
 
 - After Jan 2 the run log, the monitor and the Roster check say "p07 joined after entries closed" or "p03 changed its
   recipe outside the monthly change window", by id. That player sits out; everyone else trades as before.
-- A mistake in the secret (wrong recipe pasted, an id renumbered): put it back with the League page's
-  **Copy secret value** button, then run "Roster check". The player trades again at the next update.
+- A mistake in the roster (wrong recipe, an id renumbered): put `config/league_roster.json` back by commit (git
+  history has the earlier version), then run "Roster check". The player trades again at the next update after CI.
 - A monthly change: put the new recipe in the player's `"next"` with `"effective"` set to the next change day
   (Feb 1 or Mar 1, `rules.change_days` in `config/seasons/family-league.json`), any time up to that day.
 - On purpose (you want to let a late player in, or accept a change now): the Roster check's PROBLEM line ends with
@@ -259,8 +259,8 @@ simulated money; nothing on this page can move real money.
   No network: prices are made-up days added to a copy of the price history, prediction markets are made-up samples.
 - **How:** `git fetch origin data && git worktree add ../store origin/data` (or `git -C ../store pull` if it's there),
   then `python scripts/reset_rehearsal.py --from-store ../store`. About a minute. Add `--keep /tmp/reset` to keep the
-  copy for a look afterwards. Without the FAMILY_LEAGUE secret it uses a stand-in roster: the same player ids and
-  recipes, made-up nicknames. With PRIVATE_WORDS set it also runs the private-words guard.
+  copy for a look afterwards. It uses `config/league_roster.json` (while that has no players, the FAMILY_LEAGUE
+  secret if set, else a stand-in roster: the same player ids and recipes, made-up nicknames). With PRIVATE_WORDS set it also runs the private-words guard.
 - **Reading it:** one PASS, FAIL or NOTE line per check, accounts by id only, then a verdict. It exits with an error on
   any FAIL. It checks: Season 1 and The League start at $100,000 on Jan 4 and trade at the first decision; practice
   accounts get official finals and stop trading; practice_record.json freezes with every account and stays frozen;
@@ -276,9 +276,9 @@ simulated money; nothing on this page can move real money.
 
 - **Dec 30:** the reset rehearsal (section above) on a fresh copy of the data branch. Every line should say PASS.
 - **Dec 22 to Dec 31:** on a couple of market mornings, open GitHub, then Actions, then "Market-day heartbeat". A run should start before about 9:30 AM ET. Every trading tick now also starts a heartbeat if none is running, so one tick getting through is enough. The heartbeat now runs around the clock: a tick every 15 minutes from 9:00 AM to 4:50 PM ET on trading days, every 60 minutes at night, on weekends and holidays (crypto). Each run lasts up to about 5h45m and starts the next one itself, so seeing one run in progress at any hour is normal. If GitHub hasn't started the nightly run by 02:00 UTC (9 PM ET in winter, 10 PM in summer) Tuesday to Saturday, the heartbeat starts it, so a "Nightly data and backtest" run started by workflow_dispatch around then is normal. A scheduled nightly that finishes in seconds with "skipping this late scheduled run" is also normal: the heartbeat already started tonight's run.
-- **By the end of Jan 2 (entries close Jan 2, enforced):** update the FAMILY_LEAGUE secret with the League page's "Copy secret value" button, never by hand, and never renumber player ids (p01, p02...). Then run "Trading tick" once from Actions and check it goes green. A typo in the secret no longer stops the bots (the League's players sit out and the run log warns), but fix it the same day. The first trading update after midnight ET records who is in; a player added after that sits out unless you accept it (section (i)).
-- **Jan 2, right after updating the secret:** run "Roster check" from Actions. It checks every player's id, nickname and recipe against The League's rules and the private-words list, and names problems by player id only. Fix the secret until it says "N players OK".
-- **Jan 3, after the first update of the day:** run "Roster check" once more. It now compares the roster with the record of who is in (a NOTE says if the record isn't written yet) and should still say "N players OK". Run it again after every later change to the secret.
+- **By the end of Jan 2 (entries close Jan 2, enforced):** every player is in `config/league_roster.json` on `main` (owner decision Dec 25: roster changes are commits; never renumber player ids p01, p02...), and CI for that commit is green. Then run "Trading tick" once from Actions and check it goes green. CI refuses a broken roster, so it never reaches the ticks; if one did, the League's players sit out and the run log warns: fix it the same day. The first trading update after midnight ET records who is in; a player added after that sits out unless you accept it (section (i)).
+- **Jan 2, after the last roster commit:** run "Roster check" from Actions. CI already checked every player's id, nickname and recipe against The League's rules and the private-words list; this adds the data branch (new vs existing players). Problems are named by player id only. Fix the file until it says "N players OK".
+- **Jan 3, after the first update of the day:** run "Roster check" once more. It now compares the roster with the record of who is in (a NOTE says if the record isn't written yet) and should still say "N players OK". Run it again after every later change to the roster file.
 - **Jan 3 evening:** check the latest CI run on main is green (the bots run the last version that passed). No risky changes after Jan 2.
 - **Jan 4 about 9:15 AM ET:** Actions, then "Market-day heartbeat", then "Run workflow" as a backup. Harmless if one is already running.
 - **Jan 4 after about 8:40 PM ET:** the nightly run should have saved the practice runs' official final results ("Official final results" step).

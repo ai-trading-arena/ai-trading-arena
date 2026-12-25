@@ -86,7 +86,7 @@ jobs:
           STORE_DIR: store
           KALSHI_CACHE_DIR: .cache/kalshi   # the series cache step above
           RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
@@ -134,7 +134,7 @@ jobs:
         env:
           STORE_DIR: store
           RIVALS_FETCH: "1"
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

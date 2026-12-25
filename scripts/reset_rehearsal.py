@@ -22,8 +22,8 @@ included, settles from a stub (made-up results) 30 minutes after it closes. A ho
 refused. Claude's Pick is the committed pick kept fresh (dated the day before, as the nightly session would).
 Whale Watcher runs without the insider-data download (its fallback), as in CI.
 
-The League: with FAMILY_LEAGUE set, that roster is used. Without it (the usual case on a laptop), a stand-in
-roster is made from the copy's practice League accounts: same ids, made-up nicknames ("Player p01"), and each
+The League: the roster in config/league_roster.json is used (owner, Dec 25); while that file has no players, the
+FAMILY_LEAGUE secret if it is set (transition). Without either, a stand-in roster is made from the copy's practice League accounts: same ids, made-up nicknames ("Player p01"), and each
 player's recipe read back from its saved state, so practice keeps trading exactly as it does live.
 Payouts: when data/history has no payout with an ex-date from Dec 31 to Jan 5, two made-up ones are added to the
 temp copy (SPY and BIL, ex-dates Dec 31 and Jan 5) so the payout path is exercised; --no-sample-payouts skips that.
@@ -462,7 +462,8 @@ def _checks(v: Verdict, store: Path, ctx: dict) -> None:
     # 10. The League roster (whatever arena.roster_check checks today).
     try:
         from arena import roster_check
-        probs, _notes, ok = roster_check.check(os.environ.get("FAMILY_LEAGUE"), store, os.environ.get("PRIVATE_WORDS") or None)
+        raw, fix, _path = roster_check.source([])
+        probs, _notes, ok = roster_check.check(raw, store, os.environ.get("PRIVATE_WORDS") or None, label=fix)
         v.check(not probs, f"League roster check: {ok} player(s) OK ({ctx['roster']})",
                 f"League roster check: {len(probs)} problem(s): " + "; ".join(probs[:4]))
     except Exception as e:   # noqa: BLE001 - the check is being reworked; never let it stop the verdict
@@ -495,8 +496,13 @@ def rehearse(src: Path, work: Path | None = None, quick: bool = False, sample_pa
         p.env("KALSHI_CACHE_DIR", str(work / "kalshi-cache"))
         for k in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "RIVALS_FETCH"):
             p.env(k, None)
-        roster = "the FAMILY_LEAGUE roster" if os.environ.get("FAMILY_LEAGUE") else "a stand-in roster with made-up nicknames"
-        if not os.environ.get("FAMILY_LEAGUE"):
+        from arena import season as _season
+        if _season.file_has_players():
+            roster = "the roster in config/league_roster.json"
+        elif os.environ.get("FAMILY_LEAGUE"):   # transition (Dec 25): the file has no players yet
+            roster = "the FAMILY_LEAGUE roster"
+        else:
+            roster = "a stand-in roster with made-up nicknames"
             p.env("FAMILY_LEAGUE", json.dumps(_stand_in_roster(store)))
         hist = History(work / "history", config.HISTORY_DIR, cal)
         p.set(config, "HISTORY_DIR", hist.root)

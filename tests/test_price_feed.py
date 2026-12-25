@@ -128,7 +128,7 @@ def test_broken_roster_secret_does_not_stop_the_bots(monkeypatch, capsys):
     from arena import season
     monkeypatch.setenv("FAMILY_LEAGUE", '{"competitors": {"p01": {"name": "X", "params": {}}},}')
     seasons = season.all_seasons()
-    fam = next(s for s in seasons if s.get("roster_secret"))
+    fam = next(s for s in seasons if s.get("roster_file"))
     assert fam.get("roster_error") and "p01" not in fam["competitors"]
     assert any(s["id"] == "season-1" for s in seasons)
     assert "competitors" not in capsys.readouterr().err   # the secret's text is never printed

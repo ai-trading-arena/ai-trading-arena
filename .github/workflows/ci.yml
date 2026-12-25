@@ -62,6 +62,13 @@ jobs:
             range="-20"
           fi
           git log $range --format='%an%n%ae%n%B' | python -m arena.privacy -
+      # The League roster lives in config/league_roster.json (owner decision, Dec 25): ids (p01-style, never reused:
+      # the file's git history, hence fetch-depth 0), nicknames (private words too) and every recipe against the
+      # League's rules. Problems are named by player id only. A commit that fails never reaches live (promote).
+      - name: League roster check
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: python -m arena.roster_check --file config/league_roster.json --allow-empty  # --allow-empty: remove once config/league_roster.json has the players
 
   # Workflow lint (architecture review, Dec 24). The heartbeat dispatches tick.yml from live (owner allowed live for Pages, Dec 25), but GitHub runs
   # schedules from main, so a typo in a workflow file would reach the trading ticks before any other check: actionlint
@@ -149,7 +156,7 @@ jobs:
         env:
           KALSHI_CACHE_DIR: .cache/kalshi   # as the tick sets it (its series cache step); empty here, so one fetch
           RIVALS_FETCH: "1"
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}
+          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

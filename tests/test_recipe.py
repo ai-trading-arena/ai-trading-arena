@@ -41,7 +41,7 @@ def test_stopped_holding_stays_out():
 def test_family_league_matches_season_1_and_is_private():
     fam, s1 = season.load("family-league"), season.load("season-1")
     assert (fam["start"], fam["end"], fam["starting_cash"]) == (s1["start"], s1["end"], s1["starting_cash"])
-    assert season.is_public(fam) and fam["roster_secret"] == "FAMILY_LEAGUE"
+    assert season.is_public(fam) and fam["roster_file"] == "config/league_roster.json" and "roster_secret" not in fam
     # The public file holds only the benchmark: no nicknames, no recipes.
     import json
     raw = json.loads((season.SEASON_DIR / "family-league.json").read_text())
@@ -69,7 +69,7 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     assert "params" not in p01 and "holdings" not in json.dumps(p01)
     monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
     with pytest.raises(ValueError):          # a non-opaque id is refused...
-        season.private_roster("FAMILY_LEAGUE")
+        season.private_roster({"roster_file": "config/league_roster.json"})
     fam = season.load("family-league")       # ...and the season loads without those players rather than crashing
     assert fam.get("roster_error") == "ValueError" and "grandpa" not in fam["competitors"]
 

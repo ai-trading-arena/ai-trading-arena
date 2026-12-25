@@ -290,13 +290,13 @@ def _hit(text: str, pat: re.Pattern, code: bool = False) -> bool:
 
 
 def league_names(paths: list[str]) -> dict[str, str]:
-    """{nickname: opaque id} for League players, from the roster secret if it is set and from the
+    """{nickname: opaque id} for League players, from the roster (config/league_roster.json) and from the
     generated site JSON (every competitor entry there carries its id and display name)."""
     out: dict[str, str] = {}
     try:
         from . import season
         found = season.all_seasons()
-    except Exception:   # no roster secret or a config problem: the site JSON below still has the names
+    except Exception:   # no roster or a config problem: the site JSON below still has the names
         found = []
     for s in found:
         for cid, c in s.get("competitors", {}).items():
@@ -446,7 +446,7 @@ def redact(paths: list[str], pat: re.Pattern) -> int:
     if r.swapped:
         ids = ", ".join(sorted(r.swapped))
         print(f"::warning::A League nickname contains a word from your private list, so the site shows player {ids} "
-              "by id instead. Change that nickname in the FAMILY_LEAGUE secret.")
+              "by id instead. Change that nickname in config/league_roster.json.")
     if r.hidden:
         print(f"::warning::The private-words guard hid {r.hidden} piece{'s' if r.hidden != 1 else ''} of text that "
               "contained a word from your private list (see the HIDDEN lines above).")

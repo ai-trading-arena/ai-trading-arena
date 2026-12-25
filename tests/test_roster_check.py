@@ -38,7 +38,7 @@ def assert_private(out):
 def test_sample_roster_passes(monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, SAMPLE_LEAGUE)
     assert code == 0, out
-    assert out.strip().endswith("1 players OK")
+    assert "\n1 players OK\n" in out   # stdout ends there; the transition warning (stderr) follows
     assert_private(out)
 
 
@@ -65,7 +65,7 @@ def test_bad_id(monkeypatch, capsys):
     assert code == 1
     assert "player #2: id must look like p01" in out
     assert "player2" not in out
-    assert out.strip().endswith("player(s) OK. Fix the FAMILY_LEAGUE secret and run this check again.")
+    assert "player(s) OK. Fix the FAMILY_LEAGUE secret and run this check again.\n" in out
     assert_private(out)
 
 
@@ -146,7 +146,7 @@ def test_new_vs_existing_ids(monkeypatch, capsys, tmp_path):
     assert "p01: existing player" in out and "p03: new player" in out
     assert "p02: has an account in family-practice but is not in the roster" in out
     assert "sp500" not in out
-    assert out.strip().endswith("2 players OK")
+    assert "\n2 players OK\n" in out
     assert_private(out)
 
 
@@ -158,3 +158,4 @@ def test_workflow_is_manual_read_only_and_quiet():
     assert wf.count("persist-credentials: false") == 2
     assert "set -x" not in wf and "echo" not in wf
     assert "python -m arena.roster_check --store store" in wf
+    assert "config/league_roster.json" in wf
