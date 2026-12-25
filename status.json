@@ -1,34 +1,34 @@
 {
  "schema": 1,
- "generated": "2026-12-25T12:59:23-05:00",
- "overall": "FAIL",
- "overall_since": "2026-12-25T12:37:48-05:00",
- "summary": "Bots that missed a whole day's decision: family-practice/p04 (last never), family-practice/p05 (last never), family-practice/p06 (last never), family-practice/p07 (last never). Check the latest update's warnings.",
- "verdict": "1 problem, 0 to watch",
- "fail_key": "2026-12-25-df5225fe3e8d",
+ "generated": "2026-12-25T13:05:33-05:00",
+ "overall": "OK",
+ "overall_since": "2026-12-25T13:05:33-05:00",
+ "summary": "All systems normal",
+ "verdict": "All OK",
+ "fail_key": "",
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 08:37 PM ET: nightly data and backtest (done by 22:00; FAIL if not by 04:00 next day)",
- "stale_warn_after": "2026-12-25T14:52-05:00",
- "stale_fail_after": "2026-12-25T16:45-05:00",
+ "stale_warn_after": "2026-12-25T14:58-05:00",
+ "stale_fail_after": "2026-12-25T16:51-05:00",
  "needs_owner": false,
- "code": "9917b0e84c39",
+ "code": "b5de225a19e3",
  "content": "b5de225a19e3",
  "rolled_back": false,
  "rollback": null,
  "checks": [
   {
-   "id": "missed_day",
-   "level": "FAIL",
-   "text": "Bots that missed a whole day's decision: family-practice/p04 (last never), family-practice/p05 (last never), family-practice/p06 (last never), family-practice/p07 (last never). Check the latest update's warnings.",
-   "since": "2026-12-25T12:37:48-05:00",
-   "needs_owner": false
-  },
-  {
    "id": "tick_age",
    "level": "OK",
    "text": "Trading updates: the last one ran 0 minutes ago (one should run every 30 minutes in market hours).",
    "since": "2026-12-24T11:16:43-05:00",
+   "needs_owner": false
+  },
+  {
+   "id": "decisions",
+   "level": "OK",
+   "text": "Bots: all 16 accounts in live seasons are up to date with their decisions.",
+   "since": "2026-12-25T13:05:33-05:00",
    "needs_owner": false
   },
   {
@@ -48,7 +48,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 9917b0e, the newest commit that passed CI.",
+   "text": "Release: the bots run b5de225, the newest commit that passed CI.",
    "since": "2026-12-24T12:42:19-05:00",
    "needs_owner": false
   }
