@@ -10,6 +10,7 @@ import { renderHeadline, renderHealth, renderIntro, renderMarketDay, renderRepor
 import { renderRivals } from "./js/rivals.js";
 import { renderAboutBots, renderGlossary } from "./js/learn.js";
 import { renderStatus } from "./js/status.js";
+import { previewLink } from "./js/preview.js";
 // ---------------------------------------------------------------- boot
 async function boot() {
   try {
@@ -43,6 +44,7 @@ async function boot() {
   tabHints();
   tabsA11y();
   renderIntro();
+  previewLink();   // the Season 1 preview, until the opening bell
   renderMarketDay();
   if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });

@@ -587,3 +587,10 @@ details.allhist > div { margin-top: 12px; }
 .sys-status { padding-left: 10px; border-left: 4px solid var(--good); }
 .sys-status[data-level="WARN"] { border-left-color: var(--series-4); }
 .sys-status[data-level="FAIL"] { border-left-color: var(--bad); }
+/* Season 1 preview (#preview, js/preview.js) and its Leaderboard link */
+.preview-cta { border-left: 4px solid var(--series-1); }
+.pv-note { font-weight: 600; }
+.pv-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.pv-bot { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+.pv-bot h3 { margin: 0 0 4px; } .pv-bot h3 small { font-weight: 400; color: var(--text-secondary); }
+.pv-bot p { margin: 4px 0; } .pv-goal { font-weight: 600; } .pv-bench { border-style: dashed; }

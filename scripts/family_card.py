@@ -4,7 +4,8 @@
     python scripts/family_card.py <site_dir> <out_dir> --work    # monthly card for sharing at work: bots only
 
 Writes <out_dir>/latest.html, latest.png, latest.txt and an archived copy per week. Before Season 1
-starts it makes a "Meet the bots" preview; after that, "Week N in the Arena", and on the Saturday closest to
+starts it makes a "Meet the bots" preview (the weekend before the opening bell adds a Season 1 preview box from
+site/preview.json); after that, "Week N in the Arena", and on the Saturday closest to
 the season's midpoint a "Halfway there" recap. Rendering uses
 Playwright (installed in the workflow). Public numbers only: bots, never The League entries.
 """
@@ -132,6 +133,36 @@ def halfway(summary: dict, off: dict, started: list[dict], pers: dict) -> tuple[
     return out, caption
 
 
+PREVIEW_DAYS = 3   # the "Meet the bots" card this many days or fewer before the opening bell carries the preview box
+
+
+def preview_box(site_dir: Path, pers: dict) -> tuple[str, dict]:
+    """Season 1 preview box (P-20261225-2) for the weekend card before the opening bell: the 3 bots likeliest to reach
+    their goal in past markets and one long shot, from site/preview.json (arena/site.py), plus each bot's one-sentence
+    personality by id. Empty when the file is missing or has no picks. Never dropped by the fit."""
+    try:
+        pv = json.loads((Path(site_dir) / "preview.json").read_text())
+        byid = {b["id"]: b for b in pv["bots"]}
+        likely = [byid[i] for i in pv["card"]["likely"] if i in byid]
+        long_shot = byid.get(pv["card"].get("long_shot"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", {}
+    if not likely:
+        return "", {}
+    e = html.escape
+    name = lambda b: f'{e(pers.get(b["id"], {}).get("avatar", b.get("avatar", "")))} {e(b["name"])}'
+    odds = lambda b: f'about 1 in {max(2, round(1 / b["p"]))}' if b.get("p") else "never"
+    line = "Most likely to reach their goal: " + "&nbsp;· ".join(f'{name(b)} {odds(b)}' for b in likely) + "."
+    if long_shot:
+        g = f' (${long_shot["goal"]:,.0f})' if long_shot.get("goal") else ""
+        line += (f' Long shot: {name(long_shot)}{g}, '
+                 + (f'{odds(long_shot)}' if long_shot.get("p") else
+                    "never in its short test" if long_shot.get("short_test") else "never in past markets") + ".")
+    short = {b["id"]: b["personality"] for b in pv["bots"] if isinstance(b.get("personality"), str) and b["personality"]}
+    return (f'<div class="b"><b>🔭 Season 1 preview: chances in past 3-month stretches</b><p>{line} '
+            f'{e(pv.get("note") or "")}</p></div>'), short
+
+
 def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) -> tuple[str, str, str]:
     seasons = summary["seasons"]
     off = next(s for s in seasons if s["mode"] == "official")
@@ -145,12 +176,17 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
     if not started:
         days = (datetime.fromisoformat(off["start"]) - now).days + 1
         tag, title = f"{days} days to the opening bell", "Meet the bots"
+        # The weekend before the opening bell (Jan 2-3) adds the Season 1 preview box; to make room, each bio is its
+        # one-sentence personality from the preview, as on the site's preview screen.
+        pbox, short = preview_box(site_dir, pers) if days <= PREVIEW_DAYS else ("", {})
         body = "".join(f'<div class="bio"><span>{e(pers.get(c["id"], {}).get("avatar", ""))}</span><div><b>{e(c["name"])}</b>'
-                       f'{" · goal $" + format(int(c["goal"]), ",") if c.get("goal") else ""}: {e(pers.get(c["id"], {}).get("bio", ""))}</div></div>'
+                       f'{" · goal $" + format(int(c["goal"]), ",") if c.get("goal") else ""}: '
+                       f'{e(short.get(c["id"]) or pers.get(c["id"], {}).get("bio", ""))}</div></div>'
                        for c in off["competitors"])
         extra = (f'<div class="two"><div class="b"><b>How it works</b><p>Each bot gets $100,000 of pretend money and trades real stocks at real prices '
                  f'from Jan 4 to Apr 2. Taxes and fees count.</p></div><div class="b"><b>Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div></div>')
         caption = f"Meet the bots! {days} days until the AI Trading Arena opening bell on Jan 4. Pretend money, real prices."
+        extra += pbox
     else:
         week = max(1, (now - datetime.fromisoformat(off["start"])).days // 7 + 1)
         tag, title = off["name"], f"Week {week} in the Arena"
