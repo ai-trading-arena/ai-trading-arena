@@ -264,10 +264,6 @@
       "class": "stock",
       "leverage": 1
     },
-    "EA": {
-      "class": "stock",
-      "leverage": 1
-    },
     "TTWO": {
       "class": "stock",
       "leverage": 1
@@ -302,6 +298,22 @@
     },
     "AIQ": {
       "class": "etf",
+      "leverage": 1
+    },
+    "LULU": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "ONON": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "DECK": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "LVMUY": {
+      "class": "stock",
       "leverage": 1
     }
   },

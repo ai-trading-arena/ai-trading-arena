@@ -260,10 +260,6 @@
     "Sony",
     "PlayStation, movies, music and cameras."
   ],
-  "EA": [
-    "Electronic Arts",
-    "Video games like EA Sports FC, Madden and The Sims."
-  ],
   "TTWO": [
     "Take-Two",
     "Video games like Grand Theft Auto and NBA 2K."
@@ -299,5 +295,21 @@
   "AIQ": [
     "Artificial intelligence fund",
     "Big tech and chip companies that lead in AI."
+  ],
+  "LULU": [
+    "Lululemon",
+    "Yoga pants, leggings and athletic clothes."
+  ],
+  "ONON": [
+    "On Holding",
+    "Swiss running shoes with the cushioned 'cloud' soles."
+  ],
+  "DECK": [
+    "Deckers",
+    "Maker of HOKA running shoes and UGG boots."
+  ],
+  "LVMUY": [
+    "LVMH",
+    "Louis Vuitton, Dior, Sephora and other luxury brands (US-traded shares of the French company)."
   ]
 }
