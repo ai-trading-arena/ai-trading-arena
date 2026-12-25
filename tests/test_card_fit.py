@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 UTC = timezone.utc
 URL = "ai-trading-arena.github.io/ai-trading-arena"
@@ -36,7 +37,7 @@ def _cards(tmp_path, monkeypatch) -> dict[str, str]:
     import dry_run
     import family_card
     from arena import calendar as cal, site
-    monkeypatch.setenv("FAMILY_LEAGUE", LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(LEAGUE))
     pre = tmp_path / "pre"
     monkeypatch.setenv("STORE_DIR", str(pre))
     dry_run.run(str(pre))   # Dec 21-22: the practice run only

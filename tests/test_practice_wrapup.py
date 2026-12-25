@@ -1,11 +1,15 @@
 """Practice wrap-up (P-20261223-1): the practice run's standings, frozen once final, plus the words in
 reports/practice_wrapup.json, on one screen reachable from the About tab."""
+import sys
 import json
 from pathlib import Path
 
 import pytest
 
 from arena import site
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -100,7 +104,7 @@ def test_build_writes_the_wrapup(tmp_path, monkeypatch):
     import sys
     sys.path.insert(0, str(ROOT / "scripts"))
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     from datetime import datetime
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)])
     w = json.loads((tmp_path / "site" / "practice_wrapup.json").read_text())

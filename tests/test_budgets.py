@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import dry_run  # noqa: E402
 KB = 1024
 
 
@@ -26,7 +27,7 @@ def test_dashboard_code_budget():
 
 def test_site_data_budget(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)])
     site = tmp_path / "site"
     assert (site / "summary.json").stat().st_size < 150 * KB

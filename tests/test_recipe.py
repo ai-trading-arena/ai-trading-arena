@@ -1,8 +1,13 @@
+import sys
+from pathlib import Path
 import json
 
 from arena import config, season
 from arena.broker import Account
 from arena.strategies import apply_exits, band_for, check_recipe, describe_recipe
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 R = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.3}, "rebalance": "monthly", "trailing_stop": 0.15}
 
@@ -56,7 +61,7 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     import json
     import pytest
     from arena import site, store
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(ROSTER))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps(ROSTER)))
     monkeypatch.setenv("STORE_DIR", str(tmp_path))
     fam = season.load("family-league")
     c = fam["competitors"]["p01"]
@@ -67,7 +72,7 @@ def test_private_roster_from_secret(monkeypatch, tmp_path):
     p01 = next(c for c in fam["competitors"] if c["id"] == "p01")
     assert p01["name"] == "Test Pilot" and "50% AAPL" in p01["recipe"]       # nickname and plain-English recipe only
     assert "params" not in p01 and "holdings" not in json.dumps(p01)
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}}))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps({"competitors": {"grandpa": ROSTER["competitors"]["p01"]}})))
     with pytest.raises(ValueError):          # a non-opaque id is refused...
         season.private_roster({"roster_file": "config/league_roster.json"})
     fam = season.load("family-league")       # ...and the season loads without those players rather than crashing
@@ -144,7 +149,7 @@ def test_family_monthly_change_waits_for_effective_date(monkeypatch):
     new = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.5}}
     for eff, expect in (("2099-02-01", old), ("2000-02-01", new)):
         roster = {"competitors": {"p01": {"name": "Test Pilot", "params": dict(old), "next": {"effective": eff, "params": new}}}}
-        monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(roster))
+        monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps(roster)))
         assert season.load("family-league")["competitors"]["p01"]["params"] == expect
 
 

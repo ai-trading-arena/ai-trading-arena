@@ -4,11 +4,12 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 def test_run_log_and_health_summary(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5), datetime(2026, 12, 21, 10, 20), datetime(2026, 12, 22, 10, 5)])
     from arena import calendar as cal, health, store
     runs = store.read_runs(["2026-12"])
@@ -24,7 +25,7 @@ def test_ledger_replay_matches_and_catches_drift(tmp_path, monkeypatch):
     """Every account rebuilt from its trades ledger matches its state file; a tampered state is caught."""
     import json
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), days=2)
     from arena import replay
     assert replay.check() == {}
@@ -40,7 +41,7 @@ def test_bot_of_the_week(tmp_path, monkeypatch):
     import json
     from datetime import date
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5), datetime(2026, 12, 24, 12, 0), datetime(2026, 12, 28, 10, 5)])
     from arena import site
     built = json.loads((tmp_path / "site" / "summary.json").read_text())["seasons"]

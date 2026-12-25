@@ -99,7 +99,7 @@ def gap_limits(now: datetime, kind: str = "tick") -> tuple[str, timedelta, timed
 
 def _display_names() -> dict[str, str]:
     """Nickname -> id for every family competitor this process can see: League players from the roster file
-    (config/league_roster.json, or the FAMILY_LEAGUE secret while the file has none and it happens to be set), and
+    (config/league_roster.json), and
     any family-owned entry in the season files. status.json speaks in ids only, so a line that somehow names a player is rewritten with the id. Bot names
     (Moonshot, Claude's Pick ...) are not nicknames and stay."""
     out = {}

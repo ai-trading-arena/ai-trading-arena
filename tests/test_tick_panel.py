@@ -12,6 +12,7 @@ from arena import config, insights, tickctx
 from arena.data import load_panel
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -80,7 +81,7 @@ def _site_files(root: Path) -> dict:
 def test_site_built_from_the_tick_panel_is_unchanged(tmp_path, monkeypatch):
     import dry_run
     from arena import site
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), days=2)
     monkeypatch.setenv("STORE_DIR", str(tmp_path))
     reads = []

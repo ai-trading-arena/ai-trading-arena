@@ -23,9 +23,6 @@ ROSTER_ID = re.compile(r"^p\d{2}$")
 # The League roster (owner decision, Dec 25): nicknames and recipes in config/league_roster.json, a season file's
 # "roster_file". Roster changes are ordinary commits, checked in CI (arena.roster_check) before they reach `live`.
 ROSTER_FILE_ENV = "ARENA_ROSTER_FILE"   # tests only: point every season's roster_file at a scratch file
-# Transition (Dec 25): until the file has players, the old FAMILY_LEAGUE secret is still read, so no tick loses the
-# League between this release and the roster commit. Remove with the secret (research/BACKLOG.md).
-LEGACY_SECRET = "FAMILY_LEAGUE"
 _WARNED: set = set()
 
 
@@ -44,28 +41,23 @@ def _warn_once(key: str, text: str) -> None:
         print(text, file=sys.stderr)
 
 
-def _ids(doc) -> set:
-    comps = doc.get("competitors") if isinstance(doc, dict) else None
-    return set(comps) if isinstance(comps, dict) else set()
-
-
 def file_has_players(season_id: str = "family-league") -> bool:
-    """True once the season's roster file lists a player (then the FAMILY_LEAGUE secret is no longer read)."""
+    """True when the season's roster file lists a player (a broken file counts: it is what the League reads)."""
     s = json.loads((SEASON_DIR / f"{season_id}.json").read_text())
     path = roster_path(s)
     try:
-        doc = json.loads(path.read_text(encoding="utf-8")) if path and path.exists() else {}
+        text = path.read_text(encoding="utf-8") if path and path.exists() else ""
+        doc = json.loads(text) if text.strip() else {}
     except (OSError, ValueError):
-        return True   # a broken file is still the file: it is what the League reads
+        return True
     return bool(isinstance(doc, dict) and doc.get("competitors"))
 
 
 def roster_source(s: dict) -> tuple[str | None, str]:
-    """(roster JSON text, where it came from: "file", "secret" or "none") for a season with a roster_file.
+    """(roster JSON text, where it came from: "file" or "none") for a season with a roster_file.
 
-    The file wins once it lists any player. While it has none (or is missing), the FAMILY_LEAGUE secret is read
-    if it is set, with a warning. A file that does not parse is returned as it is (its players sit out, as a broken
-    secret's did): never silently swapped for the secret. Warnings name ids only."""
+    The text is returned as it is, even when it does not parse (its players then sit out). A missing or empty file
+    is (None, "file"): no players. The FAMILY_LEAGUE secret is no longer read (removed Dec 25, owner deleted it)."""
     path = roster_path(s)
     if path is None:
         return None, "none"
@@ -73,31 +65,7 @@ def roster_source(s: dict) -> tuple[str | None, str]:
         text = path.read_text(encoding="utf-8") if path.exists() else ""
     except OSError:
         text = ""
-    secret = os.environ.get(LEGACY_SECRET) or None
-    try:
-        doc = json.loads(text) if text.strip() else {}
-    except ValueError:
-        return text, "file"
-    if not isinstance(doc, dict) or not isinstance(doc.get("competitors", {}), dict):
-        return text, "file"
-    if doc.get("competitors"):
-        if secret:
-            try:
-                theirs = _ids(json.loads(secret))
-            except ValueError:
-                theirs = set()
-            if theirs != _ids(doc):
-                only_file = ", ".join(sorted(_ids(doc) - theirs)) or "none"
-                only_secret = ", ".join(sorted(theirs - _ids(doc))) or "none"
-                _warn_once("roster-differs", f"::warning::config/league_roster.json and the {LEGACY_SECRET} secret list "
-                           f"different players (only in the file: {only_file}; only in the secret: {only_secret}); "
-                           "the file is used")
-        return text, "file"
-    if secret:
-        _warn_once("roster-fallback", f"::warning::League roster still read from the {LEGACY_SECRET} secret; "
-                   "move it into config/league_roster.json")
-        return secret, "secret"
-    return (text or None), "file"
+    return (text if text.strip() else None), "file"
 
 
 def parse_roster(raw: str | None) -> dict:

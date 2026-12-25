@@ -19,5 +19,5 @@ if git grep -nIE "$PATTERNS" -- . ':!scripts/security_check.sh' >/dev/null || gi
   echo "FAILED: something that looks like a secret key is in the repo or a recent commit message"; exit 1
 fi
 echo "5/6 private words";    python -m arena.privacy .
-echo "6/6 League roster";    python -m arena.roster_check --file config/league_roster.json --allow-empty  # --allow-empty: remove once the file has the players
+echo "6/6 League roster";    python -m arena.roster_check --file config/league_roster.json
 echo "security check passed"

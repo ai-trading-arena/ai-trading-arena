@@ -2,7 +2,7 @@ name: Roster check
 # The League roster is config/league_roster.json (owner decision, Dec 25), and CI checks it on every commit to main
 # (ci.yml, "League roster check"). Run this by hand for the checks that need the data branch: new vs existing ids,
 # and after entries close (Jan 2) the entries record. It prints problems by player id only (p01, p02 ...): logs are
-# public. While the file has no players yet it checks the FAMILY_LEAGUE secret instead (transition).
+# public.
 # After entries close (Jan 2) it also refuses a late player or a recipe changed outside the monthly change window,
 # comparing with the record the first tick after the deadline wrote on the data branch (arena/entries.py).
 on:
@@ -23,6 +23,5 @@ jobs:
       - run: pip install --require-hashes -r requirements.lock
       - name: Check the roster
         env:
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
         run: python -m arena.roster_check --store store

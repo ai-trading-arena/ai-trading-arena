@@ -1,8 +1,8 @@
 """The League roster lives in config/league_roster.json (owner decision, Dec 25).
 
-The file wins once it has players; while it has none, the FAMILY_LEAGUE secret is still read (transition), with a
-warning. Both sources give the same players, the same recipes and the same entries-close fingerprints. The roster
-check runs on the file in CI and in scripts/security_check.sh, and prints ids only. Nicknames here are artificial.
+The file is the only source: the old FAMILY_LEAGUE secret is never read (deleted Dec 25), so a missing or empty file
+means no League players. The roster check runs on the file in CI and in scripts/security_check.sh, and prints ids
+only. Nicknames here are artificial.
 """
 import json
 import subprocess
@@ -32,7 +32,6 @@ def doc(**players):
 def roster_file(tmp_path, monkeypatch):
     f = tmp_path / "league_roster.json"
     monkeypatch.setenv(season.ROSTER_FILE_ENV, str(f))
-    monkeypatch.delenv("FAMILY_LEAGUE", raising=False)
     monkeypatch.setenv("STORE_DIR", str(tmp_path / "store"))
     monkeypatch.setattr(season, "_WARNED", set())
     monkeypatch.setattr(entries, "DAY", None)
@@ -72,40 +71,21 @@ def test_players_load_from_the_file(roster_file, capsys):
     assert capsys.readouterr().err == ""              # no fallback, no warning
 
 
-def test_missing_or_empty_file_falls_back_to_the_secret_with_a_warning(roster_file, monkeypatch, capsys):
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p03=player(NICKS[2]))))
+def test_missing_or_empty_file_means_no_players_and_the_old_secret_is_ignored(roster_file, monkeypatch, capsys):
+    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p03=player(NICKS[2]))))   # a leftover value changes nothing
     for content in ({"_doc": "x", "competitors": {}}, None):
-        monkeypatch.setattr(season, "_WARNED", set())
         if content is None:
             Path(season.roster_path({"roster_file": "x"})).unlink()
         else:
             roster_file(content)
-        assert set(league()) == {"sp500", "p03"}
-        err = capsys.readouterr().err
-        assert "League roster still read from the FAMILY_LEAGUE secret; move it into config/league_roster.json" in err
-        assert NICKS[2] not in err
-    monkeypatch.delenv("FAMILY_LEAGUE")
-    assert set(league()) == {"sp500"}                  # neither: no League players, and no error
-
-
-def test_file_wins_over_the_secret_and_warns_by_id(roster_file, monkeypatch, capsys):
+        assert set(league()) == {"sp500"}
     roster_file(doc(p01=player(NICKS[0])))
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p01=player(NICKS[1]), p02=player(NICKS[2]))))
-    comps = league()
-    assert set(comps) == {"sp500", "p01"} and comps["p01"]["name"] == NICKS[0]
-    err = capsys.readouterr().err
-    assert "only in the secret: p02" in err and "the file is used" in err
-    assert not any(n in err for n in NICKS)
-    # Same ids in both: no warning (recipes may differ while the owner moves over; the file is what trades).
-    monkeypatch.setattr(season, "_WARNED", set())
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p01=player(NICKS[1]))))
-    league()
+    assert set(league()) == {"sp500", "p01"} and league()["p01"]["name"] == NICKS[0]
     assert capsys.readouterr().err == ""
 
 
-def test_broken_file_is_not_swapped_for_the_secret(roster_file, monkeypatch, capsys):
+def test_broken_file_leaves_the_league_out_not_the_bots(roster_file, capsys):
     roster_file('{"competitors": {"p01": {"name": "Qxowner A", "params": {}}},}')
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p02=player(NICKS[1]))))
     fam = season.load("family-league")
     assert fam.get("roster_error") and "p01" not in fam["competitors"] and "p02" not in fam["competitors"]
     assert any(s["id"] == "season-1" for s in season.all_seasons())   # the bots still trade
@@ -120,9 +100,9 @@ def test_monthly_next_switch_from_the_file(roster_file):
         assert league()["p01"]["params"] == expect
 
 
-def test_same_roster_from_secret_and_file_gives_the_same_players_and_fingerprints(roster_file, monkeypatch):
-    """The move must not change a single trade: same ids, same recipes (so the same targets), and the same
-    entries-close fingerprints, before, on and after the deadline and on a change day."""
+def test_file_roster_players_and_fingerprints(roster_file, monkeypatch):
+    """The file gives the ids, recipes and entries-close fingerprints, before, on and after the deadline and on a
+    change day (a staged "next" switches on its day)."""
     staged = recipe(AAPL=0.3, SPY=0.7)
     roster = doc(p01=player(NICKS[0]), p02=player(NICKS[1], SPY=1.0),
                  p03={**player(NICKS[2], QQQ=1.0), "next": {"effective": "2027-02-01", "params": staged}})
@@ -142,13 +122,8 @@ def test_same_roster_from_secret_and_file_gives_the_same_players_and_fingerprint
             out["fp" + day] = {k: entries.override_line(k, out["raw"], day) for k in out["raw"]}
         return out
 
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(roster))
-    roster_file({"competitors": {}})
-    from_secret = snapshot()
-    monkeypatch.delenv("FAMILY_LEAGUE")
     roster_file(text)
     from_file = snapshot()
-    assert from_secret == from_file
     assert from_file["ids"] == ["p01", "p02", "p03", "sp500"]
     lock = json.loads(from_file["2027-01-03"][1])
     assert set(lock["players"]) == {"p01", "p02", "p03"}
@@ -217,10 +192,9 @@ def test_empty_roster_only_passes_with_allow_empty(roster_file, monkeypatch, cap
 
 
 def test_default_check_reads_what_the_league_trades_on(roster_file, monkeypatch, capsys):
-    roster_file({"competitors": {}})
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(doc(p01=player(NICKS[0]))))
+    roster_file(doc(p01=player(NICKS[0])))
     assert roster_check.main([]) == 0
-    assert "checking the FAMILY_LEAGUE secret" in capsys.readouterr().out
+    assert "checking config/league_roster.json" in capsys.readouterr().out
     roster_file(doc(p01=player(NICKS[0]), player9=player(NICKS[1])))
     assert roster_check.main([]) == 1
     out = capsys.readouterr().out

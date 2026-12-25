@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 def _keys(monkeypatch):
@@ -47,7 +48,7 @@ def test_both_feeds_down_returns_empty(monkeypatch):
 
 def test_tick_without_prices_trades_nothing(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live, season
     state = lambda sid, cid: json.loads((tmp_path / "seasons" / sid / "state" / f"{cid}.json").read_text())
@@ -68,7 +69,7 @@ def test_tick_without_prices_trades_nothing(tmp_path, monkeypatch):
 def test_first_trade_waits_for_prices(tmp_path, monkeypatch):
     """A price outage at the first decision of the day postpones it to the next update instead of skipping the day."""
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live
     good = live.live_quotes
@@ -113,7 +114,7 @@ def test_unpriced_holding_is_not_sold_or_crashing():
 def test_whale_waits_when_insider_data_missing(tmp_path, monkeypatch):
     """A failed insider-data download must not liquidate Whale Watcher into its SPY fallback."""
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 9, 0)], monkeypatch=monkeypatch)
     from arena import calendar as cal, live
     monkeypatch.setattr(live, "_insider_data_ok", lambda: False)
@@ -124,9 +125,9 @@ def test_whale_waits_when_insider_data_missing(tmp_path, monkeypatch):
 
 
 def test_broken_roster_secret_does_not_stop_the_bots(monkeypatch, capsys):
-    """A typo in the FAMILY_LEAGUE secret (here a trailing comma) leaves the League's players out, not every bot."""
+    """A typo in the League roster file (here a trailing comma) leaves the League's players out, not every bot."""
     from arena import season
-    monkeypatch.setenv("FAMILY_LEAGUE", '{"competitors": {"p01": {"name": "X", "params": {}}},}')
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file('{"competitors": {"p01": {"name": "X", "params": {}}},}'))
     seasons = season.all_seasons()
     fam = next(s for s in seasons if s.get("roster_file"))
     assert fam.get("roster_error") and "p01" not in fam["competitors"]

@@ -4,6 +4,7 @@ runs once on that code (scripts/tick_rollback.sh). Hermetic: a fake gh on PATH, 
 rehearsal's offline tick on a throwaway store."""
 from __future__ import annotations
 
+import sys
 import json
 import os
 import re
@@ -14,6 +15,9 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows"
@@ -154,7 +158,7 @@ def store(tmp_path, monkeypatch):
     import dry_run
     for k in ("PRIVATE_WORDS", "RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     d = tmp_path / "store"
     monkeypatch.setenv("STORE_DIR", str(d))
     dry_run.run(str(d), days=2)

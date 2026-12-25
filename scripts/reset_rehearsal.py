@@ -22,8 +22,7 @@ included, settles from a stub (made-up results) 30 minutes after it closes. A ho
 refused. Claude's Pick is the committed pick kept fresh (dated the day before, as the nightly session would).
 Whale Watcher runs without the insider-data download (its fallback), as in CI.
 
-The League: the roster in config/league_roster.json is used (owner, Dec 25); while that file has no players, the
-FAMILY_LEAGUE secret if it is set (transition). Without either, a stand-in roster is made from the copy's practice League accounts: same ids, made-up nicknames ("Player p01"), and each
+The League: the roster in config/league_roster.json is used (owner, Dec 25). While that file has no players, a stand-in roster is made from the copy's practice League accounts: same ids, made-up nicknames ("Player p01"), and each
 player's recipe read back from its saved state, so practice keeps trading exactly as it does live.
 Payouts: when data/history has no payout with an ex-date from Dec 31 to Jan 5, two made-up ones are added to the
 temp copy (SPY and BIL, ex-dates Dec 31 and Jan 5) so the payout path is exercised; --no-sample-payouts skips that.
@@ -499,11 +498,11 @@ def rehearse(src: Path, work: Path | None = None, quick: bool = False, sample_pa
         from arena import season as _season
         if _season.file_has_players():
             roster = "the roster in config/league_roster.json"
-        elif os.environ.get("FAMILY_LEAGUE"):   # transition (Dec 25): the file has no players yet
-            roster = "the FAMILY_LEAGUE roster"
         else:
             roster = "a stand-in roster with made-up nicknames"
-            p.env("FAMILY_LEAGUE", json.dumps(_stand_in_roster(store)))
+            stand_in = work / "stand-in-roster.json"
+            stand_in.write_text(json.dumps(_stand_in_roster(store)), encoding="utf-8")
+            p.env(_season.ROSTER_FILE_ENV, str(stand_in))
         hist = History(work / "history", config.HISTORY_DIR, cal)
         p.set(config, "HISTORY_DIR", hist.root)
         p.set(_data, "INSIDER_DIR", work / "no-insiders")

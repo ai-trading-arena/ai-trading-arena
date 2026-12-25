@@ -4,16 +4,13 @@
     python -m arena.roster_check --file <path>   # a roster file somewhere else (a scratch copy before committing)
     python -m arena.roster_check --store store   # also compares ids with the data branch's accounts
                                                  # and, after entries close, with the entries record
-    python -m arena.roster_check --allow-empty   # a roster with no players yet is a note, not a problem
+    python -m arena.roster_check --allow-empty   # a roster with no players is a note, not a problem
 
 CI runs it on every commit (ci.yml, scripts/security_check.sh), so a bad id, nickname or recipe never reaches
 `live`; the "Roster check" Action runs it by hand with the data branch. For the repository's roster file it also
 reads the file's git history: an id that left the roster never comes back for someone else. Action logs are
 public, so every line names a player by id (p01, p02 ...) only: never a nickname, a recipe, a symbol or a matched
 private word. Exit code 1 if anything is wrong, 0 when clean.
-
-Transition (Dec 25): while the file has no players the League still reads the FAMILY_LEAGUE secret
-(season.roster_source), and so does this check without --file.
 """
 from __future__ import annotations
 
@@ -29,7 +26,6 @@ from . import config
 from .season import ROSTER_ID, SEASON_DIR
 from .strategies import MAX_OPTIONS, MAX_SHORT, MAX_SHORTS, REBALANCE_CHOICES, RESERVED, check_recipe, leg_problems, margin_use
 
-SECRET = "FAMILY_LEAGUE"   # transition only (season.LEGACY_SECRET)
 ROSTER_FILE = "config/league_roster.json"
 SEASONS = ("family-league", "family-practice")   # the seasons that read the roster
 MAX_NAME = 30
@@ -377,9 +373,7 @@ def source(argv: list[str]) -> tuple[str | None, str, Path | None]:
         except OSError:
             return None, str(path), None
     s = json.loads((SEASON_DIR / "family-league.json").read_text())
-    raw, where = season.roster_source(s)
-    if where == "secret":
-        return raw, f"the {SECRET} secret", None
+    raw, _ = season.roster_source(s)
     return raw, ROSTER_FILE, season.roster_path(s)
 
 

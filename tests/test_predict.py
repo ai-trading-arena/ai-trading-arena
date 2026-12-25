@@ -1,8 +1,13 @@
+import sys
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from arena import predict, safety
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 NOW = datetime(2027, 1, 5, 15, 0, tzinfo=timezone.utc)
 
@@ -110,7 +115,7 @@ def test_scan_falls_back_when_sweep_fails(tmp_path, monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     import dry_run
     from arena import kalshi
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     calls = []
 
     def boom(*a, **k):

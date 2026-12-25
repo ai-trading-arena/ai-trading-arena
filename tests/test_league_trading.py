@@ -16,6 +16,9 @@ from arena.broker import Account, short_reqs
 from arena.data import Panel
 from arena.strategies import check_recipe, describe_recipe, league_rules, target_series
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
+
 OLD = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.3}, "rebalance": "monthly", "trailing_stop": 0.15}
 CALLS = {"under": "NVDA", "kind": "call", "otm": 0.2, "months": 2, "weight": 0.1, "roll": "expiry"}
 
@@ -254,7 +257,7 @@ def test_roster_check_accepts_new_recipes_and_never_names_them(monkeypatch, caps
     good = {"name": "Qxowner A", "goal": None, "params": MIX}
     bad = {"name": "Qxowner B", "goal": None, "params": {"type": "recipe", "holdings": {"SPY": 1.0, "ETH-USD": -0.2},
                                                          "option_legs": [{**CALLS, "under": "NOPE"}]}}
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"p01": good, "p02": bad}}))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps({"competitors": {"p01": good, "p02": bad}})))
     monkeypatch.delenv("PRIVATE_WORDS", raising=False)
     code = roster_check.main([])
     out = capsys.readouterr().out
@@ -279,7 +282,7 @@ def test_live_tick_trades_margin_shorts_and_options(tmp_path, monkeypatch):
         "p02": {"name": "Qxowner B", "goal": None, "params": {"type": "recipe", "holdings": {"QQQ": 1.0, "TSLA": -0.2}}},
         "p03": {"name": "Qxowner C", "goal": None, "params": {"type": "recipe", "holdings": {"SPY": 0.8},
                                                                 "option_legs": [CALLS]}}}}
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(roster))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps(roster)))
     reports = dry_run.run(str(tmp_path), days=2)
     for r in reports:
         assert not [w for w in r["warnings"] if "stale" not in w], r["warnings"]

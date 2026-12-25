@@ -8,6 +8,7 @@ from pathlib import Path
 from arena import privacy
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 def w(s: str) -> str:
@@ -28,12 +29,12 @@ def _all_text(root: Path) -> str:
 def test_bad_nickname_is_hidden_and_bots_still_save(tmp_path, monkeypatch, capsys):
     import dry_run
     monkeypatch.setenv("STORE_DIR", str(tmp_path))
-    monkeypatch.setenv("FAMILY_LEAGUE", LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(LEAGUE))
     dry_run.run(str(tmp_path), days=1)
     summary = tmp_path / "site" / "summary.json"
     assert NICK in summary.read_text()                         # the dashboard shows League nicknames
     monkeypatch.setenv("PRIVATE_WORDS", f"{WORD}\n{TOWN}")
-    monkeypatch.delenv("FAMILY_LEAGUE")                         # the guard step has no roster secret: names come from the site JSON
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(""))                         # the guard step has no roster secret: names come from the site JSON
     capsys.readouterr()
 
     assert privacy.main(["--redact", str(tmp_path)]) == 0

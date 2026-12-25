@@ -1,4 +1,6 @@
 """Roster check: problems are named by player id only, never by nickname or recipe (Action logs are public)."""
+import sys
+from pathlib import Path
 import json
 
 import pytest
@@ -6,11 +8,14 @@ import pytest
 from arena import roster_check
 from scripts.dry_run import SAMPLE_LEAGUE
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
+
 SECRET_TEXT = ("Test Pilot", "Rocket Fan", "QQQ", "NOPE", "0.7")
 
 
 def run(monkeypatch, capsys, raw, argv=(), words=None):
-    monkeypatch.setenv("FAMILY_LEAGUE", raw)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(raw))
     if words:
         monkeypatch.setenv("PRIVATE_WORDS", words)
     else:
@@ -65,7 +70,7 @@ def test_bad_id(monkeypatch, capsys):
     assert code == 1
     assert "player #2: id must look like p01" in out
     assert "player2" not in out
-    assert "player(s) OK. Fix the FAMILY_LEAGUE secret and run this check again.\n" in out
+    assert "player(s) OK. Fix config/league_roster.json and run this check again.\n" in out
     assert_private(out)
 
 

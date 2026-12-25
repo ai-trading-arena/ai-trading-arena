@@ -23,6 +23,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 from test_season_walk import History  # noqa: E402
 
 UTC = timezone.utc
@@ -55,7 +56,7 @@ def week(tmp_path, monkeypatch):
     import family_card
     store = tmp_path / "store"
     monkeypatch.setenv("STORE_DIR", str(store))
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(PRACTICE_ROSTER))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps(PRACTICE_ROSTER)))
     monkeypatch.setenv("ARENA_PANEL_CACHE", "1")   # cached in tmp_path/cache, next to the temp history
     for k in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "PRIVATE_WORDS"):
         monkeypatch.delenv(k, raising=False)
@@ -190,7 +191,7 @@ def test_opening_week(week, tmp_path, monkeypatch):
     _check_day(store, tmp_path, "dec31", _et(2026, 12, 31, 20, 37))
 
     # ---- Sat Jan 2: entries close; the cards (first Saturday: the work card too)
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps(ROSTER))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps(ROSTER)))
     rep = tick(_et(2027, 1, 2, 9, 12))
     tick.at(_et(2027, 1, 2, 9, 41))
     site.build(live.public_report(rep))

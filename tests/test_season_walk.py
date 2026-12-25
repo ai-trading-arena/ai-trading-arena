@@ -22,6 +22,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 # The dry run's test player, with a slice of Bitcoin so crypto finals are covered too.
 LEAGUE = ('{"competitors":{"p01":{"name":"Test Pilot","goal":null,"params":{"type":"recipe","holdings":'
@@ -101,7 +102,7 @@ def walk(tmp_path, monkeypatch):
     from arena import calendar as cal, claude_pick, config, kalshi, live, site
     store = tmp_path / "store"
     monkeypatch.setenv("STORE_DIR", str(store))
-    monkeypatch.setenv("FAMILY_LEAGUE", LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(LEAGUE))
     for k in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY"):
         monkeypatch.delenv(k, raising=False)
     hist = History(tmp_path / "history", cal)

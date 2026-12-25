@@ -143,6 +143,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
   - **Performance scan:** tick wall time and engine time per step on today's real data (incl. the new status step and the League's option legs), nightly and CI durations, backtest speed, website load size and render time. Targets and regressions as backlog items.
   - **Efficiency scan:** GitHub Actions minutes and runs per day (30-minute off-hours ticks, release check passes), data-branch growth, Pages deploys, Claude scheduled-session usage (overlapping checks), outside API calls per day vs rate limits. Waste to cut as backlog items.
 - [ ] **Dec 26 (Fri):** first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
+- [ ] **Dec 29-30 (owner, Dec 25): whole-site UX review** before opening day. See "Streamlining" U1 below.
 - [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
 - [ ] **Dec 31: early read on Moonshot's option model (research only).** Every market-hours update Dec 22-23 had the few real Alpaca quotes near its pick (2 to 4 a day) 35% to 40% below the model price. If that holds through Dec 31, re-run the Moonshot backtest with the model price scaled to match and record what changes (more contracts per dollar); no change to the bot until Season 1 quotes confirm it (the Jan 11 calibration).
@@ -163,7 +164,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 
 ### Before Jan 4 (build now)
 - [x] **Reset rehearsal** (done Dec 23, `scripts/reset_rehearsal.py`): walks the switch from practice to Season 1 (Dec 31 to Jan 5) on a copy of the real data branch with today's code, a fake clock and no network, and checks the practice finals, the $100,000 starts, the frozen practice record, the books, payouts, Moonshot's option, Crystal Ball's bets, the site and the roster. Test: tests/test_reset_rehearsal.py.
-- [ ] **Remove the FAMILY_LEAGUE fallback** (owner decision Dec 25, after the roster is in `config/league_roster.json` and a tick ran clean on it): drop `season.LEGACY_SECRET` and its fallback in `season.roster_source`, the `FAMILY_LEAGUE` lines marked "remove once config/league_roster.json has the players" in tick.yml (both update steps), ci.yml (live-data-check), pages.yml, family-card.yml and roster-check.yml, and `--allow-empty` in ci.yml and scripts/security_check.sh; move the tests that set FAMILY_LEAGUE (the conftest's empty ARENA_ROSTER_FILE, dry_run's SAMPLE_LEAGUE, reset_rehearsal's stand-in roster) to write a scratch roster file instead; keep the rollback path in mind (live-previous code from before Dec 25 reads only the secret, so remove the secret lines only once live-previous is a release that reads the file). Then tell the owner to delete the `FAMILY_LEAGUE` secret.
+- [x] **Remove the FAMILY_LEAGUE fallback** (done Dec 25, after the owner deleted the secret; live-previous b5de225 already read the file): `season.roster_source` reads only `config/league_roster.json` (a missing or empty file means no League players), the secret lines are gone from tick.yml, ci.yml, pages.yml, family-card.yml and roster-check.yml, `--allow-empty` is gone from ci.yml and scripts/security_check.sh, and rehearsals and tests use a scratch roster file (`dry_run.roster_file(text)` pointed to by ARENA_ROSTER_FILE).
 - [x] **Roster check workflow** (done Dec 22, Actions "Roster check"): after the owner updates FAMILY_LEAGUE, a manual Action validates it without printing names: JSON parses, ids are p01-style and never reused, every recipe passes arena.recipe checks, every symbol is in the universe with price history, totals are at most 100%. Prints ids and counts only.
 - [ ] **New League symbols:** if a family recipe needs a symbol outside config/universe.json, add it (universe, symbol_info, price history) before Jan 4.
 - [x] Done Dec 22 (all steps green; CPI dates into 2027; odds day_low). **Watch the first nightly with the new steps** (official finals push, odds with intraday stops, event calendar merge) and the first full day of the around-the-clock heartbeat.
@@ -265,11 +266,9 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 Security (fresh reviewer; full report kept by the session):
 - [x] **H1 fixed Dec 24: the Kalshi allowance could let a private word through.** It was global and matched substrings, so a bet whose subtitle was just a private word (or a position key like "WORD:yes") opened that word up in nicknames and reports. Now only question/code fields of bet records and Kalshi-shaped codes count, text that is little more than a private word never counts, and two regression tests cover the scan's cases.
 - [x] **M2 fixed Dec 24:** CI's live-data-check now waits for the tests and the workflow lint, so the real secrets only reach code that passed them.
-- [ ] **M1:** the tick checks out the data branch with a saved write token while it parses outside data (Kalshi, rivals, Yahoo, Alpaca). Check out with persist-credentials: false and give the token only to the Save state step (same for the nightly and family card). Careful change to the save/push step; test with a dispatched tick.
 - [x] **L1, L2:** done Dec 24. The rival download loop now stops at its own time limit, the shared rival budget and the tick's deadline (it reads with read1, so a slow drip comes back to the clock every few bytes; a test with a real local slow-drip server, which hung the old code); Kalshi responses are streamed and refused past 32 MB (ValueError, which every caller already handles) or once the tick's time is spent.
-- [ ] **L3-L5:** the status step and Whale data steps get secrets/tokens they don't need; monitor.yml's step summary skips the guard; CI's playwright install has no hash check.
 - [x] **M1** (done Dec 24: `persist-credentials: false` on every checkout in the tick, nightly and family card; only the push steps get the token, as `PUSH_TOKEN`, through a step-scoped credential helper for github.com with the store's hooks and helpers off; tested on a fake remote with planted hooks. Left: one token per job, so a separate push job would be the full fix; ARCHITECTURE 4.3): the tick checks out the data branch with a saved write token while it parses outside data (Kalshi, rivals, Yahoo, Alpaca). Check out with persist-credentials: false and give the token only to the Save state step (same for the nightly and family card). Careful change to the save/push step; test with a dispatched tick.
-- [ ] **L1-L2 open; L3-L5 done Dec 24** (L3: tick_status gives GH_TOKEN to gh only and PRIVATE_WORDS to the guard only, Whale/SEC Python steps run with `env -u GH_TOKEN`; the tick's Whale step still holds the job token since that job pushes. L4: monitor.yml's text passes the guard before the log and summary. L5: only `--only-shell` is installed; Playwright publishes no hash, residual risk in SECURITY.md): rival download loop ignores the time budget (slow drip); Kalshi responses have no size cap; the status step and Whale data steps get secrets/tokens they don't need; monitor.yml's step summary skips the guard; CI's playwright install has no hash check.
+- [x] **L1-L5 done Dec 24** (duplicate open lines removed Dec 25) (L3: tick_status gives GH_TOKEN to gh only and PRIVATE_WORDS to the guard only, Whale/SEC Python steps run with `env -u GH_TOKEN`; the tick's Whale step still holds the job token since that job pushes. L4: monitor.yml's text passes the guard before the log and summary. L5: only `--only-shell` is installed; Playwright publishes no hash, residual risk in SECURITY.md): rival download loop ignores the time budget (slow drip); Kalshi responses have no size cap; the status step and Whale data steps get secrets/tokens they don't need; monitor.yml's step summary skips the guard; CI's playwright install has no hash check.
 
 Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude sessions are the scarce resource):
 - [x] **E1:** run CI on push to main only (plus pull_request): the session branch doubles about 45% of CI minutes. Done Dec 24 (`on: push: branches: [main]`, plus `pull_request`).
@@ -277,8 +276,6 @@ Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude se
 - [x] **E3** (done Dec 24: cache `insider-prices-<asset id>-<updated_at>` of the unpacked prices in the tick and the release check; a hit fetches only the `.csv.gz` files; panel key hashes `data/insiders/prices.asset`. The bytes now come from the Actions cache instead of the release on a hit, so the gain is mostly no tarball download or unpack and no clobber-window race; measure in the run log): download the 83 MB insider prices tarball only when the price cache misses (about 6 GB a day today).
 - [x] **E4:** one Pages deploy per commit, one concurrency group with tick deploys (also fixes an old-site-wins race). Done Dec 24: pages.yml runs only by dispatch (promote, family card, by hand); both deploy jobs in `pages-deploy`.
 - [x] **E5:** compress the price-panel cache and make it restore-only off main (494 MB uncompressed, likely near the 10 GB cache limit). Done Dec 24 (compression): zlib level 1 in `arena/data.py`, cache version 3; insider panel 494 MB to 96 MB, save 0.4 s to 3.5 s, warm load 1.1 s to 2.1 s, arrays bit for bit identical (numpy's savez_compressed was 86 MB but 18 s to save). The Actions cache already zstd-compresses its archive, so the counted size was likely about 90 MB before too; the gain is mostly disk and archive time. Left: restore-only off main is a workflow change.
-- [ ] **E6/E7/E11:** keepalive only on scheduled ticks; monitor.yml daily/manual; trim backup heartbeat crons 6 to 3.
-- [ ] **E5:** compress the price-panel cache and make it restore-only off main (494 MB uncompressed, likely near the 10 GB cache limit).
 - [x] **E6/E7/E11** (done Dec 24: keepalive `if: github.event_name == 'schedule'`; monitor.yml daily at 12:26 UTC plus manual; weekday heartbeat backups 13:07, 14:17, 17:27 UTC): keepalive only on scheduled ticks; monitor.yml daily/manual; trim backup heartbeat crons 6 to 3.
 - [x] **E8:** confirm the Kalshi series list cache survives between ticks (it may be refetched on every scan tick); if not, give it a date-keyed cache. Done Dec 24 with P2: own cache entry `kalshi-series-<day>`.
 - [ ] **E9 (later):** skip tests and CodeQL on content-only commits. E10 (Apr): archive data-branch history at season close.
@@ -295,7 +292,61 @@ Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site 
 - [x] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night. Done Dec 24: `fetch_insiders.py --recent 4` skips window days already in `recent.csv.gz` (derived from the feed, no extra release file), always re-fetches yesterday, and re-fetches the whole window on Saturday (UTC) or with `--full`. One new filing day a weeknight instead of 2 to 4 (8 days a week instead of 15). Hermetic tests: incremental equals full night by night; the Saturday refresh fixes an amended and a missed filing. Left: insiders.yml's manual `recent_days` run should pass `--full` (workflow change).
 - [ ] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick).
 - [ ] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night.
-- [x] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick). Done Dec 24: the swing loop reads numpy arrays (same targets as the old row-by-row code on the full history, tested against a copy of it); features() is kept on the panel per the settings it reads (at most 8 sets); the site build borrows the tick's panel (tickctx.using_panel) for the Insights closes and reads each beta CSV once (101 history CSV reads a build down to 8). Offline tick on a dress-rehearsal store (`dry_run.py --at "2026-12-28 09:46"`, 5 runs, this machine): engine 0.6-1.0 s to 0.3-0.4 s (bots 0.46-0.81 s to 0.22-0.34 s), site build 0.40-0.53 s to 0.12-0.26 s; site and trades identical. Next long pole: Moonshot's `_options_latest` (targets_at on every roll day, about half the bots' time now).
+- [x] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick). Done Dec 24: the swing loop reads numpy arrays (same targets as the old row-by-row code on the full history, tested against a copy of it); features() is kept on the panel per the settings it reads (at most 8 sets); the site build borrows the tick's panel (tickctx.using_panel) for the Insights closes and reads each beta CSV once (101 history CSV reads a build down to 8). Offline tick on a dress-rehearsal store (`dry_run.py --at "2026-12-28 09:46"`, 5 runs, this machine): engine 0.6-1.0 s to 0.3-0.4 s (bots 0.46-0.81 s to 0.22-0.34 s), site build 0.40-0.53 s to 0.12-0.26 s; site and trades identical. Next long pole: Moonshot's `_options_latest` (targets_at on every roll day, about half the bots' time now). Measured Dec 25 on the full panel (3,265 days): 0.15 s a tick (831 targets_at calls, since a day with no leader counts as a roll day). Left as is: about 0.1 s a tick to win is not worth touching Moonshot's decision code before Season 1; revisit only if ticks get slow.
 - [x] **Test order (Dec 24):** scripts/dry_run.py put its offline stand-ins for arena.kalshi and arena.live in place and never took them out, so later tests in the same process depended on them. They now apply only while its ticks run (restored on errors too); a test that keeps ticking passes `monkeypatch=` or calls `dry_run.stay_offline`.
 - [ ] **P8:** cache the installed Python environment keyed on the lock hash (6-8 s per tick job; supply-chain care).
 - [ ] **P9 (low):** combine or lazy-load the Board's 8 per-bot files plus the 79 KB summary.json.
+
+## Streamlining (owner, Dec 25: "as capacity allows"; none of it changes a trade, a rule or a score)
+
+UX
+- [ ] **U1: whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'
+  "+$1,451 vs S&P" note running past the card's edge (fixed Dec 25). Every tab on a phone (375 px), a tablet and a
+  desktop, light and dark: spacing and alignment (column widths, the value column of every lane and table, card
+  padding), type sizes and weights, wrapping and cut-off text, tap targets, empty and pending states, the replay
+  slider, the Season 1 preview and the practice wrap-up. Fix what is small; list the rest. Screenshot before and after.
+- [ ] **U2: layout checks in the website check.** Done for race lanes (Dec 25: `LANE_SPILL` in scripts/ui_smoke.py
+  fails when a lane's value or note leaves its lane). Make it general: no text box overflows its card, no element is
+  clipped by `overflow: hidden` with text cut mid-word, no two absolutely placed labels overlap. Also take phone
+  screenshots of the whole page, not only the first screen, so a review can see the lanes.
+- [ ] **U3: style.css by component.** Rules for one thing are spread out: `.lane` is set in four places (base, two
+  phone blocks, the Dec 23 "UX review fixes" block, the Dec 25 block at the end), and fix blocks are appended by date.
+  Regroup per component (header, cards, lanes, tables, League, Crystal Ball, Learn), keep phone overrides next to
+  their base rule, and prefix component classes: the generic `.vs` (rivals banner) silently restyled the lanes when
+  a lane got a `vs` class on Dec 25 (caught in the screenshot, renamed `lane-vs`).
+
+Architecture
+- [ ] **A1: transition-code sweep.** List every temporary path ("transition", "remove once", "until", dated shims)
+  in arena/, scripts/ and workflows with the condition that ends it; remove those whose condition has passed, and
+  add a test that fails on a "remove once" comment older than 30 days so shims can't linger.
+- [ ] **A2: one place per fact in the docs.** The roster rule was written in seven places (CLAUDE.md, ARCHITECTURE,
+  RUNBOOK, SECURITY, FAMILY, season.py, roster_check.py), and the Dec 25 change had to edit them all. Pick one home
+  per topic (rules in CLAUDE.md, how it works in ARCHITECTURE, what to do in RUNBOOK) and link from the others.
+- [ ] **A3: one list of environment settings.** STORE_DIR, ARENA_ROSTER_FILE, ARENA_PANEL_CACHE, KALSHI_CACHE_DIR,
+  ARENA_DRY_RUN_AT, RIVALS_FETCH and the secrets are read across many modules. A small `arena/env.py` naming each
+  one, who sets it and what reads it, plus a test that no module reads an unlisted one.
+- [ ] **A4: BACKLOG.md split.** This file has grown to about 300 lines of mixed done and open items, and copies drift
+  (Dec 25: open copies of M1, L1-L5, E5 and E6 sat next to their done lines). Keep open items here, most important
+  first; move done items to research/DONE.md by month; keep the dated calendar in one section only.
+
+Code
+- [ ] **C1: break up the long one-line UI builders.** `drawLanes` in dashboard/js/charts.js builds each lane in one
+  statement of several hundred characters; split into lane name, track and value helpers so layout fixes are local.
+  Same pass for the other long builders in league.js and bots.js.
+- [ ] **C2: one source for the fast paths.** `strategies._LATEST` keeps a second, faster copy of each strategy's
+  last-day logic, held equal by tests/test_latest_targets.py. Look at computing the full-history targets once per
+  update and caching them (the panel is already shared), so each strategy has one implementation.
+- [ ] **C3: dead code pass.** Run vulture (pinned, dev only) once, remove what is truly unused, and note any false
+  positives in a whitelist.
+
+Testing
+- [ ] **T1: shared test fixtures for common setups.** 16 test files repeat the sample-League line
+  (`ARENA_ROSTER_FILE` = `dry_run.roster_file(dry_run.SAMPLE_LEAGUE)`) and many repeat STORE_DIR and offline setup.
+  Move them into conftest fixtures (`sample_league`, `dry_store`) so a change like Dec 25's roster move is one edit,
+  not 30.
+- [ ] **T2: suite time.** Profile with `--durations=25`; share more module-scoped dress-rehearsal stores (copied
+  per test, as test_release_check does) where several tests build the same one; target the slowest tens of seconds.
+- [ ] **T3: local browser setup.** `scripts/ui_smoke.py` needs CHROMIUM_PATH in a fresh cloud session (the pinned
+  Playwright differs from the preinstalled browser build); have it find `/opt/pw-browsers/chromium` on its own when
+  present, so the website check is one command everywhere.
+

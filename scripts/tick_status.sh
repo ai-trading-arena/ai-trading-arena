@@ -43,7 +43,7 @@ fi
 # The same private-words guard as every other public file; on a hit (word never printed) leave both copies out.
 files=()
 for f in "$store/status.json" "$store/site/status.json"; do [ -f "$f" ] && files+=("$f"); done
-if [ "${#files[@]}" -gt 0 ] && ! env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY -u GH_TOKEN -u GITHUB_TOKEN python -m arena.privacy "${files[@]}"; then
+if [ "${#files[@]}" -gt 0 ] && ! env -u ALPACA_API_KEY -u ALPACA_SECRET_KEY -u GH_TOKEN -u GITHUB_TOKEN python -m arena.privacy "${files[@]}"; then
   echo "::warning::status.json held a private word, so this update publishes no status"
   git -C "$store" checkout -q -- status.json site/status.json 2>/dev/null || rm -f "$store/status.json" "$store/site/status.json"
 fi

@@ -86,7 +86,6 @@ jobs:
           STORE_DIR: store
           KALSHI_CACHE_DIR: .cache/kalshi   # the series cache step above
           RIVALS_FETCH: "1"   # rivals' scoreboards are read here (arena/rivals.py), never by visitors' browsers
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
@@ -106,11 +105,11 @@ jobs:
           fi
           # Only until live has the script (the release that adds it): the same two steps inline. Remove after.
           env -u PRIVATE_WORDS python -m arena.live
-          env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy --redact store && exit 0
+          env -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy --redact store && exit 0
           echo "::warning::Private words left in the site data: the website keeps its last version this update"
           git -C store checkout -q -- site 2>/dev/null || true
           git -C store clean -fdq -- site
-          env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy store
+          env -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy store
       # Automatic rollback (architecture review P0-3, owner approved Dec 24): when the update crashed and the previous
       # tick run failed too, or the previous update was already a rollback, run ONE update on `live-previous` (the
       # release before live, written only by CI's promote job) and save it marked rolled_back. If live-previous is
@@ -134,7 +133,6 @@ jobs:
         env:
           STORE_DIR: store
           RIVALS_FETCH: "1"
-          FAMILY_LEAGUE: ${{ secrets.FAMILY_LEAGUE }}  # remove once config/league_roster.json has the players
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

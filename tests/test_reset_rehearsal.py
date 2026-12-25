@@ -3,13 +3,14 @@
 The real data branch isn't available offline, so the store to copy is made by the existing dry run for the practice
 days (Dec 21 to Dec 30). The rehearsal then copies it, walks the switch to Season 1 (Dec 31 to Jan 5) with a fake
 clock and checks the result: every check must pass, and the source store must be left exactly as it was.
-The League runs on the stand-in roster (no FAMILY_LEAGUE), and the private-words guard runs with made-up words.
+The League runs on the stand-in roster (the roster file is empty), and the private-words guard runs with made-up words.
 """
 import hashlib
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 def _digest(root: Path) -> str:
@@ -26,7 +27,7 @@ def test_reset_rehearsal_on_a_practice_store(tmp_path, monkeypatch):
     from arena import data as _data, strategies as _strategies
     src = tmp_path / "practice-store"
     monkeypatch.setenv("STORE_DIR", str(src))
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     monkeypatch.setenv("ARENA_PANEL_CACHE", "0")
     monkeypatch.setattr(_data, "INSIDER_DIR", tmp_path / "no-insiders")   # CI has none; keeps the run quick
     monkeypatch.setattr(_strategies, "_PURCHASES", None, raising=False)
@@ -34,7 +35,7 @@ def test_reset_rehearsal_on_a_practice_store(tmp_path, monkeypatch):
     assert (src / "seasons" / "family-practice" / "state" / "p01.json").exists()
     before = _digest(src)
 
-    monkeypatch.delenv("FAMILY_LEAGUE")
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(""))
     monkeypatch.setenv("PRIVATE_WORDS", "Qxzorbin,Qxtownvale")
     lines = []
     v = reset_rehearsal.rehearse(src, tmp_path / "work", quick=True, echo=lines.append)

@@ -2,10 +2,15 @@
 the monthly change window is refused, by id only; players already in are never affected; the owner can override."""
 import json
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
 from arena import entries, roster_check, season as seasons
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 NAMES = ("Qxowner A", "Qxowner B", "Qxowner C")
 SEASON = json.loads((seasons.SEASON_DIR / "family-league.json").read_text())
@@ -33,7 +38,7 @@ def store(tmp_path, monkeypatch):
 
 
 def put(monkeypatch, comps):
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": comps}))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps({"competitors": comps})))
 
 
 def tick_record(day):
@@ -145,7 +150,7 @@ def test_roster_check_refuses_by_id_and_prints_the_override(store, monkeypatch, 
     put(monkeypatch, league(p01=recipe()))
     tick_record("2027-01-03")
     put(monkeypatch, league(p01=recipe(SPY=1.0), p02=recipe()))
-    raw = os.environ["FAMILY_LEAGUE"]
+    raw = Path(os.environ["ARENA_ROSTER_FILE"]).read_text()
     probs, notes, ok = roster_check.check(raw, store, day="2027-01-10")
     assert ok == 0 and len(probs) == 2
     assert probs[0].startswith("p01: changed its recipe outside") and probs[1].startswith("p02: joined after")
@@ -157,7 +162,7 @@ def test_roster_check_refuses_by_id_and_prints_the_override(store, monkeypatch, 
     assert probs == [] and ok == 2 and any("entries close 2027-01-02" in n for n in notes)
     # Unchanged roster after close: clean.
     put(monkeypatch, league(p01=recipe()))
-    probs, _, ok = roster_check.check(os.environ["FAMILY_LEAGUE"], store, day="2027-01-10")
+    probs, _, ok = roster_check.check(Path(os.environ["ARENA_ROSTER_FILE"]).read_text(), store, day="2027-01-10")
     assert probs == [] and ok == 1
 
 
@@ -173,7 +178,7 @@ def test_season_load_drops_late_player_by_id(store, monkeypatch):
 
 
 def test_unset_or_broken_roster_records_nothing(store, monkeypatch):
-    monkeypatch.delenv("FAMILY_LEAGUE", raising=False)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(""))
     assert tick_record("2027-01-03") == [] and entries.read_lock("family-league") is None
-    monkeypatch.setenv("FAMILY_LEAGUE", "{not json")
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file("{not json"))
     assert tick_record("2027-01-03") == [] and entries.read_lock("family-league") is None

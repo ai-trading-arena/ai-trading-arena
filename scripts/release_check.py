@@ -126,8 +126,7 @@ def _run_lines(store: Path) -> list[dict]:
 # and 10:05 ET (Crystal Ball's market scan; its copy decides there too, as after a missed 9:46 tick).
 MARKET_PASSES = (("9:46 ET decision", time(9, 46)), ("10:05 ET Crystal Ball scan", time(10, 5)))
 # The offline passes call no outside service: rivals, Alpaca quotes and option chains are left out (the dry run
-# swaps in its own). PRIVATE_WORDS stays, so the guard runs on real data; the League reads config/league_roster.json
-# (FAMILY_LEAGUE too, only while that file has no players: transition, Dec 25).
+# swaps in its own). PRIVATE_WORDS stays, so the guard runs on real data; the League reads config/league_roster.json.
 OFFLINE_DROP = ("RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY")
 
 

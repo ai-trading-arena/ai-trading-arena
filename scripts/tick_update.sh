@@ -21,7 +21,7 @@ STORE_DIR="$store" env -u PRIVATE_WORDS "${tick[@]}" || exit 3
 
 # One bad nickname must not stop every bot's trades being saved: hide the match (a League player shows by id),
 # check again, and only if something is still there keep the website's last good version and save the bots.
-guard=(env -u FAMILY_LEAGUE -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy)
+guard=(env -u ALPACA_API_KEY -u ALPACA_SECRET_KEY python -m arena.privacy)
 "${guard[@]}" --redact "$store" && exit 0
 echo "::warning::Private words left in the site data: the website keeps its last version this update"
 git -C "$store" checkout -q -- site 2>/dev/null || true

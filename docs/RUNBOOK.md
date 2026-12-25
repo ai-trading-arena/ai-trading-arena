@@ -149,8 +149,7 @@ simulated money; nothing on this page can move real money.
   - *Crystal Ball: skipped N of its M scans today*: Kalshi trouble, section (g). Nothing to do unless it lasts days.
   - *Nightly job: no successful run since ...*: Actions, "Nightly data and backtest", Run workflow.
   - *The League: the player list could not be read* (needs_owner): `config/league_roster.json` does not parse
-    (CI's roster check should have stopped that; while the file has no players, the old FAMILY_LEAGUE secret is read
-    instead). Run "Roster check", fix the file by commit.
+    (CI's roster check should have stopped that). Run "Roster check", fix the file by commit.
   - *The League: entries are closed, so these players sit out* (needs_owner): section (i).
   - *Books: accounts no longer match their trade ledgers*: section (b).
   - *Price history* or *Actions: the latest 'Nightly data and backtest' run failed*: Actions, "Nightly data and
@@ -259,8 +258,8 @@ simulated money; nothing on this page can move real money.
   No network: prices are made-up days added to a copy of the price history, prediction markets are made-up samples.
 - **How:** `git fetch origin data && git worktree add ../store origin/data` (or `git -C ../store pull` if it's there),
   then `python scripts/reset_rehearsal.py --from-store ../store`. About a minute. Add `--keep /tmp/reset` to keep the
-  copy for a look afterwards. It uses `config/league_roster.json` (while that has no players, the FAMILY_LEAGUE
-  secret if set, else a stand-in roster: the same player ids and recipes, made-up nicknames). With PRIVATE_WORDS set it also runs the private-words guard.
+  copy for a look afterwards. It uses `config/league_roster.json` (while that has no players, a stand-in roster:
+  the same player ids and recipes, made-up nicknames). With PRIVATE_WORDS set it also runs the private-words guard.
 - **Reading it:** one PASS, FAIL or NOTE line per check, accounts by id only, then a verdict. It exits with an error on
   any FAIL. It checks: Season 1 and The League start at $100,000 on Jan 4 and trade at the first decision; practice
   accounts get official finals and stop trading; practice_record.json freezes with every account and stays frozen;

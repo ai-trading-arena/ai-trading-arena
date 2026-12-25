@@ -14,6 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows"
 sys.path.insert(0, str(ROOT / "scripts"))
+import dry_run  # noqa: E402
 
 import release_check  # noqa: E402
 
@@ -51,10 +52,7 @@ def _built_store(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:   # dry_run sets STORE_DIR itself: put the environment back afterwards
         for k in _SECRETS:
             mp.delenv(k, raising=False)
-        mp.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
-        # Module fixtures run outside conftest's per-test _no_real_roster: point the roster file away here too, or
-        # the store is built from the real League (config/league_roster.json) and the tests' sample roster disagrees.
-        mp.setenv("ARENA_ROSTER_FILE", str(tmp_path_factory.getbasetemp() / "no-league-roster.json"))
+        mp.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
         mp.setenv("STORE_DIR", str(d))
         dry_run.run(str(d), days=2)
     git = ["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -70,7 +68,7 @@ def store(_built_store, tmp_path, monkeypatch):
     import dry_run
     for k in _SECRETS:
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     d = tmp_path / "store"
     shutil.copytree(_built_store, d, symlinks=True)
     monkeypatch.setenv("STORE_DIR", str(d))
@@ -170,7 +168,7 @@ def test_market_passes_call_no_outside_service_but_keep_the_league_and_guard(sto
     assert seen[0] is None                                   # pass 1: exactly the tick's environment
     for env in seen[1:]:
         assert not set(release_check.OFFLINE_DROP) & set(env)
-        assert env["PRIVATE_WORDS"] == "x" and env["FAMILY_LEAGUE"] and env["ARENA_DRY_RUN_AT"]
+        assert env["PRIVATE_WORDS"] == "x" and env["ARENA_ROSTER_FILE"] and env["ARENA_DRY_RUN_AT"]
     assert len(seen) == 3
 
 

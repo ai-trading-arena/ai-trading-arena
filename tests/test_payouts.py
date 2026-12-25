@@ -18,6 +18,7 @@ from arena.broker import Account
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import dry_run  # noqa: E402
 
 
 def setup_module():
@@ -157,7 +158,7 @@ def test_dashboard_words_for_a_payout():
 @pytest.fixture
 def day1(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     store = tmp_path / "store"
     dry_run.run(str(store), days=1, monkeypatch=monkeypatch)   # this test ticks on offline too
     monkeypatch.setenv("STORE_DIR", str(store))

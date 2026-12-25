@@ -103,7 +103,7 @@ entries-close fingerprint).
 The League shows on the public **The League** tab under nicknames (owner, Dec 21). Nothing ties a nickname to a person:
 - The roster (nicknames and recipes) lives in `config/league_roster.json` in this public repo (owner decision,
   Dec 25: the League has been public since Dec 21, so a secret protected nothing, and pasting it by hand once missed
-  a player). Same JSON as the old `FAMILY_LEAGUE` secret:
+  a player). The format:
   `{"competitors": {"p01": {"name": "<nickname>", "goal": null, "params": {<recipe>}, "next": {...}}}}`.
   Nicknames and recipes only: never real names, initials, ages, schools, towns or anything that ties a nickname to
   a person, there or in a commit message.
@@ -116,8 +116,8 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
 - `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the League tab,
   with each player's portfolio in plain words. Real names, schools and towns are blocked by the private-words guard.
 - The owner's private **The League** page on claude.ai keeps the readbacks, notes and standings. The roster of
-  record is `config/league_roster.json`; there is nothing to paste any more. Until the file has the players, the
-  ticks still read the old `FAMILY_LEAGUE` secret (transition); after that the owner deletes the secret.
+  record is `config/league_roster.json`; there is nothing to paste any more (the old `FAMILY_LEAGUE` secret was
+  deleted Dec 25 and nothing reads it).
 - The **private-words guard** (`PRIVATE_WORDS` secret: real names, schools, towns) blocks any publish or
   commit that contains one of them. It covers the Saturday card too.
 

@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 
 def _first(path: Path) -> dict:
@@ -16,7 +17,7 @@ def _first(path: Path) -> dict:
 
 def test_opening_day_switchover(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("FAMILY_LEAGUE", dry_run.SAMPLE_LEAGUE)
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 31, 10, 0), datetime(2027, 1, 3, 23, 59, 30),
                                       datetime(2027, 1, 4, 9, 35), datetime(2027, 1, 4, 9, 50), datetime(2027, 1, 4, 10, 5)])
     from arena import options, season

@@ -29,6 +29,26 @@ SAMPLE_LEAGUE = ('{"competitors":{"p01":{"name":"Test Pilot","goal":null,"params
                  '{"QQQ":0.5,"SPY":0.5},"rebalance":"monthly","trailing_stop":0.15,"stop_basis":"purchase","park_in":"SPY"}}}}')
 
 
+_ROSTER_DIR: Path | None = None
+
+
+def roster_file(text: str = SAMPLE_LEAGUE) -> str:
+    """A scratch League roster file holding `text` (a path for ARENA_ROSTER_FILE). Rehearsals and tests use it so they
+    never read the real roster, config/league_roster.json. One file per distinct text, in this process's temp dir."""
+    global _ROSTER_DIR
+    import atexit
+    import hashlib
+    import shutil
+    import tempfile
+    if _ROSTER_DIR is None or not _ROSTER_DIR.exists():
+        _ROSTER_DIR = Path(tempfile.mkdtemp(prefix="arena-roster-"))
+        atexit.register(shutil.rmtree, _ROSTER_DIR, True)
+    f = _ROSTER_DIR / f"roster-{hashlib.sha256(text.encode()).hexdigest()[:16]}.json"
+    if not f.exists():
+        f.write_text(text, encoding="utf-8")
+    return str(f)
+
+
 def listed_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> dict:
     """A made-up option chain in data.option_chain's shape ({"NUGT 2027-01-22 C 122": (bid, ask)}): every Friday
     in the window, strikes from half to twice the spot, priced by the backtest's model with its spread."""
@@ -106,8 +126,8 @@ def run(store: str, days: int = 2, times: list | None = None, listed_options: bo
     test that keeps ticking after this passes its `monkeypatch`: the stand-ins then stay until that test ends."""
     os.environ["STORE_DIR"] = store
     from arena import calendar as cal, kalshi, live, season
-    if not season.file_has_players():   # no League players in config/league_roster.json yet: the sample stands in
-        os.environ.setdefault("FAMILY_LEAGUE", SAMPLE_LEAGUE)
+    if not season.file_has_players():   # no League players in the roster file: the sample stands in
+        os.environ[season.ROSTER_FILE_ENV] = roster_file()
     with _swapped(offline_fakes(times, listed_options), monkeypatch) as put:
         if times:
             return [live.tick(t.replace(tzinfo=cal.ET) if t.tzinfo is None else t) for t in times]

@@ -1,6 +1,7 @@
 """The expected schedule (config/schedule.json), the end-of-tick self-check and status.json (architecture review P0
 items 1, 2 and 6, Dec 24): calendar-aware verdicts at fake times, the dead-man check, ids only, never failing a tick.
 Hermetic: a fake data branch and fake content in tmp_path, a fixed clock, no network."""
+import sys
 import json
 import os
 import re
@@ -12,6 +13,9 @@ from pathlib import Path
 import pytest
 
 from arena import calendar as cal, monitor, schedule
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -276,7 +280,7 @@ def test_live_behind_main_after_a_green_ci(tmp_path, monkeypatch):
 
 def test_status_file_ids_only_since_and_needs_owner(tmp_path, monkeypatch):
     now = datetime(2026, 12, 22, 14, 0, tzinfo=cal.ET)
-    monkeypatch.setenv("FAMILY_LEAGUE", json.dumps({"competitors": {"p01": {"name": "Qxnick Zed"}}}))
+    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps({"competitors": {"p01": {"name": "Qxnick Zed"}}})))
     monkeypatch.setenv("PRIVATE_WORDS", "Qxsecret")
     w = ["Qxnick Zed skipped this update: ValueError", "League practice: the player list (roster secret) could not be read, so its players sat out this update",
          "Qxbot held off trading: Qxsecret price missing"]

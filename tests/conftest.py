@@ -90,7 +90,6 @@ def _no_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_roster(monkeypatch, tmp_path_factory):
     """Tests never read The League's real roster (config/league_roster.json, owner decision Dec 25): every season's
-    roster_file points at a file that does not exist, so a test that sets FAMILY_LEAGUE gets that roster (the
-    transition fallback, arena/season.py) and the outcome never depends on who is in the League. A test that
-    exercises the file itself sets ARENA_ROSTER_FILE to its own file."""
+    roster_file points at a file that does not exist (no League players), so the outcome never depends on who is in
+    the League. A test that needs players sets ARENA_ROSTER_FILE to its own file (dry_run.roster_file(text))."""
     monkeypatch.setenv("ARENA_ROSTER_FILE", str(tmp_path_factory.getbasetemp() / "no-league-roster.json"))
