@@ -80,7 +80,7 @@ jobs:
           [ "$until" -lt "$deadline" ] && deadline=$until
           while :; do
             kick_nightly || true
-            gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=main \
+            gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=live \
               && echo "$(date -u +%H:%M) tick started" || echo "$(date -u +%H:%M) could not start a tick"
             left=$(( deadline - $(date -u +%s) ))
             [ "$left" -le 0 ] && break
@@ -89,5 +89,5 @@ jobs:
           done
           # Hand off to a fresh heartbeat (it waits in the concurrency queue until this one ends, then works out
           # its own mode). If this fails, the next tick that starts begins a new heartbeat.
-          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main \
+          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=live \
             && echo "$(date -u +%H:%M) handed off to a new heartbeat" || echo "::warning::could not hand off"

@@ -225,6 +225,6 @@ jobs:
           if [ "${busy:-0}" -gt 0 ]; then echo "A heartbeat is already running."; exit 0; fi
           recent_fail=$(echo "$runs" | jq --arg t "$(date -u -d '-60 min' +%Y-%m-%dT%H:%M:%SZ)" '[.workflow_runs[] | select(.conclusion=="failure" and .updated_at > $t)] | length')
           if [ "${recent_fail:-0}" -gt 0 ]; then echo "::warning::the heartbeat failed in the last hour; not restarting it automatically"; exit 0; fi
-          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=main >/dev/null 2>&1 \
+          gh api -X POST "repos/$REPO/actions/workflows/heartbeat.yml/dispatches" -f ref=live >/dev/null 2>&1 \
             && echo "Started a heartbeat." || echo "::warning::could not start a heartbeat (is it disabled?)"
 

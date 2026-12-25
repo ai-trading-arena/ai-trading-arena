@@ -17,8 +17,9 @@ simulated money; nothing on this page can move real money.
   the next one catches up.
 - **CI red at `live-data-check`:** the new code broke on a copy of the real data; see section (j).
 - **CI red at `workflow-lint`:** a workflow file has an error actionlint found (the log names the file and line).
-  Fix it on main at once: `tick.yml` and `heartbeat.yml` run from main as soon as they are pushed, so a broken one
-  can stop ticks before CI finishes. Revert the commit if the fix isn't obvious.
+  Fix it on main. Since Dec 25 the heartbeat starts ticks (and its own hand-off) from `live`, so a broken workflow
+  file only reaches the ticks after CI promotes it; the backup schedules still run from main, so fix it promptly
+  and revert the commit if the fix isn't obvious.
 
 ## (b) A state file is lost or corrupted
 

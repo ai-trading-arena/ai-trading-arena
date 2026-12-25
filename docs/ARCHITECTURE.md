@@ -159,9 +159,11 @@ missed ticks on the dashboard. Every job has a `timeout-minutes` (a test checks 
 a queue for GitHub's 6-hour default; the nightly's `fetch` job stops at 60 minutes (it takes about 12).
 
 **What reaches the bots without passing CI, and how each is guarded (architecture review, Dec 24):**
-- **Workflow files.** The heartbeat starts `tick.yml` with `ref=main`, and GitHub always runs schedules from main,
-  so `tick.yml` and `heartbeat.yml` themselves run from main the moment they are pushed (the code they run still
-  comes from `live`). Guards: CI's `workflow-lint` job (actionlint) and `tests/test_external_calls.py`, which
+- **Workflow files.** Since Dec 25 (owner allowed `live` in the github-pages environment) the heartbeat starts
+  `tick.yml` and its own hand-off with `ref=live`, and the tick's keepalive restarts the heartbeat on `live`, so the
+  workflow files the bots normally run have passed CI too. GitHub still runs schedules from main, so the backup
+  crons run `tick.yml` and `heartbeat.yml` from main as soon as they are pushed (the code they run still comes from
+  `live`), and the nightly stays on main because it commits prices to the branch it starts on. Guards: CI's `workflow-lint` job (actionlint) and `tests/test_external_calls.py`, which
   parses every workflow, runs `bash -n` on every `run:` step, and checks that `tick.yml` and `heartbeat.yml` keep
   their critical structure (live checkout, step order, permissions, queues, timeouts, hand-off). Residual risk: a
   push to main reaches the next tick before CI finishes, so a workflow change that is valid but wrong still runs

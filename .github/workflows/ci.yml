@@ -63,7 +63,7 @@ jobs:
           fi
           git log $range --format='%an%n%ae%n%B' | python -m arena.privacy -
 
-  # Workflow lint (architecture review, Dec 24). The heartbeat dispatches tick.yml from main and GitHub runs
+  # Workflow lint (architecture review, Dec 24). The heartbeat dispatches tick.yml from live (owner allowed live for Pages, Dec 25), but GitHub runs
   # schedules from main, so a typo in a workflow file would reach the trading ticks before any other check: actionlint
   # catches bad YAML, unknown keys, broken expressions and job graphs, and (through the runner's shellcheck, errors
   # only) shell syntax errors in `run:` steps. The tool is pinned by version and SHA-256 and runs no repo code.
