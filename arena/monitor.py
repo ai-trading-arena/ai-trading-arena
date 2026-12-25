@@ -287,6 +287,8 @@ class Checks:
                     continue
                 last = st.get("last_decision") or ""
                 tag = f"{who} (last {last or 'never'})"
+                # A player can join mid-season: a day counts only if the account existed before that day's close.
+                opened = max(filter(None, (s["start"], _dt((st.get("meta") or {}).get("created")))))
                 if st.get("kind") == "event":
                     grace = timedelta(hours=cb["settle_grace_hours"])
                     for k, pos in (st.get("positions") or {}).items():
@@ -295,8 +297,9 @@ class Checks:
                             settle.append(who)
                             break
                     # Crystal Ball looks every day from 10 AM ET
-                    if s["start"].date() < self.today and schedule._days_match(cb["days"], self.today) and last != self.today.isoformat():
-                        if last < (self.today - timedelta(days=1)).isoformat():
+                    if opened.astimezone(cal.ET).date() < self.today and schedule._days_match(cb["days"], self.today) and last != self.today.isoformat():
+                        yday = self.today - timedelta(days=1)
+                        if last < yday.isoformat() and opened < schedule.at(yday, cb["until"]):
                             if self.now >= schedule.at(self.today, cb["warn"]):
                                 missed.append(tag)
                         elif self.now >= schedule.at(self.today, cb["fail"]):
@@ -305,8 +308,8 @@ class Checks:
                             late.append(tag)
                     continue
                 prev = _prev_trading_day(self.today)
-                due_today = schedule._days_match(st_rule["days"], self.today) and s["start"].date() <= self.today
-                due_prev = s["start"].date() <= prev
+                due_today = schedule._days_match(st_rule["days"], self.today) and opened < datetime.combine(self.today, cal.close_time(self.today), cal.ET)
+                due_prev = opened < datetime.combine(prev, cal.close_time(prev), cal.ET)
                 if due_prev and last < prev.isoformat():
                     missed.append(tag)
                 elif due_today and last != self.today.isoformat():

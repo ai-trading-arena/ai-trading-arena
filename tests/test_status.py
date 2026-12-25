@@ -177,6 +177,38 @@ def test_missed_decision_fails_the_same_day(tmp_path, monkeypatch):
     assert "late_decision" not in levels(monitor.status(now.replace(hour=9, minute=55), root))
 
 
+def test_player_who_joins_mid_season_owes_nothing_before_joining(tmp_path, monkeypatch):
+    """Dec 25: four League players joined on the holiday and were wrongly reported as missing Dec 24's decision."""
+    now = datetime(2026, 12, 25, 12, 43, tzinfo=cal.ET)
+    store, root = make_arena(tmp_path, monkeypatch, now)
+    new = {"cash": 100000.0, "start_cash": 100000.0, "lots": {}}
+
+    def join(created):
+        _w(store / "seasons" / "rehearsal" / "state" / "qxnew.json", {**new, "meta": {"created": created}})
+    join("2026-12-25T12:37:13-05:00")
+    assert bad(monitor.status(now, root)) == {}
+    # Joining after the half day's 1 PM close owes nothing for that day; joining before it does.
+    join("2026-12-24T13:05:00-05:00")
+    assert bad(monitor.status(now, root)) == {}
+    join("2026-12-24T12:37:00-05:00")
+    assert levels(monitor.status(now, root))["missed_day"] == "FAIL"
+    # From the next trading day (Mon Dec 28) the usual rule holds for the holiday joiner too.
+    join("2026-12-25T12:37:13-05:00")
+    mon = datetime(2026, 12, 28, 10, 35, tzinfo=cal.ET)
+    root = make_arena(tmp_path, monkeypatch, mon)[1]
+    lv = levels(monitor.status(mon, root))
+    assert lv["missed_decision"] == "FAIL" and "missed_day" not in lv
+
+
+def test_crystal_ball_that_opens_mid_season_owes_nothing_before_opening(tmp_path, monkeypatch):
+    now = datetime(2026, 12, 23, 10, 40, tzinfo=cal.ET)
+    store, root = make_arena(tmp_path, monkeypatch, now)
+    for created, level in (("2026-12-22T17:00:00-05:00", None), ("2026-12-22T11:00:00-05:00", "FAIL")):
+        _w(store / "seasons" / "rehearsal" / "state" / "qxball.json",
+           {"kind": "event", "cash": 100000.0, "start_cash": 100000.0, "positions": {}, "meta": {"created": created}})
+        assert levels(monitor.status(now, root)).get("missed_day") == level
+
+
 def test_pending_bot_is_never_due(tmp_path, monkeypatch):
     now = datetime(2026, 12, 22, 14, 0, tzinfo=cal.ET)
     store, root = make_arena(tmp_path, monkeypatch, now, decided={"qxbot": "2026-12-19"})
