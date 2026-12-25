@@ -16,10 +16,11 @@ def test_dashboard_code_budget():
     total = sum(f.stat().st_size for f in code)
     # Budget what phones actually download: GitHub Pages serves these files compressed. Dec 23: 180 KB raw was
     # ~55 KB compressed; switched to a compressed budget so the owner-requested features fit. Raise only for features.
+    # Dec 25 (owner): 75 to 90 KB compressed and 260 to 300 KB raw, after the Season 1 preview reached 74.8 KB.
     import gzip
     packed = sum(len(gzip.compress(f.read_bytes(), 9)) for f in code)
-    assert packed < 75 * KB, f"dashboard code is {packed // KB} KB compressed, over the 75 KB budget"
-    assert total < 260 * KB, f"dashboard code is {total // KB} KB raw, over the 260 KB ceiling"
+    assert packed < 90 * KB, f"dashboard code is {packed // KB} KB compressed, over the 90 KB budget"
+    assert total < 300 * KB, f"dashboard code is {total // KB} KB raw, over the 300 KB ceiling"
     assert (ROOT / "dashboard" / "style.css").stat().st_size < 60 * KB
 
 
