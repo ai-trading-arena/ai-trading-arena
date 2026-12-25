@@ -55,3 +55,6 @@
 {"time":"2026-12-24T18:21:13-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC24WYOTULN-TULN:no","qty":25304,"price":1.0,"fees":0.0,"gain":11956.31,"reason":"settled: won","title":"Tulane wins"}
 {"time":"2026-12-24T23:36:36-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC24HOUPHI-HOU7:no","qty":3532,"price":1.0,"fees":0.0,"gain":1774.92,"reason":"settled: won","title":"Houston wins by over 6.5 points?"}
 {"time":"2026-12-24T23:36:36-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC24HOUPHI-HOU8:yes","qty":1529,"price":0.0,"fees":0.0,"gain":-760.64,"reason":"settled: lost","title":"Houston wins by over 7.5 points?"}
+{"time":"2026-12-25T10:07:08-05:00","side":"buy","sym":"KXNBAGAME-26DEC25PHILAL-PHI:yes","qty":33146,"price":0.51,"fees":579.83,"reason":"bold play","title":"Philadelphia wins"}
+{"time":"2026-12-25T10:07:08-05:00","side":"buy","sym":"KXBTCY-27JAN0100-B52500:yes","qty":17168,"price":0.392,"fees":286.43,"reason":"bold play","title":"BTC price on Jan 1, 2027? (50,000 to 54,999.99)"}
+{"time":"2026-12-25T10:07:08-05:00","side":"buy","sym":"KXNBAGAME-26DEC25DENGSW-DEN:no","qty":9128,"price":0.38,"fees":150.54,"reason":"bold play","title":"Denver wins"}
