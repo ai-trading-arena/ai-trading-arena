@@ -130,6 +130,8 @@ During or after the season:
 
 - [x] **Missing Dec 22 stock prices** (found Dec 23; owner approved Alpaca in the nightly, filled from Alpaca daily bars Dec 23): Yahoo's full and 5-day histories both end Dec 21 for every stock, 12+ hours after the close, while crypto is current; the nightly now fills a missing day from the 5-day history (8df3a3b), which did not help this time. If Yahoo never publishes Dec 22, fill finished days from Alpaca daily bars instead. That needs the Alpaca keys in the nightly workflow (today only the tick has them): owner decision. Dec 24 (owner approved, P-20261224-3): Alpaca is now the first source for the latest 10 trading days of stocks and funds, Yahoo the long history and backup, with a nightly 0.5% close-difference warning.
 
+- [ ] **Moonshot trend-line flip-flop** (practice, Dec 24): it sold Palantir Dec 23 at about $204 and bought it back Dec 24 at about $209 as the stock crossed its trend line. Test a small buffer (for example 1 to 2% around the line, or two closes in a row) in a research slot; adopt only if the backtest supports it.
+
 ## Roadmap: what the project will need (written Dec 22, for the rest of Season 1 and after)
 
 The nightly session checks the **Calendar** below every night and does (or reminds the owner of) anything due that day.
