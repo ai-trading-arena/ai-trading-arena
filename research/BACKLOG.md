@@ -157,6 +157,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Jan 11 onward (after a week of market-hours ticks):** calibrate Moonshot's option model from `option_model_gap` in the weekly health check; backtest before changing.
 - [ ] **Mar 13-15:** daylight saving starts Mar 14. Check that ticks, the 9:45 decision and the family card (summer-time run) shifted correctly.
 - [ ] **Apr 2 (Fri):** last trading day of Season 1 (Good Friday was Mar 26). Provisional finals at the close, official finals in the nightly, awards on the site.
+- [ ] **Apr 3: reveal the family's Season 1 picks** (P-20261225-3): write doc `results/season-1` on the private League page ({final: true, winner: <bot id that finished first>, reached: [bot ids that reached their goals]}); the page then marks who guessed right. Picks closed at 9:30 AM ET Jan 4.
 - [ ] **Apr 3 (Sat):** final family card with awards; work card for March; season recap report.
 - [ ] **Monthly (1st):** Mix lab prices refresh; start a fresh worker session if the old one is slow or confused (owner re-points the scheduled tasks); data branch size check; re-run the security reviews if a lot changed.
 

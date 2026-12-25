@@ -28,7 +28,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261224-2 | Alert within 15 minutes when trading updates fail | open | | |
 | P-20261224-3 | Make Alpaca the first source for daily stock prices | done | 2026-12-24 | Owner approved: nightly takes the latest 10 trading days of stocks and funds from Alpaca (SIP, split-adjusted), Yahoo for the long history, crypto, VIX, payouts and as the backup; warns on a close gap over 0.5% (scripts/fetch_history.py) |
 | P-20261225-2 | Season 1 preview: each bot's honest odds before Jan 4 | open | | |
-| P-20261225-3 | Family picks: who will win Season 1? | open | | |
+| P-20261225-3 | Family picks: who will win Season 1? | done | 2026-12-25 | picks section on the private League page; results doc written Apr 3 |
 
 ## Waiting for a decision (used only when no page tool was available)
 
