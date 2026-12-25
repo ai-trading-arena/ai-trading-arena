@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-25T12:37:48-05:00",
+ "generated": "2026-12-25T12:43:07-05:00",
  "overall": "FAIL",
  "overall_since": "2026-12-25T12:37:48-05:00",
  "summary": "Bots that missed a whole day's decision: family-practice/p04 (last never), family-practice/p05 (last never), family-practice/p06 (last never), family-practice/p07 (last never). Check the latest update's warnings.",
@@ -9,8 +9,8 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 08:37 PM ET: nightly data and backtest (done by 22:00; FAIL if not by 04:00 next day)",
- "stale_warn_after": "2026-12-25T14:30-05:00",
- "stale_fail_after": "2026-12-25T16:23-05:00",
+ "stale_warn_after": "2026-12-25T14:36-05:00",
+ "stale_fail_after": "2026-12-25T16:29-05:00",
  "needs_owner": false,
  "code": "12535e04a4f7",
  "content": "12535e04a4f7",
