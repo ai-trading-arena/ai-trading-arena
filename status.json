@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-25T09:07:26-05:00",
+ "generated": "2026-12-25T09:37:14-05:00",
  "overall": "OK",
  "overall_since": "2026-12-25T07:37:12-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2026-12-25T11:00-05:00",
- "stale_fail_after": "2026-12-25T12:53-05:00",
+ "stale_warn_after": "2026-12-25T11:30-05:00",
+ "stale_fail_after": "2026-12-25T13:23-05:00",
  "needs_owner": false,
  "code": "ee719ce41f1a",
  "content": "ee719ce41f1a",
