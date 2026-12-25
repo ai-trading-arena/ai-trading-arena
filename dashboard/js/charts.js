@@ -229,7 +229,7 @@ export function renderRace(s = state.season, box = document.getElementById("race
       const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? 50 + 45 * r / span + "%" : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
       const ghost = bench && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(spV, start, top))}` }) : null;
       const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? "the line" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r)) + " vs S&P") : pctFine(r);
-      return el("button", { class: "lane" + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note.replace(" vs S&P", "") + " vs the S&P 500" : ""}` },
+      return el("button", { class: "lane" + (vs ? " lane-vs" : "") + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note.replace(" vs S&P", "") + " vs the S&P 500" : ""}` },
         el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
           vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
         vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }), marker)

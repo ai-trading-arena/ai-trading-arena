@@ -594,3 +594,10 @@ details.allhist > div { margin-top: 12px; }
 .pv-bot { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
 .pv-bot h3 { margin: 0 0 4px; } .pv-bot h3 small { font-weight: 400; color: var(--text-secondary); }
 .pv-bot p { margin: 4px 0; } .pv-goal { font-weight: 600; } .pv-bench { border-style: dashed; }
+/* League "vs S&P" lanes (Dec 25): the gap note ("+$1,451 vs S&P") needs a wider value column than "$101.2K",
+   or it runs past the card's right edge. On phones it wraps to two lines inside the column instead. */
+.lane.lane-vs { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 118px; }
+@media (max-width: 600px) {
+  .lane.lane-vs { grid-template-columns: 96px minmax(0, 1fr) 64px; }
+  .lane.lane-vs .lane-val small { white-space: normal; line-height: 1.2; }
+}

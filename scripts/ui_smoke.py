@@ -55,6 +55,17 @@ A11Y = """(sel) => {
 }"""
 
 
+# Race lanes: the value and its note ("+$1,451 vs S&P") must stay inside the lane. A nowrap note in a narrow column
+# spills past the card's edge without making the page scroll, so the sideways-scroll check misses it (Dec 25).
+LANE_SPILL = """(sel) => [...document.querySelectorAll(sel + ' .lane')].filter(l => l.offsetParent).flatMap(l => {
+  const box = l.getBoundingClientRect();
+  return [...l.querySelectorAll('.lane-val, .lane-val small')].filter(e => {
+    const r = e.getBoundingClientRect(), w = e.scrollWidth - e.clientWidth;
+    return r.right > box.right + 1 || r.left < box.left - 1 || w > 1;
+  }).map(() => l.getAttribute('aria-label').split(':')[0].length + '-letter name');
+})"""
+
+
 def league_replay_problems(page) -> list[str]:
     """The League race replays the League's own days: rewound to its first day, the players show that day's values,
     not a flat $100,000 each (which is what reading the bots' season instead of the League's looked like)."""
@@ -345,6 +356,8 @@ def main(out_dir: str = "out/ui") -> int:
                         wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
                         if wide > 2:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: page scrolls sideways by {wide}px")
+                        for who in page.evaluate(LANE_SPILL, f"#tab-{tab}"):
+                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: a race lane's value or note pokes out of its lane ({who})")
                         if len(text.strip()) < 80 or bad:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: looks empty or broken"
                                             + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
