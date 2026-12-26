@@ -1,13 +1,7 @@
 {
   "_doc": "Bot settings at the start of this tuning week, written by `python -m arena.tuning snapshot` on Friday after the tuning commit. tests/test_tuning.py fails if a numeric setting in strategies.json moves more than 25% from here (see arena/tuning.py), unless the bot is listed in structural with a date and its CHANGELOG line.",
-  "taken": "2026-12-22",
-  "structural": [
-    {
-      "bot": "moonshot",
-      "date": "2026-12-22",
-      "changelog": "Moonshot bold-play sizing (research 02)"
-    }
-  ],
+  "taken": "2026-12-26",
+  "structural": [],
   "settings": {
     "steady": {
       "top_n": 3,
@@ -55,7 +49,11 @@
       "options.otm": 0.15,
       "options.dte": 30,
       "options.roll_dte": 7,
-      "options.max_margin_use": 0.85
+      "options.max_margin_use": 0.85,
+      "options.bold.ref": 4.0,
+      "options.bold.power": 0.5,
+      "options.bold.min": 0.1,
+      "options.bold.max": 0.8
     },
     "cautious": {
       "trend_sma": 150,
