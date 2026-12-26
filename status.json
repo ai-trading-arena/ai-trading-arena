@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-26T05:23:09-05:00",
+ "generated": "2026-12-26T05:53:19-05:00",
  "overall": "OK",
  "overall_since": "2026-12-25T13:41:54-05:00",
  "summary": "All systems normal",
@@ -9,10 +9,10 @@
  "day": "weekend",
  "mode": "offhours",
  "next": "Sat 09:41 AM ET: family card (done by 09:55)",
- "stale_warn_after": "2026-12-26T07:16-05:00",
- "stale_fail_after": "2026-12-26T09:09-05:00",
+ "stale_warn_after": "2026-12-26T07:46-05:00",
+ "stale_fail_after": "2026-12-26T09:39-05:00",
  "needs_owner": false,
- "code": "fc7a1298fbd4",
+ "code": "3dbbfac99f0c",
  "content": "3dbbfac99f0c",
  "rolled_back": false,
  "rollback": null,
@@ -48,7 +48,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run fc7a129, the newest commit that passed CI.",
+   "text": "Release: the bots run 3dbbfac, the newest commit that passed CI.",
    "since": "2026-12-24T12:42:19-05:00",
    "needs_owner": false
   }
