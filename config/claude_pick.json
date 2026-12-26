@@ -1,7 +1,7 @@
 {
   "_doc": "Claude's Pick: the portfolio Claude chooses by judgment. The nightly Claude session rewrites this file (skill arena-pick); the trading tick only executes it. Rules: symbols from config/universe.json, weights 0 to max_weight each, total 100% or less (rest is cash), no options. If the file is invalid or more than 5 days old, the bot keeps what it holds (on its very first day, with nothing held, it buys SPY).",
-  "as_of": "2026-12-24",
-  "reasoning": "Stocks rose about 2% this holiday week, and my mix is up 0.9%, a little behind the S&P 500 because a quarter of it sits in T-bills. The market is still down 4% over three months, so I'm keeping that cushion instead of chasing a few good days. The risk I'm watching is a quiet holiday rally fading once everyone is back in January.",
+  "as_of": "2026-12-25",
+  "reasoning": "Markets were closed for Christmas, so nothing new happened to the stocks I hold. My mix is up 0.9%, just behind the S&P 500 because a quarter sits in T-bills, and I'm keeping it that way into the last practice week. The risk I'm watching is a holiday rally fading when trading gets busy again in January.",
   "targets": {
     "SPY": 0.3,
     "QQQ": 0.15,
@@ -53,6 +53,17 @@
         "BIL": 0.25
       },
       "reasoning": "Three days in, my mix is up 0.5%, just ahead of the S&P 500, with utilities and healthcare doing the heavy lifting. Tomorrow is a short half day before Christmas, so there is no reason to shuffle anything and pay trading costs. The risk I'm watching is tech: it bounced today but is still down 14% over three months."
+    },
+    {
+      "as_of": "2026-12-24",
+      "targets": {
+        "SPY": 0.3,
+        "QQQ": 0.15,
+        "XLV": 0.15,
+        "XLU": 0.15,
+        "BIL": 0.25
+      },
+      "reasoning": "Stocks rose about 2% this holiday week, and my mix is up 0.9%, a little behind the S&P 500 because a quarter of it sits in T-bills. The market is still down 4% over three months, so I'm keeping that cushion instead of chasing a few good days. The risk I'm watching is a quiet holiday rally fading once everyone is back in January."
     }
   ]
 }
