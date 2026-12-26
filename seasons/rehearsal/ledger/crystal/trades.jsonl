@@ -68,3 +68,5 @@
 {"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC30MIAUTAH-UTAH:yes","qty":10056,"price":0.51,"fees":175.91,"reason":"bold play","title":"Utah wins"}
 {"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC27TENLV-LV3:no","qty":9235,"price":0.47,"fees":161.04,"reason":"bold play","title":"Las Vegas wins by over 2.5 points?"}
 {"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC26WASMIN-MIN7:no","qty":4989,"price":0.48,"fees":87.17,"reason":"bold play","title":"Minnesota wins by over 6.5 points?"}
+{"time":"2026-12-26T10:38:19-05:00","side":"settle","sym":"KXSNOWCHRISTMAS-25DEC26-CLE:yes","qty":421,"price":1.0,"fees":0.0,"gain":224.25,"reason":"settled: won","title":"Will it snow in Cleveland on Christmas?"}
+{"time":"2026-12-26T10:38:19-05:00","side":"buy","sym":"KXTESTMATCH-26DEC260300ENGSA-ENG:no","qty":5184,"price":0.51,"fees":90.69,"reason":"bold play","title":"England wins"}
