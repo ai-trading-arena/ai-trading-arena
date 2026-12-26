@@ -182,3 +182,4 @@
 - 2026-12-25: Friday tuning: no setting changes this week (four practice days are not evidence, and this week's research tested every bot); overlap check passes; weekly notes refreshed for every bot; tuning snapshot taken for the week of Dec 28. Weekly health posted to the Control room (Healthy, 66 of 66 market-hour updates).
 - 2026-12-25: League player profiles: weekly update for the three practice players and a welcome line for the five new players (first trades Monday Dec 28).
 - 2026-12-25: Claude's Pick for Dec 28 unchanged. Review: three proposals in the Control room (quieter off-hours health warnings, Crystal Ball holiday line, League practice report card). The League page standings refreshed with all eight players.
+- 2026-12-26: One list of environment settings (arena/env.py): each setting the code reads, who sets it and what reads it; tests/test_env.py fails on an unlisted or stale one (backlog A3).

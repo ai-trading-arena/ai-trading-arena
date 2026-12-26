@@ -112,7 +112,7 @@ During or after the season:
 - [x] Done Dec 21: A stale Claude's Pick dumps everything into SPY; hold current positions instead.
 - [x] Split live.tick and app.js (done Dec 22). - [ ] Start a fresh worker session monthly (on the Calendar). (Approvals mirror into research/PROPOSALS.md: done Dec 21.)
 
-- [ ] **25%-a-week rule now tested** (arena/tuning.py, Dec 21): the Friday tuning must run `python -m arena.tuning snapshot` after its changes; check the first Friday (Dec 26) that it does.
+- [x] **25%-a-week rule now tested** (arena/tuning.py, Dec 21; first Friday done Dec 25, snapshot committed): the Friday tuning must run `python -m arena.tuning snapshot` after its changes; check the first Friday (Dec 26) that it does.
 - [x] Done Dec 22 (deterministic rebalance order). **Backtest repeatability:** set order made official results vary slightly between runs; nightly now sets PYTHONHASHSEED=0. A code fix (sorted iteration where sets drive trades) would make local runs repeatable too.
 
 ## Opening-day readiness audit (Dec 22): verdict GO if the heartbeat proves itself before Jan 4
@@ -336,7 +336,7 @@ Architecture
 - [ ] **A2: one place per fact in the docs.** The roster rule was written in seven places (CLAUDE.md, ARCHITECTURE,
   RUNBOOK, SECURITY, FAMILY, season.py, roster_check.py), and the Dec 25 change had to edit them all. Pick one home
   per topic (rules in CLAUDE.md, how it works in ARCHITECTURE, what to do in RUNBOOK) and link from the others.
-- [ ] **A3: one list of environment settings.** STORE_DIR, ARENA_ROSTER_FILE, ARENA_PANEL_CACHE, KALSHI_CACHE_DIR,
+- [x] **A3: one list of environment settings.** Done Dec 26: arena/env.py, checked by tests/test_env.py. STORE_DIR, ARENA_ROSTER_FILE, ARENA_PANEL_CACHE, KALSHI_CACHE_DIR,
   ARENA_DRY_RUN_AT, RIVALS_FETCH and the secrets are read across many modules. A small `arena/env.py` naming each
   one, who sets it and what reads it, plus a test that no module reads an unlisted one.
 - [ ] **A4: BACKLOG.md split.** This file has grown to about 300 lines of mixed done and open items, and copies drift
