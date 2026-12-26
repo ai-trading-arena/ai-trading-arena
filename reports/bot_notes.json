@@ -1,43 +1,43 @@
 {
   "_doc": "Claude's current read on each bot. The analyst refreshes 'thoughts' weekly (Fridays) and the research sessions refresh 'testing_next'; any strategy change or research result updates its bot's entry (and 'updated') in the same commit. Plain words, kid friendly, no em dashes, no backtest dollar figures (they change nightly; the site shows them from data). tests/test_strategy_text.py checks 'updated' against the changelog.",
   "moonshot": {
-    "updated": "2026-12-23",
-    "thoughts": "Options give it a real (small) shot at $1 million. Since Dec 22 it bets by bold play: lots in options while far from the goal, less as it gets close. In past markets that reached $1 million more often than a fixed bet, but it also loses half its money in most seasons. A Dec 23 check found its option bet gets its full size on each swap, and that trimming a winning option between swaps (to stay inside the borrowing limit) roughly halves how often it is wiped out, so that stays.",
-    "testing_next": "Live option prices instead of the model, once a week of market-hours quotes is in. A crypto slice tested on Dec 23 did not help."
+    "updated": "2026-12-25",
+    "thoughts": "Down 38% in practice: its gold-miner option, bought on the first day before the live option prices were added, is far below its strike and runs out Jan 8. That is the bold-play trade: most seasons lose a lot, a few win big. Season 1 starts fresh with a new option.",
+    "testing_next": "Whether a small buffer around its trend line stops it selling and rebuying the same stock day after day, and live option prices instead of the model."
   },
   "aggressive": {
-    "updated": "2026-12-24",
-    "thoughts": "Up about 0.5% in practice, holding the Nasdaq fund while it waits for a sharp dip in a 3x fund. In past markets it made money about two times in three but never reached $250,000 in three months, so its goal is a very long shot.",
+    "updated": "2026-12-25",
+    "thoughts": "Up 0.5% in practice, holding the Nasdaq fund while it waits for a sharp dip in a 3x fund. A swing trader sits still a lot; in past markets it made money about two times in three.",
     "testing_next": "Exit rules for its swing trades, to make it more consistent. Its $250,000 goal and swing-trading style stay as they are (owner's choice, Dec 21)."
   },
   "steady": {
-    "updated": "2026-12-21",
-    "thoughts": "Tested market-regime filters, a crash guard and smarter position sizing. None raised its chance of reaching $125,000 in both past periods, so its rules stay as they are. It looks close to its best.",
+    "updated": "2026-12-25",
+    "thoughts": "Down 0.2% in practice, waiting in T-bills because its trend test still says the market is below its trend line. That kept it out of the holiday rally, which is the price of its safety rule.",
     "testing_next": "Weekly Friday tuning within its limits. Next research aims at fewer bad stretches rather than more goal hits."
   },
   "cautious": {
-    "updated": "2026-12-23",
-    "thoughts": "Now its own bot: a risk-balanced mix instead of Steady's momentum engine, never more than 60% in one fund. It makes money more often than before, but reaches $110,000 less often. Tax-smart trading tested on Dec 23 saved nothing in a season, because the score counts every share as sold at the end anyway.",
-    "testing_next": "Whether leaning a little more or less into stocks around big market events helps it reach $110,000."
+    "updated": "2026-12-25",
+    "thoughts": "Up 2.9% in practice and the leading stock bot, thanks to its 60% in health care. It needs about 7% more to reach $110,000.",
+    "testing_next": "Selling its highest-cost shares first and other tax-smart trades were tested and rejected; next is whether its trend window is too slow to rejoin a rally."
   },
   "whale": {
-    "updated": "2026-12-23",
-    "thoughts": "January plan: on Jan 4, the first day of Season 1 and the first trading day of the month, it buys the stocks where 3 or more insiders bought $1M or more in the last 30 days, and puts the rest in the S&P 500. As of Dec 23 two stocks make the cut for Jan 4 (MTDR, an oil and gas company where 9 insiders bought, and CLF, a steel maker whose CEO, CFO and President bought), so it would hold about a quarter of its money there; new filings before Jan 4 can change that. It ignores filings with obvious typos and filings for companies with no stock ticker. Three rounds of research (W2, W3, W4) tried about 50 ways to sharpen its insider signal: more insiders, bigger buys, CEO and CFO buys only, small or large companies, buys that are big for the company's size, holding longer, looser or stricter trading filters. None beat the current rule and the S&P 500 in both past periods. Its data now has prices for almost every stock insiders bought, so in past markets it held insider picks with about half its money; those picks have trailed the S&P 500 since 2020.",
+    "updated": "2026-12-25",
+    "thoughts": "Up 2.1% in practice and ahead of the S&P 500, helped by Galaxy Digital, its first insider pick, up about 11% in two days. In past markets its picks trailed the index, so one good pick is a start, not proof.",
     "testing_next": "Clean up stock histories where two companies used the same ticker, then test leaving out shares insiders bought in a company's first public sale (those are not market buys), the one cluster rule not tried yet. Company size and CEO and CFO buys are done: three rounds found no edge."
   },
   "crystal": {
-    "updated": "2026-12-23",
-    "thoughts": "Its backtest on real Kalshi prices never got near $500,000, and most of the gain came from one lucky stretch. Only about two months of busy markets exist, so it's a small sample. The markets it picks win about as often as their price says, so fees are its real opponent. In practice it bet both ways on one football game and put over 80% of its money on one college game, so it now makes one bet per game, and for Season 1 no game can hold more than a quarter of its money (the owner's rule).",
+    "updated": "2026-12-25",
+    "thoughts": "Up 65% in practice, by far the leader, mostly from a few big college football and basketball bets. Big swings both ways are normal for it; its 25% limit per game keeps one loss from wiping it out.",
     "testing_next": "Making one bet per game helped in past markets: the bad stretches lost less, though it gave up some lucky goal hits. The new 25% limit per game changed nothing in past markets (they were too quiet for one bet to get that big), so the real test is Season 1. Next: test fewer, bigger bets again once a few more months of prices exist."
   },
   "claude": {
-    "updated": "2026-12-20",
-    "thoughts": "No backtest possible: every night is a fresh judgment call. Its first pick plays defense while keeping a foot in the market.",
+    "updated": "2026-12-25",
+    "thoughts": "Up 0.9% in practice, a hair behind the S&P 500 because it keeps a quarter in T-bills. It has kept the same mix all week, since nothing big changed.",
     "testing_next": "Nothing to test: it decides each night with the latest news."
   },
   "sp500": {
-    "updated": "2026-12-20",
-    "thoughts": "Made money in 73% of past 3-month windows, more often than any stock bot. The bar to beat.",
+    "updated": "2026-12-25",
+    "thoughts": "Up 1.0% in the practice run so far. It never trades; it is the yardstick everyone is measured against.",
     "testing_next": "Never changes."
   }
 }
