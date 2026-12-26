@@ -29,6 +29,9 @@ Status is one of: open, approved, rejected, done.
 | P-20261224-3 | Make Alpaca the first source for daily stock prices | done | 2026-12-24 | Owner approved: nightly takes the latest 10 trading days of stocks and funds from Alpaca (SIP, split-adjusted), Yahoo for the long history, crypto, VIX, payouts and as the backup; warns on a close gap over 0.5% (scripts/fetch_history.py) |
 | P-20261225-3 | Family picks: who will win Season 1? | done | 2026-12-25 | picks section on the private League page; results doc written Apr 3 |
 | P-20261225-2 | Season 1 preview: each bot's honest odds before Jan 4 | done | 2026-12-25 | #preview screen (Leaderboard link until Jan 4, then About), site/preview.json from the nightly backtest, preview box on the Jan 2-3 family card |
+| P-20261226-1 | Quieter health warnings: count missing prices only when the market is open | open | | |
+| P-20261226-2 | Explain Crystal Ball's holiday and weekend jumps | open | | |
+| P-20261226-3 | A one-week practice report card for The League | open | | |
 
 ## Waiting for a decision (used only when no page tool was available)
 
