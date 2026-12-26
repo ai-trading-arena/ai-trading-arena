@@ -62,6 +62,23 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
     return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
 
 
+def _league_profile(cid: str) -> dict | None:
+    """A League player's profile from reports/league_profiles.json (owner, Dec 26): the style line, the intro message
+    from the family chat (a list of lines, "" between paragraphs) and Claude's latest note. Only those fields, only
+    strings, so a bad edit to the content file can't put anything else on the page."""
+    raw = (_load_optional(REPORTS_DIR / "league_profiles.json", {},
+                          lambda v: isinstance(v, dict) and isinstance(v.get("players", {}), dict)).get("players") or {}).get(cid)
+    if not isinstance(raw, dict):
+        return None
+    s = lambda v, n: v[:n] if isinstance(v, str) else None   # noqa: E731
+    intro = raw.get("intro")
+    intro = [x[:400] for x in intro if isinstance(x, str)][:40] if isinstance(intro, list) else None
+    lt = raw.get("latest") if isinstance(raw.get("latest"), dict) else {}
+    latest = {"date": s(lt.get("date"), 10), "text": s(lt.get("text"), 600)} if s(lt.get("text"), 600) else None
+    out = {"style": s(raw.get("style"), 160), "intro": intro or None, "latest": latest}
+    return out if any(out.values()) else None
+
+
 def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     st = store.load_state(season["id"], cid)
     if comp.get("owner") == "family" and comp.get("params"):
@@ -72,11 +89,13 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             recipe = None
     else:
         recipe = None
-    ideas = None
+    ideas = profile = None
     if comp.get("owner") == "family":
         ideas = (_load_optional(REPORTS_DIR / "league_ideas.json", {},
                                  lambda v: isinstance(v, dict) and isinstance(v.get("players", {}), dict)).get("players") or {}).get(cid)
+        profile = _league_profile(cid)
     base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"), "recipe": recipe, "ideas": ideas,
+            "profile": profile,
             "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:

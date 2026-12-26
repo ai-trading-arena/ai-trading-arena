@@ -77,3 +77,14 @@ under `players.<id>` (`p01`...; never a nickname or name in the repo): `{"update
 Base them on their actual holdings and results: what drove gains or losses, concentration, how their safety net
 behaved, what the bots and market did. Each idea is one or two plain, kid-friendly sentences, ideally with a
 backtest number (`python -m arena.recipe --json ...`). Suggestions only, never pushy, never a promise; no em dashes.
+
+## League player profiles (every Friday, and when a player joins or changes)
+`reports/league_profiles.json` (owner, Dec 26) holds each player's profile under `players.<id>`: `style` (one line
+on how they play), `intro` (the message that introduced them in the family chat, in their own voice) and
+`latest` (`{"date": "YYYY-MM-DD", "text": "..."}`), shown in the player's popup and on their League card.
+- Every Friday with the weekly report, rewrite each player's `latest`: one or two sentences on how their week went
+  and why (what moved their holdings, their stop or rebalance, how they stand vs the S&P 500), in the spirit of
+  their intro's voice (a vampire feeding on swings, the Halo rule), kind to everyone and never mocking a loss.
+- Keep `intro` as the family wrote it; edit it only when the owner sends a new one. A new player gets a profile in
+  the same commit that adds them to `config/league_roster.json` (`intro` null until the owner sends a message).
+- Ids only as keys, nicknames only in text, no em dashes; the private-words guard checks this file.

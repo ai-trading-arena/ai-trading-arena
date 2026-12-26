@@ -66,6 +66,33 @@ LANE_SPILL = """(sel) => [...document.querySelectorAll(sel + ' .lane')].filter(l
 })"""
 
 
+def league_player_popup_problems(page) -> list[str]:
+    """Clicking a League player opens that player's quick view (their portfolio, not a bot's empty template), and its
+    button lands on the player's own card on the League tab (Dec 26: it opened Moonshot's profile)."""
+    lanes = page.locator("#tab-family .lane:not(.pending)")
+    names = [lanes.nth(i).get_attribute("aria-label").split(":")[0] for i in range(lanes.count())]
+    i = next((k for k, n in enumerate(names) if not n.startswith("S&P 500")), None)
+    if i is None:
+        return []
+    out = []
+    lanes.nth(i).click()
+    page.wait_for_timeout(200)
+    dlg = page.locator("#quick")
+    text = dlg.inner_text() if dlg.is_visible() else ""
+    if "Their portfolio" not in text or names[i] not in text:
+        out.append("a League player's popup does not show that player's portfolio")
+    btn = dlg.get_by_role("button", name="See their card")
+    if not btn.count():
+        return out + ["a League player's popup has no 'See their card' button"]
+    btn.click()
+    page.wait_for_timeout(600)
+    if not page.locator("#tab-family").is_visible() or not page.locator("#tab-family .fam-card.hl").count():
+        out.append("'See their card' did not land on the player's card on the League tab")
+    elif names[i] not in page.locator("#tab-family .fam-card.hl").inner_text():
+        out.append("'See their card' highlighted another player's card")
+    return out
+
+
 def league_replay_problems(page) -> list[str]:
     """The League race replays the League's own days: rewound to its first day, the players show that day's values,
     not a flat $100,000 each (which is what reading the bots' season instead of the League's looked like)."""
@@ -365,6 +392,7 @@ def main(out_dir: str = "out/ui") -> int:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                            problems += [f"{name}/{scheme}/family: {x}" for x in league_player_popup_problems(page)]
                 # The System status line (About tab): filled from data/status.json, never left at "Checking...".
                 page.click('[data-tab="about"]')
                 line = page.inner_text("#system-status")

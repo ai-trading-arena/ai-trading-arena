@@ -1,5 +1,5 @@
 /* The League tab (nicknames only) and Try your own recipe. */
-import { el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, stack, state, symInfo, term, usd, visibleRaces } from "./ui.js";
+import { el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, richLines, stack, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, sparkline } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // ---------------------------------------------------------------- try your own recipe (owner-approved, Dec 21)
@@ -147,7 +147,7 @@ export function entriesBanner() {
 }
 // A player's gap to the S&P 500 since the player's own first day (sp_base from the site build, Dec 25): a player who
 // joined later is not blamed for what the S&P 500 made before they joined.
-const vsSp = (c, bench) => c.after_tax - (c.sp_base ? c.after_tax / (1 + (c.return_pct || 0)) * bench.after_tax / c.sp_base : bench.after_tax);
+const vsSp = vsSpFair;
 // Honest hero line: "leads" only when the leader is beating the S&P 500; otherwise say nobody is yet.
 function leadLine(lead, bench) {
   if (!bench || !bench.started || vsSp(lead, bench) > 0) return [el("b", {}, lead.name), ` leads at ${pct(lead.return_pct)} after tax`];
@@ -184,13 +184,16 @@ export async function renderFamily() {
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     raceBox,
     ...[leagueCompare(live), awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
-    el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card" },
+    el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card", id: "fam-" + c.id, tabindex: "-1" },
       el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
+      c.profile && c.profile.style ? el("p", { class: "muted small fam-style" }, c.profile.style) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
       c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         bench && bench.started ? el("span", { class: "muted" }, ` · ${Math.abs(vsSp(c, bench)) < 0.5 ? "about even with" : vsSp(c, bench) > 0 ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)"),
-      c.recipe ? el("p", { class: "small" }, c.recipe.replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => symInfo(w) ? symInfo(w)[0] : w)) : null,
+      c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
+      c.profile && c.profile.latest ? el("p", { class: "small fam-latest" }, el("b", {}, "Latest: "), c.profile.latest.text) : null,
+      c.profile && c.profile.intro ? el("details", { class: "ideas intro" }, el("summary", {}, "📣 Their intro to the family"), richLines(c.profile.intro)) : null,
       el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
         c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
           el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]

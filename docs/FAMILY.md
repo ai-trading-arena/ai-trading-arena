@@ -115,6 +115,9 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
   (`rules.change_days`), keeping `params` as it is until that day.
 - `family-league` (Jan 4 to Apr 2) and `family-practice` (until Jan 3) are public seasons shown only on the League tab,
   with each player's portfolio in plain words. Real names, schools and towns are blocked by the private-words guard.
+- Each player's profile, `reports/league_profiles.json` (owner, Dec 26): a one-line style, the intro message from the
+  family chat (their own voice) and Claude's latest note, refreshed every Friday. It shows in the player's popup and
+  on their League card. Keyed by id, nicknames only.
 - The owner's private **The League** page on claude.ai keeps the readbacks, notes and standings. The roster of
   record is `config/league_roster.json`; there is nothing to paste any more (the old `FAMILY_LEAGUE` secret was
   deleted Dec 25 and nothing reads it).

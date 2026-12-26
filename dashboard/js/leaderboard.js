@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, why } from "./ui.js";
+import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
@@ -552,6 +552,7 @@ function feedOpen(c) {
 
 // ---------------------------------------------------------------- quick view
 export function openQuick(c) {
+  if (c.owner === "family") return openPlayer(c);
   const dlg = document.getElementById("quick"), p = persona(c) || {}, info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {};
   const top = (c.positions || []).slice(0, 3);
   dlg.replaceChildren(...[el("div", { class: "q-head" }, el("span", { class: "bot-av" }, p.avatar || ""),
@@ -564,6 +565,37 @@ export function openQuick(c) {
     el("h3", {}, "How it plays"), el("p", {}, p.bio || ch.core || ""),
     top.length ? el("p", {}, el("b", {}, "Owns most of: "), top.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: () => { dlg.close(); state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "Full profile →"))].filter(Boolean));
+  dlg.showModal();
+}
+
+// A League player's quick view (Dec 26: it used to show a bot's empty template, and "Full profile" opened the Bots
+// tab, which has no players, so it fell back to the first bot). Their portfolio in plain words, what they own now,
+// how they stand against the S&P 500 since they joined, and a link to their card on the League tab.
+function openPlayer(c) {
+  const dlg = document.getElementById("quick");
+  const season = state.summary.seasons.find(s => s.competitors.some(x => x.id === c.id && x.owner === "family") && (!state.familySeason || s.id === state.familySeason))
+    || state.summary.seasons.find(s => s.competitors.some(x => x.id === c.id && x.owner === "family"));
+  const bench = season && season.competitors.find(x => x.benchmark), gap = bench && bench.started && c.started ? vsSpFair(c, bench) : null;
+  const owns = (c.positions || []).filter(x => !x.short).slice(0, 6);
+  const toCard = () => {
+    dlg.close(); showTab("family");
+    const find = (n = 0) => { const card = document.getElementById("fam-" + c.id);
+      if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.focus({ preventScroll: true }); card.classList.add("hl"); setTimeout(() => card.classList.remove("hl"), 2000); }
+      else if (n < 40) setTimeout(() => find(n + 1), 50); };
+    find();
+  };
+  dlg.replaceChildren(...[el("div", { class: "q-head" }, el("span", { class: "bot-av" }, "🙂"),
+      el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, (c.profile && c.profile.style) || "League player: a family member's own portfolio")),
+      el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
+    el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
+      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "vs the S&P 500"), el("b", { class: gap == null || Math.abs(gap) < 0.5 ? "" : gap > 0 ? "up" : "down" },
+        gap == null ? "Not started" : Math.abs(gap) < 0.5 ? "Even" : (gap > 0 ? "+" : "-") + usdK(Math.abs(gap))))),
+    c.profile && c.profile.latest ? [el("h3", {}, "Latest from Claude"), el("p", {}, c.profile.latest.text, el("span", { class: "muted small" }, ` (${fmtDate(c.profile.latest.date + "T12:00:00")})`))] : null,
+    c.profile && c.profile.intro ? [el("h3", {}, "Their intro to the family"), el("div", { class: "intro" }, richLines(c.profile.intro))] : null,
+    el("h3", {}, "Their portfolio"), el("p", {}, c.recipe ? recipeWords(c.recipe) : "Not shown yet."),
+    owns.length ? el("p", {}, el("b", {}, "Owns now: "), owns.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: toCard }, "See their card →"))].flat().filter(Boolean));
   dlg.showModal();
 }
 

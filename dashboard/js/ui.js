@@ -36,6 +36,19 @@ export const laneK = (v, start = 100000) => {
 // A dollar change with its sign; .up/.down add the ▲/▼ (style.css).
 export const chg = (v, d = 0) => el("span", { class: Math.abs(v) < 0.5 ? "" : v > 0 ? "up" : "down" }, (v >= 0.5 ? "+" : "") + usd(v, d));
 // A gap in dollars against the S&P 500, never "-$0".
+// A League player's gap to the S&P 500 since the player's own first day (sp_base, Dec 25), in dollars.
+export const vsSpFair = (c, bench) => c.after_tax - (c.sp_base ? c.after_tax / (1 + (c.return_pct || 0)) * bench.after_tax / c.sp_base : bench.after_tax);
+// A recipe's plain words with fund codes swapped for names ("SPY" -> "S&P 500 fund").
+export const recipeWords = t => (t || "").replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => (state.summary.symbols || {})[w] ? state.summary.symbols[w][0] : w);
+// A League player's intro message (reports/league_profiles.json): lines, "" between paragraphs, **bold** and *italic*
+// only. Built from text nodes, never HTML, so the file can't inject markup.
+const richText = t => t.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).filter(Boolean).map(x =>
+  x.startsWith("**") && x.endsWith("**") ? el("b", {}, x.slice(2, -2)) : x.length > 2 && x.startsWith("*") && x.endsWith("*") ? el("i", {}, x.slice(1, -1)) : x);
+export function richLines(lines) {
+  const paras = [[]];
+  for (const l of lines || []) l === "" ? paras.push([]) : paras[paras.length - 1].push(l);
+  return paras.filter(p => p.length).map(p => el("p", {}, p.flatMap((l, i) => i ? [el("br"), ...richText(l)] : richText(l))));
+}
 export const vsSP = d => Math.abs(d) < 0.5 ? "about even with the S&P 500" : `${d > 0 ? "+" : "-"}${usdK(Math.abs(d))} vs S&P`;
 // Tiny changes get two decimals, so a near-tie doesn't read "0.0%" for everyone.
 export const pctFine = v => pct(v, Math.abs(v) < 0.01 ? 2 : 1);

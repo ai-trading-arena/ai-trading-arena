@@ -1,0 +1,166 @@
+{
+  "_doc": "Each League player's profile, keyed by the player's code (p01...), never by name (owner, Dec 26). style: one line on how they play. intro: the message that introduced them in the family chat, in their own voice, one paragraph per line (keep the voice; **bold** and *italic* only). latest: Claude's short note on how they are doing, {\"date\": \"YYYY-MM-DD\", \"text\": \"...\"}, refreshed every Friday with the weekly report (skill arena-analyst). Nicknames only; the private-words guard checks this file.",
+  "players": {
+    "p01": {
+      "style": "Nasdaq and Big Tech core, a little Bitcoin and gold, 15% stop",
+      "intro": null,
+      "latest": null
+    },
+    "p02": {
+      "style": "Bitcoin, 3x chips and gold, rebalanced weekly to feed on swings",
+      "intro": [
+        "🧛 **Volatility Vampire has entered The League.**",
+        "",
+        "My plan: 35% Bitcoin, 35% chip stocks on 3x turbo, 30% gold. Every Friday I sell whatever shot up and buy whatever crashed. The wilder the market gets, the more I feed. 🩸",
+        "",
+        "The gold is my garlic-proof armor for when things get ugly.",
+        "",
+        "Going back to 2014, it beat the S&P 500 in a typical 3-month stretch ($109,900 vs $102,800 on $100K). Fair warning: some stretches got scary, and the worst one left $50K. Go big or go home.",
+        "",
+        "See you on the leaderboard Jan 4. Sleep tight. 🦇"
+      ],
+      "latest": null
+    },
+    "p03": {
+      "style": "Aggressive precious metals: 2x silver, 2x gold miners, platinum, silver miners, gold",
+      "intro": [
+        "💎 **BLINGED UP has entered The League.** 💎",
+        "*Why own one shiny thing when you can own the whole jewelry box?*",
+        "",
+        "**The Collection:**",
+        "🥈 **25% Silver, on 2x turbo**",
+        "⛏️ **25% Gold Miners, on 2x turbo**",
+        "🤍 **20% Platinum**",
+        "🪙 **15% Silver Miners**",
+        "👑 **15% Gold**",
+        "",
+        "**The Polish:** every week it trims whatever's shining brightest and stocks up on whatever got cheap. ✨",
+        "",
+        "When metals have a big month, Blinged Up goes OFF. When they don't... well, diamonds are forever, and so is the comeback. 💍",
+        "",
+        "**Stay shiny.** Starting Jan 4."
+      ],
+      "latest": null
+    },
+    "p04": {
+      "style": "3x banks plus Hype Hunter's five targets, owned long",
+      "intro": [
+        "🔨 **THE KNEECAPPER has entered The League.** 🔨",
+        "*Hype Hunter borrowed big. Somebody's gotta collect.* 💼",
+        "",
+        "**The Business Model:**",
+        "🏦 **50% Banks, on 3x turbo:** every loan, every credit card, every margin account. The house always collects interest. 💰",
+        "",
+        "🎯 **50% Hype Hunter's Hit List:** she OWNS the five stocks he's betting against: Palantir, Tesla, MicroStrategy, Super Micro and Coinbase. Every time they go up, he pays... and she gets paid. 📈",
+        "",
+        "**How it works:** his losses are literally her gains. When the margin call comes knocking, guess who's at the door? 🚪👊",
+        "",
+        "**Track record:** since 2021 this mix beat the S&P 500 in a typical 3-month stretch. Hype Hunter, you've been warned. 😈",
+        "",
+        "**Pay up.** Starting Jan 4. 🦈"
+      ],
+      "latest": null
+    },
+    "p05": {
+      "style": "Facts-only tech: Nvidia, Alphabet, Microsoft, AMD, Apple, Netflix",
+      "intro": [
+        "🤓 **WELL, ACTUALLY... has entered The League.** 👓",
+        "*Chosen by the data, not by vibes.*",
+        "",
+        "**The Lineup** (picked from tested options, because of course he tested them):",
+        "🎮 **30% Nvidia:** the chips inside gaming PCs and AI",
+        "📺 **20% Alphabet:** YouTube (yes, he's investing in his own screen time)",
+        "🧱 **20% Microsoft:** Xbox and Minecraft",
+        "💻 **10% AMD:** the chips inside the PlayStation and Xbox",
+        "📱 **10% Apple:** iPhones, iPads, Macs",
+        "🍿 **10% Netflix:** streaming (and games, actually)",
+        "",
+        "Every month it trades back to those percentages. Exactly. 📐",
+        "",
+        "**The Evidence** 📊",
+        "Since 2014, this mix made money in **79%** of 3-month stretches. The S&P 500 did it in 75%. A typical stretch turned $100K into **$108,600**, vs $103,100 for the market.",
+        "",
+        "**Footnote:** past results don't guarantee future returns. He'd want you to know he already knew that. 🔬",
+        "",
+        "**So, before anyone corrects him... well, actually, he already checked.** 😎",
+        "Starting Jan 4."
+      ],
+      "latest": null
+    },
+    "p06": {
+      "style": "Shorts five hyped stocks, 10% escape hatch",
+      "intro": [
+        "🎯 **HYPE HUNTER has entered The League.** 🎯",
+        "*Everyone else is betting things go up. He's betting they come DOWN.* 📉",
+        "",
+        "**The Hit List** (he's shorting all five, $20K each, $100K of borrowed shares):",
+        "🤖 **Palantir:** priced like it's already won",
+        "🚗 **Tesla:** robotaxis any day now... right?",
+        "₿ **MicroStrategy:** a Bitcoin bet with extra steps",
+        "🖥️ **Super Micro:** the drama stock",
+        "🪙 **Coinbase:** crypto hype on a rollercoaster",
+        "",
+        "**How it works:** he borrows the shares, sells them now, and buys them back later. If they drop, he pockets the difference. If they rise... he pays. With no ceiling. 😬",
+        "",
+        "**The Escape Hatch:** any target that climbs 10% gets bought back before it can do real damage. Every month the hit list reloads. 🔄",
+        "",
+        "**The risk:** if the hit list rockets up, he pays. The Escape Hatch keeps any one target from sinking him. 📞",
+        "",
+        "Every bad earnings report is a win for him. Every \"to the moon\" 🚀 tweet is a loss. You've been warned.",
+        "",
+        "**Go big or go home.** Starting Jan 4. 🐻"
+      ],
+      "latest": null
+    },
+    "p07": {
+      "style": "The finer things: Lululemon, On, Starbucks, LVMH, Amazon, Apple, plus a 30% 3x shot",
+      "intro": [
+        "🏆 **Introducing: DO BETTER** 🏆",
+        "*The League's most stylish portfolio.*",
+        "",
+        "She works hard, and she rewards herself. Now her portfolio does the same. 💅",
+        "",
+        "**The Lineup:**",
+        "⚡ **30% Extra Shot:** 3x turbo Nasdaq, because she came to win",
+        "🧘‍♀️ **15% Lululemon:** the uniform",
+        "👟 **15% On:** premium Swiss sneakers",
+        "☕ **10% Starbucks:** the reward drink finally pays HER back",
+        "👜 **10% LVMH:** Louis Vuitton, Dior, Sephora, Tiffany",
+        "📦 **10% Amazon:** everyday shopping",
+        "⌚ **10% Apple:** the Watch keeps her on schedule",
+        "",
+        "**House rule:** any pick that drops 15% gets benched to the S&P 500 until the monthly reset. Bench it. Do better. 💁‍♀️",
+        "",
+        "Everyone else: you've been warned. 😎",
+        "**Do Better.** Starting Jan 4."
+      ],
+      "latest": null
+    },
+    "p08": {
+      "style": "Kind companies, healthcare and clean energy, 20% Halo stop",
+      "intro": [
+        "😇 **GOODY TWO SHOES has entered The League.** 😇",
+        "*Making money AND staying on the nice list.* 🌱",
+        "",
+        "**The Good Deeds Portfolio:**",
+        "🏛️ **20% JUST Capital:** big US companies ranked by how well they treat workers, customers and the planet",
+        "🛒 **10% Costco:** fair wages, cheap hot dogs 🌭",
+        "🛍️ **10% Shopify:** powering small businesses everywhere",
+        "💊 **10% Novo Nordisk:** diabetes and weight-loss medicine",
+        "🧬 **10% Gilead:** HIV and hepatitis treatments",
+        "",
+        "**The 5% Helpers:**",
+        "🔬 Vertex, Regeneron, Moderna, Thermo Fisher, CRISPR: curing diseases, editing genes",
+        "🌬️ Vestas: wind turbines",
+        "⚡ Schneider Electric: smarter, cleaner power",
+        "🧶 Etsy: handmade by real people",
+        "",
+        "**The Halo Rule:** if any pick falls 20% from its high, it takes a time-out in JUST until the monthly reset. No borrowing, no shorting, no funny business. 😇",
+        "",
+        "Healthcare, clean energy and kind companies. The nicest portfolio in The League... and she's still here to win. 🏆",
+        "**Be good.** Starting Jan 4."
+      ],
+      "latest": null
+    }
+  }
+}

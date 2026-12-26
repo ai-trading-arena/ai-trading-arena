@@ -601,3 +601,5 @@ details.allhist > div { margin-top: 12px; }
   .lane.lane-vs { grid-template-columns: 96px minmax(0, 1fr) 64px; }
   .lane.lane-vs .lane-val small { white-space: normal; line-height: 1.2; }
 }
+.fam-card.hl { box-shadow: 0 0 0 2px var(--series-hl); } .fam-card:focus { outline: none; }
+.fam-style { margin: 2px 0 0; } .intro p { margin: 0 0 8px; line-height: 1.45; } details.intro > p:first-of-type { margin-top: 8px; }
