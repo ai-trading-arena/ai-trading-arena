@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-26T10:38:53-05:00",
+ "generated": "2026-12-26T11:08:53-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-26T10:08:50-05:00",
  "summary": "Family card: no successful run this Saturday morning (due by 09:55 AM ET; Actions, Family card (Saturday), Run workflow).",
@@ -9,8 +9,8 @@
  "day": "weekend",
  "mode": "offhours",
  "next": "Sun 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2026-12-26T12:31-05:00",
- "stale_fail_after": "2026-12-26T14:24-05:00",
+ "stale_warn_after": "2026-12-26T13:01-05:00",
+ "stale_fail_after": "2026-12-26T14:54-05:00",
  "needs_owner": false,
  "code": "3dbbfac99f0c",
  "content": "3dbbfac99f0c",
