@@ -315,6 +315,58 @@
     "LVMUY": {
       "class": "stock",
       "leverage": 1
+    },
+    "JUST": {
+      "class": "etf",
+      "leverage": 1
+    },
+    "COST": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "SHOP": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "NVO": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "GILD": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "VRTX": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "REGN": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "MRNA": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "TMO": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "CRSP": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "SBGSY": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "VWDRY": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "ETSY": {
+      "class": "stock",
+      "leverage": 1
     }
   },
   "reference": [

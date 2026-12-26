@@ -311,5 +311,57 @@
   "LVMUY": [
     "LVMH",
     "Louis Vuitton, Dior, Sephora and other luxury brands (US-traded shares of the French company)."
+  ],
+  "JUST": [
+    "Goldman Sachs JUST fund",
+    "Big US companies, picked and weighted by how fairly they treat workers, customers and the planet."
+  ],
+  "COST": [
+    "Costco",
+    "Giant warehouse stores that sell in bulk, for members."
+  ],
+  "SHOP": [
+    "Shopify",
+    "Software that lets anyone set up an online store."
+  ],
+  "NVO": [
+    "Novo Nordisk",
+    "Danish maker of diabetes and weight-loss medicines like Ozempic (US-traded shares)."
+  ],
+  "GILD": [
+    "Gilead",
+    "Medicines for HIV, hepatitis and other viruses."
+  ],
+  "VRTX": [
+    "Vertex",
+    "Medicines for cystic fibrosis and other rare diseases."
+  ],
+  "REGN": [
+    "Regeneron",
+    "Medicines for eye disease, allergies and cancer."
+  ],
+  "MRNA": [
+    "Moderna",
+    "Vaccines made with mRNA, including one for COVID-19."
+  ],
+  "TMO": [
+    "Thermo Fisher",
+    "Lab equipment and supplies that scientists and hospitals use."
+  ],
+  "CRSP": [
+    "CRISPR Therapeutics",
+    "Gene-editing medicines that fix faulty genes, like one for sickle cell disease."
+  ],
+  "SBGSY": [
+    "Schneider Electric",
+    "French company that makes equipment to manage electricity in buildings and factories (US-traded shares)."
+  ],
+  "VWDRY": [
+    "Vestas",
+    "Danish maker of wind turbines (US-traded shares)."
+  ],
+  "ETSY": [
+    "Etsy",
+    "Online market for handmade and vintage things."
   ]
 }

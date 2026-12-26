@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-26: Thirteen new symbols for a League entry (owner request): the Goldman Sachs JUST fund (JUST, big US companies picked for how fairly they treat people and the planet), Costco (COST), Shopify (SHOP), Novo Nordisk (NVO), Gilead (GILD), Vertex (VRTX), Regeneron (REGN), Moderna (MRNA), Thermo Fisher (TMO), CRISPR Therapeutics (CRSP), Schneider Electric (SBGSY, US-traded shares), Vestas (VWDRY, US-traded shares) and Etsy (ETSY). Their price history arrives with the nightly.
 - 2026-12-25: The League's race lanes on a wide screen no longer push the "vs S&P" note past the card's right edge: the value column is wider in that view, and on phones the note wraps to two lines inside it. The website check now fails if a lane's value or note leaves its lane. Display only.
 - 2026-12-25: The old FAMILY_LEAGUE secret is gone (the owner deleted it). The League reads only `config/league_roster.json`; the transition fallback, its warnings and the workflow lines that passed the secret are removed. Same players, same trades.
 - 2026-12-25: The League's race and cards compare each player with the S&P 500 since that player's own first day, and say "vs S&P". Players who joined later had all shown the same "loss" (the S&P 500's gain from before they joined), and a player up overall but behind the S&P 500 looked like a loss.
