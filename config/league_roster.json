@@ -117,6 +117,31 @@
         "trailing_stop": 0.15,
         "type": "recipe"
       }
+    },
+    "p08": {
+      "name": "Goody Two Shoes",
+      "goal": null,
+      "params": {
+        "holdings": {
+          "JUST": 0.2,
+          "COST": 0.1,
+          "SHOP": 0.1,
+          "NVO": 0.1,
+          "GILD": 0.1,
+          "VRTX": 0.05,
+          "REGN": 0.05,
+          "MRNA": 0.05,
+          "TMO": 0.05,
+          "CRSP": 0.05,
+          "SBGSY": 0.05,
+          "VWDRY": 0.05,
+          "ETSY": 0.05
+        },
+        "park_in": "JUST",
+        "rebalance": "monthly",
+        "trailing_stop": 0.15,
+        "type": "recipe"
+      }
     }
   }
 }
