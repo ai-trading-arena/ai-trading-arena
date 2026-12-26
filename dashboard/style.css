@@ -465,18 +465,6 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .aw-emoji { font-size: 22px; line-height: 1; }
 /* Award race while a season runs: the same list, a little tighter */
 .award-race ul { gap: 6px; } .award-race li { padding: 8px 10px; } .award-race .aw-emoji { font-size: 18px; }
-/* Try your own recipe (League tab) */
-.try-rows { display: grid; gap: 8px; margin: 10px 0 4px; }
-.try-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px auto auto; gap: 8px; align-items: center; }
-.try-row select, .try-row input, .try-actions select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 0; }
-.try-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
-.try-actions .btn, .try-actions .btn-ghost { min-height: 44px; padding: 0 18px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
-.try-actions .btn { background: var(--accent); color: #fff; border: 0; }
-.try-actions .btn-ghost { background: none; border: 1px solid var(--border); color: var(--text-primary); }
-.try-verdict { font-size: 16px; font-weight: 600; margin: 12px 0 8px; }
-.tryit table tr.me td { font-weight: 700; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-@media (max-width: 600px) { .try-row { grid-template-columns: minmax(0, 1fr) 64px auto; } .try-row .link { grid-column: 1 / -1; justify-self: start; } }
 
 .panel.entries { border: 2px solid var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 8%, var(--surface-1)); }
 
@@ -520,7 +508,6 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
   table.holds.stack td:nth-child(2) { grid-column: 1 / -1; color: var(--text-secondary); }
   table.holds.stack td:nth-child(2)::before { display: none; }
   table.stack .wbar { width: 100%; }
-  .tryit table.stack tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* four numbers: two by two */
   .scroll:has(> table.stack) { background: none; overflow-x: visible; }
 }
 /* Folded extras on the Bots tab (settings, change log). */
@@ -528,11 +515,6 @@ details.more > summary { cursor: pointer; font-weight: 700; font-size: 14px; min
 details.more[open] > summary { margin-bottom: 6px; }
 .odds.small { margin: 8px 0 0; }
 .hero .odds.muted { color: #c9d6ee; }
-/* Try your own recipe: a small remove button inside the row. */
-.try-x { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 999px; width: 40px; height: 40px; cursor: pointer; font-size: 14px; flex: none; }
-.try-x:hover { color: var(--text-primary); border-color: var(--text-secondary); }
-.tryit h4 { margin: 16px 0 2px; font-size: 14px; }
-@media (max-width: 600px) { .try-row { grid-template-columns: minmax(0, 1fr) 64px auto 40px; gap: 6px; } }
 /* Tap targets: at least 40px tall where it doesn't bloat the layout. Inline glossary words get a taller hit area
    with padding that doesn't move the text around them. */
 .term { position: relative; }

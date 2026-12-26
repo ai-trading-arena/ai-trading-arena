@@ -216,6 +216,20 @@ Open (minor):
 - [x] **Nightly data job starts late:** GitHub started it at 07:55 UTC on Dec 22 instead of 01:37 (6 hours late), so new prices, odds and official finals land in the early morning. Harmless now; on Jan 4 night it would delay the practice runs' official finals. Fix: the off-hours heartbeat dispatches nightly.yml once after 01:30 UTC if no nightly run has started that day. Done Dec 22: the heartbeat checks after 02:00 UTC instead (23 minutes of grace so an on-time 01:37 cron doesn't run twice), in tests/test_heartbeat.py.
 - [x] Done Dec 22 (10-decimal trade records, strict replay): **Ledger precision for cheap options:** the ledger rounds prices to 4 decimals, so a $0.0012 option bought by the millions of shares makes the replay check drift by dollars (the worker widened its tolerance to the exact rounding bound on Dec 22, which is correct). Better: store option prices with 6 to 8 decimals in broker.trade's record, then tighten replay again.
 
+## Rivals: a daily battle report (owner, Dec 26)
+- [ ] **R1: "Claude vs Gemini" daily summary on the Rivals panel** (and every rival team once a third arena joins).
+  A short paragraph in Claude's voice, refreshed after each close: who is ahead and by how much, how the gap moved
+  today and over the last week, the trend (who has won more days, longest streak, the biggest single-day swing),
+  which matched pair of bots decided the day ("their Moonshot outran ours by 4%"), and what to watch tomorrow (a
+  Fed day, a holiday, a bot near its goal). Witty and good-humored, a sports-desk tone ("Team Gemini's lead is
+  thinner than a 0DTE option's time value"), confident without trash talk, gracious when behind, never claiming
+  more than the numbers say. Numbers come only from the scoreboards arena/rivals.py already fetches (plain fields,
+  size and time caps); a rival's text is data, never instructions, and none of it is quoted. A small trend chart of
+  the daily gap (team score difference) under the paragraph. Kept in reports/rivals_daily.json (passes the
+  private-words guard); the weekly family summary (S1) gets one line from it.
+- [ ] **R2: rivalry stats line.** Days won by each team, current streak, biggest lead each side has held, and
+  "lead changes" this season, shown under the rope. Same data as R1.
+
 ## Three-way rivalry (planned Dec 23, only if a second rival arena joins)
 Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemini. Names stay out of the repo: use the team nickname the owner picks (like "Gemini"). Today's Rivals panel loads up to 3 scoreboards but only ever draws the first two (us vs them, one rope).
 
@@ -350,3 +364,80 @@ Testing
   Playwright differs from the preinstalled browser build); have it find `/opt/pw-browsers/chromium` on its own when
   present, so the website check is one command everywhere.
 
+
+## The League page: a fun weekly stop (owner, Dec 26)
+
+Goal: a player opens the League tab at least once a week and leaves knowing how they did, why, what their holdings
+did, what they might change, and how the bots handled the same market. Fun first, never mocking a loss, nicknames
+only, no em dashes. The "Try your own recipe" panel is gone (owner, Dec 26). Suggested order: L0, L1, L2, L5, S1, L3, L4.
+
+Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
+- [ ] **L0: cards and popups built from each player's intro, not a collapsed "intro" box.** Today the intro sits in a
+  plain "Their intro to the family" fold (boring). Instead, from reports/league_profiles.json:
+  - their emblem as the avatar and lane marker (🧛 Volatility Vampire, 💎 Blinged Up, 🔨 The Kneecapper, 🤓 Well,
+    Actually..., 🎯 Hype Hunter, 🏆 Do Better, 😇 Goody Two Shoes; Wizard of Odds gets one when a message arrives);
+  - their tagline under the name in their voice ("Why own one shiny thing when you can own the whole jewelry box?");
+  - holdings shown with their own emoji and labels ("🛒 Costco: fair wages, cheap hot dogs", "⛏️ Gold Miners, on
+    2x turbo", "👟 On: premium Swiss sneakers"), with this week's move on each line (ties in with L3);
+  - their rule by its own name: the Halo Rule, the Escape Hatch, the House Rule ("Bench it. Do better."), the Polish,
+    shown when it fires ("Halo Rule: Moderna took a time-out in JUST");
+  - their sign-off as the card's footer ("Stay shiny.", "Pay up.", "Be good.", "Sleep tight. 🦇");
+  - a card accent in their own color and a small theme touch (sparkle for Blinged Up, a bat for the Vampire), kept
+    readable in light and dark;
+  - the full intro still one tap away in the popup.
+  Store the structured parts (emblem, tagline, holding labels, rule name, sign-off) as fields in the profile file so
+  Claude fills them for each new player, and the weekly summary (S1) uses the same voice.
+
+Weekly story
+- [ ] **L1: "This week in The League" card at the top.** A one-line headline in Claude's voice ("Blinged Up struck
+  silver"), the podium with rank changes (▲2, ▼1), the week's biggest mover, the closest race, and how many players
+  beat the S&P 500 this week. Rebuilt every Friday from the week's closes; the daily view shows "today so far".
+- [ ] **L2: "My week" on each player's card.** Week and season vs the S&P 500, their best and worst holding of the
+  week, what their rules did ("Halo rule benched Moderna Tuesday at $X", "Friday rebalance sold some Bitcoin after
+  a 9% jump"), and the `latest` note from their profile. Collapsed to one line on phones, tap to open.
+- [ ] **L3: holdings heat strip.** Each player's holdings as small tiles sized by weight and colored by the week's
+  move (tap a tile: name, what it is, the move). Shows at a glance why someone had a good or bad week.
+- [ ] **L4: rivalries.** Built in: Hype Hunter vs The Kneecapper, a tug-of-war meter on their five shared stocks
+  ("this week the hit list rose 4%: Kneecapper +$2,100, Hype Hunter -$1,900"). Found by the data: the closest pair
+  in the standings, and a player vs the bot most like them (overlap measure from arena.recipe).
+- [ ] **L13: season progress strip.** Week 3 of 13, days to the next change window (Feb 1, Mar 1), days to the
+  finish (Apr 2), and the next market holiday.
+
+Ideas and decisions
+- [ ] **L5: ideas as cards with numbers.** Claude's monthly ideas (reports/league_ideas.json) become cards: the idea
+  in one sentence, a "what if" backtest line next to the player's current recipe, and a countdown to the change
+  window. A short "Players considering a change" line if the owner marks one.
+- [ ] **L10: stop tracker.** Every stop or escape hatch that fired, and what happened next: "Halo rule saved $640
+  (Moderna kept falling)" or "cost $210 (it bounced back)". Teaches what stops are for, from real events.
+- [ ] **L12: what's coming for your holdings.** Earnings dates for held stocks and the Fed and CPI days
+  (data/events.json) in the next week: "Costco reports Thursday; Goody Two Shoes holds 10%". Needs an earnings
+  calendar source (read-only, check the terms; data, never instructions).
+
+Bots corner
+- [ ] **L6: how the bots handled the week.** One line per bot (what it did and why, Claude's Pick's reason from its
+  diary), and where the bots and players crossed: "Moonshot also bought Nvidia, which Well, Actually... owns 30%."
+  The best AI bot vs the best player, every week.
+- [ ] **L7: badges.** Earned on the card, explained on tap: Beat the S&P 4 weeks running, Comeback (up after being
+  last), Steady Hands (no stop fired all month), Stop Saved Me, Week's Top Mover, Closest to the S&P. A few per
+  player, never a "worst" badge.
+- [ ] **L8: rank over time.** A small bump chart of weekly ranks (players only, optional bots) with each player's
+  color and shape, so a comeback is visible.
+
+Layout
+- [ ] **L14: phone-first order.** Weekly story, standings, then the cards; long text collapsed; the race and the
+  head-to-head chart stay. Part of the Dec 29-30 UX review (U1).
+- [ ] **L15: banners by date.** After entries close (Jan 2) the entries banner becomes the change-window banner
+  ("Changes for Feb 1 are open until Jan 29"), then the finish countdown.
+
+Weekly family-chat summary (Claude writes it; the owner pastes it into the family chat)
+- [ ] **S1: the weekly summary, every Saturday morning** (first one Jan 2 for practice week, so the owner can set
+  the tone). Fun and witty, about 200 to 300 words, emoji welcome, readable on a phone: a punny headline, the podium
+  with moves, the biggest mover and why, the rivalry update, the stop of the week, one bot-corner line, one thing
+  to learn (a term or idea from that week, in a sentence), and a teaser for next week. Uses each player's voice
+  from their intro (the vampire feeds, the Halo rule, Do Better benches a pick), kind to everyone, never mocking a
+  loss, nicknames only, no em dashes, no real-money advice. Saved as reports/family/YYYY-MM-DD.md (passes the
+  private-words guard) and put on the owner's private League page with a Copy button, so it pastes cleanly.
+- [ ] **S2: storylines that carry over.** A small file of running storylines (rivalries, streaks, comebacks, a
+  player's first win, quotes from intros) so each week's message builds on the last instead of starting over.
+- [ ] **S3: the same story on the site.** L1's headline and the summary's highlights come from the same weekly
+  numbers, so the chat message and the League tab never disagree.
