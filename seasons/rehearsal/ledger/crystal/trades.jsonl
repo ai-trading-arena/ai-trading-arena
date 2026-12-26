@@ -61,3 +61,4 @@
 {"time":"2026-12-25T16:22:26-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC25GBCHI-CHI4:no","qty":2108,"price":1.0,"fees":0.0,"gain":996.04,"reason":"settled: won","title":"Chicago wins by over 3.5 points?"}
 {"time":"2026-12-25T20:07:47-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC25BUFDEN-BUF4:yes","qty":1354,"price":1.0,"fees":0.0,"gain":694.01,"reason":"settled: won","title":"Buffalo wins by over 3.5 points?"}
 {"time":"2026-12-25T20:07:47-05:00","side":"settle","sym":"KXNBAGAME-26DEC25PHILAL-PHI:yes","qty":33146,"price":1.0,"fees":0.0,"gain":15661.71,"reason":"settled: won","title":"Philadelphia wins"}
+{"time":"2026-12-25T23:37:49-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC25LARSEA-SEA4:yes","qty":19604,"price":1.0,"fees":0.0,"gain":9458.93,"reason":"settled: won","title":"Seattle wins by over 3.5 points?"}
