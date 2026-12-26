@@ -63,3 +63,8 @@
 {"time":"2026-12-25T20:07:47-05:00","side":"settle","sym":"KXNBAGAME-26DEC25PHILAL-PHI:yes","qty":33146,"price":1.0,"fees":0.0,"gain":15661.71,"reason":"settled: won","title":"Philadelphia wins"}
 {"time":"2026-12-25T23:37:49-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC25LARSEA-SEA4:yes","qty":19604,"price":1.0,"fees":0.0,"gain":9458.93,"reason":"settled: won","title":"Seattle wins by over 3.5 points?"}
 {"time":"2026-12-26T01:14:45-05:00","side":"settle","sym":"KXNBAGAME-26DEC25DENGSW-DEN:no","qty":9128,"price":0.0,"fees":0.0,"gain":-3619.18,"reason":"settled: lost","title":"Denver wins"}
+{"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNFLTOTAL-26DEC27TBATL-43:yes","qty":36394,"price":0.47,"fees":634.61,"reason":"bold play","title":"Full Game: over 42.5 points scored? (Over 42.5 points)"}
+{"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXTESTMATCH-26DEC251830NZAUS-TIE:yes","qty":13076,"price":0.46,"fees":227.37,"reason":"bold play","title":"Draw/Tie wins"}
+{"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC30MIAUTAH-UTAH:yes","qty":10056,"price":0.51,"fees":175.91,"reason":"bold play","title":"Utah wins"}
+{"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC27TENLV-LV3:no","qty":9235,"price":0.47,"fees":161.04,"reason":"bold play","title":"Las Vegas wins by over 2.5 points?"}
+{"time":"2026-12-26T10:08:19-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC26WASMIN-MIN7:no","qty":4989,"price":0.48,"fees":87.17,"reason":"bold play","title":"Minnesota wins by over 6.5 points?"}
