@@ -4,7 +4,10 @@
     "p01": {
       "style": "Nasdaq and Big Tech core, a little Bitcoin and gold, 15% stop",
       "intro": null,
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "First practice week: up 1.1%, a little ahead of the S&P 500. The Nasdaq and Big Tech core carried it, and the 15% safety net never fired."
+      }
     },
     "p02": {
       "style": "Bitcoin, 3x chips and gold, rebalanced weekly to feed on swings",
@@ -19,7 +22,10 @@
         "",
         "See you on the leaderboard Jan 4. Sleep tight. 🦇"
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "First practice week: about flat, about $1,100 behind the S&P 500. Bitcoin and the 3x chip fund swung hard both ways, which is exactly the kind of week a vampire waits for."
+      }
     },
     "p03": {
       "style": "Aggressive precious metals: 2x silver, 2x gold miners, platinum, silver miners, gold",
@@ -40,7 +46,10 @@
         "",
         "**Stay shiny.** Starting Jan 4."
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "First practice week: up 2.4% and leading The League, about $1,350 ahead of the S&P 500. The whole jewelry box is shining so far."
+      }
     },
     "p04": {
       "style": "3x banks plus Hype Hunter's five targets, owned long",
@@ -59,7 +68,10 @@
         "",
         "**Pay up.** Starting Jan 4. 🦈"
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "Just joined The League. The first trades happen on Monday Dec 28, when the collecting begins."
+      }
     },
     "p05": {
       "style": "Facts-only tech: Nvidia, Alphabet, Microsoft, AMD, Apple, Netflix",
@@ -85,7 +97,10 @@
         "**So, before anyone corrects him... well, actually, he already checked.** 😎",
         "Starting Jan 4."
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "Just joined The League. The data-picked lineup makes its first trades on Monday Dec 28."
+      }
     },
     "p06": {
       "style": "Shorts five hyped stocks, 10% escape hatch",
@@ -110,7 +125,10 @@
         "",
         "**Go big or go home.** Starting Jan 4. 🐻"
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "Just joined The League. The hit list goes live on Monday Dec 28, with the 10% escape hatch ready."
+      }
     },
     "p07": {
       "style": "The finer things: Lululemon, On, Starbucks, LVMH, Amazon, Apple, plus a 30% 3x shot",
@@ -134,7 +152,10 @@
         "Everyone else: you've been warned. 😎",
         "**Do Better.** Starting Jan 4."
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "Just joined The League. The finer things go on the shelf on Monday Dec 28."
+      }
     },
     "p08": {
       "style": "Kind companies, healthcare and clean energy, 15% Halo stop",
@@ -160,7 +181,10 @@
         "Healthcare, clean energy and kind companies. The nicest portfolio in The League... and she's still here to win. 🏆",
         "**Be good.** Starting Jan 4."
       ],
-      "latest": null
+      "latest": {
+        "date": "2026-12-25",
+        "text": "Just joined The League. The good deeds portfolio makes its first trades on Monday Dec 28, with the Halo stop watching over it."
+      }
     }
   }
 }
