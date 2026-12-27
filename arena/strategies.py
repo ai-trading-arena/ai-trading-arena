@@ -19,7 +19,7 @@ from .data import Panel
 # The settings features() reads. Its result is kept on the panel per these (performance scan P7, Dec 24): a tick
 # asked for the same full-history signals for a bot's trade, its option roll and its page's Insights box.
 _FEATURE_KEYS = ("mom_windows", "mom_weights", "trend_sma", "risk_on_pool", "skip_drop", "skip_days", "true_cov",
-                 "fed_day_scale")
+                 "fed_day_scale", "trend_band")
 _FEATURE_MEMO = 8   # parameter sets kept per panel (a backtest sweep over many settings must not hold them all)
 
 
@@ -38,6 +38,22 @@ def features(panel: Panel, p: dict) -> dict:
     return dict(memo[key])
 
 
+def _banded_above(c: pd.DataFrame, sma: pd.DataFrame, band: float) -> pd.DataFrame:
+    """Trend test with a band around the line (research, Dec 26; off unless `trend_band` is set): a stock counts as
+    above its trend once it closes more than `band` above the line, and stays above until it closes more than `band`
+    below it, so a price sitting on the line doesn't flip the test (and the trade) every day."""
+    cv, sv = c.to_numpy(), sma.to_numpy()
+    out = np.zeros(cv.shape, dtype=bool)
+    state = np.zeros(cv.shape[1], dtype=bool)
+    for i in range(cv.shape[0]):
+        x, m = cv[i], sv[i]
+        ok = np.isfinite(x) & np.isfinite(m)
+        up, down = x > m * (1 + band), x < m * (1 - band)
+        state = np.where(ok, np.where(state, ~down, up), False)
+        out[i] = state
+    return pd.DataFrame(out, index=c.index, columns=c.columns)
+
+
 def _features(panel: Panel, p: dict) -> dict:
     c = panel.close
     mom = sum(w * (c / c.shift(n) - 1) for n, w in zip(p["mom_windows"], p["mom_weights"]))
@@ -48,7 +64,8 @@ def _features(panel: Panel, p: dict) -> dict:
     regime = (c["QQQ"] > qqq_sma) & (c["SPY"] > spy_200 * 0.97)
     pool = [s for s in p.get("risk_on_pool", []) if s in c.columns]
     breadth = (c[pool] > sma[pool]).mean(axis=1) if pool else None
-    out = {"mom": mom, "above": c > sma, "vol": vol, "regime": regime, "vix": c.get("^VIX"), "breadth": breadth}
+    above = _banded_above(c, sma, p["trend_band"]) if p.get("trend_band") else c > sma
+    out = {"mom": mom, "above": above, "vol": vol, "regime": regime, "vix": c.get("^VIX"), "breadth": breadth}
     if p.get("skip_drop"):
         out["short"] = c / c.shift(p.get("skip_days", 10)) - 1
     if p.get("true_cov"):

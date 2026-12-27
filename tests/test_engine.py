@@ -193,3 +193,13 @@ def test_crypto_sleeve_knob_is_off_by_default():
     """Research 07: Moonshot's crypto sleeve only exists when `crypto_sleeve` is set."""
     from arena import config
     assert "crypto_sleeve" not in config.strategies()["moonshot"]
+
+
+def test_trend_band_holds_through_small_dips():
+    """Research 15 knob (off by default): above the line plus the band to enter, below minus the band to leave."""
+    import pandas as pd
+    from arena.strategies import _banded_above
+    idx = pd.bdate_range("2026-01-05", periods=6)
+    c = pd.DataFrame({"X": [100, 103, 99, 101, 97, 103]}, index=idx, dtype=float)
+    sma = pd.DataFrame({"X": [100.0] * 6}, index=idx)
+    assert _banded_above(c, sma, 0.02)["X"].tolist() == [False, True, True, True, False, True]
