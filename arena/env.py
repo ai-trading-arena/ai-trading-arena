@@ -24,7 +24,7 @@ VARS: dict[str, dict] = {
     "NOW_UTC": {"set_by": "tests", "read_by": "scripts/heartbeat_mode.py", "does": "fakes the clock for the heartbeat"},
     "PROBE": {"set_by": "manual workflow runs", "read_by": "scripts/fetch_kalshi.py, scripts/fetch_events.py",
               "does": "prints response shapes instead of downloading"},
-    "CHROMIUM_PATH": {"set_by": "local runs (CI uses the installed browser)", "read_by": "scripts/ui_smoke.py, scripts/family_card.py",
+    "CHROMIUM_PATH": {"set_by": "local runs (CI uses the installed browser)", "read_by": "arena/env.py chromium_path() (scripts/ui_smoke.py) and scripts/family_card.py (same rule, no arena import)",
                       "does": "browser binary for screenshots and the website check"},
     "LIVE_SHA": {"set_by": "monitor.yml, tick.yml", "read_by": "arena/monitor.py", "does": "the live branch's commit, for the status line"},
     "CONTENT_SHA": {"set_by": "nobody today (optional)", "read_by": "arena/monitor.py", "does": "main's commit the content came from"},
@@ -49,3 +49,14 @@ VARS: dict[str, dict] = {
     "TAX_PROFILE": {"secret": True, "set_by": "nobody (owner decision, Dec 20: not passed to any workflow)",
                     "read_by": "arena/config.py", "does": "real tax setting, unused: everything public uses the generic one"},
 }
+
+
+PREINSTALLED_CHROMIUM = "/opt/pw-browsers/chromium"   # Claude's cloud sessions ship this build (backlog T3)
+
+
+def chromium_path() -> str | None:
+    """Browser for screenshots and the website check: CHROMIUM_PATH if set, else the cloud session's preinstalled
+    build when present, else None (Playwright's own browser, as in GitHub Actions)."""
+    import os
+    from pathlib import Path
+    return os.environ.get("CHROMIUM_PATH") or (PREINSTALLED_CHROMIUM if Path(PREINSTALLED_CHROMIUM).exists() else None)

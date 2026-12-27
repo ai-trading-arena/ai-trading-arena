@@ -360,7 +360,7 @@ Testing
   not 30.
 - [ ] **T2: suite time.** Profile with `--durations=25`; share more module-scoped dress-rehearsal stores (copied
   per test, as test_release_check does) where several tests build the same one; target the slowest tens of seconds.
-- [ ] **T3: local browser setup.** `scripts/ui_smoke.py` needs CHROMIUM_PATH in a fresh cloud session (the pinned
+- [x] **T3: local browser setup.** Done Dec 27: ui_smoke.py (arena.env.chromium_path) and family_card.py find /opt/pw-browsers/chromium on their own. `scripts/ui_smoke.py` needs CHROMIUM_PATH in a fresh cloud session (the pinned
   Playwright differs from the preinstalled browser build); have it find `/opt/pw-browsers/chromium` on its own when
   present, so the website check is one command everywhere.
 

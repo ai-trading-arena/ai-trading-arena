@@ -32,3 +32,14 @@ def test_no_stale_entries():
 def test_every_entry_says_who_sets_and_reads_it():
     for name, d in env.VARS.items():
         assert d.get("set_by") and d.get("read_by") and d.get("does"), name
+
+
+def test_chromium_path_prefers_the_setting_then_the_preinstalled_build(monkeypatch, tmp_path):
+    monkeypatch.setenv("CHROMIUM_PATH", "/x/chrome")
+    assert env.chromium_path() == "/x/chrome"
+    monkeypatch.delenv("CHROMIUM_PATH")
+    monkeypatch.setattr(env, "PREINSTALLED_CHROMIUM", str(tmp_path / "missing"))
+    assert env.chromium_path() is None
+    (tmp_path / "chrome").write_text("")
+    monkeypatch.setattr(env, "PREINSTALLED_CHROMIUM", str(tmp_path / "chrome"))
+    assert env.chromium_path() == str(tmp_path / "chrome")

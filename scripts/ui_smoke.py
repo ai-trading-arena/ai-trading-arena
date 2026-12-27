@@ -349,7 +349,8 @@ def main(out_dir: str = "out/ui") -> int:
     url = urlunsplit(("http", f"{srv.server_address[0]}:{srv.server_address[1]}", "/", "", ""))   # local test server only
     problems = []
     with sync_playwright() as p:
-        exe = os.environ.get("CHROMIUM_PATH")
+        from arena.env import chromium_path
+        exe = chromium_path()   # CHROMIUM_PATH, else a cloud session's preinstalled browser; Actions uses its own
         b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
         for name, opts in (("phone", {**p.devices["iPhone 14"]}), ("desktop", {"viewport": {"width": 1280, "height": 900}})):
             for scheme in ("light", "dark"):

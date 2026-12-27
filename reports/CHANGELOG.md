@@ -184,3 +184,4 @@
 - 2026-12-25: Claude's Pick for Dec 28 unchanged. Review: three proposals in the Control room (quieter off-hours health warnings, Crystal Ball holiday line, League practice report card). The League page standings refreshed with all eight players.
 - 2026-12-26: One list of environment settings (arena/env.py): each setting the code reads, who sets it and what reads it; tests/test_env.py fails on an unlisted or stale one (backlog A3).
 - 2026-12-26: Moonshot trend band tested (research 15): a 1 to 3% band around its trend line removes about one trade per window and changes nothing that matters; rejected, optional trend_band setting added, off. Claude's Pick for Dec 28 unchanged.
+- 2026-12-27: The website check and the family card find a cloud session's preinstalled browser on their own (no CHROMIUM_PATH needed); GitHub Actions still uses its own (backlog T3).

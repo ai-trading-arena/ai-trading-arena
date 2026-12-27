@@ -344,7 +344,8 @@ def render(html_path: Path, png_path: Path) -> None:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         import os
-        exe = os.environ.get("CHROMIUM_PATH")   # local runs; Actions installs its own browser
+        pre = "/opt/pw-browsers/chromium"   # a cloud session's preinstalled browser (same rule as arena.env.chromium_path)
+        exe = os.environ.get("CHROMIUM_PATH") or (pre if Path(pre).exists() else None)   # Actions uses its own
         b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
         pg = b.new_page(viewport={"width": 540, "height": 675}, device_scale_factor=2)
         pg.goto(html_path.resolve().as_uri())
