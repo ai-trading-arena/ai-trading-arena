@@ -78,3 +78,4 @@
 {"time":"2026-12-27T15:47:28-05:00","side":"buy","sym":"KXNBAGAME-26DEC27ATLSAS-ATL:yes","qty":15054,"price":0.42,"fees":256.71,"reason":"bold play","title":"Atlanta wins"}
 {"time":"2026-12-27T16:24:56-05:00","side":"settle","sym":"KXNFLGAME-26DEC27NENYJ-NE:yes","qty":12131,"price":0.0,"fees":0.0,"gain":-5913.1,"reason":"settled: lost","title":"New England wins"}
 {"time":"2026-12-27T16:24:56-05:00","side":"settle","sym":"KXNFLTOTAL-26DEC27TBATL-43:yes","qty":36394,"price":0.0,"fees":0.0,"gain":-17739.79,"reason":"settled: lost","title":"Full Game: over 42.5 points scored? (Over 42.5 points)"}
+{"time":"2026-12-27T16:39:43-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC27CLEBAL-BAL3:no","qty":32281,"price":0.0,"fees":0.0,"gain":-16705.42,"reason":"settled: lost","title":"Baltimore wins by over 2.5 points?"}
