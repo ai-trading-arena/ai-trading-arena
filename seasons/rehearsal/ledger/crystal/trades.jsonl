@@ -72,3 +72,5 @@
 {"time":"2026-12-26T10:38:19-05:00","side":"buy","sym":"KXTESTMATCH-26DEC260300ENGSA-ENG:no","qty":5184,"price":0.51,"fees":90.69,"reason":"bold play","title":"England wins"}
 {"time":"2026-12-26T18:08:20-05:00","side":"settle","sym":"KXNFLTD-26DEC26CININD-CINSPERINE34-1:no","qty":14052,"price":0.0,"fees":0.0,"gain":-7412.34,"reason":"settled: lost","title":"Samaje Perine: 1+ touchdowns"}
 {"time":"2026-12-26T23:08:37-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC26WASMIN-MIN7:no","qty":4989,"price":1.0,"fees":0.0,"gain":2507.11,"reason":"settled: won","title":"Minnesota wins by over 6.5 points?"}
+{"time":"2026-12-27T10:09:36-05:00","side":"buy","sym":"KXNFLTOTAL-26DEC27ARINO-45:no","qty":6580,"price":0.51,"fees":115.11,"reason":"bold play","title":"Full Game: over 44.5 points scored? (Over 44.5 points)"}
+{"time":"2026-12-27T10:09:36-05:00","side":"buy","sym":"KXNHLGAME-26DEC27NYRSTL-STL:no","qty":5956,"price":0.45,"fees":103.19,"reason":"bold play","title":"St. Louis wins"}
