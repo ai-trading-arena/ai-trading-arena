@@ -2,7 +2,7 @@
    tug-of-war rope. Two or more: a podium. Their scoreboards are fetched on our side (arena/rivals.py) into
    data/rivals.json, which has passed the private-words guard; this page never calls another site. Even so, only
    plain fields are read: ids are short tokens, numbers must be finite, names are text (set via textContent). */
-import { el, getJSON, pct, persona, state, usd } from "./ui.js";
+import { el, getJSON, pct, persona, state, svg, usd } from "./ui.js";
 
 const EVEN = 0.0005, MEDALS = ["🥇", "🥈", "🥉"], RANKS = ["1st", "2nd", "3rd", "4th"];
 const RULE = { average: "average bot", best: "best bot", total: "all bots' money" };
@@ -123,12 +123,14 @@ export async function renderRivals() {
   const groups = [...slots.values()].filter(g => g.length > 1), solo = [...slots.values()].filter(g => g.length === 1).map(g => g[0]);
   const all = live.flatMap(bots).sort((a, b) => b.r - a.r);   // by the return shown (after a fair start, not by balance)
   const two = live.length === 2;
+  const report = two ? await battleReport(mine, live[1].label, rule) : null;
   box.replaceChildren(...[
     el("h2", {}, two ? `Rivals: ${live[0].label} vs ${live[1].label}` : `Rivals: ${live.length} teams`),
     el("p", { class: "muted" }, `Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots. Showing ${season}${season === "the practice run" ? " (Season 1 starts Jan 4)" : ""}.`),
     fair ? el("p", { class: "small" }, fair) : null,
     ...notes,
     two ? faceOff(live, groups, { rule, label, season, started, even, gap, show }) : podium(live, { rule, label, season, started, even, gap, show }),
+    report,
     groups.length ? el("h3", {}, "Bot vs bot") : null,
     groups.length ? el("p", { class: "muted small" }, two ? "Each bot faces the rival bot in the same slot. Whoever is ahead has pulled more of the rope to their side."
       : "Each slot races its bots from every team. The bar grows right for a gain and left for a loss; the crown marks the leader.") : null,
@@ -136,6 +138,43 @@ export async function renderRivals() {
     !two && solo.length ? el("div", { class: "solo" }, live.filter(t => solo.some(c => c.t === t.i)).map(t =>
       el("p", { class: "small" }, el("b", {}, `Only on Team ${t.label}: `), solo.filter(c => c.t === t.i).map(c => `${c.name} ${pct(c.r)}`).join(", ")))) : null,
     table(all, live)].filter(Boolean));
+}
+
+// Battle report (backlog R1, Dec 28): Claude's note on the rivalry, written each evening, plus the record from
+// data/rivals_history.json (one row per day: each team's average and best bot): days won, the current streak, the
+// biggest lead each side has held, lead changes, and the daily gap as a small line (above the middle: Claude ahead).
+async function battleReport(mine, rival, rule) {
+  let rows = [];
+  try { rows = await getJSON("data/rivals_history.json"); } catch { /* no history yet */ }
+  const k = rule === "best" ? "best" : "avg";
+  const g = (Array.isArray(rows) ? rows : []).filter(r => r && r.season === (mine && mine.id) && r.us && r.them && r.them[rival] && day(r.d))
+    .map(r => ({ d: day(r.d), v: num(r.us[k], 0) - num(r.them[rival][k], 0) }));
+  const note = state.summary.rivals_daily, today = new Date().toISOString().slice(0, 10);
+  const fresh = note && note.text && note.date && (new Date(today) - new Date(note.date)) / 864e5 <= 2;
+  if (!g.length && !fresh) return null;
+  const sign = v => (v > EVEN ? 1 : v < -EVEN ? -1 : 0);
+  const won = g.filter(x => sign(x.v) > 0).length, lost = g.filter(x => sign(x.v) < 0).length;
+  let streak = 0;
+  for (let i = g.length - 1; i >= 0 && sign(g[i].v) !== 0 && sign(g[i].v) === sign(g[g.length - 1].v); i--) streak++;
+  const changes = g.slice(1).filter((x, i) => sign(x.v) && sign(g[i].v) && sign(x.v) !== sign(g[i].v)).length;
+  const best = Math.max(0, ...g.map(x => x.v)), worst = Math.min(0, ...g.map(x => x.v));
+  const facts = g.length ? [
+    `Days ahead at the close: Claude ${won}, ${rival} ${lost}.`,
+    streak > 1 ? `${sign(g[g.length - 1].v) > 0 ? "Claude" : rival} has led ${streak} days running.` : "",
+    best > EVEN ? `Claude's biggest lead: ${pts(best)}.` : "", worst < -EVEN ? `${rival}'s biggest lead: ${pts(-worst)}.` : "",
+    `Lead changes: ${changes}.`].filter(Boolean).join(" ") : "";
+  let chart = null;
+  if (g.length > 1) {
+    const W = 240, H = 44, m = Math.max(EVEN * 4, ...g.map(x => Math.abs(x.v))), X = i => 2 + i * (W - 4) / (g.length - 1), Y = v => H / 2 - (v / m) * (H / 2 - 3);
+    chart = svg("svg", { class: "battle-line", viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img",
+      "aria-label": `The daily gap: ${g.length} days, above the middle when Claude was ahead` },
+      svg("line", { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: "battle-zero" }),
+      svg("polyline", { points: g.map((x, i) => `${X(i).toFixed(1)},${Y(x.v).toFixed(1)}`).join(" "), class: "battle-gap" }));
+  }
+  return el("div", { class: "battle" }, el("h3", {}, "Battle report"),
+    fresh ? el("p", { class: "battle-note" }, txt(note.text, 700)) : null,
+    facts ? el("p", { class: "small" }, facts) : null, chart,
+    chart ? el("p", { class: "muted small" }, "The line is the gap at each day's close: above the middle, Claude was ahead.") : null);
 }
 
 // Tug-of-war: the team that's ahead has pulled more of the rope to its side (1 point of return = 10%, capped).

@@ -62,6 +62,15 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
     return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
 
 
+def _rivals_daily() -> dict | None:
+    """Claude's daily note on the rivalry (backlog R1): reports/rivals_daily.json {"date": "YYYY-MM-DD", "text": "..."},
+    written each evening. Strings only, capped; the Rivals panel shows it while it is at most 2 days old."""
+    raw = _load_optional(REPORTS_DIR / "rivals_daily.json", {}, lambda v: isinstance(v, dict))
+    if not isinstance(raw.get("text"), str) or not raw["text"].strip():
+        return None
+    return {"date": str(raw.get("date") or "")[:10], "text": raw["text"][:700]}
+
+
 def _league_week_headlines() -> dict:
     """Claude's headline for each League season's week, written with the Saturday family summary
     (reports/league_week.json: {"<season id>": {"date": "YYYY-MM-DD", "headline": "..."}}). Strings only, capped."""
@@ -919,6 +928,7 @@ def build(tick_report: dict | None = None) -> dict:
     _drop_recipe_prices()
     out["report"] = _latest_report()
     out["league_week"] = _league_week_headlines()
+    out["rivals_daily"] = _rivals_daily()
     out["market"] = _market()
     out["market_day"] = market_day(now)   # the Leaderboard's holiday / half-day / weekend banner
     out["events"] = _events()

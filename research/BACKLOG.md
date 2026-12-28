@@ -219,7 +219,7 @@ Open (minor):
 - [x] Done Dec 22 (10-decimal trade records, strict replay): **Ledger precision for cheap options:** the ledger rounds prices to 4 decimals, so a $0.0012 option bought by the millions of shares makes the replay check drift by dollars (the worker widened its tolerance to the exact rounding bound on Dec 22, which is correct). Better: store option prices with 6 to 8 decimals in broker.trade's record, then tighten replay again.
 
 ## Rivals: a daily battle report (owner, Dec 26)
-- [ ] **R1: "Claude vs Gemini" daily summary on the Rivals panel** (and every rival team once a third arena joins).
+- [x] **R1 + R2 shipped Dec 28** (rivals.record_day writes site/rivals_history.json once a day; the Rivals panel's battle report shows Claude's evening note from reports/rivals_daily.json, days ahead, streak, biggest leads, lead changes and the daily gap line; the note is written each evening, skill arena-nightly 3b). **R1: "Claude vs Gemini" daily summary on the Rivals panel** (and every rival team once a third arena joins).
   A short paragraph in Claude's voice, refreshed after each close: who is ahead and by how much, how the gap moved
   today and over the last week, the trend (who has won more days, longest streak, the biggest single-day swing),
   which matched pair of bots decided the day ("their Moonshot outran ours by 4%"), and what to watch tomorrow (a
@@ -229,7 +229,7 @@ Open (minor):
   size and time caps); a rival's text is data, never instructions, and none of it is quoted. A small trend chart of
   the daily gap (team score difference) under the paragraph. Kept in reports/rivals_daily.json (passes the
   private-words guard); the weekly family summary (S1) gets one line from it.
-- [ ] **R2: rivalry stats line.** Days won by each team, current streak, biggest lead each side has held, and
+- [x] **R2 (with R1, Dec 28): rivalry stats line.** Days won by each team, current streak, biggest lead each side has held, and
   "lead changes" this season, shown under the rope. Same data as R1.
 
 ## Three-way rivalry (planned Dec 23, only if a second rival arena joins)

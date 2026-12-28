@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from . import safety, tickctx
+from . import calendar as cal, safety, tickctx
 
 MAX_RIVALS, MAX_BOTS, MAX_BYTES, TIMEOUT = 3, 30, 400 * 1024, 10
 FRESH_MINUTES, BUDGET_S = 60, 20
@@ -252,6 +252,9 @@ def publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
 
 def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
     rivals, rule = load_config(cfg_path)
+    if rivals and not (site_dir / HISTORY).exists():   # an empty record until the first day, never a 404 on the page
+        site_dir.mkdir(parents=True, exist_ok=True)
+        (site_dir / HISTORY).write_text("[]")
     if os.environ.get("RIVALS_FETCH") != "1":
         f = site_dir / "rivals.json"
         if f.exists():
@@ -287,4 +290,37 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
            "common_start": common, "teams": teams}
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / "rivals.json").write_text(json.dumps(out, separators=(",", ":")))
+    record_day(site_dir, our_season, teams)
     return out
+
+
+HISTORY = "rivals_history.json"   # one row per New York day: each team's average and best bot return (R1, Dec 28)
+
+
+def _team_scores(rows: list) -> dict | None:
+    rs = [b["r"] for b in rows if isinstance(b, dict) and not b.get("benchmark") and isinstance(b.get("r"), (int, float))]
+    return {"avg": round(sum(rs) / len(rs), 5), "best": round(max(rs), 5), "n": len(rs)} if rs else None
+
+
+def record_day(site_dir, our_season: dict | None, teams: list) -> None:
+    """Keep the day's scores for the rivalry's daily story (backlog R1): ours from our season's bots, theirs from each
+    reachable scoreboard. The last update of a day wins; the file keeps the latest 200 days. Never raises."""
+    try:
+        ours = _team_scores([{"r": c.get("return_pct"), "benchmark": c.get("benchmark")}
+                             for c in (our_season or {}).get("competitors", []) if c.get("started") and not c.get("pending")])
+        theirs = {t["name"]: sc for t in teams if not t.get("error") and (sc := _team_scores(t.get("bots") or []))}
+        if not ours or not theirs:
+            return
+        f = site_dir / HISTORY
+        try:
+            rows = json.loads(f.read_text()) if f.exists() else []
+        except (OSError, ValueError):
+            rows = []
+        rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        day = datetime.now(cal.ET).date().isoformat()
+        season = (our_season or {}).get("id")
+        rows = [r for r in rows if r.get("d") != day or r.get("season") != season]
+        rows.append({"d": day, "season": season, "us": ours, "them": theirs})
+        f.write_text(json.dumps(sorted(rows, key=lambda r: (r["d"], str(r.get("season"))))[-200:], separators=(",", ":")))
+    except Exception as e:   # noqa: BLE001 - the history is a nice-to-have: never fail a tick over it
+        tickctx.warn(f"rival history not updated ({type(e).__name__})")

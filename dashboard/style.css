@@ -628,3 +628,8 @@ details.allhist > div { margin-top: 12px; }
 .podium li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 15px; }
 .podium .medal { font-size: 20px; margin-right: 2px; }
 .week-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+/* Rivals battle report (R1, Dec 28) */
+.battle { margin: 12px 0; } .battle h3 { margin: 0 0 6px; }
+.battle-note { font-size: 15px; line-height: 1.5; margin: 0 0 6px; }
+.battle-line { display: block; max-width: 100%; height: auto; margin: 6px 0 2px; }
+.battle-zero { stroke: var(--border); stroke-dasharray: 3 3; } .battle-gap { fill: none; stroke: var(--accent); stroke-width: 2; }
