@@ -11,7 +11,7 @@ import dry_run  # noqa: E402
 
 def test_dress_rehearsal_every_bot_trades(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     reports = dry_run.run(str(tmp_path), days=2)
     for r in reports:
         assert not [w for w in r["warnings"] if "stale" not in w], r["warnings"]
@@ -60,7 +60,7 @@ def test_dry_run_puts_the_real_functions_back(tmp_path, monkeypatch):
     """The rehearsal's offline stand-ins apply only while its ticks run (Dec 24), so test order can't matter."""
     import dry_run
     from arena import kalshi
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     before = _current()
     assert kalshi.series_in.__module__ == "arena.kalshi"
     dry_run.run(str(tmp_path / "a"), days=2)                       # by_ticker is swapped again for day 2
@@ -81,7 +81,7 @@ def test_dry_run_with_monkeypatch_keeps_its_stand_ins_for_the_test(tmp_path):
     import dry_run
     before = _current()
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+        dry_run.use_sample_league(mp)
         dry_run.run(str(tmp_path), days=1, monkeypatch=mp)
         now = _current()
         assert now[("kalshi", "series_in")] is not before[("kalshi", "series_in")]

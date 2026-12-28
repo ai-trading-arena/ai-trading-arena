@@ -49,6 +49,14 @@ def roster_file(text: str = SAMPLE_LEAGUE) -> str:
     return str(f)
 
 
+def use_sample_league(mp, text: str = SAMPLE_LEAGUE) -> str:
+    """Tests: point every season's League roster at a scratch copy of `text` (the sample League by default) through
+    pytest's monkeypatch `mp`, and return its path. One place for the setup 16 test files repeated (backlog T1)."""
+    path = roster_file(text)
+    mp.setenv("ARENA_ROSTER_FILE", path)
+    return path
+
+
 def listed_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> dict:
     """A made-up option chain in data.option_chain's shape ({"NUGT 2027-01-22 C 122": (bid, ask)}): every Friday
     in the window, strikes from half to twice the spot, priced by the backtest's model with its spread."""

@@ -27,7 +27,7 @@ def test_reset_rehearsal_on_a_practice_store(tmp_path, monkeypatch):
     from arena import data as _data, strategies as _strategies
     src = tmp_path / "practice-store"
     monkeypatch.setenv("STORE_DIR", str(src))
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     monkeypatch.setenv("ARENA_PANEL_CACHE", "0")
     monkeypatch.setattr(_data, "INSIDER_DIR", tmp_path / "no-insiders")   # CI has none; keeps the run quick
     monkeypatch.setattr(_strategies, "_PURCHASES", None, raising=False)

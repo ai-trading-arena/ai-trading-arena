@@ -104,7 +104,7 @@ def test_build_writes_the_wrapup(tmp_path, monkeypatch):
     import sys
     sys.path.insert(0, str(ROOT / "scripts"))
     import dry_run
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     from datetime import datetime
     dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)])
     w = json.loads((tmp_path / "site" / "practice_wrapup.json").read_text())

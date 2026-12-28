@@ -15,7 +15,7 @@ def _state(tmp_path):
 def test_stale_pick_holds_and_first_day_starts_in_spy(tmp_path, monkeypatch):
     import dry_run
     from arena import claude_pick
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     good = claude_pick.load()
     stale = {**good, "as_of": (date(2026, 12, 21) - timedelta(days=30)).isoformat()}
     monkeypatch.setattr(claude_pick, "load", lambda: stale)

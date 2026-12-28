@@ -158,7 +158,7 @@ def store(tmp_path, monkeypatch):
     import dry_run
     for k in ("PRIVATE_WORDS", "RIVALS_FETCH", "ALPACA_API_KEY", "ALPACA_SECRET_KEY"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     d = tmp_path / "store"
     monkeypatch.setenv("STORE_DIR", str(d))
     dry_run.run(str(d), days=2)

@@ -115,7 +115,7 @@ def test_scan_falls_back_when_sweep_fails(tmp_path, monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     import dry_run
     from arena import kalshi
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     calls = []
 
     def boom(*a, **k):

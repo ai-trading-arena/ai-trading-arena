@@ -11,7 +11,7 @@ import dry_run  # noqa: E402
 def test_card_week_winners(tmp_path, monkeypatch):
     import dry_run
     import family_card
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     dry_run.run(str(tmp_path), times=[datetime(2027, 1, 4, 10, 5)])
     sm = json.loads((tmp_path / "site" / "summary.json").read_text())
     off = next(s for s in sm["seasons"] if s["mode"] == "official")
@@ -30,7 +30,7 @@ def test_halfway_card(tmp_path, monkeypatch):
     import dry_run
     import family_card
     from arena import calendar as cal, site
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     dry_run.run(str(tmp_path), times=[datetime(2027, 1, 4, 10, 5), datetime(2027, 1, 5, 10, 5)])
 
     class Feb20(datetime):

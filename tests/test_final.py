@@ -70,7 +70,7 @@ def test_last_trading_day():
 def test_official_final_replaces_after_hours_one(tmp_path, history, monkeypatch):
     import dry_run
     store = tmp_path / "store"
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     # A trading day, then a late Sunday-night update after the final bell writes the provisional (live) finals.
     dry_run.run(str(store), times=[datetime(2026, 12, 30, 10, 0), datetime(2027, 1, 3, 23, 59, 30)])
     from arena import final, season
@@ -124,7 +124,7 @@ def test_official_final_replaces_after_hours_one(tmp_path, history, monkeypatch)
 def test_final_without_any_update_after_the_bell(tmp_path, history, monkeypatch):
     import dry_run
     store = tmp_path / "store"
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     dry_run.run(str(store), times=[datetime(2026, 12, 30, 10, 0), datetime(2026, 12, 31, 10, 0)])
     from arena import final, season
     for sid in PRACTICE:

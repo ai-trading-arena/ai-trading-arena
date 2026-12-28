@@ -52,7 +52,7 @@ def _built_store(tmp_path_factory):
     with pytest.MonkeyPatch.context() as mp:   # dry_run sets STORE_DIR itself: put the environment back afterwards
         for k in _SECRETS:
             mp.delenv(k, raising=False)
-        mp.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+        dry_run.use_sample_league(mp)
         mp.setenv("STORE_DIR", str(d))
         dry_run.run(str(d), days=2)
     git = ["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -68,7 +68,7 @@ def store(_built_store, tmp_path, monkeypatch):
     import dry_run
     for k in _SECRETS:
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     d = tmp_path / "store"
     shutil.copytree(_built_store, d, symlinks=True)
     monkeypatch.setenv("STORE_DIR", str(d))

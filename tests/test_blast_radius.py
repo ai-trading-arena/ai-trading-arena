@@ -37,7 +37,7 @@ def _day1_base(tmp_path_factory):
     import dry_run
     base = tmp_path_factory.mktemp("day1")
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+        dry_run.use_sample_league(mp)
         mp.setenv("STORE_DIR", str(base))   # dry_run sets it too; the context puts the old value back
         dry_run.run(str(base), days=1)
     return base
@@ -50,7 +50,7 @@ def day1(_day1_base, tmp_path, monkeypatch):
     import dry_run
     store = tmp_path / "store"
     shutil.copytree(_day1_base, store)
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     monkeypatch.setenv("STORE_DIR", str(store))
     dry_run.stay_offline(monkeypatch, settled=True)   # the day-2 tick runs offline, as the rehearsal's second day does
     return store

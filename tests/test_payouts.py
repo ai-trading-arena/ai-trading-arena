@@ -158,7 +158,7 @@ def test_dashboard_words_for_a_payout():
 @pytest.fixture
 def day1(tmp_path, monkeypatch):
     import dry_run
-    monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(dry_run.SAMPLE_LEAGUE))
+    dry_run.use_sample_league(monkeypatch)
     store = tmp_path / "store"
     dry_run.run(str(store), days=1, monkeypatch=monkeypatch)   # this test ticks on offline too
     monkeypatch.setenv("STORE_DIR", str(store))
