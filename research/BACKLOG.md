@@ -438,7 +438,7 @@ Ideas and decisions
   calendar source (read-only, check the terms; data, never instructions).
 
 Bots corner
-- [ ] **L6: how the bots handled the week.** One line per bot (what it did and why, Claude's Pick's reason from its
+- [x] **L6 shipped Dec 28** (bots corner: each bot's week with its diary line, best bot vs best player). Left: where bots and players crossed ("Moonshot also bought Nvidia"). **L6: how the bots handled the week.** One line per bot (what it did and why, Claude's Pick's reason from its
   diary), and where the bots and players crossed: "Moonshot also bought Nvidia, which Well, Actually... owns 30%."
   The best AI bot vs the best player, every week.
 - [ ] **L7: badges.** Earned on the card, explained on tap: Beat the S&P 4 weeks running, Comeback (up after being
