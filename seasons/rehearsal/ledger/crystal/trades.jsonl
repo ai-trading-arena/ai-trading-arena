@@ -81,3 +81,4 @@
 {"time":"2026-12-27T16:39:43-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC27CLEBAL-BAL3:no","qty":32281,"price":0.0,"fees":0.0,"gain":-16705.42,"reason":"settled: lost","title":"Baltimore wins by over 2.5 points?"}
 {"time":"2026-12-27T19:09:51-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC27TENLV-LV3:no","qty":9235,"price":0.0,"fees":0.0,"gain":-4501.49,"reason":"settled: lost","title":"Las Vegas wins by over 2.5 points?"}
 {"time":"2026-12-27T19:40:15-05:00","side":"settle","sym":"KXNFLGAME-26DEC27SFKC-SF:no","qty":16930,"price":1.0,"fees":0.0,"gain":9873.57,"reason":"settled: won","title":"San Francisco wins"}
+{"time":"2026-12-27T20:10:17-05:00","side":"settle","sym":"KXNHLGAME-26DEC27NYRSTL-STL:no","qty":5956,"price":1.0,"fees":0.0,"gain":3172.61,"reason":"settled: won","title":"St. Louis wins"}
