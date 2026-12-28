@@ -129,7 +129,7 @@ UX
   a lane got a `vs` class on Dec 25 (caught in the screenshot, renamed `lane-vs`).
 
 Architecture
-- [ ] **A2: one place per fact in the docs.** The roster rule was written in seven places (CLAUDE.md, ARCHITECTURE,
+- [ ] **A2 started Dec 28:** the League roster rule now lives in docs/FAMILY.md (CLAUDE.md keeps the owner's rule); SECURITY and ARCHITECTURE point to it. Rule for new docs: rules in CLAUDE.md, how it works in ARCHITECTURE, what to do in RUNBOOK, family-facing in FAMILY, and link instead of repeating. Left: the tax and fee descriptions, repeated in README, ARCHITECTURE and Learn cards. **A2: one place per fact in the docs.** The roster rule was written in seven places (CLAUDE.md, ARCHITECTURE,
   RUNBOOK, SECURITY, FAMILY, season.py, roster_check.py), and the Dec 25 change had to edit them all. Pick one home
   per topic (rules in CLAUDE.md, how it works in ARCHITECTURE, what to do in RUNBOOK) and link from the others.
 - [x] **A4 done Dec 28 (169 done items moved to research/DONE.md).** **A4: BACKLOG.md split.** This file has grown to about 300 lines of mixed done and open items, and copies drift
