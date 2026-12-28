@@ -1,7 +1,44 @@
 /* The League tab (nicknames only). */
-import { el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, richLines, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { color, el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, sparkline } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
+// A League player's card, built from their own intro (L0, owner Dec 28: "use the info to jazz up the entries"):
+// their emblem and tagline, their holdings under their own names with how each has done since it was bought, their
+// rule by its own name, and their sign-off, in the player's own color. The full intro is one tap away (the popup).
+const sinceBought = p => p.cost ? p.unrealized / Math.abs(p.cost) : null;
+function playerCard(c, i, live, bench, players) {
+  const pr = c.profile || {}, labels = pr.labels || {};
+  const ids = players.map(x => x.id).sort(), slot = (ids.indexOf(c.id) % 7) + 1;
+  const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
+  const all = (c.positions || []).slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), held = all.slice(0, 8);
+  const gap = bench && bench.started && c.started ? vsSp(c, bench) : null;
+  return el("article", { class: "fam-card", id: "fam-" + c.id, tabindex: "-1", style: `--acc:${color(slot)}` },
+    el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""),
+      pr.emblem ? el("span", { class: "fam-emblem", "aria-hidden": "true" }, pr.emblem) : null,
+      el("div", { class: "fam-id" }, el("h3", {}, c.name),
+        pr.tagline ? el("p", { class: "fam-tag" }, pr.tagline) : pr.style ? el("p", { class: "fam-tag" }, pr.style) : null)),
+    el("div", { class: "fam-score" }, el("div", { class: "value" }, usd(c.after_tax)),
+      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
+        gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
+        : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)")),
+    pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
+    held.length ? el("ul", { class: "fam-holdings", "aria-label": "What it owns now" }, held.map(p => {
+      const g = sinceBought(p);
+      return el("li", {}, el("span", { class: "h-name" }, name(p.sym), p.short ? el("span", { class: "muted" }, " (short)") : null),
+        el("span", { class: "h-w" }, `${Math.round(Math.abs(p.weight) * 100)}%`),
+        el("span", { class: "h-g " + (g == null || Math.abs(g) < 0.0005 ? "flat" : g > 0 ? "up" : "down"), title: "since it was bought" }, g == null ? "" : Math.abs(g) < 0.0005 ? "0.0%" : `${g > 0 ? "+" : ""}${(g * 100).toFixed(1)}%`));
+    })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
+    all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
+    pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
+    c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
+    el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
+      c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
+        el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
+        : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
+    sparkline(c),
+    pr.signoff ? el("p", { class: "fam-signoff" }, pr.signoff) : null);
+}
+
 // Head-to-head (new, Dec 22): any two players, or a player and the S&P 500, as % change on one chart.
 // Curves come from the per-player detail files renderFamily already loaded for the race replay.
 export function leagueCompare(season) {
@@ -78,25 +115,7 @@ export async function renderFamily() {
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     raceBox,
     ...[leagueCompare(live), awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
-    el("div", { class: "fam-grid" }, ranked.map((c, i) => el("article", { class: "fam-card", id: "fam-" + c.id, tabindex: "-1" },
-      el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""), el("h3", {}, c.name)),
-      c.profile && c.profile.style ? el("p", { class: "muted small fam-style" }, c.profile.style) : null,
-      el("div", { class: "value" }, usd(c.after_tax)),
-      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
-        bench && bench.started ? el("span", { class: "muted" }, ` · ${Math.abs(vsSp(c, bench)) < 0.5 ? "about even with" : vsSp(c, bench) > 0 ? "beating" : "behind"} the S&P 500`) : null)
-        : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)"),
-      c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
-      c.profile && c.profile.latest ? el("p", { class: "small fam-latest" }, el("b", {}, "Latest: "), c.profile.latest.text) : null,
-      c.profile && c.profile.intro ? el("details", { class: "ideas intro" }, el("summary", {}, "📣 Their intro to the family"), richLines(c.profile.intro)) : null,
-      el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
-        c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
-          el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
-          : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
-      (c.positions || []).filter(p => !p.short).length ? el("p", { class: "muted small" }, "Owns now: " + c.positions.filter(p => !p.short).slice(0, 6).map(p => `${optName(p.sym) || (symInfo(p.sym) || [p.sym])[0]} ${Math.round(p.weight * 100)}%`).join(" · ")) : null,
-      // Owner decision Dec 24: borrowing and shorts, in plain words.
-      (c.positions || []).some(p => p.short) ? el("p", { class: "muted small" }, "Owes (short): " + c.positions.filter(p => p.short).slice(0, 4).map(p => `${Math.abs(p.qty).toLocaleString("en-US", { maximumFractionDigits: 0 })} shares of ${(symInfo(p.sym) || [p.sym])[0]}, ${usd(Math.abs(p.value))}`).join(" · ")) : null,
-      c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
-      sparkline(c)))),
+    el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players))),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless)."),

@@ -75,7 +75,14 @@ def _league_profile(cid: str) -> dict | None:
     intro = [x[:400] for x in intro if isinstance(x, str)][:40] if isinstance(intro, list) else None
     lt = raw.get("latest") if isinstance(raw.get("latest"), dict) else {}
     latest = {"date": s(lt.get("date"), 10), "text": s(lt.get("text"), 600)} if s(lt.get("text"), 600) else None
-    out = {"style": s(raw.get("style"), 160), "intro": intro or None, "latest": latest}
+    # Card fields from the intro (L0, Dec 28): emblem, tagline, the player's own names for holdings, their rule, sign-off.
+    lab = raw.get("labels") if isinstance(raw.get("labels"), dict) else {}
+    labels = {k[:12]: v[:120] for k, v in list(lab.items())[:40] if isinstance(k, str) and isinstance(v, str)}
+    rl = raw.get("rule") if isinstance(raw.get("rule"), dict) else {}
+    rule = {"name": s(rl.get("name"), 40), "text": s(rl.get("text"), 240)} if s(rl.get("text"), 240) else None
+    out = {"style": s(raw.get("style"), 160), "intro": intro or None, "latest": latest,
+           "emblem": s(raw.get("emblem"), 16), "tagline": s(raw.get("tagline"), 200), "labels": labels or None,
+           "rule": rule, "signoff": s(raw.get("signoff"), 80)}
     return out if any(out.values()) else None
 
 

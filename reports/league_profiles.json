@@ -1,5 +1,5 @@
 {
-  "_doc": "Each League player's profile, keyed by the player's code (p01...), never by name (owner, Dec 26). style: one line on how they play. intro: the message that introduced them in the family chat, in their own voice, one paragraph per line (keep the voice; **bold** and *italic* only). latest: Claude's short note on how they are doing, {\"date\": \"YYYY-MM-DD\", \"text\": \"...\"}, refreshed every Friday with the weekly report (skill arena-analyst). Nicknames only; the private-words guard checks this file.",
+  "_doc": "Each League player's profile, keyed by the player's code (p01...), never by name (owner, Dec 26). style: one line on how they play. intro: the message that introduced them in the family chat, in their own voice, one paragraph per line (keep the voice; **bold** and *italic* only). Card fields from the intro (L0, Dec 28): emblem (one emoji, the avatar), tagline (their line), labels ({symbol: their own name for it, emoji first}), rule ({name, text}: their safety net or rebalance in their words), signoff (the card's footer). latest: Claude's short note on how they are doing, {\"date\": \"YYYY-MM-DD\", \"text\": \"...\"}, refreshed every Friday with the weekly report (skill arena-analyst). Nicknames only; the private-words guard checks this file.",
   "players": {
     "p01": {
       "style": "Nasdaq and Big Tech core, a little Bitcoin and gold, 15% stop",
@@ -7,6 +7,22 @@
       "latest": {
         "date": "2026-12-25",
         "text": "First practice week: up 1.1%, a little ahead of the S&P 500. The Nasdaq and Big Tech core carried it, and the 15% safety net never fired."
+      },
+      "emblem": "🧙",
+      "tagline": null,
+      "rule": {
+        "name": "Safety net",
+        "text": "If a holding falls 15% below what it paid, it parks in the S&P 500 until the monthly rebalance."
+      },
+      "signoff": null,
+      "labels": {
+        "QQQ": "Nasdaq-100",
+        "SPY": "S&P 500",
+        "BTC-USD": "Bitcoin",
+        "NVDA": "Nvidia",
+        "MSFT": "Microsoft",
+        "AVGO": "Broadcom",
+        "GLD": "Gold"
       }
     },
     "p02": {
@@ -25,6 +41,18 @@
       "latest": {
         "date": "2026-12-25",
         "text": "First practice week: about flat, about $1,100 behind the S&P 500. Bitcoin and the 3x chip fund swung hard both ways, which is exactly the kind of week a vampire waits for."
+      },
+      "emblem": "🧛",
+      "tagline": "The wilder the market gets, the more I feed. 🩸",
+      "rule": {
+        "name": "Friday feeding",
+        "text": "Every Friday it sells whatever shot up and buys whatever crashed."
+      },
+      "signoff": "Sleep tight. 🦇",
+      "labels": {
+        "BTC-USD": "🩸 Bitcoin",
+        "SOXL": "⚡ Chip stocks, on 3x turbo",
+        "GLD": "🧄 Gold, the garlic-proof armor"
       }
     },
     "p03": {
@@ -49,6 +77,20 @@
       "latest": {
         "date": "2026-12-25",
         "text": "First practice week: up 2.4% and leading The League, about $1,350 ahead of the S&P 500. The whole jewelry box is shining so far."
+      },
+      "emblem": "💎",
+      "tagline": "Why own one shiny thing when you can own the whole jewelry box?",
+      "rule": {
+        "name": "The Polish",
+        "text": "Every week it trims whatever's shining brightest and stocks up on whatever got cheap. ✨"
+      },
+      "signoff": "Stay shiny. 💍",
+      "labels": {
+        "AGQ": "🥈 Silver, on 2x turbo",
+        "NUGT": "⛏️ Gold Miners, on 2x turbo",
+        "PPLT": "🤍 Platinum",
+        "SIL": "🪙 Silver Miners",
+        "GLD": "👑 Gold"
       }
     },
     "p04": {
@@ -71,6 +113,21 @@
       "latest": {
         "date": "2026-12-25",
         "text": "Just joined The League. The first trades happen on Monday Dec 28, when the collecting begins."
+      },
+      "emblem": "🔨",
+      "tagline": "Hype Hunter borrowed big. Somebody's gotta collect. 💼",
+      "rule": {
+        "name": "The Business Model",
+        "text": "Owns the five stocks Hype Hunter bets against: when the hit list goes up, Hype Hunter pays and The Kneecapper gets paid."
+      },
+      "signoff": "Pay up. 🦈",
+      "labels": {
+        "FAS": "🏦 Banks, on 3x turbo",
+        "PLTR": "🎯 Palantir (on the hit list)",
+        "TSLA": "🎯 Tesla (on the hit list)",
+        "MSTR": "🎯 MicroStrategy (on the hit list)",
+        "SMCI": "🎯 Super Micro (on the hit list)",
+        "COIN": "🎯 Coinbase (on the hit list)"
       }
     },
     "p05": {
@@ -100,6 +157,21 @@
       "latest": {
         "date": "2026-12-25",
         "text": "Just joined The League. The data-picked lineup makes its first trades on Monday Dec 28."
+      },
+      "emblem": "🤓",
+      "tagline": "Chosen by the data, not by vibes.",
+      "rule": {
+        "name": "Exactly",
+        "text": "Every month it trades back to those percentages. Exactly. 📐"
+      },
+      "signoff": "Well, actually... already checked. 😎",
+      "labels": {
+        "NVDA": "🎮 Nvidia: the chips inside gaming PCs and AI",
+        "GOOGL": "📺 Alphabet: YouTube",
+        "MSFT": "🧱 Microsoft: Xbox and Minecraft",
+        "AMD": "💻 AMD: inside the PlayStation and Xbox",
+        "AAPL": "📱 Apple: iPhones, iPads, Macs",
+        "NFLX": "🍿 Netflix: streaming (and games, actually)"
       }
     },
     "p06": {
@@ -128,6 +200,21 @@
       "latest": {
         "date": "2026-12-25",
         "text": "Just joined The League. The hit list goes live on Monday Dec 28, with the 10% escape hatch ready."
+      },
+      "emblem": "🎯",
+      "tagline": "Everyone else is betting things go up. He's betting they come DOWN. 📉",
+      "rule": {
+        "name": "The Escape Hatch",
+        "text": "Any target that climbs 10% gets bought back before it can do real damage. Every month the hit list reloads. 🔄"
+      },
+      "signoff": "Go big or go home. 🐻",
+      "labels": {
+        "PLTR": "🤖 Palantir: priced like it's already won",
+        "TSLA": "🚗 Tesla: robotaxis any day now... right?",
+        "MSTR": "₿ MicroStrategy: a Bitcoin bet with extra steps",
+        "SMCI": "🖥️ Super Micro: the drama stock",
+        "COIN": "🪙 Coinbase: crypto hype on a rollercoaster",
+        "BIL": "🛟 T-bills, behind the Escape Hatch"
       }
     },
     "p07": {
@@ -155,6 +242,23 @@
       "latest": {
         "date": "2026-12-25",
         "text": "Just joined The League. The finer things go on the shelf on Monday Dec 28."
+      },
+      "emblem": "🏆",
+      "tagline": "The League's most stylish portfolio. 💅",
+      "rule": {
+        "name": "House Rule",
+        "text": "Any pick that drops 15% gets benched to the S&P 500 until the monthly reset. Bench it. Do better. 💁‍♀️"
+      },
+      "signoff": "Do Better. 😎",
+      "labels": {
+        "TQQQ": "⚡ Extra Shot: 3x turbo Nasdaq",
+        "LULU": "🧘‍♀️ Lululemon: the uniform",
+        "ONON": "👟 On: premium Swiss sneakers",
+        "SBUX": "☕ Starbucks: the reward drink",
+        "LVMUY": "👜 LVMH: Louis Vuitton, Dior, Sephora",
+        "AMZN": "📦 Amazon: everyday shopping",
+        "AAPL": "⌚ Apple: the Watch keeps her on schedule",
+        "SPY": "🪑 S&P 500: the bench"
       }
     },
     "p08": {
@@ -184,6 +288,28 @@
       "latest": {
         "date": "2026-12-25",
         "text": "Just joined The League. The good deeds portfolio makes its first trades on Monday Dec 28, with the Halo stop watching over it."
+      },
+      "emblem": "😇",
+      "tagline": "Making money AND staying on the nice list. 🌱",
+      "rule": {
+        "name": "The Halo Rule",
+        "text": "If any pick falls 15% from its high, it takes a time-out in JUST until the monthly reset. No borrowing, no shorting, no funny business. 😇"
+      },
+      "signoff": "Be good. 😇",
+      "labels": {
+        "JUST": "🏛️ JUST: companies that treat people and the planet well",
+        "COST": "🛒 Costco: fair wages, cheap hot dogs 🌭",
+        "SHOP": "🛍️ Shopify: powering small businesses",
+        "NVO": "💊 Novo Nordisk: diabetes and weight-loss medicine",
+        "GILD": "🧬 Gilead: HIV and hepatitis treatments",
+        "VRTX": "🔬 Vertex: curing diseases",
+        "REGN": "🔬 Regeneron: curing diseases",
+        "MRNA": "🔬 Moderna: mRNA vaccines",
+        "TMO": "🔬 Thermo Fisher: tools for scientists",
+        "CRSP": "🧬 CRISPR: editing genes",
+        "VWDRY": "🌬️ Vestas: wind turbines",
+        "SBGSY": "⚡ Schneider Electric: smarter, cleaner power",
+        "ETSY": "🧶 Etsy: handmade by real people"
       }
     }
   }

@@ -144,7 +144,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
   - **Efficiency scan:** GitHub Actions minutes and runs per day (30-minute off-hours ticks, release check passes), data-branch growth, Pages deploys, Claude scheduled-session usage (overlapping checks), outside API calls per day vs rate limits. Waste to cut as backlog items.
 - [x] **Dec 26 (Fri):** (done Dec 25, the actual Friday: no changes, snapshot committed) first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
 - [ ] **Dec 29-30 (owner, Dec 25): whole-site UX review** before opening day. See "Streamlining" U1 below.
-- [ ] **Dec 28:** season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
+- [x] **Dec 28:** (checked Dec 28: `arena.freeze` reports all live and upcoming seasons match their approved settings) season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
 - [ ] **Dec 31: early read on Moonshot's option model (research only).** Every market-hours update Dec 22-23 had the few real Alpaca quotes near its pick (2 to 4 a day) 35% to 40% below the model price. If that holds through Dec 31, re-run the Moonshot backtest with the model price scaled to match and record what changes (more contracts per dollar); no change to the bot until Season 1 quotes confirm it (the Jan 11 calibration).
 - [ ] **Dec 30:** run the reset rehearsal on a copy of the real data (`python scripts/reset_rehearsal.py --from-store ../store`, RUNBOOK "Reset rehearsal"). Fix every FAIL line before Jan 2. The Dec 23 run found one: an old "(hidden)" bet name in practice Crystal Ball's holdings history (shown on its practice page).
@@ -386,6 +386,15 @@ Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
   - the full intro still one tap away in the popup.
   Store the structured parts (emblem, tagline, holding labels, rule name, sign-off) as fields in the profile file so
   Claude fills them for each new player, and the weekly summary (S1) uses the same voice.
+
+- [x] **L0 shipped Dec 28** (first pass): emblem as avatar in lanes, cards and popup; tagline; holdings under the
+  player's own names with % held and gain since bought; their rule by name; sign-off; card top in their race color.
+  Fields live in reports/league_profiles.json (emblem, tagline, labels, rule, signoff). Left: show the rule when it
+  fires (L10), a small theme touch per player.
+- [ ] **Bug: "Borrowing $35 on margin" on recipes that never borrow** (seen Dec 26 and Dec 28 on Volatility Vampire,
+  Blinged Up, Goody Two Shoes, Well, Actually...). Likely buying 100% plus fees leaves cash a few dollars below zero,
+  which reads as a margin loan. Find where (entry sizing or fees), fix in the engine with a test, so a 100% recipe
+  never shows a loan; until then the card line is misleading.
 
 Weekly story
 - [ ] **L1: "This week in The League" card at the top.** A one-line headline in Claude's voice ("Blinged Up struck

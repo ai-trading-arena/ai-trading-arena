@@ -152,7 +152,9 @@ export const kv = (k, v) => el("div", {}, el("small", {}, k), el("b", {}, v));
 
 // ---------------------------------------------------------------- personalities
 export const persona = c => (state.summary.personalities || {})[c.id];
-export const avatar = c => persona(c) ? el("span", { class: "av", "aria-hidden": "true" }, persona(c).avatar) : null;
+// A League player's avatar is the emblem from their own intro (L0); a bot's comes from its personality.
+export const avatar = c => c.profile && c.profile.emblem ? el("span", { class: "av", "aria-hidden": "true" }, c.profile.emblem)
+  : persona(c) ? el("span", { class: "av", "aria-hidden": "true" }, persona(c).avatar) : null;
 export function diaryLine(c) {
   const d = state.summary.diary, line = d && d.lines[c.id];
   return line ? el("p", { class: "diary" }, el("span", { class: "muted" }, `Diary, ${fmtDate(d.date + "T12:00:00")}: `), `"${line}"`) : null;

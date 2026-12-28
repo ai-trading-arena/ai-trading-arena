@@ -598,8 +598,8 @@ function openPlayer(c) {
       else if (n < 40) setTimeout(() => find(n + 1), 50); };
     find();
   };
-  dlg.replaceChildren(...[el("div", { class: "q-head" }, el("span", { class: "bot-av" }, "🙂"),
-      el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, (c.profile && c.profile.style) || "League player: a family member's own portfolio")),
+  dlg.replaceChildren(...[el("div", { class: "q-head" }, el("span", { class: "bot-av" }, (c.profile && c.profile.emblem) || "🙂"),
+      el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, (c.profile && (c.profile.tagline || c.profile.style)) || "League player: a family member's own portfolio")),
       el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
     el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
       el("div", {}, el("small", {}, "Change after tax"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
@@ -608,7 +608,8 @@ function openPlayer(c) {
     c.profile && c.profile.latest ? [el("h3", {}, "Latest from Claude"), el("p", {}, c.profile.latest.text, el("span", { class: "muted small" }, ` (${fmtDate(c.profile.latest.date + "T12:00:00")})`))] : null,
     c.profile && c.profile.intro ? [el("h3", {}, "Their intro to the family"), el("div", { class: "intro" }, richLines(c.profile.intro))] : null,
     el("h3", {}, "Their portfolio"), el("p", {}, c.recipe ? recipeWords(c.recipe) : "Not shown yet."),
-    owns.length ? el("p", {}, el("b", {}, "Owns now: "), owns.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    owns.length ? el("p", {}, el("b", {}, "Owns now: "), owns.map(x => `${((c.profile || {}).labels || {})[x.sym] || symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    c.profile && c.profile.rule ? el("p", {}, el("b", {}, (c.profile.rule.name || "Rule") + ": "), c.profile.rule.text) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: toCard }, "See their card →"))].flat().filter(Boolean));
   dlg.showModal();
 }
