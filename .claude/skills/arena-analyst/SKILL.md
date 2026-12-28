@@ -77,6 +77,7 @@ under `players.<id>` (`p01`...; never a nickname or name in the repo): `{"update
 Base them on their actual holdings and results: what drove gains or losses, concentration, how their safety net
 behaved, what the bots and market did. Each idea is one or two plain, kid-friendly sentences, ideally with a
 backtest number (`python -m arena.recipe --json ...`). Suggestions only, never pushy, never a promise; no em dashes.
+An idea can also be `{"text": "...", "what_if": "With it: made money in 74% of past 3-month stretches, typical $104,100 (now 72%, $103,750)."}`: the card shows the what-if line under the idea.
 
 ## League player profiles (every Friday, and when a player joins or changes)
 `reports/league_profiles.json` (owner, Dec 26) holds each player's profile under `players.<id>`: `style` (one line

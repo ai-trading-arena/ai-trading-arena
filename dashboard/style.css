@@ -674,3 +674,8 @@ details.allhist > div { margin-top: 12px; }
 .heat-strip { display: flex; gap: 2px; height: 30px; border-radius: 8px; overflow: hidden; }
 .heat-tile { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-primary); white-space: nowrap; }
 .heat-note { margin: 4px 0 0; }
+/* League ideas as cards (L5, Dec 28) */
+.idea-cards { margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: idea; }
+.idea-card { counter-increment: idea; background: var(--surface-2); border-radius: 10px; padding: 8px 10px 8px 34px; position: relative; font-size: 14px; line-height: 1.45; }
+.idea-card::before { content: counter(idea); position: absolute; left: 10px; top: 8px; font-weight: 800; color: var(--accent); }
+.idea-what-if { display: block; margin-top: 4px; font-size: 13px; color: var(--text-secondary); }

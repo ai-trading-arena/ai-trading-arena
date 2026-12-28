@@ -122,6 +122,15 @@ function rivalryPanels(live) {
   });
 }
 
+// Ideas heading (backlog L5, Dec 28): how many ideas, for which change day, and how far away it is.
+function ideasTitle(ideas) {
+  const n = ideas && (ideas.ideas || []).length, day = ideas && ideas.for_change;
+  if (!n) return "💡 Ideas for the next rebalance";
+  const d = day ? Math.ceil((new Date(day + "T09:30:00-05:00") - Date.now()) / 864e5) : null;
+  const when = day ? new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "the next change day";
+  return `💡 ${n} idea${n > 1 ? "s" : ""} for ${when}` + (d != null && d > 0 ? ` (${d} day${d > 1 ? "s" : ""} away)` : "");
+}
+
 // Heat strip (backlog L2, L3, Dec 28): every holding as a tile, as wide as its share and colored by its move over about
 // a week (green up, red down, stronger for bigger moves), tap a tile for the numbers; plus the week's best and worst.
 function heatStrip(all, name) {
@@ -224,8 +233,9 @@ function playerCard(c, i, live, bench, players, earned = []) {
         el("b", { class: Math.abs(x.saved) < 1 ? "" : x.saved > 0 ? "up" : "down" }, verdict), x.how === "now" ? " so far." : ".");
     })) : null,
     c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
-    el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
-      c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),
+    el("details", { class: "ideas" }, el("summary", {}, ideasTitle(c.ideas)),
+      c.ideas && (c.ideas.ideas || []).length ? [el("ol", { class: "idea-cards" }, c.ideas.ideas.map(x => el("li", { class: "idea-card" },
+        typeof x === "string" ? x : [x.text || "", x.what_if ? el("span", { class: "idea-what-if" }, x.what_if) : null]))),
         el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
         : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
     sparkline(c),

@@ -161,7 +161,7 @@ Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
 Weekly story
 
 Ideas and decisions
-- [ ] **L5: ideas as cards with numbers.** Claude's monthly ideas (reports/league_ideas.json) become cards: the idea
+- [x] **L5 shipped Dec 28** (numbered idea cards; heading with count, change day and days away; an idea may be {text, what_if} for a backtest line). Left: "players considering a change". **L5: ideas as cards with numbers.** Claude's monthly ideas (reports/league_ideas.json) become cards: the idea
   in one sentence, a "what if" backtest line next to the player's current recipe, and a countdown to the change
   window. A short "Players considering a change" line if the owner marks one.
 - [ ] **L12: what's coming for your holdings.** Earnings dates for held stocks and the Fed and CPI days

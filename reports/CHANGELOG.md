@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: Claude's monthly ideas on each League card read as numbered cards under a heading that says how many there are and how many days until the change day. Display only.
 - 2026-12-28: Each League card has a heat strip: every holding as a tile as wide as its share, green or red by how it moved over the past week, with the week's best and worst holding named under it. Display only.
 - 2026-12-28: "Places over time" on the League tab: each player's place at every close as a colored line, so a comeback (or a slide) is easy to see. Display only.
 - 2026-12-28: League cards earn badges from the race's own numbers, each explained on tap: Top mover (best week), weeks in a row beating the S&P 500, Comeback (from the bottom half into the top 3), Steady hands (a safety net that hasn't needed to fire), Closest to the S&P. Never a "worst" badge; three per card at most. Display only.
