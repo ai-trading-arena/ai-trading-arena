@@ -633,3 +633,9 @@ details.allhist > div { margin-top: 12px; }
 .battle-note { font-size: 15px; line-height: 1.5; margin: 0 0 6px; }
 .battle-line { display: block; max-width: 100%; height: auto; margin: 6px 0 2px; }
 .battle-zero { stroke: var(--border); stroke-dasharray: 3 3; } .battle-gap { fill: none; stroke: var(--accent); stroke-width: 2; }
+/* League rivalry (L4, Dec 28) */
+.rivalry h3 { margin: 0 0 4px; }
+.riv-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 10px 0; }
+.riv-side { display: grid; gap: 1px; } .riv-side.r { text-align: right; }
+.riv-emblem { font-size: 26px; line-height: 1; }
+.riv-call { margin: 8px 0 0; font-weight: 700; }

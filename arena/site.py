@@ -6,6 +6,7 @@ backtest file load only when opened.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 
 from . import config, insights, rivals, season as seasons, store, tickctx
@@ -60,6 +61,14 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
             by_day[d] = p  # keep the last point of each older day
     pts = list(by_day.values()) + out
     return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
+
+
+def _league_rivalries() -> list:
+    """League rivalries from reports/league_profiles.json (L4): [{a, b, title, text}] with player ids, strings only."""
+    raw = _load_optional(REPORTS_DIR / "league_profiles.json", {}, lambda v: isinstance(v, dict)).get("rivalries")
+    ok = lambda v: isinstance(v, str) and re.fullmatch(r"p\d{2}", v)   # noqa: E731
+    return [{"a": r["a"], "b": r["b"], "title": str(r.get("title") or "")[:40], "text": str(r.get("text") or "")[:200]}
+            for r in (raw if isinstance(raw, list) else [])[:4] if isinstance(r, dict) and ok(r.get("a")) and ok(r.get("b"))]
 
 
 def _rivals_daily() -> dict | None:
@@ -929,6 +938,7 @@ def build(tick_report: dict | None = None) -> dict:
     out["report"] = _latest_report()
     out["league_week"] = _league_week_headlines()
     out["rivals_daily"] = _rivals_daily()
+    out["league_rivalries"] = _league_rivalries()
     out["market"] = _market()
     out["market_day"] = market_day(now)   # the Leaderboard's holiday / half-day / weekend banner
     out["events"] = _events()

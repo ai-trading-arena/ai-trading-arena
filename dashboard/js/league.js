@@ -6,12 +6,19 @@ import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // already loaded: the podium with rank moves since a week ago, the top mover, a rough week, the closest race and how
 // many players beat the S&P 500 this week. Claude's headline (written with the Saturday family summary) leads when it
 // is from the last 8 days; otherwise a plain one is made from the numbers.
-function weekCard(live, players, bench) {
-  const days = replayDays(live), started = players.filter(c => c.started);
-  if (days.length < 2 || started.length < 2) return null;
+// The newest close and the close a week before it (null when the season is younger than a week).
+function weekBase(live) {
+  const days = replayDays(live);
+  if (days.length < 2) return null;
   const last = days[days.length - 1], back = new Date(new Date(last + "T12:00:00Z").getTime() - 7 * 864e5).toISOString().slice(0, 10);
-  const base = days.filter(d => d <= back).pop() || null;   // the close a week ago (none yet: the week starts at $100,000)
-  const then = c => base ? valueOn(c, base, live) : live.starting_cash;
+  const base = days.filter(d => d <= back).pop() || null;
+  return { last, base, then: c => base ? valueOn(c, base, live) : live.starting_cash };
+}
+
+function weekCard(live, players, bench) {
+  const wb = weekBase(live), started = players.filter(c => c.started);
+  if (!wb || started.length < 2) return null;
+  const { last, base, then } = wb;
   const rows = started.map(c => ({ c, now: c.after_tax, then: then(c) })).map(r => ({ ...r, d: r.now - r.then, p: r.now / r.then - 1 }));
   const rankNow = [...rows].sort((a, b) => b.now - a.now), rankThen = [...rows].sort((a, b) => b.then - a.then);
   const spP = bench && bench.started ? bench.after_tax / then(bench) - 1 : null;
@@ -42,6 +49,30 @@ function weekCard(live, players, bench) {
       low !== top && low.d < 0 ? el("li", {}, "🧊 Rough week: ", el("b", {}, who(low.c)), ` ${money(low.d)}. Next week is a new week.`) : null,
       gaps.length ? el("li", {}, "🏁 Closest race: ", el("b", {}, gaps[0].a.c.name), " and ", el("b", {}, gaps[0].b.c.name), `, ${usd(gaps[0].g)} apart`) : null,
       beat != null ? el("li", {}, `📈 ${beat} of ${rows.length} beat the S&P 500 this week (it went ${pctFine(spP)})`) : null));
+}
+
+// Built-in rivalries (backlog L4, Dec 28): pairs from reports/league_profiles.json, like Hype Hunter (shorts five
+// stocks) vs The Kneecapper (owns the same five). A rope pulled toward whoever is ahead for the season, with both
+// players' week and season in dollars.
+function rivalryPanels(live) {
+  const wb = weekBase(live), byId = Object.fromEntries(live.competitors.map(c => [c.id, c]));
+  return (state.summary.league_rivalries || []).filter(r => byId[r.a] && byId[r.b] && byId[r.a].started && byId[r.b].started).map(r => {
+    const a = byId[r.a], b = byId[r.b], start = live.starting_cash;
+    const season = c => c.after_tax - start, week = c => wb ? c.after_tax - wb.then(c) : season(c);
+    const gap = season(a) - season(b), money = v => `${v >= 0 ? "+" : "-"}${usd(Math.abs(v))}`;
+    const pos = 50 + Math.max(-44, Math.min(44, gap / (start * 0.05) * 44));   // a $5,000 gap pulls the rope all the way
+    const side = (c, right) => el("div", { class: "riv-side" + (right ? " r" : "") },
+      el("span", { class: "riv-emblem", "aria-hidden": "true" }, (c.profile && c.profile.emblem) || ""), el("b", {}, c.name),
+      el("span", { class: week(c) >= 0 ? "up" : "down" }, `${money(week(c))} this week`),
+      Math.abs(week(c) - season(c)) >= 1 ? el("span", { class: "muted small" }, `${money(season(c))} so far`) : null);
+    const lead = Math.abs(gap) < 1 ? "Dead even." : `${gap > 0 ? a.name : b.name} is ahead by ${usd(Math.abs(gap))}.`;
+    return el("section", { class: "panel rivalry" }, el("h3", {}, `⚔️ ${r.title || "Rivalry"}`),
+      r.text ? el("p", { class: "muted small" }, r.text) : null,
+      el("div", { class: "riv-top" }, side(a, false), el("span", { class: "vs-badge" }, "VS"), side(b, true)),
+      el("div", { class: "rope", role: "img", "aria-label": lead }, el("span", { class: "rope-l", style: `width:${pos}%` }),
+        el("span", { class: "rope-r", style: `width:${100 - pos}%` }), el("i", { class: "knot", style: `left:${pos}%` })),
+      el("p", { class: "riv-call" }, lead));
+  });
 }
 
 // A League player's card, built from their own intro (L0, owner Dec 28: "use the info to jazz up the entries"):
@@ -157,6 +188,7 @@ export async function renderFamily() {
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     weekCard(live, players, bench),
     raceBox,
+    ...rivalryPanels(live),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.
     el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players))),
     ...[weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),

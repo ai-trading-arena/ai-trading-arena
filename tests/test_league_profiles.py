@@ -59,3 +59,10 @@ def test_league_week_headlines(tmp_path, monkeypatch):
         "bad": {"headline": 5}, "family-practice": "no"}))
     monkeypatch.setattr(site, "REPORTS_DIR", tmp_path)
     assert site._league_week_headlines() == {"family-league": {"date": "2027-01-09", "headline": "Qx strikes silver"}}
+
+
+def test_league_rivalries(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, {"players": {}, "rivalries": [
+        {"a": "p04", "b": "p06", "title": "Qx list", "text": "Qx text", "extra": 1},
+        {"a": "Qxname", "b": "p06"}, "no"]})
+    assert site._league_rivalries() == [{"a": "p04", "b": "p06", "title": "Qx list", "text": "Qx text"}]

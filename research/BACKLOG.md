@@ -421,7 +421,7 @@ Weekly story
   a 9% jump"), and the `latest` note from their profile. Collapsed to one line on phones, tap to open.
 - [ ] **L3: holdings heat strip.** Each player's holdings as small tiles sized by weight and colored by the week's
   move (tap a tile: name, what it is, the move). Shows at a glance why someone had a good or bad week.
-- [ ] **L4: rivalries.** Built in: Hype Hunter vs The Kneecapper, a tug-of-war meter on their five shared stocks
+- [x] **L4 shipped Dec 28 (built-in pair):** Hype Hunter vs The Kneecapper as a tug of war under the race (pairs in reports/league_profiles.json `rivalries`). Left: the data-found rivalries (closest pair, a player vs the bot most like them). **L4: rivalries.** Built in: Hype Hunter vs The Kneecapper, a tug-of-war meter on their five shared stocks
   ("this week the hit list rose 4%: Kneecapper +$2,100, Hype Hunter -$1,900"). Found by the data: the closest pair
   in the standings, and a player vs the bot most like them (overlap measure from arena.recipe).
 - [ ] **L13: season progress strip.** Week 3 of 13, days to the next change window (Feb 1, Mar 1), days to the
