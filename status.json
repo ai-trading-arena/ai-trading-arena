@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-28T13:01:33-05:00",
+ "generated": "2026-12-28T13:16:37-05:00",
  "overall": "OK",
  "overall_since": "2026-12-28T06:40:29-05:00",
  "summary": "All systems normal",
@@ -9,11 +9,11 @@
  "day": "trading day",
  "mode": "market",
  "next": "Mon 04:00 PM ET: the market closes",
- "stale_warn_after": "2026-12-28T13:32-05:00",
- "stale_fail_after": "2026-12-28T14:02-05:00",
+ "stale_warn_after": "2026-12-28T13:47-05:00",
+ "stale_fail_after": "2026-12-28T14:17-05:00",
  "needs_owner": false,
- "code": "f27beb126a87",
- "content": "f27beb126a87",
+ "code": "1537584a8844",
+ "content": "1537584a8844",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -48,7 +48,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run f27beb1, the newest commit that passed CI.",
+   "text": "Release: the bots run 1537584, the newest commit that passed CI.",
    "since": "2026-12-27T00:24:08-05:00",
    "needs_owner": false
   }
