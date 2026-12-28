@@ -246,9 +246,16 @@ simulated money; nothing on this page can move real money.
 - **Owner, one time:** add `live-previous` to the branch ruleset so it can't be force-pushed or deleted: Settings >
   Rules > Rulesets > protect-branches > Target branches > add `live-previous` (Claude's sessions can't change
   rulesets). Until then the branch works but has no protection.
-- **Test it (Dec 29, practice):** the hermetic tests are `tests/test_tick_rollback.py`. In real Actions, push a
-  commit that makes `arena.live` raise, let two ticks fail and confirm the third saves with the `Rollback`
-  annotation and `status.json` shows the WARN; then revert.
+- **Test it (done Dec 28 after the close, owner approved; passed):** the hermetic tests are
+  `tests/test_tick_rollback.py`. In real Actions the crash must be scoped to the Trading tick workflow
+  (`os.environ["GITHUB_WORKFLOW"] == "Trading tick"` in `arena/live.py`'s `__main__`): a plain crash also fails CI's
+  tests and its release check, so it never reaches `live` and nothing rolls back. Then: push it (green tests), wait
+  for promote (`live` = chaos, `live-previous` = the good release), dispatch a tick (crashes: "no rollback applies"),
+  dispatch another (crashes, then saves on `live-previous`: green run, `Rollback` annotation naming both commits, run
+  log `rolled_back: true`, status.json WARN `rollback`). Expect a FAIL line `run:tick.yml` in that status until the
+  next green run (it still sees the first crashed run) and a GitHub "run failed" email. Revert, wait for promote,
+  then push one more harmless commit so `live-previous` moves off the chaos commit; dispatch a tick and confirm a
+  normal save. Dec 28 run: chaos 7141215c, rollback ran 748aef43 at 4:11 PM ET, revert 45e7b2df.
 
 ## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
 
