@@ -562,6 +562,10 @@ def _unhide_holdings(acct, season_id: str, cid: str) -> None:
             if str(t.get("side", "")).lower() == "buy" and t.get("title") and t.get("title") != H]
     closed = {t.get("sym"): t.get("time", "")[:10] for t in acct.s["trades"]
               if str(t.get("side", "")).lower() in ("settle", "sell")}
+    closed_at = {t.get("sym"): t.get("time", "") for t in acct.s["trades"]
+                 if str(t.get("side", "")).lower() in ("settle", "sell")}
+    bought_at = {(t.get("title") or "")[:40]: t.get("time", "") for t in acct.s["trades"]
+                 if str(t.get("side", "")).lower() == "buy" and t.get("title") and t.get("title") != H}
     rows, changed = store.read_jsonl(season_id, cid, "holdings"), False
     for r in rows:
         w = r.get("w") or {}
@@ -569,6 +573,11 @@ def _unhide_holdings(acct, season_id: str, cid: str) -> None:
             continue
         d = r.get("d", "")
         fits = {title for day, title, sym in buys if day <= d and closed.get(sym, "9999") >= d and title not in w}
+        # The row was saved after every bet it lists was bought, so a bet that closed before the latest of those buys
+        # can't be the hidden one (Dec 28: a game settled at 1:36 AM vs a row holding bets bought at 10:00 AM).
+        after = max((bought_at.get(k, "") for k in w if bought_at.get(k, "").startswith(d)), default="")
+        if len(fits) > 1 and after:
+            fits = {title for day, title, sym in buys if title in fits and closed_at.get(sym, "9999") > after}
         if len(fits) == 1:
             w[fits.pop()] = w.pop(H)
             changed = True

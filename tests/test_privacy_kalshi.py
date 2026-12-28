@@ -140,6 +140,24 @@ def test_hidden_holdings_key_is_restored(tmp_path, monkeypatch):
     assert store.read_jsonl("s1", "crystal", "holdings")[0]["w"] == {"Old question?": 0.1, "Will it snow on Christmas?": 0.2}
 
 
+def test_hidden_holdings_key_ambiguous_until_the_buy_times_decide(tmp_path, monkeypatch):
+    """Dec 28 reset rehearsal: two bets fit a hidden key, one settled at 1:36 AM and one bought at 10:00 AM. The row
+    also holds a bet bought at 10:00 AM, so it was saved after that: the early-settled bet can't be the hidden one."""
+    from arena import live, store
+    from arena.predict import EventAccount
+    monkeypatch.setattr(store, "root", lambda: tmp_path)
+    acct = EventAccount(1000)
+    acct.s["trades"] = [
+        {"time": "2026-12-22T11:16:07-05:00", "side": "buy", "sym": "KXD:yes", "qty": 1, "price": 0.4, "title": "Qxteam wins"},
+        {"time": "2026-12-23T01:36:21-05:00", "side": "settle", "sym": "KXD:yes", "qty": 1, "price": 1.0, "title": "Qxteam wins"},
+        {"time": "2026-12-23T10:00:54-05:00", "side": "buy", "sym": "KXS:yes", "qty": 5, "price": 0.37, "title": "Qxplayer wins"},
+        {"time": "2026-12-23T10:00:54-05:00", "side": "buy", "sym": "KXB:yes", "qty": 5, "price": 0.5, "title": "Qxtown wins"},
+    ]
+    store.append("s1", "crystal", "holdings", [{"d": "2026-12-23", "w": {"Qxtown wins": 0.1, "(hidden)": 0.03}}])
+    live._unhide_holdings(acct, "s1", "crystal")
+    assert store.read_jsonl("s1", "crystal", "holdings")[0]["w"] == {"Qxtown wins": 0.1, "Qxplayer wins": 0.03}
+
+
 def test_a_short_kalshi_subtitle_does_not_open_a_private_word_elsewhere(tmp_path, monkeypatch):
     # Security scan Dec 24: a bet whose subtitle is just the private word must not let it through in our own text.
     monkeypatch.setenv("PRIVATE_WORDS", W)
