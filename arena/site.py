@@ -91,6 +91,25 @@ def _league_week_headlines() -> dict:
     return out
 
 
+def week_moves(syms: list, last_prices: dict, closes=None) -> dict:
+    """Each symbol's move over about a week (backlog L2, L3, Dec 28): its latest price against its close five trading
+    days back in data/history. `closes` (tests): a DataFrame of daily closes, columns by symbol."""
+    if not syms:
+        return {}
+    if closes is None:
+        from .insights import _closes
+        closes = _closes(sorted(set(syms) | {"SPY"}))
+    if closes is None or len(closes) < 5:
+        return {}
+    out = {}
+    for s in syms:
+        if s in closes.columns and last_prices.get(s):
+            col = closes[s].dropna()
+            if len(col) >= 5 and col.iloc[-5] > 0:
+                out[s] = round(float(last_prices[s]) / float(col.iloc[-5]) - 1, 4)
+    return out
+
+
 def stop_tracker(trades: list, closes=None, limit: int = 5) -> list:
     """What each stop that fired did for a League player (backlog L10, Dec 28): the newest `limit` stop sales, each with
     the price it sold at and the price after: the buy-back price if the holding came back, else the latest close. A
@@ -191,6 +210,11 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
             positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
     positions.sort(key=lambda p: -abs(p["value"]))
+    if comp.get("owner") == "family":   # each holding's move over about a week, for the card's heat strip (L2, L3)
+        moves = week_moves([p["sym"] for p in positions if " " not in p["sym"]], acct.s["last_prices"])
+        for p in positions:
+            if p["sym"] in moves:
+                p["week"] = moves[p["sym"]]
     goal = comp.get("goal")
     summary = {
         **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),

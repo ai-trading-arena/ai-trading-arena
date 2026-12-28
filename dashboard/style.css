@@ -670,3 +670,7 @@ details.allhist > div { margin-top: 12px; }
 .rank-chart .rank-grid { stroke: var(--border); stroke-dasharray: 2 4; }
 .rank-chart .rank-label { font-size: 12px; fill: var(--text-primary); }
 .rank-chart .rank-svg { display: block; max-width: 100%; height: auto; }
+/* League heat strip (L2, L3, Dec 28) */
+.heat-strip { display: flex; gap: 2px; height: 30px; border-radius: 8px; overflow: hidden; }
+.heat-tile { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-primary); white-space: nowrap; }
+.heat-note { margin: 4px 0 0; }

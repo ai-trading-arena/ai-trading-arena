@@ -21,3 +21,11 @@ def test_no_stops_and_missing_price():
     assert site.stop_tracker([{"time": "t", "sym": "SPY", "side": "BUY", "qty": 1, "price": 1.0, "reason": "entry"}]) == []
     assert site.stop_tracker([{"time": "2027-01-10", "sym": "QX", "side": "SELL", "qty": 1, "price": 5.0, "reason": "stop 15% below purchase"}],
                              closes={}) == []
+
+
+def test_week_moves():
+    import pandas as pd
+    df = pd.DataFrame({"SPY": [100, 101, 102, 103, 104, 105], "QX": [10, 10, 20, 20, 20, 20]})
+    out = site.week_moves(["SPY", "QX", "NONE"], {"SPY": 110.0, "QX": 25.0, "NONE": 1.0}, closes=df)
+    assert out == {"SPY": round(110 / 101 - 1, 4), "QX": 1.5}
+    assert site.week_moves([], {}) == {}

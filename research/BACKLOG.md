@@ -416,10 +416,10 @@ Weekly story
 - [x] **L1 shipped Dec 28** (league.js `weekCard`, computed in the browser from the race's curves; Claude's Saturday headline from reports/league_week.json via site.league_week; rank moves hidden when everyone was level a week ago). **L1: "This week in The League" card at the top.** A one-line headline in Claude's voice ("Blinged Up struck
   silver"), the podium with rank changes (▲2, ▼1), the week's biggest mover, the closest race, and how many players
   beat the S&P 500 this week. Rebuilt every Friday from the week's closes; the daily view shows "today so far".
-- [ ] **L2: "My week" on each player's card.** Week and season vs the S&P 500, their best and worst holding of the
+- [x] **L2 done Dec 28** ("This week" note, best and worst holding of the week, stops in the tracker, badges; the rules-fired-this-week line comes with L10's stop lines). **L2: "My week" on each player's card.** Week and season vs the S&P 500, their best and worst holding of the
   week, what their rules did ("Halo rule benched Moderna Tuesday at $X", "Friday rebalance sold some Bitcoin after
   a 9% jump"), and the `latest` note from their profile. Collapsed to one line on phones, tap to open.
-- [ ] **L3: holdings heat strip.** Each player's holdings as small tiles sized by weight and colored by the week's
+- [x] **L3 shipped Dec 28** (site.week_moves: each holding vs its close 5 trading days back; tiles sized by share, colored by the move). **L3: holdings heat strip.** Each player's holdings as small tiles sized by weight and colored by the week's
   move (tap a tile: name, what it is, the move). Shows at a glance why someone had a good or bad week.
 - [x] **L4 shipped Dec 28 (built-in pair):** Hype Hunter vs The Kneecapper as a tug of war under the race (pairs in reports/league_profiles.json `rivalries`). Left: the data-found rivalries (closest pair, a player vs the bot most like them). **L4: rivalries.** Built in: Hype Hunter vs The Kneecapper, a tug-of-war meter on their five shared stocks
   ("this week the hit list rose 4%: Kneecapper +$2,100, Hype Hunter -$1,900"). Found by the data: the closest pair

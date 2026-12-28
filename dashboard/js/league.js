@@ -122,6 +122,22 @@ function rivalryPanels(live) {
   });
 }
 
+// Heat strip (backlog L2, L3, Dec 28): every holding as a tile, as wide as its share and colored by its move over about
+// a week (green up, red down, stronger for bigger moves), tap a tile for the numbers; plus the week's best and worst.
+function heatStrip(all, name) {
+  const wk = all.filter(p => typeof p.week === "number" && Math.abs(p.weight) > 0.005);
+  if (wk.length < 2) return null;
+  const tone = v => { const a = Math.min(1, Math.abs(v) / 0.08); return `color-mix(in srgb, ${v >= 0 ? "var(--up)" : "var(--down)"} ${Math.round(18 + a * 62)}%, var(--surface-2))`; };
+  const short = p => { const n = name(p.sym), m = n.match(/^(\p{Extended_Pictographic}\uFE0F?)/u); return m ? m[1] : p.sym.replace("-USD", ""); };
+  const pc = v => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+  const sorted = [...wk].sort((a, b) => b.week - a.week), best = sorted[0], worst = sorted[sorted.length - 1];
+  return el("div", { class: "heat" },
+    el("div", { class: "heat-strip", role: "img", "aria-label": "This week, holding by holding: " + wk.map(p => `${name(p.sym).split(":")[0]} ${pc(p.week)}`).join(", ") },
+      wk.map(p => el("span", { class: "heat-tile", style: `flex:${Math.abs(p.weight)} 1 0;background:${tone(p.week)}`, title: `${name(p.sym).split(":")[0]}: ${pc(p.week)} this week` }, Math.abs(p.weight) >= 0.09 ? short(p) : ""))),
+    el("p", { class: "heat-note small" }, "This week: best ", el("b", {}, name(best.sym).split(":")[0]), ` ${pc(best.week)}`,
+      worst.week < best.week ? [" · worst ", el("b", {}, name(worst.sym).split(":")[0]), ` ${pc(worst.week)}`] : null));
+}
+
 // A League player's card, built from their own intro (L0, owner Dec 28: "use the info to jazz up the entries"):
 // their emblem and tagline, their holdings under their own names with how each has done since it was bought, their
 // rule by its own name, and their sign-off, in the player's own color. The full intro is one tap away (the popup).
@@ -190,6 +206,7 @@ function playerCard(c, i, live, bench, players, earned = []) {
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)")),
     pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
+    heatStrip(all, name),
     held.length ? el("ul", { class: "fam-holdings", "aria-label": "What it owns now" }, held.map(p => {
       const g = sinceBought(p);
       return el("li", {}, el("span", { class: "h-name" }, name(p.sym), p.short ? el("span", { class: "muted" }, " (short)") : null),
