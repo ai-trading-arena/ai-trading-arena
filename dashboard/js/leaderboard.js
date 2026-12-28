@@ -28,6 +28,19 @@ export function renderMarketDay() {
   box.textContent = text;
 }
 
+// Crystal Ball on a closed stock-market day (owner approved, Control room P-20261226-2): stocks freeze while its game
+// bets keep settling, so its card says so, with its biggest win or loss of the day (New York date, visitor's clock).
+export function crystalClosedLine(m, moves, now) {
+  const text = m ? marketDayText(m, now) : "";
+  if (!text.startsWith("Stock market closed")) return "";
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+  const nyDay = t => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(t));
+  const big = (moves || []).filter(x => x.bot === "crystal" && x.side === "settle" && typeof x.gain === "number" && nyDay(x.time) === day)
+    .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0];
+  const tail = big ? ` Biggest today: ${big.gain >= 0 ? "won" : "lost"} ${usd(Math.abs(big.gain))} on "${big.sym}".` : "";
+  return "Markets closed today; Crystal Ball's bets on games still settle." + tail;
+}
+
 export function marketDayText(m, now) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map(x => [x.type, x.value]));
@@ -132,6 +145,7 @@ export function renderCards() {
       goalBlock,
       oddsBar(c),
       diaryLine(c),
+      c.id === "crystal" ? (t => t ? el("p", { class: "small cb-closed" }, t) : null)(crystalClosedLine(state.summary.market_day, (state.summary.moves || {})[state.season.id], new Date())) : null,
       sparkline(c),
       chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
   });

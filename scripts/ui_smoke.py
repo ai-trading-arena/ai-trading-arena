@@ -252,6 +252,22 @@ MARKET_CASES = (
 )
 
 
+# Crystal Ball on a closed stock-market day (P-20261226-2): its biggest settled bet of that New York day, never one
+# from another day (the 23:55 ET settle is Dec 26 in UTC but Dec 25 in New York; the Dec 24 one is a day early).
+CB_MOVES = [
+    {"time": "2026-12-25T10:05:00-05:00", "side": "settle", "sym": "Qx wins", "gain": 3200.0, "bot": "crystal"},
+    {"time": "2026-12-25T23:55:00-05:00", "side": "settle", "sym": "Qy wins by over 5.5 points?", "gain": -13889.26, "bot": "crystal"},
+    {"time": "2026-12-24T12:00:00-05:00", "side": "settle", "sym": "Qz wins", "gain": 50000.0, "bot": "crystal"},
+    {"time": "2026-12-25T11:00:00-05:00", "side": "buy", "sym": "Qw wins", "bot": "crystal"},
+]
+CB_CASES = (
+    ("2026-12-25T17:00:00Z", "Markets closed today; Crystal Ball's bets on games still settle. Biggest today: lost $13,889 on \"Qy wins by over 5.5 points?\"."),
+    ("2026-12-26T17:00:00Z", "Markets closed today; Crystal Ball's bets on games still settle."),
+    ("2026-12-24T15:00:00Z", ""),   # half day: the market is open
+    ("2026-12-28T15:00:00Z", ""),
+)
+
+
 def market_day_problems(browser, url: str) -> list[str]:
     out = []
     for tz in ("Asia/Tokyo", "America/Los_Angeles"):
@@ -264,6 +280,11 @@ def market_day_problems(browser, url: str) -> list[str]:
             return cases.map(([t]) => m.marketDayText(cal, new Date(t)));
         }""", [MARKET_CAL, [list(c) for c in MARKET_CASES]])
         out += [f"market banner in {tz} at {t}: got {g!r}, wanted {w!r}" for (t, w), g in zip(MARKET_CASES, got) if g != w]
+        got = page.evaluate("""async ([cal, moves, cases]) => {
+            const m = await import("./js/leaderboard.js");
+            return cases.map(([t]) => m.crystalClosedLine(cal, moves, new Date(t)));
+        }""", [MARKET_CAL, CB_MOVES, [list(c) for c in CB_CASES]])
+        out += [f"Crystal Ball closed-day line in {tz} at {t}: got {g!r}, wanted {w!r}" for (t, w), g in zip(CB_CASES, got) if g != w]
         ctx.close()
     return out
 
