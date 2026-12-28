@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: League cards earn badges from the race's own numbers, each explained on tap: Top mover (best week), weeks in a row beating the S&P 500, Comeback (from the bottom half into the top 3), Steady hands (a safety net that hasn't needed to fire), Closest to the S&P. Never a "worst" badge; three per card at most. Display only.
 - 2026-12-28: League cards now say what each safety net did when it fired, in the player's own words: "The Halo Rule sold Moderna on Dec 30 at $42; it's at $36 now: saved $650 so far", or what it cost when the price bounced back. Display only.
 - 2026-12-28: A "Bots corner" on the League tab: how each AI bot did this week, with its diary line in its own words, and the best bot against the best player ("the family wins this round"). Display only.
 - 2026-12-28: Every League player now has their own color and marker in the race (Goody Two Shoes had Wizard of Odds' blue; the 8th player now gets a brown star), and full names with their emblems fit in the race lanes. Display only.

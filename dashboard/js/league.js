@@ -101,7 +101,53 @@ function rivalryPanels(live) {
 // their emblem and tagline, their holdings under their own names with how each has done since it was bought, their
 // rule by its own name, and their sign-off, in the player's own color. The full intro is one tap away (the popup).
 const sinceBought = p => p.cost ? p.unrealized / Math.abs(p.cost) : null;
-function playerCard(c, i, live, bench, players) {
+// Badges (backlog L7, Dec 28): earned from the race's own numbers, explained on tap (title), never a "worst" badge.
+// Top mover this week, beat the S&P 500 N weeks running, comeback (bottom half to the top 3), steady hands (a safety
+// net that hasn't needed to fire), closest to the S&P 500.
+function badges(live, players, bench) {
+  const out = {}, add = (id, icon, label, why) => (out[id] = out[id] || []).push({ icon, label, why });
+  const started = players.filter(c => c.started), days = replayDays(live);
+  if (started.length < 2 || days.length < 2) return out;
+  const wb = weekBase(live);
+  const week = started.map(c => ({ c, d: c.after_tax - wb.then(c) })).sort((a, b) => b.d - a.d);
+  if (week[0].d > 0) add(week[0].c.id, "🚀", "Top mover", `Best week in The League: +${usd(week[0].d)}.`);
+  // Weekly closes (the last close of each Mon-Sun week): beat the S&P 500 how many weeks in a row, newest first.
+  const wk = d => { const t = new Date(d + "T12:00:00Z"); return new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
+  const ends = days.filter((d, i) => i === days.length - 1 || wk(days[i + 1]) !== wk(d));
+  if (bench && bench.started && ends.length >= 2) for (const c of started) {
+    let n = 0;
+    for (let i = ends.length - 1; i > 0; i--) {
+      const a = valueOn(c, ends[i - 1], live), b = valueOn(c, ends[i], live), sa = valueOn(bench, ends[i - 1], live), sb = valueOn(bench, ends[i], live);
+      if (b / a > sb / sa) n++; else break;
+    }
+    if (n >= 2) add(c.id, "📈", `${n} weeks beating the S&P`, `Beat the S&P 500 ${n} weeks in a row.`);
+  }
+  // Comeback: in the bottom half at some close, in the top 3 now.
+  const now = [...started].sort((a, b) => b.after_tax - a.after_tax).map(c => c.id);
+  const firstDay = c => { const d = state.details[live.id + "/" + c.id], p0 = d && d.curve && d.curve[0]; return p0 ? p0[0].slice(0, 10) : days[0]; };
+  for (const id of now.slice(0, 3)) {
+    // Only days when this player and at least 4 players were in, after the first two days (ranks are noise then).
+    const low = days.slice(2).some(d => {
+      const inn = started.filter(c => firstDay(c) <= d), mine = days.indexOf(firstDay(started.find(c => c.id === id)));
+      if (inn.length < 4 || !inn.some(c => c.id === id) || days.indexOf(d) < mine + 2) return false;   // not its first two days
+      return inn.sort((a, b) => valueOn(b, d, live) - valueOn(a, d, live)).map(c => c.id).indexOf(id) >= Math.ceil(inn.length / 2);
+    });
+    if (low) add(id, "🔄", "Comeback", "Was in the bottom half, now in the top 3.");
+  }
+  for (const c of started) {
+    const p = c.profile || {};
+    if (p.rule && /stop|fall|drop|climbs/i.test(p.rule.text || "") && !(c.stops || []).length && days.length >= 5)
+      add(c.id, "🧘", "Steady hands", `${p.rule.name || "The safety net"} hasn't needed to fire yet.`);
+  }
+  if (bench && bench.started) {
+    const close = started.map(c => ({ c, g: Math.abs(vsSp(c, bench)) })).sort((a, b) => a.g - b.g)[0];
+    if (close) add(close.c.id, "🎯", "Closest to the S&P", `Within ${usd(close.g)} of the S&P 500 over the same days.`);
+  }
+  for (const id in out) out[id] = out[id].slice(0, 3);   // three at most, so a card never turns into a badge wall
+  return out;
+}
+
+function playerCard(c, i, live, bench, players, earned = []) {
   const pr = c.profile || {}, labels = pr.labels || {};
   const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
   const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
@@ -112,6 +158,8 @@ function playerCard(c, i, live, bench, players) {
       pr.emblem ? el("span", { class: "fam-emblem", "aria-hidden": "true" }, pr.emblem) : null,
       el("div", { class: "fam-id" }, el("h3", {}, c.name),
         pr.tagline ? el("p", { class: "fam-tag" }, pr.tagline) : pr.style ? el("p", { class: "fam-tag" }, pr.style) : null)),
+    earned.length ? el("div", { class: "fam-badges" }, earned.map(b => el("details", { class: "fam-badge" },
+      el("summary", {}, `${b.icon} ${b.label}`), el("span", { class: "fam-badge-why" }, b.why)))) : null,
     el("div", { class: "fam-score" }, el("div", { class: "value" }, usd(c.after_tax)),
       c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
@@ -249,7 +297,7 @@ export async function renderFamily() {
     raceBox,
     ...rivalryPanels(live),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.
-    el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players))),
+    (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || []))))(badges(live, players, bench)),
     ...[botsCorner(live, players), weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),

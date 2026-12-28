@@ -441,7 +441,7 @@ Bots corner
 - [x] **L6 shipped Dec 28** (bots corner: each bot's week with its diary line, best bot vs best player). Left: where bots and players crossed ("Moonshot also bought Nvidia"). **L6: how the bots handled the week.** One line per bot (what it did and why, Claude's Pick's reason from its
   diary), and where the bots and players crossed: "Moonshot also bought Nvidia, which Well, Actually... owns 30%."
   The best AI bot vs the best player, every week.
-- [ ] **L7: badges.** Earned on the card, explained on tap: Beat the S&P 4 weeks running, Comeback (up after being
+- [x] **L7 shipped Dec 28** (top mover, N weeks beating the S&P, comeback, steady hands, closest to the S&P; tap to read why; three per card at most). **L7: badges.** Earned on the card, explained on tap: Beat the S&P 4 weeks running, Comeback (up after being
   last), Steady Hands (no stop fired all month), Stop Saved Me, Week's Top Mover, Closest to the S&P. A few per
   player, never a "worst" badge.
 - [ ] **L8: rank over time.** A small bump chart of weekly ranks (players only, optional bots) with each player's
