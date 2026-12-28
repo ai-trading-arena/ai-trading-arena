@@ -142,13 +142,41 @@ export function entriesBanner() {
   const lg = state.summary.seasons.find(s => s.entries_close && s.mode === "family");
   if (!lg) return null;
   const close = new Date(lg.entries_close + "T23:59:59-05:00"), now = Date.now();
-  if (now > close.getTime() || now > new Date(lg.start).getTime()) return null;
+  if (now > close.getTime() || now > new Date(lg.start).getTime()) return changeBanner(lg, now);
   const days = Math.ceil((close.getTime() - now) / 864e5);
   const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
     el("span", {}, ` Entries close ${when}, and no new players can join after that. Describe a portfolio in your own words and text it to the League organizer, to start with everyone on ${nyDate(lg.start)}.`));
 }
+// After entries close (L15, Dec 28): the next monthly change window. Changes are sent before the 1st and switch on
+// at that day's first trading update; in the last week before a change day the banner says so loudly.
+function changeBanner(lg, now) {
+  const next = (lg.change_days || []).map(d => new Date(d + "T09:30:00-05:00")).find(d => d.getTime() > now);
+  if (!next || now > new Date(lg.end).getTime()) return null;
+  const days = Math.ceil((next.getTime() - now) / 864e5);
+  const when = next.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
+  if (days > 7) return null;
+  return el("section", { class: "panel entries", role: "note" },
+    el("b", {}, days <= 1 ? "Change day is tomorrow!" : `${days} days to the next change day.`),
+    el("span", {}, ` Want a different portfolio? Text your change to the League organizer before ${when}; it switches on that morning. Check your card's "Ideas for the next rebalance" first.`));
+}
+
+// Season progress (L13, Dec 28): week N of the season, the next change day, days to the finish.
+function progressStrip(live) {
+  const start = new Date(live.start).getTime(), end = new Date(live.end).getTime(), now = Date.now();
+  if (now < start || now > end) return null;
+  const weeks = Math.max(1, Math.round((end - start) / (7 * 864e5)));   // 13 for the League, 2 for its practice run
+  const week = Math.min(weeks, Math.floor((now - start) / (7 * 864e5)) + 1), left = Math.ceil((end - now) / 864e5);
+  const next = (live.change_days || []).map(d => new Date(d + "T09:30:00-05:00")).find(d => d.getTime() > now);
+  const fmt = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return el("div", { class: "progress-strip", role: "note" },
+    el("span", {}, el("b", {}, `Week ${week} of ${weeks}`)),
+    next ? el("span", {}, `Next change day: ${fmt(next)}`) : null,
+    el("span", {}, `${left} day${left === 1 ? "" : "s"} to the finish (${fmt(new Date(end))})`),
+    el("div", { class: "pbar", "aria-hidden": "true" }, el("span", { style: `width:${Math.round((now - start) / (end - start) * 100)}%` })));
+}
+
 // A player's gap to the S&P 500 since the player's own first day (sp_base from the site build, Dec 25): a player who
 // joined later is not blamed for what the S&P 500 made before they joined.
 const vsSp = vsSpFair;
@@ -186,6 +214,7 @@ export async function renderFamily() {
       el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
         el("p", {}, `📈 S&P 500: ${bench && bench.started ? pct(bench.return_pct) : "starts " + nyDate(live.start)}`),
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
+    progressStrip(live),
     weekCard(live, players, bench),
     raceBox,
     ...rivalryPanels(live),

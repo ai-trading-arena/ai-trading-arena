@@ -424,7 +424,7 @@ Weekly story
 - [x] **L4 shipped Dec 28 (built-in pair):** Hype Hunter vs The Kneecapper as a tug of war under the race (pairs in reports/league_profiles.json `rivalries`). Left: the data-found rivalries (closest pair, a player vs the bot most like them). **L4: rivalries.** Built in: Hype Hunter vs The Kneecapper, a tug-of-war meter on their five shared stocks
   ("this week the hit list rose 4%: Kneecapper +$2,100, Hype Hunter -$1,900"). Found by the data: the closest pair
   in the standings, and a player vs the bot most like them (overlap measure from arena.recipe).
-- [ ] **L13: season progress strip.** Week 3 of 13, days to the next change window (Feb 1, Mar 1), days to the
+- [x] **L13 shipped Dec 28.** **L13: season progress strip.** Week 3 of 13, days to the next change window (Feb 1, Mar 1), days to the
   finish (Apr 2), and the next market holiday.
 
 Ideas and decisions
@@ -450,7 +450,7 @@ Bots corner
 Layout
 - [ ] **L14: phone-first order.** Weekly story, standings, then the cards; long text collapsed; the race and the
   head-to-head chart stay. Part of the Dec 29-30 UX review (U1).
-- [ ] **L15: banners by date.** After entries close (Jan 2) the entries banner becomes the change-window banner
+- [x] **L15 shipped Dec 28** (entries banner until Jan 2, then a change-day banner in the last week before Feb 1 and Mar 1; checked with a fixed browser clock). **L15: banners by date.** After entries close (Jan 2) the entries banner becomes the change-window banner
   ("Changes for Feb 1 are open until Jan 29"), then the finish countdown.
 
 Weekly family-chat summary (Claude writes it; the owner pastes it into the family chat)

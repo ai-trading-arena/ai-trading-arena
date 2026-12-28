@@ -923,6 +923,8 @@ def build(tick_report: dict | None = None) -> dict:
                  "end": s["end"], "status": status, "starting_cash": s["starting_cash"], "competitors": comps}
         if (s.get("rules") or {}).get("entries_close"):
             entry["entries_close"] = s["rules"]["entries_close"]
+        if isinstance((s.get("rules") or {}).get("change_days"), list):   # the League's monthly change days (L13, L15)
+            entry["change_days"] = [str(d)[:10] for d in s["rules"]["change_days"]][:12]
         if status == "finished":
             entry["awards"] = awards(s, comps)
         elif status == "live":   # award race (Dec 22): who is leading each award right now

@@ -639,3 +639,8 @@ details.allhist > div { margin-top: 12px; }
 .riv-side { display: grid; gap: 1px; } .riv-side.r { text-align: right; }
 .riv-emblem { font-size: 26px; line-height: 1; }
 .riv-call { margin: 8px 0 0; font-weight: 700; }
+/* League season progress (L13, Dec 28) */
+.progress-strip { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; font-size: 13px; color: var(--text-secondary); margin: 0 0 10px; }
+.progress-strip b { color: var(--text-primary); }
+.progress-strip .pbar { flex: 1 1 100%; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress-strip .pbar span { display: block; height: 100%; background: var(--accent); }
