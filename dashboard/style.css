@@ -505,8 +505,6 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
   table.stack td:first-child, table.stack td[colspan] { grid-column: 1 / -1; font-weight: 600; }
   table.stack td[data-label]:not(:first-child)::before { content: attr(data-label); display: block; font-size: 11px; color: var(--text-secondary); font-weight: 400; }
   table.stack td:empty { display: none; }
-  table.holds.stack td:nth-child(2) { grid-column: 1 / -1; color: var(--text-secondary); }
-  table.holds.stack td:nth-child(2)::before { display: none; }
   table.stack .wbar { width: 100%; }
   .scroll:has(> table.stack) { background: none; overflow-x: visible; }
 }
@@ -528,7 +526,8 @@ details.more[open] > summary::before { transform: rotate(90deg); }
 table.pin1 th:first-child, table.pin1 td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-1); box-shadow: 1px 0 0 var(--border); }
 @media (max-width: 600px) { table.pin1 td:first-child { white-space: normal; min-width: 96px; } table.pin1 .key { display: none; } }
 .pending-row td { white-space: normal; }
-table.holds td.small, table.holds th:nth-child(2) { white-space: normal; min-width: 160px; text-align: left; }   /* "What it is" wraps instead of pushing the numbers off screen */
+table.holds td.h-what { white-space: normal; min-width: 0; text-align: left; }   /* name and what it is wrap; the numbers stay on screen */
+table.holds .h-desc { color: var(--text-secondary); font-weight: 400; margin-top: 2px; max-width: 34ch; }
 /* Insights and Crystal Ball's bet timeline (Dec 22) */
 ul.why.ins { margin: 4px 0 8px; } ul.why.ins li { overflow-wrap: anywhere; }
 details.ex { display: inline; } details.ex > summary { display: inline; cursor: pointer; color: var(--accent); font-size: 12px; margin-left: 6px; }
@@ -604,3 +603,20 @@ details.allhist > div { margin-top: 12px; }
 .fam-rule { margin: 0; font-size: 14px; }
 .fam-signoff { margin: 4px 0 0; font-weight: 800; font-size: 15px; }
 .fam-holdings .h-g.flat { color: var(--text-secondary); }
+/* UX review Dec 28: bigger tap targets on phones for fold-out headings and the race replay slider. */
+@media (max-width: 600px) {
+  details > summary { padding-block: 11px; }
+  details.allhist > summary { padding-block: 0; }
+}
+.replay input[type=range] { min-height: 32px; }
+/* UX review Dec 28 (phones): the Leader box and the stat cards line up with every other panel (they were inset 12px
+   more), and a bot card reads rank, name, value on one row instead of the value floating above its name. */
+@media (max-width: 600px) {
+  .hero { margin: 0 0 10px; }
+  .market { padding: 0; }
+  .card { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .card > * { grid-column: 1 / -1; }
+  .card > .rank { grid-column: 1; grid-row: 1; order: 0; font-size: 12px; color: var(--text-secondary); }
+  .card > .name { grid-column: 2; grid-row: 1; }
+  .card > .value { grid-column: 3; grid-row: 1; }
+}

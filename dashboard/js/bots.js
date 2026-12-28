@@ -271,7 +271,10 @@ export function optionCard(x) {
   const X = P => pl + (P - lo) / (hi - lo) * (W - pl - pr), Y = v => pt + (1 - v / maxY) * (H - pt - pb);
   const pts = [lo, K, hi].map(P => `${X(P).toFixed(1)},${Y(payoff(P)).toFixed(1)}`).join(" ");
   const vline = (P, label, cls) => P >= lo && P <= hi ? [svg("line", { x1: X(P), x2: X(P), y1: pt, y2: H - pb, class: "pay-mark " + cls }),
-    svg("text", { x: X(P) + 4, y: pt + 12 + (cls === "be" ? 14 : cls === "today" ? 28 : 0), class: "pay-label" }, label)] : [];
+    // A line in the right part of the chart gets its label on its left, so no label runs off the edge (UX review Dec 28).
+    // "today" sits at the foot of its own line (left of it when there is room), never stacked under the strike's labels.
+    ...(left => [svg("text", { x: left ? X(P) - 4 : X(P) + 4, "text-anchor": left ? "end" : "start",
+      y: cls === "today" ? H - pb - 8 : pt + 12 + (cls === "be" ? 14 : 0), class: "pay-label" }, label)])(cls === "today" ? X(P) - pl > 80 : X(P) > W * 0.6)] : [];
   const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "payoff", role: "img",
       "aria-label": `Value at expiry: $0 up to ${u} at $${K}, then rising. Break-even ${usd(be, 2)}. Today ${usd(S, 2)}.` },
     svg("line", { x1: pl, x2: W - pr, y1: Y(cost), y2: Y(cost), class: "pay-cost" }),
@@ -298,10 +301,11 @@ export const LEARN_BY_BOT = {
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
 export function holdTable(rows) {
-  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "What it is", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
+  return el("div", { class: "scroll" }, stack(el("table", { class: "holds" }, el("thead", {}, el("tr", {}, ...["Holding", "Share", "Value", "Gain"].map(h => el("th", {}, h)))),
     el("tbody", {}, rows.map(r => { const si = symInfo(r.sym); return el("tr", {},
-      el("td", {}, optName(r.sym) ? el("b", {}, optName(r.sym)) : [el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : null]),
-      el("td", { class: "small" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock."),
+      // What it is goes under the name (UX review Dec 28): four columns fit a half-width panel on a tablet.
+      el("td", { class: "h-what" }, optName(r.sym) ? el("b", {}, optName(r.sym)) : [el("b", {}, r.sym), si ? el("div", { class: "muted small" }, si[0]) : null],
+        el("div", { class: "small h-desc" }, si ? si[1] : / /.test(r.sym) ? "An option contract." : "A company stock.")),
       el("td", {}, el("div", { class: "wbar" }, el("span", { style: `width:${Math.min(100, (r.weight || 0) * 100)}%` })), Math.round((r.weight || 0) * 100) + "%"),
       el("td", {}, r.value != null ? usd(r.value) : ""), el("td", {}, r.unrealized != null ? chg(r.unrealized) : "")); })))));
 }

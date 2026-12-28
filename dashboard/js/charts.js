@@ -224,6 +224,9 @@ export function renderRace(s = state.season, box = document.getElementById("race
     const spFairOf = c => c.sp_base ? start * spV / c.sp_base : spV;
     const span = Math.max(0.005, ...lanes.filter(c => c.started).flatMap(c => [Math.abs(valueOn(c, day, s) / start - 1), Math.abs(spFairOf(c) / start - 1)]));
     const vsAt = v => `${50 + 45 * (v / start - 1) / span}%`;
+    // The gray ▼ only for a player who joined after the start (owner, Dec 28): when everyone starts together, as in the
+    // League from Jan 4, the S&P 500's own lane is the yardstick and a ▼ in every lane would just repeat it.
+    const lateJoiner = c => c.started && !c.benchmark && c.sp_base && Math.abs(c.sp_base - start) > start * 0.001;
     const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
     // No goal: a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
     const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
@@ -239,7 +242,7 @@ export function renderRace(s = state.season, box = document.getElementById("race
         el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
           vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
         vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }),
-          c.started && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${vsAt(spFair)}` }) : null, marker)
+          lateJoiner(c) ? el("span", { class: "ghost", title: "Where the S&P 500 would have it since it joined", style: `left:${vsAt(spFair)}` }) : null, marker)
           : el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
         el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start), c.started && !c.pending ? el("small", { class: tiny ? "" : r > 0 ? "up" : "down" }, note) : null));
     }));
@@ -262,7 +265,7 @@ export function renderRace(s = state.season, box = document.getElementById("race
   }
   box.replaceChildren(
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
-      el("p", { class: "muted" }, vs ? "Nobody here has a dollar goal, so the race is against the S&P 500. The line in the middle of each lane is the $100,000 start: right is up, left is down, on one scale for everyone. The gray triangle is where the same money in the S&P 500 would be since that player joined, so a dot right of its triangle is beating the S&P 500."
+      el("p", { class: "muted" }, vs ? "The middle line is the $100,000 start: right is up, left is down. Compare each dot with the S&P 500's lane." + (s.competitors.some(c => c.started && !c.benchmark && c.sp_base && Math.abs(c.sp_base - start) > start * 0.001) ? " A gray ▼ marks where the S&P 500 would have a player who joined late, since their first day." : "")
         : anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The small gray triangle is where the S&P 500 would have it."
         : "Everyone is on the starting line. Each lane ends at that bot's own goal: a short lane is a small goal.")),
     ...[controls, lanesBox].filter(Boolean));

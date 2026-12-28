@@ -66,6 +66,26 @@ LANE_SPILL = """(sel) => [...document.querySelectorAll(sel + ' .lane')].filter(l
 })"""
 
 
+# Layout (UX review Dec 28, backlog U2): text that runs past the screen's edge, unless it sits in a sideways scroller on
+# purpose (chip rows, wide trade tables), and text clipped by overflow: hidden without an ellipsis. Names the element by
+# tag, class and its first words (public site text only).
+LAYOUT = """(sel) => {
+  const root = document.querySelector(sel); if (!root) return [];
+  const W = document.documentElement.clientWidth, out = new Set();
+  const scroller = e => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
+  const desc = e => e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\\s+/)[0] : "") + ' "' + (e.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 24) + '"';
+  for (const e of root.querySelectorAll("*")) {
+    if (!e.offsetParent || e.closest("details:not([open])")) continue;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.width && r.right > W + 1 && !scroller(e)) out.add("runs past the screen edge: " + desc(e));
+    if ((s.overflowX === "hidden" || s.overflowX === "clip") && s.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 2)
+      out.add("text clipped: " + desc(e));
+  }
+  return [...out];
+}"""
+
+
 def league_player_popup_problems(page) -> list[str]:
     """Clicking a League player opens that player's quick view (their portfolio, not a bot's empty template), and its
     button lands on the player's own card on the League tab (Dec 26: it opened Moonshot's profile)."""
@@ -332,6 +352,7 @@ def preview_problems(page, where: str, out: Path, full: bool) -> list[str]:
         if "\u2014" in text:
             problems.append(f"{where}/preview: has an em dash")
     problems += [f"{where}/preview: accessibility: {x}" for x in page.evaluate(A11Y, "#tab-preview")]
+    problems += [f"{where}/preview: layout: {x}" for x in page.evaluate(LAYOUT, "#tab-preview")]
     wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
     if wide > 2:
         problems.append(f"{where}/preview: page scrolls sideways by {wide}px")
@@ -405,6 +426,8 @@ def main(out_dir: str = "out/ui") -> int:
                         wide = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
                         if wide > 2:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: page scrolls sideways by {wide}px")
+                        for x in page.evaluate(LAYOUT, f"#tab-{tab}"):
+                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: layout: {x}")
                         for who in page.evaluate(LANE_SPILL, f"#tab-{tab}"):
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: a race lane's value or note pokes out of its lane ({who})")
                         if len(text.strip()) < 80 or bad:
@@ -430,6 +453,7 @@ def main(out_dir: str = "out/ui") -> int:
                     problems.append(f"{name}/{scheme}/practice wrap-up: looks empty or broken"
                                     + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
                 problems += [f"{name}/{scheme}/practice wrap-up: accessibility: {x}" for x in page.evaluate(A11Y, "#tab-practice")]
+                problems += [f"{name}/{scheme}/practice wrap-up: layout: {x}" for x in page.evaluate(LAYOUT, "#tab-practice")]
                 page.screenshot(path=str(out / f"{name}-{scheme}-practice.png"), full_page=(name == "desktop"))
                 page.click('#tab-practice a[href="#about"]')
                 page.wait_for_timeout(300)

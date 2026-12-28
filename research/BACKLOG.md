@@ -143,7 +143,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
   - **Performance scan:** tick wall time and engine time per step on today's real data (incl. the new status step and the League's option legs), nightly and CI durations, backtest speed, website load size and render time. Targets and regressions as backlog items.
   - **Efficiency scan:** GitHub Actions minutes and runs per day (30-minute off-hours ticks, release check passes), data-branch growth, Pages deploys, Claude scheduled-session usage (overlapping checks), outside API calls per day vs rate limits. Waste to cut as backlog items.
 - [x] **Dec 26 (Fri):** (done Dec 25, the actual Friday: no changes, snapshot committed) first Friday under the 25%-a-week test: the analyst's tuning must run `python -m arena.tuning snapshot` after its changes. Confirm it did.
-- [ ] **Dec 29-30 (owner, Dec 25): whole-site UX review** before opening day. See "Streamlining" U1 below.
+- [x] **Dec 29-30 (owner, Dec 25): whole-site UX review**: done Dec 28 (pulled forward by the owner). See "Streamlining" U1 below.
 - [x] **Dec 28:** (checked Dec 28: `arena.freeze` reports all live and upcoming seasons match their approved settings) season freeze starts enforcing for Season 1 and The League (within 7 days of start). Any rule or fee change after this needs the owner and `python -m arena.freeze --approve`.
 - [ ] **Dec 30:** family text: "entries close Saturday Jan 2" (draft in the session log of Dec 21).
 - [ ] **Dec 31: early read on Moonshot's option model (research only).** Every market-hours update Dec 22-23 had the few real Alpaca quotes near its pick (2 to 4 a day) 35% to 40% below the model price. If that holds through Dec 31, re-run the Moonshot backtest with the model price scaled to match and record what changes (more contracts per dollar); no change to the bot until Season 1 quotes confirm it (the Jan 11 calibration).
@@ -314,14 +314,27 @@ Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site 
 ## Streamlining (owner, Dec 25: "as capacity allows"; none of it changes a trade, a rule or a score)
 
 UX
-- [ ] **U1: whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'
+- [x] **U1 done Dec 28 (pulled forward; owner).** Every tab and the preview and wrap-up screens on a phone (375),
+  a tablet (820) and a desktop, light and dark, on the real practice data: a layout scan plus a look at each screen.
+  Fixed: the bots' holdings table hid Share, Value and Gain off the right of its tablet panel ("What it is" now sits
+  under the name, 4 columns); the practice wrap-up table ran past a phone's edge (Change moved under the value); the
+  Leader box and stat cards on phones sat 12px further in than every other panel; bot cards on phones put the value
+  above its name (now rank, name, value on one row); fold-out headings and the replay slider were 17 to 19px to tap
+  (now about 40); the option chart's strike and break-even labels ran off a phone's edge and "today" stacked under
+  them; the League race had no single scale (one scale now, triangles only for late joiners); League cards moved up
+  under the race; the race explainer went from 7 lines to 2 on a phone.
+  Still open from the review, small: About's "The competitors" is a wall of text on phones (fold each bot); a bot's
+  page header on phones leaves Rank alone on a row; the Leaderboard race lanes on phones are short because Moonshot's
+  $1M goal sets the scale (consider a log scale); the bots' "Copy link" chip is 22px tall (has a larger invisible hit
+  area); the U4 color clash.
+- [ ] **U1 (original note): whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'
   "+$1,451 vs S&P" note running past the card's edge (fixed Dec 25). Every tab on a phone (375 px), a tablet and a
   desktop, light and dark: spacing and alignment (column widths, the value column of every lane and table, card
   padding), type sizes and weights, wrapping and cut-off text, tap targets, empty and pending states, the replay
   slider, the Season 1 preview and the practice wrap-up. Fix what is small; list the rest. Screenshot before and after.
 - [ ] **U4: an 8th League color.** Player colors come from 7 race colors by id, so p08 shares p01's blue (Goody Two
   Shoes and Wizard of Odds). Add colors or vary the shape and dash so no two players look alike; check light and dark.
-- [ ] **U2: layout checks in the website check.** Done for race lanes (Dec 25: `LANE_SPILL` in scripts/ui_smoke.py
+- [x] **U2 done Dec 28** (`LAYOUT` in scripts/ui_smoke.py on every tab, the preview and the wrap-up: text past the screen edge or clipped mid-word fails the check; text inside a deliberate sideways scroller is exempt, so a table that scrolls away its last columns still needs a human look). **U2: layout checks in the website check.** Done for race lanes (Dec 25: `LANE_SPILL` in scripts/ui_smoke.py
   fails when a lane's value or note leaves its lane). Make it general: no text box overflows its card, no element is
   clipped by `overflow: hidden` with text cut mid-word, no two absolutely placed labels overlap. Also take phone
   screenshots of the whole page, not only the first screen, so a review can see the lanes.

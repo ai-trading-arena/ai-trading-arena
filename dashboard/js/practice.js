@@ -9,12 +9,12 @@ function standings(s) {
   const rows = s.standings.map((r, i) => el("tr", {},
     el("td", {}, String(i + 1)),
     el("td", { style: L }, r.name.replace(" (buy & hold)", "")),
-    el("td", {}, usd(r.after_tax)),
-    el("td", {}, pct(r.return_pct)),
+    // Change sits under the value (UX review Dec 28): four columns fit a phone without scrolling sideways.
+    el("td", {}, usd(r.after_tax), el("div", { class: "muted small" }, pct(r.return_pct))),
     el("td", {}, r.benchmark ? "yardstick" : !bench ? "" : Math.abs(r.after_tax - bench.after_tax) < 0.5 ? "even"
       : (r.after_tax > bench.after_tax ? "+" : "-") + usd(Math.abs(r.after_tax - bench.after_tax)))));
   return el("div", { class: "scroll" }, el("table", {},
-    el("thead", {}, el("tr", {}, ...["#", s.kind === "league" ? "Player" : "Bot", "After tax", "Change", "vs S&P 500"].map((h, i) => el("th", i === 1 ? { style: L } : {}, h)))),
+    el("thead", {}, el("tr", {}, ...["#", s.kind === "league" ? "Player" : "Bot", "After tax", "vs S&P 500"].map((h, i) => el("th", i === 1 ? { style: L } : {}, h)))),
     el("tbody", {}, rows)));
 }
 
