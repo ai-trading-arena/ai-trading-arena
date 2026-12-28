@@ -88,3 +88,25 @@ on how they play), `intro` (the message that introduced them in the family chat,
 - Keep `intro` as the family wrote it; edit it only when the owner sends a new one. A new player gets a profile in
   the same commit that adds them to `config/league_roster.json` (`intro` null until the owner sends a message).
 - Ids only as keys, nicknames only in text, no em dashes; the private-words guard checks this file.
+
+## Weekly family-chat summary (every Saturday morning; first one Jan 2 for practice week)
+The owner pastes this into the family chat, so it has to be fun to read on a phone. Owner, Dec 26: "fun, witty".
+1. Numbers: `python -m arena.weekly_league --site ../store/site --season family-league --bots season-1` (in
+   practice: `--season family-practice --bots rehearsal`). Ids only; read nicknames, emblems, taglines, rule names
+   and sign-offs from `reports/league_profiles.json`, and the storylines from `reports/family/storylines.json`.
+2. Write 200 to 300 words in this order, short lines, emoji welcome:
+   - a punny headline about the week's big story ("💎 Blinged Up strikes silver");
+   - the podium (🥇🥈🥉) with each player's week and rank moves (▲2), then one line for everyone else, so nobody is
+     left out;
+   - the top mover and why, in their own voice (the vampire feeds, the Halo Rule, Bench it. Do better.);
+   - the rivalry: Hype Hunter vs The Kneecapper (who collected this week), plus any closest race;
+   - stop of the week: a rule that fired and what happened next (skip if none);
+   - bots corner: one line on the best and worst AI bot of the week;
+   - learn one thing: a term or idea the week showed, in one sentence;
+   - a teaser for next week (a Fed day, a change window, a race to watch) and a sign-off.
+3. Tone: witty and warm, a sports-desk voice. Kind to everyone: tease a strategy, never a person, and never mock a
+   loss (a bad week is "a rough week for the jewelry box", not a joke at someone's expense). No real-money advice,
+   nicknames only, no em dashes, no real names, schools or towns. Numbers rounded and right.
+4. Save it as `reports/family/YYYY-MM-DD.md` (the Saturday's date; the private-words guard checks it), update
+   `reports/family/storylines.json` (streaks, comebacks, firsts, rivalry score: a few lines, ids as keys), and put
+   the text on the owner's private League page as `messages/latest` ({"date", "text"}) so its Copy button has it.

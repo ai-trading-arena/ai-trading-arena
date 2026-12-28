@@ -1,0 +1,5 @@
+{
+  "_doc": "Running storylines for the weekly family-chat summary (backlog S2), keyed by player id, never by name. A few short lines each: streaks, comebacks, firsts, quotes from intros worth calling back. The rivalry tallies Hype Hunter (p06) vs The Kneecapper (p04) by weeks won. Updated by Claude every Saturday with the summary (skill arena-analyst).",
+  "rivalry": {"p04": 0, "p06": 0, "weeks": []},
+  "players": {}
+}

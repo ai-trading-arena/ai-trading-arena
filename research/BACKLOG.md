@@ -150,6 +150,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Dec 30:** run the reset rehearsal on a copy of the real data (`python scripts/reset_rehearsal.py --from-store ../store`, RUNBOOK "Reset rehearsal"). Fix every FAIL line before Jan 2. The Dec 23 run found one: an old "(hidden)" bet name in practice Crystal Ball's holdings history (shown on its practice page).
 - [ ] **Dec 31:** last practice day. Read the practice results for bugs and odd behaviour (each bot traded as its charter says? Crystal Ball bets sensible? League players priced?). Fix by Jan 2.
 - [ ] **Jan 2-3: practice report cards (owner approved, P-20261226-3; built Dec 28).** After the last practice day, `python -m arena.report_card --site ../store/site` (numbers by id), write one plain, kind tip per player for their first monthly change (Feb 1), and write each card to the private League page's `report_cards/<id>` (numbers + `tip`). Then set P-20261226-3 done in the Control room.
+- [ ] **Jan 2 (Sat) morning: the first weekly family-chat summary** (practice week; skill arena-analyst, "Weekly family-chat summary"). Owner sets the tone from this one.
 - [ ] **Jan 2 (Sat):** first-Saturday work card ("December in review", practice). Entries close. Every player is in `config/league_roster.json` on main with CI green (owner decision Dec 25), then the owner runs the roster check (see below) and one Trading tick.
 - [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges.
 - [ ] **Jan 4 (Mon):** opening day. Owner starts the heartbeat by hand at 9:15 AM as a backup; automatic check at 10:20 AM. Evening: practice runs' official finals saved by the nightly.
@@ -438,14 +439,14 @@ Layout
   ("Changes for Feb 1 are open until Jan 29"), then the finish countdown.
 
 Weekly family-chat summary (Claude writes it; the owner pastes it into the family chat)
-- [ ] **S1: the weekly summary, every Saturday morning** (first one Jan 2 for practice week, so the owner can set
+- [x] **S1 built Dec 28** (`arena/weekly_league.py` numbers, the format in skill arena-analyst, `messages/latest` with a Copy button on the private League page). **S1: the weekly summary, every Saturday morning** (first one Jan 2 for practice week, so the owner can set
   the tone). Fun and witty, about 200 to 300 words, emoji welcome, readable on a phone: a punny headline, the podium
   with moves, the biggest mover and why, the rivalry update, the stop of the week, one bot-corner line, one thing
   to learn (a term or idea from that week, in a sentence), and a teaser for next week. Uses each player's voice
   from their intro (the vampire feeds, the Halo rule, Do Better benches a pick), kind to everyone, never mocking a
   loss, nicknames only, no em dashes, no real-money advice. Saved as reports/family/YYYY-MM-DD.md (passes the
   private-words guard) and put on the owner's private League page with a Copy button, so it pastes cleanly.
-- [ ] **S2: storylines that carry over.** A small file of running storylines (rivalries, streaks, comebacks, a
+- [x] **S2 started Dec 28** (`reports/family/storylines.json`, updated with each summary). **S2: storylines that carry over.** A small file of running storylines (rivalries, streaks, comebacks, a
   player's first win, quotes from intros) so each week's message builds on the last instead of starting over.
 - [ ] **S3: the same story on the site.** L1's headline and the summary's highlights come from the same weekly
   numbers, so the chat message and the League tab never disagree.
