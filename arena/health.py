@@ -37,6 +37,30 @@ def warning_key(w: str) -> str:
     return _NUMBER.sub("#", w)
 
 
+_NO_PRICE = re.compile(r"(?:^no quote for |held off trading: no live price for )(.+)$")
+
+
+def _is_crypto(sym: str) -> bool:
+    from . import config
+    try:
+        return config.sym_info(sym)["class"] == "crypto"
+    except (KeyError, TypeError):
+        return sym.endswith("-USD")
+
+
+def expected_offhours(w: str, run: dict) -> bool:
+    """A missing-price warning that is normal (owner approved, Control room P-20261226-1): logged by an update outside
+    market hours, and naming only stocks, funds or options. No stock has a live price overnight, on weekends or on
+    holidays, and holding still is right. Crypto and Crystal Ball warnings still count around the clock."""
+    if run.get("session") in (None, "", "regular"):   # market hours, or an old row that doesn't say: it counts
+        return False
+    m = _NO_PRICE.search(w)
+    if not m:
+        return False
+    syms = [x.strip() for x in m.group(1).replace("...", "").split(",") if x.strip()]
+    return bool(syms) and not any(_is_crypto(x) for x in syms)
+
+
 def phase_medians(runs: list[dict]) -> dict:
     """Median seconds per tick phase (the run log's "phases", Dec 24), over the updates that ran it, slowest first."""
     by: dict[str, list[float]] = {}
@@ -71,10 +95,12 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
     kept = {d.isoformat() for d in tdays}
     market = [r for r in market if r["t"][:10] in kept]
     by_day = Counter(r["t"][:10] for r in market)
-    warn, warn_days = Counter(), {}
+    warn, warn_days, quiet = Counter(), {}, 0
     for r in runs:
         for w in r.get("warnings", []):
-            if w != "no active season":
+            if expected_offhours(w, r):
+                quiet += 1   # tallied, not ranked: an off-hours missing stock price is expected
+            elif w != "no active season":
                 key = warning_key(w)
                 warn[key] += 1
                 warn_days.setdefault(key, set()).add(r["t"][:10])
@@ -95,6 +121,8 @@ def summary(days: int = 7, now: datetime | None = None) -> dict:
         # "count" is still the number of updates that logged it; "days" is how many days it showed up on.
         "top_warnings": [{"text": w, "count": warn[w], "days": len(warn_days[w])}
                          for w in sorted(warn, key=lambda k: (-len(warn_days[k]), -warn[k], k))[:5]],
+        # Missing stock prices outside market hours (P-20261226-1): normal, so counted here instead of ranked above.
+        "expected_offhours": quiet,
     }
     gaps = sorted(o["model_gap_median"] for r in runs for o in (r.get("options") or {}).values() if o.get("model_gap_median") is not None)
     out["option_model_gap"] = round(gaps[len(gaps) // 2], 3) if gaps else None   # real option price / model price - 1

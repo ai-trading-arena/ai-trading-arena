@@ -198,7 +198,9 @@ class Checks:
         if any(w.startswith("price history is stale") for w in ws):
             self.add(WARN, "stale_history", f"Prices: the bots' daily price history is more than {self.sc['prices']['stale_history_days']} "
                      "days old (the nightly job may be failing).")
-        held = [w for w in ws if " held off trading" in w or " waited:" in w or " held: no fresh pick" in w]
+        from .health import expected_offhours   # P-20261226-1: an off-hours missing stock price is expected
+        held = [w for w in ws if (" held off trading" in w or " waited:" in w or " held: no fresh pick" in w)
+                and not expected_offhours(w, last)]
         if held:
             self.add(WARN, "held", "Bots sitting out at the latest update: " + "; ".join(held[:4]) + ".")
         # Crystal Ball's scans today (10 AM to 4 PM ET, every day): more than half skipped means Kalshi trouble.
