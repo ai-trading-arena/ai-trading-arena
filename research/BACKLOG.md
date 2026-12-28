@@ -147,7 +147,7 @@ Code
   positives in a whitelist.
 
 Testing
-- [ ] **T2: suite time.** Profile with `--durations=25`; share more module-scoped dress-rehearsal stores (copied
+- [x] **T2 measured Dec 28, no change:** the parallel suite takes about 60 s; the long pole is three end-to-end walks (reset rehearsal 26 s, season walk 22 s, opening week 15 s) plus the insider-data identity check (14 s). They are the tests most worth having; splitting them would save seconds, not minutes. Revisit if the suite passes 2 minutes. **T2: suite time.** Profile with `--durations=25`; share more module-scoped dress-rehearsal stores (copied
   per test, as test_release_check does) where several tests build the same one; target the slowest tens of seconds.
 
 ## The League page: a fun weekly stop (owner, Dec 26)
