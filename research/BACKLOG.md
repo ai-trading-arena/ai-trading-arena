@@ -327,7 +327,7 @@ UX
   rank on one row. Still open, small: the Leaderboard race lanes on phones are short because Moonshot's
   $1M goal sets the scale (consider a log scale); the bots' "Copy link" chip is 22px tall (has a larger invisible hit
   area); the U4 color clash.
-- [ ] **U1 (original note): whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'
+- [x] **U1 (original note, done Dec 28): whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'
   "+$1,451 vs S&P" note running past the card's edge (fixed Dec 25). Every tab on a phone (375 px), a tablet and a
   desktop, light and dark: spacing and alignment (column widths, the value column of every lane and table, card
   padding), type sizes and weights, wrapping and cut-off text, tap targets, empty and pending states, the replay
@@ -387,7 +387,7 @@ did, what they might change, and how the bots handled the same market. Fun first
 only, no em dashes. The "Try your own recipe" panel is gone (owner, Dec 26). Suggested order: L0, L1, L2, L5, S1, L3, L4.
 
 Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
-- [ ] **L0: cards and popups built from each player's intro, not a collapsed "intro" box.** Today the intro sits in a
+- [x] **(shipped Dec 28, see the L0 line above) L0: cards and popups built from each player's intro, not a collapsed "intro" box.** Today the intro sits in a
   plain "Their intro to the family" fold (boring). Instead, from reports/league_profiles.json:
   - their emblem as the avatar and lane marker (🧛 Volatility Vampire, 💎 Blinged Up, 🔨 The Kneecapper, 🤓 Well,
     Actually..., 🎯 Hype Hunter, 🏆 Do Better, 😇 Goody Two Shoes; Wizard of Odds gets one when a message arrives);
@@ -448,7 +448,7 @@ Bots corner
   color and shape, so a comeback is visible.
 
 Layout
-- [ ] **L14: phone-first order.** Weekly story, standings, then the cards; long text collapsed; the race and the
+- [x] **L14 done Dec 28** (week card, race, rivalry, then the players' cards; awards and charts after). **L14: phone-first order.** Weekly story, standings, then the cards; long text collapsed; the race and the
   head-to-head chart stay. Part of the Dec 29-30 UX review (U1).
 - [x] **L15 shipped Dec 28** (entries banner until Jan 2, then a change-day banner in the last week before Feb 1 and Mar 1; checked with a fixed browser clock). **L15: banners by date.** After entries close (Jan 2) the entries banner becomes the change-window banner
   ("Changes for Feb 1 are open until Jan 29"), then the finish countdown.
@@ -463,5 +463,5 @@ Weekly family-chat summary (Claude writes it; the owner pastes it into the famil
   private-words guard) and put on the owner's private League page with a Copy button, so it pastes cleanly.
 - [x] **S2 started Dec 28** (`reports/family/storylines.json`, updated with each summary). **S2: storylines that carry over.** A small file of running storylines (rivalries, streaks, comebacks, a
   player's first win, quotes from intros) so each week's message builds on the last instead of starting over.
-- [ ] **S3: the same story on the site.** L1's headline and the summary's highlights come from the same weekly
+- [x] **S3 done Dec 28** (the Saturday headline in reports/league_week.json leads the week card; both read the same week). **S3: the same story on the site.** L1's headline and the summary's highlights come from the same weekly
   numbers, so the chat message and the League tab never disagree.
