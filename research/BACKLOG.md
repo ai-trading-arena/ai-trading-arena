@@ -391,7 +391,7 @@ Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
   player's own names with % held and gain since bought; their rule by name; sign-off; card top in their race color.
   Fields live in reports/league_profiles.json (emblem, tagline, labels, rule, signoff). Left: show the rule when it
   fires (L10), a small theme touch per player.
-- [ ] **Bug: "Borrowing $35 on margin" on recipes that never borrow** (seen Dec 26 and Dec 28 on Volatility Vampire,
+- [x] **Fixed Dec 28 (broker.rebalance: unlevered accounts spend at most their cash; tests/test_no_accidental_borrowing.py). Bug: "Borrowing $35 on margin" on recipes that never borrow** (seen Dec 26 and Dec 28 on Volatility Vampire,
   Blinged Up, Goody Two Shoes, Well, Actually...). Likely buying 100% plus fees leaves cash a few dollars below zero,
   which reads as a margin loan. Find where (entry sizing or fees), fix in the engine with a test, so a 100% recipe
   never shows a loan; until then the card line is misleading.

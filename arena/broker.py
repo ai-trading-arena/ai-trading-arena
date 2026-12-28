@@ -616,6 +616,11 @@ class Account:
         used = sum(w * margin_reqs(s)[0] if w > 0 else -w * short_reqs(s, prices[s])[0] for s, w in targets.items())
         if used > 0.98:
             targets = {s: w * 0.98 / used for s, w in targets.items()}
+        # Not asked to borrow (longs add up to 100% or less, no shorts): never spend more than the cash on hand. Each
+        # buy is sized on equity and then pays the spread and fees, so without this a fully invested account slid a few
+        # dollars into a margin loan (Dec 28: League recipes showed "Borrowing $35 on margin").
+        unlevered = (sum(w for w in targets.values() if w > 0) <= 1.0 + 1e-9 and all(w >= 0 for w in targets.values())
+                     and not self.s.get("shorts"))
         mv = self.market_value(prices)
         # Options count as holdings too (they used to be skipped, which re-bought the same option every day).
         cur = {s: v / eq for s, v in mv.items()}
@@ -658,7 +663,7 @@ class Account:
                 cls = config.sym_info(sym)["class"]
                 if options_cash_only and cls == "option":
                     fills += self._raise_cash(min(diff * eq, room * 0.995), prices, when, meta)
-                if cls == "crypto" or (options_cash_only and cls == "option"):
+                if cls == "crypto" or (options_cash_only and cls == "option") or unlevered:
                     room = min(room, max(0.0, self.free_cash() if self.s.get("shorts") else self.cash))
                 spend = min(diff * eq, room * 0.995)
                 if spend > 50:
