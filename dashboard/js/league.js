@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { LEAGUE_SLOTS, avatar, color, el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { LEAGUE_SLOTS, avatar, chartW, color, el, narrow, svg, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -49,6 +49,31 @@ function weekCard(live, players, bench) {
       low !== top && low.d < 0 ? el("li", {}, "🧊 Rough week: ", el("b", {}, who(low.c)), ` ${money(low.d)}. Next week is a new week.`) : null,
       gaps.length ? el("li", {}, "🏁 Closest race: ", el("b", {}, gaps[0].a.c.name), " and ", el("b", {}, gaps[0].b.c.name), `, ${usd(gaps[0].g)} apart`) : null,
       beat != null ? el("li", {}, `📈 ${beat} of ${rows.length} beat the S&P 500 this week (it went ${pctFine(spP)})`) : null));
+}
+
+// Rank over time (backlog L8, Dec 28): each player's place at every close, in their race color, so a comeback shows.
+// A player who hadn't joined yet has no point that day. Emblem and name at the end of each line.
+function rankChart(live, players) {
+  const days = replayDays(live), started = players.filter(c => c.started);
+  if (days.length < 3 || started.length < 3) return null;
+  const ids = players.map(x => x.id).sort(), slot = c => LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
+  const first = c => { const d = state.details[live.id + "/" + c.id], p0 = d && d.curve && d.curve[0]; return p0 ? p0[0].slice(0, 10) : days[0]; };
+  const small = narrow(), n = started.length, W = chartW(720), padL = 8, padR = small ? 34 : Math.min(190, W * 0.38), rowH = 26, H = n * rowH + 20;
+  const X = i => padL + i * (W - padL - padR) / (days.length - 1), Y = r => 12 + r * rowH;
+  const ranks = days.map(d => { const inn = started.filter(c => first(c) <= d).sort((a, b) => valueOn(b, d, live) - valueOn(a, d, live));
+    return Object.fromEntries(inn.map((c, r) => [c.id, r])); });
+  const lines = started.map(c => {
+    const pts = days.map((d, i) => ranks[i][c.id] == null ? null : [X(i), Y(ranks[i][c.id])]).filter(Boolean);
+    const last = pts[pts.length - 1], col = color(slot(c));
+    return [svg("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": 2.5, "stroke-linejoin": "round" }),
+      svg("circle", { cx: last[0], cy: last[1], r: 4, fill: col }),
+      svg("text", { x: last[0] + 8, y: last[1] + 4, class: "rank-label" }, small ? ((c.profile && c.profile.emblem) || c.name.slice(0, 2)) : `${(c.profile && c.profile.emblem) || ""} ${c.name}`.trim(),
+        svg("title", {}, c.name))];
+  });
+  return el("section", { class: "panel rank-chart" }, el("h3", {}, "📊 Places over time"),
+    el("p", { class: "muted small" }, `Each player's place at every close, ${fmtDate(days[0] + "T12:00:00")} to ${fmtDate(days[days.length - 1] + "T12:00:00")}. Top line is first place.`),
+    svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "rank-svg", role: "img", "aria-label": `Places over time for ${n} players; now first: ${[...started].sort((a, b) => b.after_tax - a.after_tax)[0].name}` },
+      ...[...Array(n).keys()].map(r => svg("line", { x1: padL, x2: W - padR, y1: Y(r), y2: Y(r), class: "rank-grid" })), ...lines.flat()));
 }
 
 // Bots corner (backlog L6, Dec 28): how the AI bots handled the same week, from their own race (the practice run
@@ -298,7 +323,7 @@ export async function renderFamily() {
     ...rivalryPanels(live),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.
     (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || []))))(badges(live, players, bench)),
-    ...[botsCorner(live, players), weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),
+    ...[botsCorner(live, players), rankChart(live, players), weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless)."),

@@ -444,7 +444,7 @@ Bots corner
 - [x] **L7 shipped Dec 28** (top mover, N weeks beating the S&P, comeback, steady hands, closest to the S&P; tap to read why; three per card at most). **L7: badges.** Earned on the card, explained on tap: Beat the S&P 4 weeks running, Comeback (up after being
   last), Steady Hands (no stop fired all month), Stop Saved Me, Week's Top Mover, Closest to the S&P. A few per
   player, never a "worst" badge.
-- [ ] **L8: rank over time.** A small bump chart of weekly ranks (players only, optional bots) with each player's
+- [x] **L8 shipped Dec 28** ("Places over time": each player's place at every close in their race color; emblems only on phones). **L8: rank over time.** A small bump chart of weekly ranks (players only, optional bots) with each player's
   color and shape, so a comeback is visible.
 
 Layout

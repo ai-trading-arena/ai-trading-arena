@@ -665,3 +665,8 @@ details.allhist > div { margin-top: 12px; }
 .fam-badge > summary { cursor: pointer; list-style: none; min-height: 24px; display: flex; align-items: center; }
 .fam-badge > summary::-webkit-details-marker { display: none; }
 .fam-badge-why { display: block; font-weight: 400; padding: 2px 0 4px; max-width: 30ch; }
+/* League places over time (L8, Dec 28) */
+.rank-chart h3 { margin: 0 0 4px; }
+.rank-chart .rank-grid { stroke: var(--border); stroke-dasharray: 2 4; }
+.rank-chart .rank-label { font-size: 12px; fill: var(--text-primary); }
+.rank-chart .rank-svg { display: block; max-width: 100%; height: auto; }
