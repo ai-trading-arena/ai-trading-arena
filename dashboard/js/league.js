@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { color, el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { LEAGUE_SLOTS, color, el, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -81,7 +81,7 @@ function rivalryPanels(live) {
 const sinceBought = p => p.cost ? p.unrealized / Math.abs(p.cost) : null;
 function playerCard(c, i, live, bench, players) {
   const pr = c.profile || {}, labels = pr.labels || {};
-  const ids = players.map(x => x.id).sort(), slot = (ids.indexOf(c.id) % 7) + 1;
+  const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
   const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
   const all = (c.positions || []).slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), held = all.slice(0, 8);
   const gap = bench && bench.started && c.started ? vsSp(c, bench) : null;
@@ -227,7 +227,7 @@ export async function renderFamily() {
       el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();
-  const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: (ids.indexOf(c.id) % 7) + 1 }) };
+  const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length] }) };
   renderRace(colored, raceBox);
 }
 

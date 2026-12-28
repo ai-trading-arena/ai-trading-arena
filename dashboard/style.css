@@ -19,6 +19,7 @@
   --series-6: #008a17;
   --series-7: #6a4ce2;
   --series-8: #ec4647;
+  --series-9: #8a5a3c;          /* an 8th League player (U4, Dec 28): warm brown, not the alert red */
   --series-ctx: #c4c8cd;        /* family players not highlighted */
   --series-hl: #191919;         /* the one highlighted family player: ink, thick line, stands apart from every hue */
   --good: #0a7f2e;
@@ -45,6 +46,7 @@
     --series-6: #0aac23;
     --series-7: #9887ef;
     --series-8: #eb6263;
+    --series-9: #c08a63;
     --series-ctx: #4a4f56;
     --up: #4fd18a;
     --down: #ff7a7a;
@@ -577,7 +579,7 @@ details.allhist > div { margin-top: 12px; }
 .pv-bot p { margin: 4px 0; } .pv-goal { font-weight: 600; } .pv-bench { border-style: dashed; }
 /* League "vs S&P" lanes (Dec 25): the gap note ("+$1,451 vs S&P") needs a wider value column than "$101.2K",
    or it runs past the card's right edge. On phones it wraps to two lines inside the column instead. */
-.lane.lane-vs { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 118px; }
+.lane.lane-vs { grid-template-columns: minmax(140px, 215px) minmax(0, 1fr) 118px; }   /* room for the emblem and a full name */
 @media (max-width: 600px) {
   .lane.lane-vs { grid-template-columns: 96px minmax(0, 1fr) 64px; }
   .lane.lane-vs .lane-val small { white-space: normal; line-height: 1.2; }

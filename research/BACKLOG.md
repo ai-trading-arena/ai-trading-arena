@@ -332,7 +332,7 @@ UX
   desktop, light and dark: spacing and alignment (column widths, the value column of every lane and table, card
   padding), type sizes and weights, wrapping and cut-off text, tap targets, empty and pending states, the replay
   slider, the Season 1 preview and the practice wrap-up. Fix what is small; list the rest. Screenshot before and after.
-- [ ] **U4: an 8th League color.** Player colors come from 7 race colors by id, so p08 shares p01's blue (Goody Two
+- [x] **U4 done Dec 28** (--series-9 brown with a star marker; League slots 1-7 and 9, since 8 is the alert red; League lane names get room for the emblem). **U4: an 8th League color.** Player colors come from 7 race colors by id, so p08 shares p01's blue (Goody Two
   Shoes and Wizard of Odds). Add colors or vary the shape and dash so no two players look alike; check light and dark.
 - [x] **U2 done Dec 28** (`LAYOUT` in scripts/ui_smoke.py on every tab, the preview and the wrap-up: text past the screen edge or clipped mid-word fails the check; text inside a deliberate sideways scroller is exempt, so a table that scrolls away its last columns still needs a human look). **U2: layout checks in the website check.** Done for race lanes (Dec 25: `LANE_SPILL` in scripts/ui_smoke.py
   fails when a lane's value or note leaves its lane). Make it general: no text box overflows its card, no element is

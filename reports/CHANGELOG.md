@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: Every League player now has their own color and marker in the race (Goody Two Shoes had Wizard of Odds' blue; the 8th player now gets a brown star), and full names with their emblems fit in the race lanes. Display only.
 - 2026-12-28: The League tab shows where the season stands (week 3 of 13, the next change day, days to the finish), and after entries close the join banner turns into a change-day reminder in the last week before Feb 1 and Mar 1. Display only.
 - 2026-12-28: The League's built-in rivalry gets its own panel: "The hit list", Hype Hunter (who bets five stocks fall) against The Kneecapper (who owns the same five), as a tug of war with each side's week and season in dollars. Display only.
 - 2026-12-28: A battle report on the Rivals panel (owner request): Claude's note on the race with Team Gemini, written every evening in a sports-desk voice, plus the record so far: days each team led at the close, the current streak, the biggest lead each side has held, lead changes, and a small line of the daily gap. The trading update now keeps one row a day of both teams' scores for it. Display only.
