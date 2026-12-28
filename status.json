@@ -1,33 +1,26 @@
 {
  "schema": 1,
- "generated": "2026-12-28T16:11:43-05:00",
- "overall": "FAIL",
- "overall_since": "2026-12-28T16:11:43-05:00",
- "summary": "Actions: the latest 'Trading tick' run failure (1 minutes ago).",
- "verdict": "1 problem, 1 to watch",
- "fail_key": "2026-12-28-c3388abc26c1",
+ "generated": "2026-12-28T16:16:27-05:00",
+ "overall": "WARN",
+ "overall_since": "2026-12-28T16:16:27-05:00",
+ "summary": "Running on the previous code: the newest release failed twice; Claude's checks will fix it (release 7141215c37fe crashed, the latest update ran 748aef431c99; fix forward on main, RUNBOOK section k).",
+ "verdict": "0 problems, 1 to watch",
+ "fail_key": "",
  "day": "trading day",
  "mode": "market",
  "next": "Mon 04:50 PM ET: off-hours: a tick every 30 minutes",
- "stale_warn_after": "2026-12-28T16:42-05:00",
- "stale_fail_after": "2026-12-28T19:57-05:00",
+ "stale_warn_after": "2026-12-28T16:47-05:00",
+ "stale_fail_after": "2026-12-28T20:02-05:00",
  "needs_owner": false,
  "code": "7141215c37fe",
- "content": "7141215c37fe",
+ "content": "45e7b2df984d",
  "rolled_back": true,
  "rollback": {
   "live": "7141215c37fe",
   "previous": "748aef431c99",
-  "at": "2026-12-28T16:11:35-05:00"
+  "at": "2026-12-28T16:16:17-05:00"
  },
  "checks": [
-  {
-   "id": "run:tick.yml",
-   "level": "FAIL",
-   "text": "Actions: the latest 'Trading tick' run failure (1 minutes ago).",
-   "since": "2026-12-28T16:11:43-05:00",
-   "needs_owner": false
-  },
   {
    "id": "rollback",
    "level": "WARN",
