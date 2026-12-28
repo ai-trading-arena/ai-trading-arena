@@ -110,3 +110,6 @@ The owner pastes this into the family chat, so it has to be fun to read on a pho
 4. Save it as `reports/family/YYYY-MM-DD.md` (the Saturday's date; the private-words guard checks it), update
    `reports/family/storylines.json` (streaks, comebacks, firsts, rivalry score: a few lines, ids as keys), and put
    the text on the owner's private League page as `messages/latest` ({"date", "text"}) so its Copy button has it.
+5. Put the punny headline in `reports/league_week.json` under the season id (`{"family-league": {"date":
+   "YYYY-MM-DD", "headline": "..."}}`): it leads the "This week in The League" card on the public League tab for
+   8 days (nicknames only, under 200 characters).

@@ -62,6 +62,17 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
     return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
 
 
+def _league_week_headlines() -> dict:
+    """Claude's headline for each League season's week, written with the Saturday family summary
+    (reports/league_week.json: {"<season id>": {"date": "YYYY-MM-DD", "headline": "..."}}). Strings only, capped."""
+    raw = _load_optional(REPORTS_DIR / "league_week.json", {}, lambda v: isinstance(v, dict))
+    out = {}
+    for sid, v in raw.items():
+        if isinstance(sid, str) and not sid.startswith("_") and isinstance(v, dict) and isinstance(v.get("headline"), str):
+            out[sid[:40]] = {"date": str(v.get("date") or "")[:10], "headline": v["headline"][:200]}
+    return out
+
+
 def _league_profile(cid: str) -> dict | None:
     """A League player's profile from reports/league_profiles.json (owner, Dec 26): the style line, the intro message
     from the family chat (a list of lines, "" between paragraphs) and Claude's latest note. Only those fields, only
@@ -907,6 +918,7 @@ def build(tick_report: dict | None = None) -> dict:
         store.write_site("practice_wrapup.json", wrap)   # the About tab's "Practice wrap-up" (#practice) reads it
     _drop_recipe_prices()
     out["report"] = _latest_report()
+    out["league_week"] = _league_week_headlines()
     out["market"] = _market()
     out["market_day"] = market_day(now)   # the Leaderboard's holiday / half-day / weekend banner
     out["events"] = _events()

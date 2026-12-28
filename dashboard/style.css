@@ -620,3 +620,11 @@ details.allhist > div { margin-top: 12px; }
   .card > .name { grid-column: 2; grid-row: 1; }
   .card > .value { grid-column: 3; grid-row: 1; }
 }
+/* This week in The League (L1, Dec 28) */
+.week-card .week-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.week-card h2 { margin: 0; font-size: 17px; }
+.week-head { font-size: 18px; font-weight: 700; margin: 8px 0 10px; text-wrap: balance; }
+.podium { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.podium li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 15px; }
+.podium .medal { font-size: 20px; margin-right: 2px; }
+.week-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }

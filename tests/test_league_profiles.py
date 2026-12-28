@@ -51,3 +51,11 @@ def test_committed_profiles_file():
         assert set(p) <= {"style", "intro", "latest", "emblem", "tagline", "labels", "rule", "signoff"} and isinstance(p["style"], str)
     for pid, comp in roster.items():   # every holding has the player's own label (L0)
         assert set(comp["params"]["holdings"]) <= set(doc["players"][pid].get("labels") or {}), pid
+
+
+def test_league_week_headlines(tmp_path, monkeypatch):
+    (tmp_path / "league_week.json").write_text(json.dumps({
+        "_doc": "x", "family-league": {"date": "2027-01-09", "headline": "Qx strikes silver", "extra": 1},
+        "bad": {"headline": 5}, "family-practice": "no"}))
+    monkeypatch.setattr(site, "REPORTS_DIR", tmp_path)
+    assert site._league_week_headlines() == {"family-league": {"date": "2027-01-09", "headline": "Qx strikes silver"}}

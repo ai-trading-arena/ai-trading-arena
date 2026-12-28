@@ -413,7 +413,7 @@ Player identity (first: owner, Dec 26: "use the info to jazz up the entries")
   never shows a loan; until then the card line is misleading.
 
 Weekly story
-- [ ] **L1: "This week in The League" card at the top.** A one-line headline in Claude's voice ("Blinged Up struck
+- [x] **L1 shipped Dec 28** (league.js `weekCard`, computed in the browser from the race's curves; Claude's Saturday headline from reports/league_week.json via site.league_week; rank moves hidden when everyone was level a week ago). **L1: "This week in The League" card at the top.** A one-line headline in Claude's voice ("Blinged Up struck
   silver"), the podium with rank changes (▲2, ▼1), the week's biggest mover, the closest race, and how many players
   beat the S&P 500 this week. Rebuilt every Friday from the week's closes; the daily view shows "today so far".
 - [ ] **L2: "My week" on each player's card.** Week and season vs the S&P 500, their best and worst holding of the
