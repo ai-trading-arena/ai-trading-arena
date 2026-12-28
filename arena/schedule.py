@@ -106,12 +106,6 @@ def market_window(d: date) -> tuple[datetime, datetime] | None:
     return at(d, hb["market_from"]), end
 
 
-def in_market_mode(now: datetime) -> bool:
-    t = now.astimezone(cal.ET)
-    w = market_window(t.date())
-    return bool(w and w[0] <= t < w[1])
-
-
 def _days_match(spec: str, d: date) -> bool:
     if spec == "trading":
         return cal.is_trading_day(d)

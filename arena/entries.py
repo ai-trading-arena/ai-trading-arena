@@ -28,7 +28,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 
 from . import config, store
@@ -228,8 +228,3 @@ def record(day: str | None = None, root: Path | None = None) -> list[str]:
 def override_line(cid: str, comps: dict, day: str | None = None) -> str:
     """The entries_overrides entry that would accept this player as it is in the roster today."""
     return json.dumps({"id": cid, "recipe": _in_effect(comps[cid], day or today())})
-
-
-def is_closed(season: dict, day: date | str | None = None) -> bool:
-    close = closes(season)
-    return bool(close) and str(day or today()) > close

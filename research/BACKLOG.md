@@ -143,7 +143,7 @@ Code
 - [ ] **C2: one source for the fast paths.** `strategies._LATEST` keeps a second, faster copy of each strategy's
   last-day logic, held equal by tests/test_latest_targets.py. Look at computing the full-history targets once per
   update and caching them (the panel is already shared), so each strategy has one implementation.
-- [ ] **C3: dead code pass.** Run vulture (pinned, dev only) once, remove what is truly unused, and note any false
+- [x] **C3 done Dec 28** (vulture once, not added to the project: removed entries.is_closed, schedule.in_market_mode, health.EXPECTED_PER_DAY; kept on purpose: options.bs_delta (option math used in research), predict.SKIP_REASONS / DECIDE_REASONS (Crystal Ball's reason vocabulary), stub-lambda arguments in dry_run and reset_rehearsal (they match real signatures)). **C3: dead code pass.** Run vulture (pinned, dev only) once, remove what is truly unused, and note any false
   positives in a whitelist.
 
 Testing
