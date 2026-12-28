@@ -83,3 +83,4 @@
 {"time":"2026-12-27T19:40:15-05:00","side":"settle","sym":"KXNFLGAME-26DEC27SFKC-SF:no","qty":16930,"price":1.0,"fees":0.0,"gain":9873.57,"reason":"settled: won","title":"San Francisco wins"}
 {"time":"2026-12-27T20:10:17-05:00","side":"settle","sym":"KXNHLGAME-26DEC27NYRSTL-STL:no","qty":5956,"price":1.0,"fees":0.0,"gain":3172.61,"reason":"settled: won","title":"St. Louis wins"}
 {"time":"2026-12-27T21:39:57-05:00","side":"settle","sym":"KXNBAGAME-26DEC27ATLSAS-ATL:yes","qty":15054,"price":0.0,"fees":0.0,"gain":-6579.39,"reason":"settled: lost","title":"Atlanta wins"}
+{"time":"2026-12-27T23:55:14-05:00","side":"settle","sym":"KXNFLGAME-26DEC27JACDAL-JAC:no","qty":35953,"price":0.0,"fees":0.0,"gain":-13889.26,"reason":"settled: lost","title":"Jacksonville wins"}
