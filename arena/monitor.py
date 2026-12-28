@@ -188,7 +188,7 @@ class Checks:
                      "Yahoo's backup prices (about 15 minutes behind) were used. Check the Alpaca keys and status.")
         elif last.get("source") == "yahoo (backup)":
             self.add(WARN, "backup_prices", "Prices: Alpaca failed at the latest update; Yahoo's backup prices (about 15 minutes behind) were used.")
-        if any("roster file" in w or "roster secret" in w for w in ws):   # "secret": run logs before Dec 25
+        if any("roster file" in w for w in ws):
             self.add(FAIL, "roster", "The League: the player list (config/league_roster.json) could not be read, so the players are sitting out. "
                                      "Fix the file; the Roster check names the problem by player id.")
         late = [w.split(": ", 1)[-1] for w in ws if "after entries closed" in w or "outside the monthly change window" in w]

@@ -43,7 +43,7 @@ def assert_private(out):
 def test_sample_roster_passes(monkeypatch, capsys):
     code, out = run(monkeypatch, capsys, SAMPLE_LEAGUE)
     assert code == 0, out
-    assert "\n1 players OK\n" in out   # stdout ends there; the transition warning (stderr) follows
+    assert "\n1 players OK\n" in out
     assert_private(out)
 
 

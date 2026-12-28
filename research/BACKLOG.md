@@ -345,7 +345,7 @@ UX
   a lane got a `vs` class on Dec 25 (caught in the screenshot, renamed `lane-vs`).
 
 Architecture
-- [ ] **A1: transition-code sweep.** List every temporary path ("transition", "remove once", "until", dated shims)
+- [x] **A1 done Dec 28:** swept arena/, scripts/, workflows, dashboard and tests for transition, "remove once", TODO and dated shims; only two leftovers from the FAMILY_LEAGUE move remained (a monitor match for pre-Dec 25 log text, a test comment), both removed. **A1: transition-code sweep.** List every temporary path ("transition", "remove once", "until", dated shims)
   in arena/, scripts/ and workflows with the condition that ends it; remove those whose condition has passed, and
   add a test that fails on a "remove once" comment older than 30 days so shims can't linger.
 - [ ] **A2: one place per fact in the docs.** The roster rule was written in seven places (CLAUDE.md, ARCHITECTURE,

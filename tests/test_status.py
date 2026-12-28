@@ -282,7 +282,7 @@ def test_status_file_ids_only_since_and_needs_owner(tmp_path, monkeypatch):
     now = datetime(2026, 12, 22, 14, 0, tzinfo=cal.ET)
     monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file(json.dumps({"competitors": {"p01": {"name": "Qxnick Zed"}}})))
     monkeypatch.setenv("PRIVATE_WORDS", "Qxsecret")
-    w = ["Qxnick Zed skipped this update: ValueError", "League practice: the player list (roster secret) could not be read, so its players sat out this update",
+    w = ["Qxnick Zed skipped this update: ValueError", "League practice: the player list (roster file) could not be read, so its players sat out this update",
          "Qxbot held off trading: Qxsecret price missing"]
     rows = [{"t": (now - timedelta(minutes=m)).isoformat(), "session": "regular", "source": "alpaca", "warnings": w} for m in (23, 8)]
     store, root = make_arena(tmp_path, monkeypatch, now, rows=rows)

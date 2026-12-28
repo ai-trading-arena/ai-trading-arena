@@ -89,7 +89,7 @@ def test_latest_tick_warnings_become_plain_lines(arena):
     store, root = arena
     t = (NOW - timedelta(minutes=5)).isoformat()
     w = ["no prices from any source, so nobody traded this update", "Qxbot held off trading: no live price for QQQ",
-         "League practice: the player list (roster secret) could not be read, so its players sat out this update"]
+         "League practice: the player list (roster file) could not be read, so its players sat out this update"]
     with (store / "runs" / "2026-12.jsonl").open("a") as f:
         f.write(json.dumps({"t": t, "source": None, "warnings": w}) + "\n")
     lv = _levels(_run(root))
