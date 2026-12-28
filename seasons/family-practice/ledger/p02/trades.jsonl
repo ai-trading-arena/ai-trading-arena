@@ -1,3 +1,5 @@
 {"time":"2026-12-21T10:22:48-05:00","sym":"GLD","side":"BUY","qty":90.51412,"price":331.5063,"ref":331.44,"fees":0.0,"reason":"entry"}
 {"time":"2026-12-21T10:22:48-05:00","sym":"BTC-USD","side":"BUY","qty":0.777106,"price":45083.9179,"ref":45038.879,"fees":87.59,"reason":"entry"}
 {"time":"2026-12-21T10:22:48-05:00","sym":"SOXL","side":"BUY","qty":830.761927,"price":42.1511,"ref":42.13,"fees":0.0,"reason":"entry"}
+{"time":"2026-12-28T09:45:58-05:00","sym":"BTC-USD","side":"SELL","qty":0.0689147145,"price":48347.5936699985,"ref":48395.99,"fees":8.329652,"reason":"rebalance","dp":10,"gain":208.82}
+{"time":"2026-12-28T09:45:58-05:00","sym":"SOXL","side":"BUY","qty":93.4294310287,"price":37.1038180066,"ref":37.085,"fees":0.0,"reason":"rebalance","dp":10}
