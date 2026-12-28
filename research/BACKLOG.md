@@ -323,8 +323,8 @@ UX
   (now about 40); the option chart's strike and break-even labels ran off a phone's edge and "today" stacked under
   them; the League race had no single scale (one scale now, triangles only for late joiners); League cards moved up
   under the race; the race explainer went from 7 lines to 2 on a phone.
-  Still open from the review, small: About's "The competitors" is a wall of text on phones (fold each bot); a bot's
-  page header on phones leaves Rank alone on a row; the Leaderboard race lanes on phones are short because Moonshot's
+  Done later Dec 28: About's "The competitors" folds per bot; a bot's page header on phones shows value, change and
+  rank on one row. Still open, small: the Leaderboard race lanes on phones are short because Moonshot's
   $1M goal sets the scale (consider a log scale); the bots' "Copy link" chip is 22px tall (has a larger invisible hit
   area); the U4 color clash.
 - [ ] **U1 (original note): whole-site UX review (next week, Dec 29-30, before opening day).** Prompted by the League lanes'

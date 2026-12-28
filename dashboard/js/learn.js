@@ -138,6 +138,9 @@ export function renderAboutBots() {
   const box = document.getElementById("about-bots"), pers = state.summary.personalities || {};
   const s = state.summary.seasons.find(x => x.mode === "official") || state.summary.seasons[0];
   if (!box || !s) return;
+  // One fold-out per bot (UX review Dec 28): on a phone the full list was a wall of text.
   box.replaceChildren(...s.competitors.filter(c => pers[c.id] && (pers[c.id].strategy || pers[c.id].bio)).map(c =>
-    el("li", {}, el("strong", {}, c.name.replace(" (buy & hold)", "") + ":"), " ", pers[c.id].strategy || pers[c.id].bio)));
+    el("li", {}, el("details", { class: "about-bot" }, el("summary", {}, el("span", { "aria-hidden": "true" }, (pers[c.id].avatar || "") + " "),
+      el("strong", {}, c.name.replace(" (buy & hold)", "")), pers[c.id].tagline ? el("span", { class: "muted" }, `: ${pers[c.id].tagline}`) : null),
+      el("p", {}, pers[c.id].strategy || pers[c.id].bio)))));
 }
