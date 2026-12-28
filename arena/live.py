@@ -254,6 +254,32 @@ def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dic
     return tgt, None
 
 
+def catch_up(t: Tick, acct: Account, p: dict, tradable: dict, meta: dict) -> int:
+    """A League recipe's holding that had no live price at the day's decision (thin over-the-counter shares such as
+    VWDRY, SBGSY and LVMUY often have none at 9:45) is bought at a later market-hours update once it has one, instead
+    of waiting in cash for the next monthly rebalance (Dec 28: Do Better's LVMH and Goody Two Shoes' Vestas sat in
+    cash). Only the missing holdings trade: everything held keeps its weight, nothing is sold, no borrowing. Returns
+    the number of holdings bought."""
+    if p.get("type") != "recipe" or not t.regular or t.now.time() < DECISION_TIME or not acct.s.get("last_decision"):
+        return 0
+    held, resting = set(acct.positions()), set(acct.s.get("stopped") or {}) | set(acct.s.get("parked") or {})
+    missing = {k: w for k, w in (acct.s.get("last_targets") or {}).items()
+               if not k.startswith("_") and w > 0.01 and k not in held and k not in resting and tradable.get(k)}
+    eq = acct.equity(tradable) if missing else 0.0
+    if eq <= 0:
+        return 0
+    # Buy straight from cash (not a rebalance, which would also reset stop and park records): never more than the cash.
+    scale = min(1.0, max(0.0, acct.cash * 0.99) / (eq * sum(missing.values())))
+    bought = 0
+    for k in sorted(missing):
+        amt = missing[k] * scale * eq
+        if amt > 50:
+            m = meta.get(k, {})
+            if acct.trade(k, amt / tradable[k], tradable[k], t.ts, "entry", m.get("adv"), m.get("vol")):
+                bought += 1
+    return bought
+
+
 def apply_plan(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dict, tgt: dict,
                marks: dict, tradable: dict, meta: dict) -> None:
     """Rebalance toward today's targets and record the day's decision and holdings."""
@@ -320,6 +346,8 @@ def run_competitor(t: Tick, s: dict, cid: str, comp: dict, st: dict | None, star
             t.report["warnings"].append(warning)
         if tgt is not None:
             apply_plan(t, s, cid, comp, acct, p, tgt, marks, tradable, meta)
+        elif not warning:
+            catch_up(t, acct, p, tradable, meta)
     return record(s, cid, acct, after_tax_value(acct), n_trades, ended, t.ts)
 
 
