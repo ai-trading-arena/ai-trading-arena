@@ -217,7 +217,13 @@ export function renderRace(s = state.season, box = document.getElementById("race
   const drawLanes = day => {
     const spV = bench ? valueOn(bench, day, s) : start;
     const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
-    const vals = lanes.map(c => valueOn(c, day, s)), span = Math.max(start * 0.005, ...lanes.filter(c => c.started).map(c => Math.abs(valueOn(c, day, s) - (c.sp_base ? start * spV / c.sp_base : spV))));
+    const vals = lanes.map(c => valueOn(c, day, s));
+    // One scale for every lane (owner, Dec 28: the dots weren't in proportion): the middle is the $100,000 start, a dot
+    // sits at its gain or loss since then, and each lane's gray tick is the S&P 500 over that player's own days.
+    // Zoomed so the biggest move, a dot or a tick, reaches the lane's edge (never less than half a percent).
+    const spFairOf = c => c.sp_base ? start * spV / c.sp_base : spV;
+    const span = Math.max(0.005, ...lanes.filter(c => c.started).flatMap(c => [Math.abs(valueOn(c, day, s) / start - 1), Math.abs(spFairOf(c) / start - 1)]));
+    const vsAt = v => `${50 + 45 * (v / start - 1) / span}%`;
     const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
     // No goal: a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
     const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
@@ -226,13 +232,14 @@ export function renderRace(s = state.season, box = document.getElementById("race
       const v = valueOn(c, day, s), spFair = c.sp_base ? start * spV / c.sp_base : spV;
       const r = vs ? (c.started ? v - spFair : 0) : v / start - 1;
       const len = vs ? 100 : Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
-      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? 50 + 45 * r / span + "%" : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
+      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? vsAt(v) : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
       const ghost = bench && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(spV, start, top))}` }) : null;
-      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? "the line" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r)) + " vs S&P") : pctFine(r);
+      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? pctFine(v / start - 1) + " since start" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r)) + " vs S&P") : pctFine(r);
       return el("button", { class: "lane" + (vs ? " lane-vs" : "") + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note.replace(" vs S&P", "") + " vs the S&P 500" : ""}` },
         el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
           vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
-        vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }), marker)
+        vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }),
+          c.started && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${vsAt(spFair)}` }) : null, marker)
           : el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
         el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start), c.started && !c.pending ? el("small", { class: tiny ? "" : r > 0 ? "up" : "down" }, note) : null));
     }));
@@ -255,7 +262,7 @@ export function renderRace(s = state.season, box = document.getElementById("race
   }
   box.replaceChildren(
     el("div", { class: "race-head" }, el("h2", {}, "The race"),
-      el("p", { class: "muted" }, vs ? "Nobody here has a dollar goal, so the race is against the S&P 500: the line in the middle of each lane. Right of it is ahead of the S&P 500, left is behind, zoomed to fit the gaps."
+      el("p", { class: "muted" }, vs ? "Nobody here has a dollar goal, so the race is against the S&P 500. The line in the middle of each lane is the $100,000 start: right is up, left is down, on one scale for everyone. The gray triangle is where the same money in the S&P 500 would be since that player joined, so a dot right of its triangle is beating the S&P 500."
         : anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The small gray triangle is where the S&P 500 would have it."
         : "Everyone is on the starting line. Each lane ends at that bot's own goal: a short lane is a small goal.")),
     ...[controls, lanesBox].filter(Boolean));
