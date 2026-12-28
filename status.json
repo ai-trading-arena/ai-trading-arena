@@ -1,15 +1,15 @@
 {
  "schema": 1,
- "generated": "2026-12-28T06:10:24-05:00",
- "overall": "WARN",
- "overall_since": "2026-12-28T04:10:30-05:00",
- "summary": "Bots sitting out at the latest update: p03 held off trading: no live price for AGQ, SIL.",
- "verdict": "0 problems, 1 to watch",
+ "generated": "2026-12-28T06:40:29-05:00",
+ "overall": "OK",
+ "overall_since": "2026-12-28T06:40:29-05:00",
+ "summary": "All systems normal",
+ "verdict": "All OK",
  "fail_key": "",
  "day": "trading day",
  "mode": "offhours",
  "next": "Mon 09:00 AM ET: market mode: a tick every 15 minutes (first by 09:05) until 16:50",
- "stale_warn_after": "2026-12-28T08:03-05:00",
+ "stale_warn_after": "2026-12-28T08:33-05:00",
  "stale_fail_after": "2026-12-28T09:30-05:00",
  "needs_owner": false,
  "code": "f27beb126a87",
@@ -17,13 +17,6 @@
  "rolled_back": false,
  "rollback": null,
  "checks": [
-  {
-   "id": "held",
-   "level": "WARN",
-   "text": "Bots sitting out at the latest update: p03 held off trading: no live price for AGQ, SIL.",
-   "since": "2026-12-28T04:10:30-05:00",
-   "needs_owner": false
-  },
   {
    "id": "tick_age",
    "level": "OK",
