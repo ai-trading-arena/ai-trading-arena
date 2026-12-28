@@ -717,7 +717,13 @@ def _tick(now: datetime | None = None) -> dict:
 
 if __name__ == "__main__":
     import json
+    import os
 
+    # CHAOS TEST (owner approved Dec 28, RUNBOOK k): crash only inside the real Trading tick workflow, so CI's tests
+    # and release check pass and the release reaches live; two crashed ticks in a row must then save on live-previous.
+    # Claude reverts this commit right after the test. Do not fix forward.
+    if os.environ.get("GITHUB_WORKFLOW") == "Trading tick" and os.environ.get("ARENA_DRY_RUN_AT") is None:
+        raise RuntimeError("chaos test: deliberate crash to test the automatic rollback (owner approved, RUNBOOK k)")
     when = datetime.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
     rep = tick(when)
     # Action logs are public: leave private leagues out of the printed report (warnings name League players by id).
