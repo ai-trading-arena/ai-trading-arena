@@ -125,6 +125,14 @@ function playerCard(c, i, live, bench, players) {
     })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
     all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
+    // Stop tracker (L10): what each stop that fired did, in the player's own rule name.
+    (c.stops || []).length ? el("ul", { class: "fam-stops" }, c.stops.slice().reverse().map(x => {
+      const nm = name(x.sym).split(":")[0], when = fmtDate(x.day + "T12:00:00"), px = v => usd(v, v < 10 ? 2 : 0);
+      const verdict = Math.abs(x.saved) < 1 ? "about even" : x.saved > 0 ? `saved ${usd(x.saved)}` : `cost ${usd(-x.saved)}`;
+      return el("li", {}, `${(pr.rule && pr.rule.name) || "Safety net"} ${x.short ? "bought back" : "sold"} ${nm} on ${when} at ${px(x.price)}; `,
+        x.how === "bought back" ? `${x.short ? "the bet came back" : "it came back"} at ${px(x.later)}: ` : `it's at ${px(x.later)} now: `,
+        el("b", { class: Math.abs(x.saved) < 1 ? "" : x.saved > 0 ? "up" : "down" }, verdict), x.how === "now" ? " so far." : ".");
+    })) : null,
     c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
     el("details", { class: "ideas" }, el("summary", {}, "💡 Ideas for the next rebalance"),
       c.ideas && (c.ideas.ideas || []).length ? [el("ul", {}, c.ideas.ideas.map(x => el("li", {}, x))),

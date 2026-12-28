@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: League cards now say what each safety net did when it fired, in the player's own words: "The Halo Rule sold Moderna on Dec 30 at $42; it's at $36 now: saved $650 so far", or what it cost when the price bounced back. Display only.
 - 2026-12-28: A "Bots corner" on the League tab: how each AI bot did this week, with its diary line in its own words, and the best bot against the best player ("the family wins this round"). Display only.
 - 2026-12-28: Every League player now has their own color and marker in the race (Goody Two Shoes had Wizard of Odds' blue; the 8th player now gets a brown star), and full names with their emblems fit in the race lanes. Display only.
 - 2026-12-28: The League tab shows where the season stands (week 3 of 13, the next change day, days to the finish), and after entries close the join banner turns into a change-day reminder in the last week before Feb 1 and Mar 1. Display only.

@@ -91,6 +91,36 @@ def _league_week_headlines() -> dict:
     return out
 
 
+def stop_tracker(trades: list, closes=None, limit: int = 5) -> list:
+    """What each stop that fired did for a League player (backlog L10, Dec 28): the newest `limit` stop sales, each with
+    the price it sold at and the price after: the buy-back price if the holding came back, else the latest close. A
+    positive `saved` means selling avoided that much loss; negative means the price recovered and the stop cost money.
+    Shorts work the other way round (a short's stop buys back). Prices only from the account's own trades and
+    data/history closes. `closes` (tests): {symbol: latest close}."""
+    stops = [t for t in trades if "stop" in str(t.get("reason") or "") and t.get("price") and t.get("qty")]
+    if not stops:
+        return []
+    stops = stops[-limit:]
+    if closes is None:
+        from .insights import _closes
+        df = _closes(sorted({t["sym"] for t in stops} | {"SPY"}))
+        closes = {} if df is None else {s: float(df[s].dropna().iloc[-1]) for s in df.columns if df[s].notna().any()}
+    out = []
+    side = lambda x: str(x.get("side") or "").upper()   # noqa: E731  ledger sides: BUY, SELL, SHORT, COVER
+    for t in stops:
+        sold_short_back = side(t) == "COVER"   # a short's stop buys it back; it comes back as a new SHORT
+        again = ("SHORT",) if sold_short_back else ("BUY",)
+        after = next((x for x in trades if x.get("sym") == t["sym"] and x.get("time", "") > t["time"] and side(x) in again), None)
+        later, how = (float(after["price"]), "bought back") if after else (closes.get(t["sym"]), "now")
+        if not later:
+            continue
+        q, p = abs(float(t["qty"])), float(t["price"])
+        saved = q * (later - p) if sold_short_back else q * (p - later)
+        out.append({"sym": t["sym"], "day": str(t["time"])[:10], "price": round(p, 4), "later": round(later, 4),
+                    "how": how, "saved": round(saved, 2), "short": sold_short_back})
+    return out
+
+
 def _league_profile(cid: str) -> dict | None:
     """A League player's profile from reports/league_profiles.json (owner, Dec 26): the style line, the intro message
     from the family chat (a list of lines, "" between paragraphs) and Claude's latest note. Only those fields, only
@@ -137,6 +167,8 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     if not st:
         start = season["starting_cash"]
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
+    if comp.get("owner") == "family":
+        base["stops"] = stop_tracker(st.get("trades") or [])
     if st.get("kind") == "event":
         return _event_competitor(season, cid, base, st)
     acct = Account(state=st)

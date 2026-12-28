@@ -431,7 +431,7 @@ Ideas and decisions
 - [ ] **L5: ideas as cards with numbers.** Claude's monthly ideas (reports/league_ideas.json) become cards: the idea
   in one sentence, a "what if" backtest line next to the player's current recipe, and a countdown to the change
   window. A short "Players considering a change" line if the owner marks one.
-- [ ] **L10: stop tracker.** Every stop or escape hatch that fired, and what happened next: "Halo rule saved $640
+- [x] **L10 shipped Dec 28** (site.stop_tracker: each stop's sale price vs the buy-back or latest close; one line per stop on the card in the player's own rule name; none has fired in practice yet). **L10: stop tracker.** Every stop or escape hatch that fired, and what happened next: "Halo rule saved $640
   (Moderna kept falling)" or "cost $210 (it bounced back)". Teaches what stops are for, from real events.
 - [ ] **L12: what's coming for your holdings.** Earnings dates for held stocks and the Fed and CPI days
   (data/events.json) in the next week: "Costco reports Thursday; Goody Two Shoes holds 10%". Needs an earnings
