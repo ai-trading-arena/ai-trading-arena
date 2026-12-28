@@ -28,3 +28,19 @@ def test_whale_picks_clusters_by_filing_date_and_refreshes_monthly(monkeypatch):
     assert set(feb) == {"AAA", "SPY"} and abs(feb["AAA"] - 0.25) < 1e-9
     assert t[26] == feb                          # held all month, no daily churn
     assert "BBB" not in t[-1]                    # Feb 20-21 cluster waits for the March refresh
+
+
+def test_skip_ipo_days_drops_filings_right_after_listing():
+    """Research W5 knob (off by default): a filing within skip_ipo_days of the first price doesn't count."""
+    import pandas as pd
+    from arena.strategies import whale_picks
+    day = pd.Timestamp("2026-03-31")
+    df = pd.DataFrame({"filed": pd.to_datetime(["2026-03-10"] * 3), "ticker": ["QXNEW"] * 3,
+                       "owner": ["a", "b", "c"], "role": ["officer"] * 3, "value": [500_000.0] * 3,
+                       "title": [""] * 3, "issuer_cik": [""] * 3, "price": [10.0] * 3,
+                       "shares_out": [float("nan")] * 3, "mcap": [float("nan")] * 3})
+    close, adv = pd.Series({"QXNEW": 20.0}), pd.Series({"QXNEW": 5e7})
+    p = {"min_insiders": 3, "min_usd": 1e6, "min_price": 5, "min_dollar_volume": 2e7, "top_n": 8}
+    first = pd.Series({"QXNEW": pd.Timestamp("2026-03-06")})
+    assert whale_picks(df, close, adv, day, p, first) == ["QXNEW"]                       # knob off
+    assert whale_picks(df, close, adv, day, {**p, "skip_ipo_days": 10}, first) == []    # 4 days after listing

@@ -250,7 +250,8 @@ def _insider_latest(panel: Panel, p: dict, today=None) -> dict:
     last = panel.dates[-1]
     if today is not None and (today.year, today.month) > (last.year, last.month):
         i, day = len(panel.dates) - 1, pd.Timestamp(today)
-    picks = whale_picks(df, _recent_rows(panel.close).iloc[i], _recent_rows(panel.adv()).iloc[i], day, p)
+    first = panel.close.apply(lambda c: c.first_valid_index()) if p.get("skip_ipo_days") else None
+    picks = whale_picks(df, _recent_rows(panel.close).iloc[i], _recent_rows(panel.adv()).iloc[i], day, p, first)
     n = p.get("top_n", 8)
     cur = {t: 1.0 / n for t in picks}
     spare = 1.0 - sum(cur.values())
@@ -701,12 +702,17 @@ def insider_purchases():
     return _PURCHASES
 
 
-def whale_picks(df, close_row, adv_row, day, p: dict) -> list[str]:
+def whale_picks(df, close_row, adv_row, day, p: dict, first=None) -> list[str]:
     import pandas as pd
     win = df[(df["filed"] > day - pd.Timedelta(days=p.get("lookback_days", 30))) & (df["filed"] <= day)]
     if win.empty:
         return []
     win = win[~implausible_purchases(win)]   # also when handed a frame that skipped insider_purchases
+    if p.get("skip_ipo_days") and first is not None:
+        # Research W5 knob (off unless set): a filing within this many days of the stock's first price is an IPO
+        # allocation at the offer price, not a purchase in the market, so it doesn't count.
+        since = (win["filed"] - pd.to_datetime(win["ticker"].map(first))).dt.days
+        win = win[~(since <= p["skip_ipo_days"])]
     # A single filing bigger than INSIDER_MAX_DAYS_VOLUME days of the stock's dollar volume is a typo or a
     # private deal, not a purchase in the market: it doesn't count (the stock's other filings still do).
     dv = pd.to_numeric(win["ticker"].map(adv_row), errors="coerce")
@@ -740,11 +746,12 @@ def insider_targets(panel: Panel, p: dict) -> list[dict]:
     except FileNotFoundError:   # data not downloaded: hold the fallback rather than crash a tick
         return [{p["fallback"]: 0.99} if p.get("fallback") else {} for _ in panel.dates]
     adv, close = _recent_rows(panel.adv()), _recent_rows(panel.close)
+    first = panel.close.apply(lambda c: c.first_valid_index()) if p.get("skip_ipo_days") else None
     out, cur, period = [], {}, None
     for i, day in enumerate(panel.dates):
         if (day.year, day.month) != period:   # refresh once a month
             period = (day.year, day.month)
-            picks = whale_picks(df, close.iloc[i], adv.iloc[i], day, p)
+            picks = whale_picks(df, close.iloc[i], adv.iloc[i], day, p, first)
             n = p.get("top_n", 8)
             cur = {t: 1.0 / n for t in picks}
             spare = 1.0 - sum(cur.values())

@@ -21,9 +21,9 @@
     "testing_next": "Selling its highest-cost shares first and other tax-smart trades were tested and rejected; next is whether its trend window is too slow to rejoin a rally."
   },
   "whale": {
-    "updated": "2026-12-25",
+    "updated": "2026-12-27",
     "thoughts": "Up 2.1% in practice and ahead of the S&P 500, helped by Galaxy Digital, its first insider pick, up about 11% in two days. In past markets its picks trailed the index, so one good pick is a start, not proof.",
-    "testing_next": "Clean up stock histories where two companies used the same ticker, then test leaving out shares insiders bought in a company's first public sale (those are not market buys), the one cluster rule not tried yet. Company size and CEO and CFO buys are done: three rounds found no edge."
+    "testing_next": "Leaving out shares insiders got in a company's IPO (tested Dec 27) made no real difference, so it keeps its rule. Next: whether buying only after the stock has dipped helps."
   },
   "crystal": {
     "updated": "2026-12-25",
