@@ -1177,38 +1177,29 @@ def coming_up(comps: list, today: str | None = None, days: int = 7) -> dict:
     return {"from": lo, "to": hi, "market": sorted(market, key=lambda e: e["date"])[:4], "players": players}
 
 
-def league_board(comps: list, start: float, today: str | None = None) -> dict | None:
-    """The League board for one season's built competitors (see the section comment). None before two players have
-    traded. Text names players by nickname only; the page fills nothing in but picks one line from each pool."""
-    from datetime import date, timedelta
-    players = [c for c in comps if c.get("started") and not c.get("benchmark") and c.get("owner") == "family"]
-    if len(players) < 2:
-        return None
-    bench = next((c for c in comps if c.get("benchmark") and c.get("started")), None)
-    by = {c["id"]: c for c in players}
+def _close_streaks(closes: dict, days: list) -> dict:
+    """Each player's current run of up (+n) or down (-n) trading-day closes; flat days (under 0.01%) are skipped."""
+    runs = {}
+    for cid, v in closes.items():
+        vals = [v[d] for d in days if d in v]
+        ch = [b - a for a, b in zip(vals, vals[1:]) if abs(b - a) > 0.0001 * abs(a)]
+        n = 0
+        for x in reversed(ch):
+            if ch and (x > 0) == (ch[-1] > 0):
+                n += 1
+            else:
+                break
+        if ch:
+            runs[cid] = n if ch[-1] > 0 else -n
+    return runs
+
+
+def _board_lines(by: dict, order: list, before: dict, level: bool, prev, start: float, table: list, lead_n: int,
+                 gap: float, runs: dict, players: list, bench, vs_sp: dict) -> list:
+    """The commentary pools for today, in order: the lead (change, tie, streak, close race, blowout or plain lead),
+    the biggest climber and faller (or a quiet day), hot and cold streaks, the safety-net watch, nobody beating the
+    S&P 500."""
     name = lambda cid: by[cid]["name"]   # noqa: E731
-    closes = {c["id"]: _trading_closes(c) for c in players}
-    days = sorted({d for v in closes.values() for d in v})
-    now = {cid: float(c["after_tax"]) for cid, c in by.items()}
-    rank = _ranks(now)
-    order = sorted(now, key=lambda k: rank[k])
-    day_rank = {d: _ranks({cid: v[d] for cid, v in closes.items() if d in v}) for d in days}
-    prev = days[-2] if len(days) >= 2 else None
-    # Has the latest close's order "settled"? The latest close is the current value, so compare with the one before.
-    before = day_rank.get(prev, {})
-    level = prev is not None and max(closes[c].get(prev, start) for c in before) - min(closes[c].get(prev, start) for c in before) < 1
-    sp = lambda c: (float(bench["after_tax"]) * (c.get("after_tax") / (1 + (c.get("return_pct") or 0))) / c["sp_base"]
-                    if c.get("sp_base") else float(bench["after_tax"])) if bench else None   # noqa: E731
-    vs_sp = {cid: round(c["after_tax"] - sp(c), 2) for cid, c in by.items()} if bench else {}
-    lead_n = 0
-    for d in reversed(days):
-        if day_rank[d] and min(day_rank[d], key=day_rank[d].get) == order[0]:
-            lead_n += 1
-        else:
-            break
-    table = [{"id": cid, "rank": rank[cid], "move": None if level or cid not in before else before[cid] - rank[cid],
-              "vs_sp": vs_sp.get(cid)} for cid in order]
-    gap = now[order[0]] - now[order[1]]
     lead, second, g = name(order[0]), name(order[1]), _usd(gap)
     lines = []
     prev_lead = min(before, key=before.get) if before and not level else None
@@ -1231,19 +1222,6 @@ def league_board(comps: list, start: float, today: str | None = None) -> dict | 
             lines.append(_pool("down", P=name(dn["id"]), n=word(dn["move"]), r=dn["rank"]))
     elif prev and not level:
         lines.append(_pool("quiet"))
-    # Streaks of up or down closes, from the trading-day closes (the longest current one, at least 3).
-    runs = {}
-    for cid, v in closes.items():
-        vals = [v[d] for d in days if d in v]
-        ch = [b - a for a, b in zip(vals, vals[1:]) if abs(b - a) > 0.0001 * abs(a)]
-        n = 0
-        for x in reversed(ch):
-            if ch and (x > 0) == (ch[-1] > 0):
-                n += 1
-            else:
-                break
-        if ch:
-            runs[cid] = n if ch[-1] > 0 else -n
     if runs:
         hot, cold = max(runs, key=runs.get), min(runs, key=runs.get)
         if runs[hot] >= 3:
@@ -1258,7 +1236,13 @@ def league_board(comps: list, start: float, today: str | None = None) -> dict | 
                            X=f"{max(0.0, c['stop_watch']['gap']) * 100:.1f}%"))
     if bench and max(vs_sp.values()) < 0:
         lines.append(_pool("sp"))
-    # Category crowns: each from the race's own numbers, ties share the crown.
+    return lines
+
+
+def _board_crowns(players: list, by: dict, closes: dict, days: list, day_rank: dict, rank: dict, now: dict,
+                  start: float, vs_sp: dict, runs: dict) -> list:
+    """Category crowns, each from the race's own numbers; ties share the crown."""
+    from datetime import date, timedelta
     cats = []
     picks = {}
     for c in players:
@@ -1313,7 +1297,11 @@ def league_board(comps: list, start: float, today: str | None = None) -> dict | 
     if runs and max(runs.values()) >= 2:
         cats.append(_crown("fire", "🔥", "On fire", "Most up closes in a row right now", {k: v for k, v in runs.items() if v > 0}, max,
                            lambda cid, v: f"{v} up closes running"))
-    # Each player's recipe change, with how it has done since against the S&P 500 over the same days.
+    return cats
+
+
+def _recipe_changes(players: list, closes: dict, days: list, now: dict, bench, today) -> dict:
+    """Each player's recipe change, with how it has done since against the S&P 500 over the same days."""
     changes = {}
     bcl = _trading_closes(bench) if bench else {}
     for c in players:
@@ -1327,6 +1315,43 @@ def league_board(comps: list, start: float, today: str | None = None) -> dict | 
             if bench and bcl.get(b0[-1]):
                 row["sp"] = round(float(bench["after_tax"]) / bcl[b0[-1]] - 1, 4)
         changes[c["id"]] = row
+    return changes
+
+
+def league_board(comps: list, start: float, today: str | None = None) -> dict | None:
+    """The League board for one season's built competitors (see the section comment). None before two players have
+    traded. Text names players by nickname only; the page fills nothing in but picks one line from each pool."""
+    players = [c for c in comps if c.get("started") and not c.get("benchmark") and c.get("owner") == "family"]
+    if len(players) < 2:
+        return None
+    bench = next((c for c in comps if c.get("benchmark") and c.get("started")), None)
+    by = {c["id"]: c for c in players}
+    closes = {c["id"]: _trading_closes(c) for c in players}
+    days = sorted({d for v in closes.values() for d in v})
+    now = {cid: float(c["after_tax"]) for cid, c in by.items()}
+    rank = _ranks(now)
+    order = sorted(now, key=lambda k: rank[k])
+    day_rank = {d: _ranks({cid: v[d] for cid, v in closes.items() if d in v}) for d in days}
+    prev = days[-2] if len(days) >= 2 else None
+    # Has the latest close's order "settled"? The latest close is the current value, so compare with the one before.
+    before = day_rank.get(prev, {})
+    level = prev is not None and max(closes[c].get(prev, start) for c in before) - min(closes[c].get(prev, start) for c in before) < 1
+    sp = lambda c: (float(bench["after_tax"]) * (c.get("after_tax") / (1 + (c.get("return_pct") or 0))) / c["sp_base"]
+                    if c.get("sp_base") else float(bench["after_tax"])) if bench else None   # noqa: E731
+    vs_sp = {cid: round(c["after_tax"] - sp(c), 2) for cid, c in by.items()} if bench else {}
+    lead_n = 0
+    for d in reversed(days):
+        if day_rank[d] and min(day_rank[d], key=day_rank[d].get) == order[0]:
+            lead_n += 1
+        else:
+            break
+    table = [{"id": cid, "rank": rank[cid], "move": None if level or cid not in before else before[cid] - rank[cid],
+              "vs_sp": vs_sp.get(cid)} for cid in order]
+    gap = now[order[0]] - now[order[1]]
+    runs = _close_streaks(closes, days)
+    lines = _board_lines(by, order, before, level, prev, start, table, lead_n, gap, runs, players, bench, vs_sp)
+    cats = _board_crowns(players, by, closes, days, day_rank, rank, now, start, vs_sp, runs)
+    changes = _recipe_changes(players, closes, days, now, bench, today)
     return {"asof": days[-1] if days else None, "prev": prev, "table": table, "gap": round(gap, 2), "lead_n": lead_n,
             "lines": lines, "cats": [x for x in cats if x], "changes": changes}
 
