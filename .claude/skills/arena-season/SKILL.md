@@ -27,6 +27,27 @@ Process and the message to send family: `docs/FAMILY.md`.
 2. Write the recipe and the roster (`{nickname: holdings}` for every current player, read from `config/league_roster.json`) to two JSON files in a scratch directory outside the repo, with your file tool, never by pasting them into a shell command (a quote in a nickname or message would break out of it). Then run `python -m arena.recipe --json-file <scratch>/recipe.json --roster-file <scratch>/roster.json`, and delete both files afterwards. Never write them to the repo. Send the owner the READBACK line, the backtest line, and the COMPARED sentence (how it did next to simply owning the S&P 500, the Nasdaq-100 or gold, and how bad a bad quarter got), in plain words. If a SIMILAR line shows 50% or more, tell the owner which player it nearly copies so they can ask for a tweak. If anything was ambiguous ("some Apple"), say what you assumed.
 3. Only after the owner confirms the family member approved: add them to the roster (next free id `p01`, `p02`, ...; `name` = nickname; recipe under `params`; no `color_slot`). The roster is `config/league_roster.json` (owner decision, Dec 25): write the new entry there and commit it to `main` like any other change, never to a secret. Nicknames and recipes only, never real names, initials, ages, schools, towns or anything that ties a nickname to a person; the commit message names the id only ("League roster: add p08"). Ids are never reused or renumbered. The owner's private "The League" claude.ai page (db collection `roster`, doc id = the p-id) can keep the readback and joined date; keep its params in step with the file. Nothing else about family entries (real names, the family member's messages, why they chose it) goes into commits, config files, reports or the public dashboard.
 4. Before committing, run `python -m arena.roster_check` (checks ids, nicknames, recipes, League rules and the file's history so no id is reused; prints "N players OK" and names problems by id only) and `bash scripts/security_check.sh`. To try a roster before writing it into the repo, put it in a scratch file and run `python -m arena.roster_check --file <scratch>/league.json`. CI runs the same check on every commit, and the ticks use the new roster once CI passes.
+4b. **Adding a player: the full checklist** (Dec 28 to 29 lessons: Wizard of Odds' card was bare, the private picks
+   list went stale, a 9th player reused a color). In the same commit or the same session:
+   - **Symbols first:** any holding or option underlying not in `config/universe.json` goes into it and
+     `config/symbol_info.json` (plain name and one-line description); dispatch `nightly.yml` so history lands before
+     the roster commit (roster_check refuses a recipe whose symbols have no history; CI would block the push).
+   - **Roster:** `config/league_roster.json`, next free id, nickname only. A competition recipe that should start later
+     goes in `"next": {"effective": "<YYYY-MM-DD>", "params": ...}` (the League's opening day or a change day) so the
+     current recipe keeps trading until then; it must be in before entries close.
+   - **Card profile:** `reports/league_profiles.json` `players.<id>`: `style`, `emblem`, `tagline`, `rule` (`name`,
+     `text`), `signoff`, `labels` (emoji + plain name per holding, e.g. `"QQQ": "⚡ Nasdaq-100"`), `intro` (the family
+     card lines) and `latest`. Write them from the recipe when the family message has none: every card should look
+     as rich as the others. No real names, ages, schools or towns, ever.
+   - **Color:** `LEAGUE_SLOTS` in `dashboard/js/ui.js` needs one slot per player (add a slot and its `--series-N`
+     colors in `dashboard/style.css` and `MARKS` in ui.js if players outnumber them).
+   - **Private League page** ("The League", owner's): the `roster` collection (readback, joined date) and, if the
+     bots changed, the picks list (`BOTS` in its page code: names and goals match `config/seasons/season-1.json`).
+   - **Family card:** render the Saturday and "Meet the bots" cards with the new count (`scripts/family_card.py`
+     drops optional boxes to fit; check nothing important went) and the League tab (strips, standings, crowns).
+   - **Commit message by id only** ("League: add p09"), CHANGELOG line by id, `python -m arena.roster_check`, then
+     `bash scripts/ship.sh` (it runs roster_check too).
+   - **Tell the League picker session** (if one sent the request) what is on main, with the commit id.
 5. **Monthly changes:** when a player sends a new portfolio during the season, check it the same way, then in the
    roster doc set `next: {effective: <first trading day of next month>, params: <new recipe>}` (keep `params` as is),
    log `{date, bot: "family", what, why}` only in the private page (never in the repo), write the same `next` into

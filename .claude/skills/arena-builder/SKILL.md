@@ -35,3 +35,5 @@ done until everything visitors read about that bot says what it does now. In the
       Bots tab shows them from `data/backtest/results.json`). A setting's number in the text must match the setting.
 - [ ] `python -m pytest -q tests/test_strategy_text.py` passes, and the bot's profile looks right at phone width
       (`CHROMIUM_PATH=... python scripts/ui_smoke.py`). No em dashes.
+
+Before pushing a change that touches the website, the site build or shared code, follow `arena-safe-change` (before/after snapshot with `scripts/site_snapshot.py`, then `scripts/ship.sh`).
