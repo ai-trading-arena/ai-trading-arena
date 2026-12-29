@@ -314,21 +314,14 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
 
 def pending_names() -> list:
     """Rival teams signed up without a scoreboard address yet (config/rivals.json "pending_rivals")."""
-    try:
-        raw = json.loads((config.CONFIG_DIR / "rivals.json").read_text()).get("pending_rivals") or []
-    except (OSError, ValueError):
-        raw = []
+    raw = config.doc("rivals.json").get("pending_rivals") or []
     return [_text(r.get("name"), 20) for r in raw[:MAX_RIVALS] if isinstance(r, dict) and _text(r.get("name"), 20)]
 
 
 def cup_entry() -> dict:
     """Our Season 1 cup declaration (rules v5, due Jan 3): team name, the bot -> bucket roster and the fill model,
     published in summary.json so every team's scorer reads the same thing. Never raises."""
-    try:
-        cfg = json.loads((config.CONFIG_DIR / "rivals.json").read_text())
-    except (OSError, ValueError):
-        cfg = {}
-    roster = {str(k): v for k, v in (cfg.get("buckets") or {}).items()
+    roster = {str(k): v for k, v in (config.doc("rivals.json").get("buckets") or {}).items()
               if v in ("moonshot", "real_money", "active_alpha", "prediction") and ID.fullmatch(str(k))}
     return {"team": our_name(), "season": "season-1", "roster": roster,
             "fill_model": {"stocks_etfs_crypto": "shared config/arena.json slippage model (slippage_bps + impact) on live quotes",
@@ -338,10 +331,7 @@ def cup_entry() -> dict:
 
 def our_name() -> str:
     """Our team's name in the rivalry (config/rivals.json "our_name"; owner, Dec 28)."""
-    try:
-        name = json.loads((config.CONFIG_DIR / "rivals.json").read_text()).get("our_name")
-    except (OSError, ValueError):
-        name = None
+    name = config.doc("rivals.json").get("our_name")
     return _text(name, 30) if isinstance(name, str) and name.strip() else "Claude"
 
 

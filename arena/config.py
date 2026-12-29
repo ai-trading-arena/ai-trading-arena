@@ -16,6 +16,26 @@ def _load(name: str) -> dict:
     return json.loads((CONFIG_DIR / name).read_text())
 
 
+_DOCS: dict = {}
+
+
+def doc(name: str) -> dict:
+    """A config JSON object (e.g. "rivals.json"), read once and again only when the file changes (its path or
+    modification time), so a site build reads it once instead of once per bot. {} when missing or not an object."""
+    p = CONFIG_DIR / name
+    try:
+        key = (str(p), p.stat().st_mtime_ns)
+    except OSError:
+        return {}
+    if _DOCS.get(name, (None,))[0] != key:
+        try:
+            d = json.loads(p.read_text())
+        except (OSError, ValueError):
+            d = {}
+        _DOCS[name] = (key, d if isinstance(d, dict) else {})
+    return _DOCS[name][1]
+
+
 @lru_cache(maxsize=None)
 def arena() -> dict:
     cfg = _load("arena.json")

@@ -171,3 +171,17 @@ def test_placeholder_without_fetch(tmp_path, monkeypatch):
     cfg.write_text(json.dumps({"rivals": [{"name": "Qxteam", "scoreboard_url": QX}]}))
     rivals.publish(tmp_path / "site", None, cfg)
     assert json.loads((tmp_path / "site" / "rivals.json").read_text())["teams"] == [{"name": "Qxteam", "fetched_at": None, "error": "down"}]
+
+
+def test_config_doc_reads_once_and_again_after_a_change(tmp_path, monkeypatch):
+    """config.doc caches a config file until it changes (Dec 29 cleanup: the site build read rivals.json 35 times)."""
+    import os
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    f = tmp_path / "rivals.json"
+    f.write_text('{"our_name": "Qxteam"}')
+    assert config.doc("rivals.json")["our_name"] == "Qxteam" and rivals.our_name() == "Qxteam"
+    f.write_text('{"our_name": "Qxother"}')
+    os.utime(f, ns=(f.stat().st_atime_ns, f.stat().st_mtime_ns + 10**9))   # a later edit
+    assert rivals.our_name() == "Qxother"
+    f.unlink()
+    assert config.doc("rivals.json") == {} and rivals.our_name() == "Claude"

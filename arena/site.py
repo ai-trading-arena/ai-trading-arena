@@ -130,7 +130,7 @@ def daily_closes_cup(rows: list) -> list:
 def cup_bucket(cid: str) -> str | None:
     """The rivals' cup bucket of one of our bots (config/rivals.json "buckets"): moonshot, real_money or active_alpha;
     None for a bot not entered in the cup (it still races on our site)."""
-    b = (_load_optional(config.CONFIG_DIR / "rivals.json", {}, lambda v: isinstance(v, dict)).get("buckets") or {}).get(cid)
+    b = (config.doc("rivals.json").get("buckets") or {}).get(cid)
     return b if b in ("moonshot", "real_money", "active_alpha", "prediction") else None
 
 
@@ -885,10 +885,7 @@ def preview(s1: dict | None = None) -> dict | None:
                          lambda v: isinstance(v, dict) and isinstance(v.get("portfolios"), dict))
     odds = _load_optional(config.DATA_DIR / "backtest" / "odds.json", None,
                           lambda v: isinstance(v, dict) and isinstance(v.get("bots"), dict))
-    try:
-        pers = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if isinstance(v, dict)}
-    except (OSError, ValueError):
-        pers = {}
+    pers = {k: v for k, v in config.doc("personalities.json").items() if isinstance(v, dict)}
     ports = (res or {}).get("portfolios", {})
     bench_id = next((cid for cid, c in s1["competitors"].items() if c.get("benchmark")), None)
 
@@ -1420,7 +1417,7 @@ def build(tick_report: dict | None = None) -> dict:
                             "settings": params, "changes": [c for c in changes if c["bot"] in (cid, "all")][-40:][::-1]}
     out["symbols"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "symbol_info.json").read_text()).items() if k != "_doc"}
     out["classes"] = {k: v.get("class", "stock") for k, v in config.universe().items()}   # for the allocation donut
-    out["personalities"] = {k: v for k, v in json.loads((config.CONFIG_DIR / "personalities.json").read_text()).items() if k != "_doc"}
+    out["personalities"] = {k: v for k, v in config.doc("personalities.json").items() if k != "_doc"}
     diaries = sorted((REPORTS_DIR / "diary").glob("20*.json"))
     if diaries:
         lines = _load_optional(diaries[-1], None)
