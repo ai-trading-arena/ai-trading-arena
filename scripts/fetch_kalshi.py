@@ -43,6 +43,20 @@ def _num(d: dict, name: str) -> float:
     return 0.0
 
 
+# The series Crystal Ball actually bets on live (its practice ledger, Dec 21 to 28) come first. The download stops at
+# its time budget, and in API order it never reached them: the Dec 2026 history had no NFL, college football or NBA
+# game markets at all, so the backtest tested a weather-and-awards bot (research 19, Dec 29).
+PRIORITY_SERIES = ("KXNFLSPREAD", "KXNFLGAME", "KXNFLTOTAL", "KXNCAAFGAME", "KXNCAAFSPREAD", "KXNCAAFTOTAL",
+                   "KXNBAGAME", "KXNBASPREAD", "KXNBATOTAL", "KXNCAAMBGAME", "KXNCAAWBGAME", "KXNHLGAME", "KXEPLGAME",
+                   "KXITFMATCH", "KXBTCD")
+
+
+def ordered_series(series: dict[str, str]) -> dict[str, str]:
+    """Priority series first (in PRIORITY_SERIES order), then the rest as the API listed them."""
+    first = {k: series[k] for k in PRIORITY_SERIES if k in series}
+    return {**first, **{k: v for k, v in series.items() if k not in first}}
+
+
 def _shape(x, depth: int = 0):
     """Field names and value types only (public market data, but keep the log short)."""
     if isinstance(x, dict) and depth < 2:
@@ -86,8 +100,8 @@ def main() -> None:
     t0 = time.time()
     OUT.mkdir(exist_ok=True)
     r = rules()
-    series = kalshi.series_in(r["allowed_categories"])
-    print(f"{len(series)} series")
+    series = ordered_series(kalshi.series_in(r["allowed_categories"]))
+    print(f"{len(series)} series ({sum(1 for k in PRIORITY_SERIES if k in series)} priority series first)")
     if PROBE:   # the live tick's one-sweep scan (Dec 21): how many markets, how fast
         st_ = r["strategy"]
         t1 = time.time()

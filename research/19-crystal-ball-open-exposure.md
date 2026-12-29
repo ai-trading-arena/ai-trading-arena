@@ -26,3 +26,14 @@ preview's odds for Crystal Ball inherit that.
 Verdict: no change to the bot tonight (backtest first; this backtest can't test it). Next: make the backtest size
 bets the way live does (backlog), then re-test an exposure cap with stakes that look like live, before Jan 4 if
 possible.
+
+## Update, Dec 29: the cause is market coverage, not volume units
+
+A probe run in Actions showed Kalshi's daily candle volumes are fine (each market's candles add up to about its
+lifetime volume). The real gap: the history holds none of the markets Crystal Ball bets on live. It has no NFL
+spread, game or total markets, no college football or NBA game markets, and is mostly weather, awards, golf and
+gas prices. The download walks Kalshi's series in the API's order and stops at its time budget before reaching
+them. Those markets trade far less, so the 10%-of-volume rule kept every backtest bet tiny.
+
+Fix: scripts/fetch_kalshi.py now visits the series the bot actually bets on first (PRIORITY_SERIES). The next full
+download adds them to the history; then the backtest, its published odds and the Season 1 preview can be re-run.
