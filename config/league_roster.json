@@ -187,6 +187,81 @@
           }
         ],
         "rebalance": "never"
+      },
+      "next": {
+        "effective": "2027-01-04",
+        "params": {
+          "type": "recipe",
+          "holdings": {
+            "USD": 0.1,
+            "QLD": 0.1,
+            "TLT": 0.1,
+            "BIL": 0.1
+          },
+          "option_legs": [
+            {
+              "under": "SMH",
+              "kind": "call",
+              "otm": -0.1,
+              "months": 4,
+              "weight": 0.3,
+              "roll": "expiry"
+            },
+            {
+              "under": "SMH",
+              "kind": "call",
+              "side": "sell",
+              "otm": 0.2,
+              "months": 4
+            },
+            {
+              "under": "QQQ",
+              "kind": "call",
+              "otm": -0.1,
+              "months": 4,
+              "weight": 0.1,
+              "roll": "expiry"
+            },
+            {
+              "under": "QQQ",
+              "kind": "call",
+              "side": "sell",
+              "otm": 0.15,
+              "months": 4
+            },
+            {
+              "under": "GLD",
+              "kind": "call",
+              "otm": -0.05,
+              "months": 4,
+              "weight": 0.1,
+              "roll": "expiry"
+            },
+            {
+              "under": "GLD",
+              "kind": "call",
+              "side": "sell",
+              "otm": 0.1,
+              "months": 4
+            },
+            {
+              "under": "TLT",
+              "kind": "call",
+              "otm": 0.0,
+              "months": 4,
+              "weight": 0.1,
+              "roll": "expiry"
+            },
+            {
+              "under": "TLT",
+              "kind": "call",
+              "side": "sell",
+              "otm": 0.1,
+              "months": 4
+            }
+          ],
+          "rebalance": "never"
+        }
       }
     }
   }

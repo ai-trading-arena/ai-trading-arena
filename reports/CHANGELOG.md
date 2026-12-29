@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: League roster: p09 competition recipe set as next, effective 2027-01-04 (owner approved); the practice recipe keeps trading through Dec 31.
 - 2026-12-29: New skills (owner approved): arena-safe-change (before/after proof with the new scripts/site_snapshot.py, then ship.sh) and arena-rivalry (the cup routine, fair play, war room, game plans); arena-season gains the full add-a-player checklist; arena-nightly and arena-builder point to them.
 - 2026-12-29: Fix: League calls and puts bought several months out never found a real contract, so p09 waited in cash instead of making its first decision. Far from today mostly monthly expiries are listed, and the nearest can be more than 10 days from the recipe's date. When nothing is listed within 10 days, the live update now takes the nearest expiry within 20% of the time to expiry (about 24 days for a 4-month call), prefers a contract with a usable quote, and asks only for expiries near the pick, so funds with daily expiries (QQQ) are no longer cut off before the right month. Shorter options keep the 10-day limit. No rule, fee or price changes; the backtest is unchanged.
 - 2026-12-29: New skill league-picker (owner approved): the conversational side of League entries, with pointers from arena-season and docs/FAMILY.md.
