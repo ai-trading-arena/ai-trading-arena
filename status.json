@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-29T12:46:42-05:00",
+ "generated": "2026-12-29T13:01:34-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-29T11:25:01-05:00",
  "summary": "Website: data/summary.json is 149 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
@@ -9,8 +9,8 @@
  "day": "trading day",
  "mode": "market",
  "next": "Tue 04:00 PM ET: the market closes",
- "stale_warn_after": "2026-12-29T13:17-05:00",
- "stale_fail_after": "2026-12-29T13:47-05:00",
+ "stale_warn_after": "2026-12-29T13:32-05:00",
+ "stale_fail_after": "2026-12-29T14:02-05:00",
  "needs_owner": false,
  "code": "2fb54f7a5f69",
  "content": "2fb54f7a5f69",
