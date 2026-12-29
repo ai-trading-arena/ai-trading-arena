@@ -165,3 +165,11 @@ def test_never_two_bets_on_one_game_and_a_cap_per_game():
     tally2 = {}
     assert predict.decide(a, game, NOW, 500_000, "t2", r, tally2) == []   # still one game: no second bet next look
     assert tally2["skipped"] == {"held": 1, "same_game": 2}
+
+
+def test_max_open_share_knob_is_off_by_default():
+    """Research 19: the total-exposure cap exists only when set in prediction_markets.json."""
+    import json
+    from pathlib import Path
+    st = json.loads((Path(__file__).resolve().parents[1] / "config" / "prediction_markets.json").read_text())["strategy"]
+    assert "max_open_share" not in st

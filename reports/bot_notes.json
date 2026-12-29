@@ -26,9 +26,9 @@
     "testing_next": "Leaving out shares insiders got in a company's IPO (tested Dec 27) made no real difference, so it keeps its rule. Next: whether buying only after the stock has dipped helps."
   },
   "crystal": {
-    "updated": "2026-12-25",
-    "thoughts": "Up 65% in practice, by far the leader, mostly from a few big college football and basketball bets. Big swings both ways are normal for it; its 25% limit per game keeps one loss from wiping it out.",
-    "testing_next": "Making one bet per game helped in past markets: the bad stretches lost less, though it gave up some lucky goal hits. The new 25% limit per game changed nothing in past markets (they were too quiet for one bet to get that big), so the real test is Season 1. Next: test fewer, bigger bets again once a few more months of prices exist."
+    "updated": "2026-12-28",
+    "thoughts": "A rough NFL weekend in practice cut its account by more than half: several big bets lost together. Its past-market tests bet far smaller than it does live, so they made it look much safer than it is.",
+    "testing_next": "Make its backtest bet the way it does live, then test a limit on the money riding on all open bets at once."
   },
   "claude": {
     "updated": "2026-12-28",

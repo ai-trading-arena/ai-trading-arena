@@ -227,3 +227,4 @@
 - 2026-12-28: Tests: one helper for the sample League setup (dry_run.use_sample_league) instead of the same line in 16 files (backlog T1, first half); backlog duplicates for P3 and P4 removed.
 - 2026-12-28: Research 18: two candidate second Moonshot Cup entries added as research settings, in no season (owner decides): crypto_breakout (20-day high breakout in Bitcoin, Ether and Solana, recommended) and rebound (crash rebound in leveraged funds, rejected).
 - 2026-12-28: Practice report and diary for Dec 28; first nightly rivalry note; Magnum Opus (Claude's Pick) for Dec 29 unchanged.
+- 2026-12-28: Crystal Ball research 19: a cap on total money at risk changes nothing in the backtest because the backtest bets about 20 times smaller than live (median $245 vs $4,853); no change to the bot; optional max_open_share setting added, off; backlog item to make the backtest size bets like live before Jan 4.

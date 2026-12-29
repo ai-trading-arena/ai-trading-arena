@@ -45,6 +45,8 @@ During or after the season:
 
 ## Opening-day readiness audit (Dec 22): verdict GO if the heartbeat proves itself before Jan 4
 
+- [ ] **Crystal Ball backtest bets 20x smaller than live** (research/19, Dec 28): median stake $245 in the backtest vs $4,853 live, because the 10%-of-volume cap reads a daily history row's volume in the backtest and the 24-hour volume live. Make the backtest use comparable volume (or cap live the same way), re-run its odds and the Season 1 preview, then re-test `max_open_share` (knob added, off). Before Jan 4 if possible: Crystal Ball's published odds look much safer than its live behaviour.
+
 ## Roadmap: what the project will need (written Dec 22, for the rest of Season 1 and after)
 
 The nightly session checks the **Calendar** below every night and does (or reminds the owner of) anything due that day.

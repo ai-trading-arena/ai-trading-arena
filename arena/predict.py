@@ -243,6 +243,10 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         ev_bets[e] = ev_bets.get(e, 0) + 1
         ev_cost[e] = ev_cost.get(e, 0.0) + p["cost"]
     equity = acct.equity()
+    if st.get("max_open_share"):
+        # Research 16 knob (off unless set): the money riding on all open bets together stays under this share of
+        # the account, so one bad weekend of games can't take half of it (practice, Dec 26 to 28).
+        budget = min(budget, st["max_open_share"] * equity - sum(p["cost"] for p in acct.s["positions"].values()))
     fills = []
     cands = candidates(markets, now, r, tally)
     for i, m in enumerate(cands):
