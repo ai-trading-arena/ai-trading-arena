@@ -116,3 +116,5 @@
 {"time":"2026-12-29T12:46:12-05:00","side":"buy","sym":"KXWT20MATCH-26DEC291100INDRSA-IND:no","qty":48236,"price":0.45,"fees":835.69,"reason":"bold play","title":"India wins"}
 {"time":"2026-12-29T14:16:39-05:00","side":"settle","sym":"KXNCAAMBSPREAD-26DEC29UVACLEM-UVA11:yes","qty":20777,"price":0.0,"fees":0.0,"gain":-10544.19,"reason":"settled: lost","title":"Virginia wins by over 10.5 points"}
 {"time":"2026-12-29T14:16:39-05:00","side":"buy","sym":"KXNFLSPREAD-26DEC31BALCIN-CIN8:no","qty":31492,"price":0.46,"fees":547.59,"reason":"bold play","title":"Cincinnati wins by over 7.5 points?"}
+{"time":"2026-12-29T15:16:33-05:00","side":"settle","sym":"KXWT20MATCH-26DEC291100INDRSA-IND:no","qty":48236,"price":1.0,"fees":0.0,"gain":25694.11,"reason":"settled: won","title":"India wins"}
+{"time":"2026-12-29T15:16:33-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC30PSUUK-PSU:yes","qty":18112,"price":0.41,"fees":306.7,"reason":"bold play","title":"Penn St. wins"}
