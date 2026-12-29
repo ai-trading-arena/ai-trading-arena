@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: League: p09 joins (owner): 40% in four 4-month calls, the rest in T-bills and long bonds, no margin or stops; trades in the practice run from the next update and starts Season 1 on Jan 4. A 9th League color (cyan).
 - 2026-12-29: Fair play with the rival arenas (the owner proposed "no bot may use another arena's holdings or trades"): tests/test_fair_play.py proves no trading code reads rival data (it feeds only the website and the cup score), and Magnum Opus's nightly pick instructions say the same.
 - 2026-12-29: OWNER DECISION: Magnum Opus's nightly aim is retuned to how the Real-Money Cup is scored: beat the S&P 500 after tax with a worst drop near 5% (drops under 5% count as 5%, so extra safety earns nothing), mostly invested while the trend is up, stepping to defensive funds and T-bills when it turns or its drop nears 4%. Rules unchanged (real-money limits, 25% per stock, 40% per fund). Judgment bot, so no backtest; the arena-pick skill carries the aim.
 - 2026-12-29: Research 21: portable alpha (33% in the 3x S&P 500 fund for market exposure, the rest in a trend sleeve on bonds, metals and oil) added as a research setting portable_alpha, in no season (owner decides); not recommended over Steady for the Active Alpha Cup: out of sample it beat the S&P 500 after tax in 44.8% of 62-day windows (Steady 61.1%, Aggressive 61.9%).

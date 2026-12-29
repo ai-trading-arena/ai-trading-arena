@@ -327,6 +327,25 @@
         "SBGSY": "⚡ Schneider Electric: smarter, cleaner power",
         "ETSY": "🧶 Etsy: handmade by real people"
       }
+    },
+    "p09": {
+      "style": "Four 4-month calls (chips, the Nasdaq-100, gold, long bonds) on a T-bill and bond cushion",
+      "intro": null,
+      "latest": null,
+      "emblem": "📐",
+      "tagline": "Small premiums, curved payoffs.",
+      "rule": {
+        "name": "The Curve",
+        "text": "About 40% in call options that win big if their market rallies and can only lose what they cost; the rest waits in T-bills and long bonds. Options roll at expiry."
+      },
+      "signoff": "Stay convex. 📐",
+      "labels": {
+        "BIL": "🛡️ T-bills",
+        "TLT": "🏦 Long bonds",
+        "SMH": "💽 Chip stocks",
+        "QQQ": "⚡ Nasdaq-100",
+        "GLD": "🥇 Gold"
+      }
     }
   },
   "rivalries": [

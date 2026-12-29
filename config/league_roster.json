@@ -142,6 +142,52 @@
         "trailing_stop": 0.15,
         "type": "recipe"
       }
+    },
+    "p09": {
+      "name": "Convexity Curve",
+      "goal": null,
+      "params": {
+        "type": "recipe",
+        "holdings": {
+          "TLT": 0.1,
+          "BIL": 0.5
+        },
+        "option_legs": [
+          {
+            "under": "SMH",
+            "kind": "call",
+            "otm": -0.1,
+            "months": 4,
+            "weight": 0.1,
+            "roll": "expiry"
+          },
+          {
+            "under": "QQQ",
+            "kind": "call",
+            "otm": -0.1,
+            "months": 4,
+            "weight": 0.1,
+            "roll": "expiry"
+          },
+          {
+            "under": "GLD",
+            "kind": "call",
+            "otm": -0.05,
+            "months": 4,
+            "weight": 0.1,
+            "roll": "expiry"
+          },
+          {
+            "under": "TLT",
+            "kind": "call",
+            "otm": 0.0,
+            "months": 4,
+            "weight": 0.1,
+            "roll": "expiry"
+          }
+        ],
+        "rebalance": "never"
+      }
     }
   }
 }
