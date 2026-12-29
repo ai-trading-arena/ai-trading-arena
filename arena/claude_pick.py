@@ -15,6 +15,7 @@ from datetime import date
 from . import config
 
 PATH = config.CONFIG_DIR / "claude_pick.json"
+REAL_MONEY_STOCK_CAP = 0.25   # rules v5: at most 25% in one stock at order time (ETFs exempt)
 
 
 def load() -> dict:
@@ -38,6 +39,15 @@ def problems(pick: dict, p: dict) -> list[str]:
              if s not in bad and not (0 <= w <= p["max_weight"])]
     if not bad and sum(t.values()) > 1.0001:
         errs.append("weights add up to more than 100%")
+    if p.get("real_money"):   # Real-Money Cup rules (rival arenas, owner Dec 28): 1x stocks and ETFs only
+        for s, w in t.items():
+            info = uni.get(s) or {}
+            if s in bad or w <= 0 or not info:
+                continue
+            if info.get("class") not in ("stock", "etf", "cash") or info.get("leverage", 1) != 1:
+                errs.append(f"{s} is not allowed under Real-Money rules (1x stocks and ETFs only: no crypto, no 2x/3x or inverse funds)")
+            elif info.get("class") == "stock" and w > REAL_MONEY_STOCK_CAP + 1e-9:
+                errs.append(f"{s} weight {w} is above the Real-Money cap of {REAL_MONEY_STOCK_CAP:.0%} for one stock")
     if not pick.get("reasoning"):
         errs.append("missing reasoning")
     return errs

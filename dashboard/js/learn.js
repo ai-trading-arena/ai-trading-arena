@@ -11,7 +11,7 @@ export const LESSONS = [
   ["🐋", "Do insiders know more?", "insider buying", "Company bosses must report their own trades. When several buy at once, is it a signal? Whale Watcher tests it.", "whale"],
   ["🔮", "Prices are probabilities", "prediction market", "In a prediction market a 30¢ contract means a 30% chance. If the crowd is right on average, fees make betting a slow loser. Crystal Ball tests whether bold bets can beat that.", "crystal"],
   ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot buys call options because they are its only real shot at $1 million.", "moonshot"],
-  ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Claude's Pick can't: judgment changes with the news. Which wins?", "claude"],
+  ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Magnum Opus, Claude's own pick, can't: judgment changes with the news. Which wins?", "claude"],
 ];
 // Why Moonshot bets more when it's far behind (P-20261222-3): exact coin-flip odds from arena/coinflip.py
 // (summary.coin_lesson) and Moonshot's real options bet from the site build (P-20261222-2).

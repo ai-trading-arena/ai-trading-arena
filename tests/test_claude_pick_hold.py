@@ -36,7 +36,7 @@ def test_stale_pick_holds_and_first_day_starts_in_spy(tmp_path, monkeypatch):
     monkeypatch.setattr(claude_pick, "load", lambda: stale)     # then the nightly session misses: hold, don't sell
     r = dry_run.run(str(tmp_path), times=[_day(2)])[0]
     st = _state(tmp_path)
-    assert "Claude's Pick held: no fresh pick" in r["warnings"]
+    assert "Magnum Opus held: no fresh pick" in r["warnings"]
     assert len(st["trades"]) == n and _positions(st) == held
 
 
@@ -48,3 +48,18 @@ def _positions(st):
 def _day(k):
     from datetime import datetime
     return datetime(2026, 12, 21, 10, 0) + timedelta(days=k)
+
+
+def test_real_money_rules_reject_crypto_leverage_and_big_stocks():
+    from arena import claude_pick, config
+    p = dict(config.strategies()["claude"], real_money=True)
+    uni = config.universe()
+    crypto = next(s for s, v in uni.items() if v["class"] == "crypto")
+    lev = next(s for s, v in uni.items() if v["class"] == "lev_etf")
+    stock = next(s for s, v in uni.items() if v["class"] == "stock")
+    ok = {"as_of": "2027-01-04", "reasoning": "x", "targets": {"SPY": 0.4, stock: 0.25, "BIL": 0.35}}
+    assert claude_pick.problems(ok, p) == []
+    for bad in ({crypto: 0.1}, {lev: 0.1}, {stock: 0.3}):
+        assert claude_pick.problems({**ok, "targets": {"SPY": 0.4, **bad}}, p), bad
+    assert claude_pick.problems({**ok, "targets": {"SPY": 0.4, crypto: 0.1}}, dict(p, real_money=False)) == []
+    assert config.strategies()["claude"].get("real_money") is True   # entered in the Real-Money Cup (owner, Dec 28)

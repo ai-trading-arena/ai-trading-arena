@@ -45,7 +45,7 @@
       "color_slot": 6
     },
     "claude": {
-      "name": "Claude's Pick",
+      "name": "Magnum Opus",
       "goal": null,
       "strategy": "claude",
       "owner": "claude",

@@ -120,7 +120,7 @@ def week(tmp_path, monkeypatch):
         clock["now"] = now
         hist.extend_to(now.date() - timedelta(days=1))
         rep = live.tick(now)
-        assert not [w for w in rep["warnings"] if "stale" not in w and "Claude's Pick held" not in w and w != "no active season"], (rep["time"], rep["warnings"])
+        assert not [w for w in rep["warnings"] if "stale" not in w and "Magnum Opus held" not in w and w != "no active season"], (rep["time"], rep["warnings"])
         return rep
 
     def at(now):
@@ -272,7 +272,7 @@ def test_opening_week(week, tmp_path, monkeypatch):
     pick["now"] = base
     n = len(_trades(store, "season-1", "claude"))
     rep = tick(_et(2027, 1, 6, 9, 48))
-    assert "Claude's Pick held: no fresh pick" in rep["warnings"] and len(_trades(store, "season-1", "claude")) == n
+    assert "Magnum Opus held: no fresh pick" in rep["warnings"] and len(_trades(store, "season-1", "claude")) == n
 
     # ---- Fri Jan 8 and the Friday tuning check, then Sat Jan 9: the first "Week 1" card
     fresh("2027-01-07")

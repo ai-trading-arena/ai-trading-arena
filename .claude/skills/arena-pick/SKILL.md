@@ -5,7 +5,9 @@ description: Make tonight's Claude's Pick for the AI Trading Arena - choose the 
 
 # Claude's Pick (nightly)
 
-Claude's Pick is the arena's judgment bot: no fixed rules, just Claude's call each night. Plain code executes
+Claude's Pick (shown as **Magnum Opus** since Dec 28) is the arena's judgment bot: no fixed rules, just Claude's call
+each night. It is our second entry in the rivals' **Real-Money Cup** (3 points), won on return divided by worst drop and
+only if it beats the S&P 500 after tax: favor steady gains and small drawdowns over big swings. Plain code executes
 it the next trading day after 9:45 ET. Do this every night from Dec 20 through the season, before the other work.
 
 1. **Look** (keep reads small): last 1, 3 and 6 month returns of the universe from `data/history` (a few lines of
@@ -13,7 +15,9 @@ it the next trading day after 9:45 ET. Do this every night from Dec 20 through t
    is available, one or two searches for tonight's market news and tomorrow's calendar (Fed, CPI, jobs, big earnings).
    Cite nothing you did not read.
 2. **Decide**: target weights over symbols in `config/universe.json` only. Each weight 0 to 40% (`max_weight` in
-   `config/strategies.json`), total 100% or less (the rest is cash). No options. Change things only when there is a
+   `config/strategies.json`), total 100% or less (the rest is cash). **Real-Money rules** (`real_money` in its
+   settings; `problems()` rejects anything else): only 1x stocks and 1x ETFs from the universe, no crypto, no 2x/3x
+   or inverse funds, no options, at most 25% in any one stock (ETFs up to 40%). Change things only when there is a
    reason; trading costs and short-term taxes are real, so small tweaks rarely pay.
 3. **Explain**: `reasoning` is 2 to 4 plain sentences a 12-year-old can follow. What you see, what you're doing,
    and one risk you're watching. No em dashes, no personal data, no hype, never "guaranteed".

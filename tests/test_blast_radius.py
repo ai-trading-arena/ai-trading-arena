@@ -137,7 +137,7 @@ def test_bad_content_files_never_stop_the_tick(day1, monkeypatch, tmp_path):
     rep = live.tick(_day2())
     assert not rep["nothing_saved"] and rep["site_built"] is True
     assert _state(day1, "aggressive")["last_decision"] == "2026-12-22"
-    assert "Claude's Pick held: no fresh pick" in rep["warnings"]
+    assert "Magnum Opus held: no fresh pick" in rep["warnings"]
     for name in ("changes.json", "bot_notes.json", "events_qx.json"):
         assert any(w.startswith(name) and "could not be read" in w for w in rep["warnings"]), name
     summary = json.loads((day1 / "site" / "summary.json").read_text())

@@ -90,9 +90,11 @@
   "claude": {
     "family": "Discretionary judgment",
     "goal": null,
-    "core": "No fixed rules: Claude reads the market nightly and chooses the portfolio, with reasoning.",
+    "core": "No fixed rules: Claude reads the market nightly and chooses the portfolio, with reasoning. Shown as Magnum Opus. Entered in the rivals' Real-Money Cup (owner, Dec 28), so it plays by real-money rules.",
     "may_use": [
-      "anything in the universe except options"
+      "1x stocks (at most 25% each) and 1x ETFs (at most 40% each)",
+      "T-bills and cash",
+      "no borrowing, crypto, leveraged or inverse funds, or options"
     ],
     "research": []
   },

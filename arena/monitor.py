@@ -467,16 +467,16 @@ class Checks:
         try:
             pick = json.loads((self.root / "config" / "claude_pick.json").read_text())
         except (OSError, ValueError):
-            self.add(FAIL, "pick", "Claude's Pick: config/claude_pick.json is missing or not valid JSON, so the bot holds.")
+            self.add(FAIL, "pick", "Magnum Opus (Claude's Pick): config/claude_pick.json is missing or not valid JSON, so the bot holds.")
             return
         probs = claude_pick.problems(pick, p) if p else []
         if probs:
-            self.add(FAIL, "pick", "Claude's Pick: tonight's pick is invalid (" + "; ".join(probs[:3]) + "), so the bot holds.")
+            self.add(FAIL, "pick", "Magnum Opus (Claude's Pick): tonight's pick is invalid (" + "; ".join(probs[:3]) + "), so the bot holds.")
             return
         try:
             age = (self.today - date.fromisoformat(pick["as_of"])).days
         except (KeyError, TypeError, ValueError):
-            self.add(FAIL, "pick", "Claude's Pick: the pick has no valid date, so the bot holds.")
+            self.add(FAIL, "pick", "Magnum Opus (Claude's Pick): the pick has no valid date, so the bot holds.")
             return
         stale = p.get("stale_days", 5)
         # Trading days since the night it was made (a Friday pick is fresh all weekend and Monday).
@@ -485,7 +485,7 @@ class Checks:
         cp = self.sc["claude_pick"]
         lvl = (FAIL if age >= stale or tdays > cp["fail_after_trading_days"]
                else WARN if age >= 2 and tdays >= cp["warn_trading_days"] else OK)
-        msg = f"Claude's Pick: made for {pick['as_of']}"
+        msg = f"Magnum Opus (Claude's Pick): made for {pick['as_of']}"
         if lvl == OK:
             self.add(OK, "pick", msg + ".")
         else:

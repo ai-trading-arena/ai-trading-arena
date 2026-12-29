@@ -37,10 +37,10 @@
     "strategy": "From 10 AM to 4 PM ET it scans prediction markets on every topic except violence, crime and death, looking for near coin flips (crowd odds between 35% and 65%) that close within 7 days. It buys the cheaper side and keeps up to 12 bets open, staking just enough that if they all win it reaches $500,000 after tax. No bet is more than 10% of a market's daily trading. It makes one bet per game or event, so it never bets both ways on one game, and never puts more than 25% of its account on one game (owner's Season 1 rule). Once it reaches the goal, it keeps that safe and bets only the extra."
   },
   "claude": {
-    "avatar": "🧠",
-    "tagline": "Thinks it through",
-    "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why.",
-    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Any fund or stock in the arena except options, at most 40% in one holding. If no new pick arrives for more than 5 days, it keeps what it holds instead of trading."
+    "avatar": "🎼",
+    "tagline": "Claude's own masterpiece",
+    "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why. Formerly Claude's Pick; it now plays by real-money rules in the rivals' Real-Money Cup.",
+    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Real-money rules since Dec 28: only ordinary stocks and funds (no crypto, no 2x or 3x funds, no options), never borrows, and no single stock above a quarter of its money. At most 40% in one holding. If no new pick arrives for more than 5 days, it keeps what it holds instead of trading."
   },
   "sp500": {
     "avatar": "📈",

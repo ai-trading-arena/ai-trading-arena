@@ -14,7 +14,8 @@
   "crystal": "prediction",
   "bluechip": "real_money",
   "aggressive": "active_alpha",
-  "steady": "active_alpha"
+  "steady": "active_alpha",
+  "claude": "real_money"
  },
  "_our_name": "Our team's name in the rivalry (owner, Dec 28).",
  "our_name": "Opus Capital",

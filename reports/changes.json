@@ -172,5 +172,11 @@
     "bot": "steady, aggressive, cautious",
     "what": "Steady, Aggressive and Cautious no longer bank their goal in T-bills when they reach it; they keep competing past it.",
     "why": "In the cup every dollar counts, and backtests showed banking made no measurable difference for these three. Owner's call, Dec 28."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "claude",
+    "what": "Claude's Pick is now Magnum Opus and our second bot in the rivals' Real-Money Cup. It still picks by judgment every night, but only from ordinary stocks and funds: no crypto, no 2x or 3x funds, no borrowing, and no single stock above a quarter of its money.",
+    "why": "Real-Money is worth 3 points and nobody scores it unless a bot beats the S&P 500, so two entries double our chances. Its practice run had the smallest drops of our bots, which is what that cup rewards. Owner's call, Dec 28."
   }
 ]

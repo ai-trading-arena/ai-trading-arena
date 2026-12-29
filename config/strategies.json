@@ -199,7 +199,8 @@
     "stale_days": 5,
     "rebalance_band": 0.05,
     "trailing_stop": 1.0,
-    "_doc": "Targets come from config/claude_pick.json, rewritten by the nightly Claude session."
+    "_doc": "Targets come from config/claude_pick.json, rewritten by the nightly Claude session. Shown as Magnum Opus. real_money (owner, Dec 28: entered in the rivals' Real-Money Cup): only 1x stocks and ETFs (no crypto, no 2x/3x or inverse funds), at most 25% in one stock, weights adding to 100% or less (never borrows); a pick that breaks these is rejected and the bot holds.",
+    "real_money": true
   },
   "_limits": {
     "_doc": "Hard limits for every rule-based bot's settings (tests enforce them).",

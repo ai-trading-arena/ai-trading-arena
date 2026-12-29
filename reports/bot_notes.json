@@ -31,9 +31,9 @@
     "testing_next": "Making one bet per game helped in past markets: the bad stretches lost less, though it gave up some lucky goal hits. The new 25% limit per game changed nothing in past markets (they were too quiet for one bet to get that big), so the real test is Season 1. Next: test fewer, bigger bets again once a few more months of prices exist."
   },
   "claude": {
-    "updated": "2026-12-25",
+    "updated": "2026-12-28",
     "thoughts": "Up 0.9% in practice, a hair behind the S&P 500 because it keeps a quarter in T-bills. It has kept the same mix all week, since nothing big changed.",
-    "testing_next": "Nothing to test: it decides each night with the latest news."
+    "testing_next": "Now called Magnum Opus and entered in the rivals' Real-Money Cup: it plays by real-money rules (ordinary stocks and funds only, no borrowing, no stock above a quarter of its money) and aims for steady gains with small drops. Nothing to test: it decides each night with the latest news."
   },
   "sp500": {
     "updated": "2026-12-25",
