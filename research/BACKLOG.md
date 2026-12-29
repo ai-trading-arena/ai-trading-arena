@@ -18,6 +18,11 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] **First Saturday card with 10 bots (Jan 9).** The weekly card now puts Learn and Coming up side by side to fit 10 standings rows; check the real one before 10 AM.
 - [x] **War room page check.** Dec 29: no failure recorded and the page runs cleanly on the refreshed data in a local harness; the page's own check runs the next time the owner opens it.
 
+## Owner decisions waiting (from research/22, Dec 29)
+- [ ] **Backtest option fill cost.** Backtests fill options at the model price +/- 5 bp (the broker's option-class slippage, broker.py:293), not the 2% / $0.02 half-spread config/arena.json documents. Using the documented half-spread lowers option results by about 2 to 6 points a quarter (Moonshot's odds and every League option backtest). Cost model: owner's call.
+- [ ] **Backtest option volatility.** The model uses max(rv20, 15%) x 1.10; the documented 0.9 x rv60 term is never passed in (options.py:93). Owner's call.
+- [ ] **Option readback: delta, breakeven, max profit/loss** for single options (about half a day with tests, bs_delta / bs_price at the last close).
+
 ## Parked (owner, Dec 29)
 - **Anti-copying delay for cup bots on the public site**: built on branch `parked/anti-copy-delay` (commit 95f194f4): holdings and trades of cup bots shown as of the previous close; values, curves and the cup stay live. Parked because the public repo's data branch and config/claude_pick.json show live holdings anyway; the owner proposed a fair-play rule to the rivals instead ("no bot may use another arena's holdings or trades"; our side enforced by tests/test_fair_play.py). Revisit only if the rivals reject the rule.
 - **Lighter first load** (after Jan 4): branch `parked/lighter-first-load` (commit db9dbcc9): per-season curves.json, full bot files on demand; 32 -> 23 requests, ~49 KB less; 30 of 30 views identical. Merge after opening day.
