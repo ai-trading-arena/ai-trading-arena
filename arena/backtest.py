@@ -106,7 +106,7 @@ class Sim:
                     tgt = opt.recipe_options(tgt, acct, op, today, legs)
                 elif p.get("options"):
                     tgt = opt.align_with_held(tgt, acct, op, today, p["options"])
-                op.update(opt.price_options({k for k in tgt if " " in k} | {k for k in acct.positions() if " " in k}, op, v20, today))
+                op.update(opt.price_options(opt.plan_syms(tgt) | {k for k in acct.positions() if " " in k}, op, v20, today))
             # Sorted, so nothing downstream ever sees Python's per-run set order (repeatable backtests, Dec 22).
             syms = sorted(set(tgt) | set(acct.positions()) | {"BIL"})   # BIL: where a goal lock-in parks the money
             m = self.meta(i - 1, syms)

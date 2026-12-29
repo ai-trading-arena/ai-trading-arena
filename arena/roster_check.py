@@ -23,7 +23,8 @@ from pathlib import Path
 
 from . import config
 from .season import ROSTER_ID, SEASON_DIR
-from .strategies import MAX_OPTIONS, MAX_SHORT, MAX_SHORTS, REBALANCE_CHOICES, RESERVED, check_recipe, leg_problems, margin_use
+from .strategies import (MAX_OPTIONS, MAX_SHORT, MAX_SHORTS, REBALANCE_CHOICES, RESERVED, check_recipe, leg_problems,
+                         margin_use, recipe_start, spread_problems)
 
 ROSTER_FILE = "config/league_roster.json"
 SEASONS = ("family-league", "family-practice")   # the seasons that read the roster
@@ -68,8 +69,11 @@ def _num(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
-    """Problems with one recipe, worded without its symbols or weights (logs are public)."""
+def recipe_problems(p, uni: dict, rules: dict, history: Path, on: str | None = None) -> list[str]:
+    """Problems with one recipe, worded without its symbols or weights (logs are public). `on`: the first day it
+    trades (a "next" recipe's effective date; by default the League's opening day, or today once it is under way),
+    for the tier 2 switch-on date of spreads and LEAPS on margin."""
+    on = recipe_start() if on is None else on
     if not isinstance(p, dict):
         return ["params must be a JSON object"]
     errs = []
@@ -106,7 +110,8 @@ def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
         errs.append(f"{len(legs)} option bet(s), which The League does not allow")
     for i, leg in enumerate(legs, 1):
         errs += [f"option #{i}: {e.split(': ', 1)[-1]}" for e in leg_problems(leg, uni)]
-    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight")))
+    errs += spread_problems(legs, on, named=False)
+    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight")) and l.get("side") != "sell")
     if opt_w > MAX_OPTIONS + 1e-4:
         errs.append(f"option bets add up to more than {MAX_OPTIONS:.0%}")
     total = sum(abs(w) for w in h.values() if _num(w)) + opt_w
@@ -152,7 +157,7 @@ def recipe_problems(p, uni: dict, rules: dict, history: Path) -> list[str]:
     if not errs:
         # Belt and braces: the engine's own recipe check must agree. Its messages name symbols, so count only.
         try:
-            n = len(check_recipe(p, uni, rules))
+            n = len(check_recipe(p, uni, rules, on))
         except (TypeError, ValueError, AttributeError) as e:
             errs.append(f"the engine's recipe check failed ({type(e).__name__})")
         else:
@@ -338,7 +343,8 @@ def check(raw: str | None, store: Path | None = None, private_words: str | None 
                 if "params" not in nxt:
                     mine.append('"next" needs params (the new recipe)')
                 else:
-                    mine += [f"next recipe: {e}" for e in recipe_problems(nxt["params"], uni, rules, history)]
+                    mine += [f"next recipe: {e}" for e in recipe_problems(nxt["params"], uni, rules, history,
+                                                                          eff if isinstance(eff, str) else None)]
         probs += [f"{cid}: {e}" for e in mine]
         ok += not mine
         if not mine:

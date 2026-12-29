@@ -13,6 +13,12 @@ Models what a real retail margin account does to you:
     back (cover), losses with no cap. Short lots live in state["shorts"] (sym -> [{qty, price, date}], qty > 0,
     price = net sale proceeds a share); positions() shows them as negative quantities. A state with no shorts
     has no "shorts" key, so every bot's saved account is exactly as before.
+  * League tier 2 (owner, Dec 29; arena/options.py has the rules): defined-risk vertical spreads, a bought option
+    and a sold one on the same underlying, type and expiry, opened, rolled and closed as one unit. The sold leg
+    lives in state["shorts"] like a short stock (ledger sides "SHORT" and "COVER", option fees per contract) and
+    the pair in state["spreads"]. Margin: a spread needs its maximum loss from here (no loan value); a credit
+    spread's strike width x contracts stays in cash as collateral. LEAPS bought on margin (state["leaps_margin"]):
+    75% of their value while more than 270 days remain. Accounts without these have neither key, as before.
 No real orders are ever sent anywhere.
 """
 from __future__ import annotations
@@ -120,6 +126,10 @@ class Account:
             return self.long_qty(sym)
         return self.long_qty(sym) - self.short_qty(sym)
 
+    def stock_shorts(self) -> bool:
+        """Any short stock or fund (a spread's sold option is not one)."""
+        return any(" " not in s for s in (self.s.get("shorts") or {}))
+
     def positions(self) -> dict:
         out = {s: q for s, lots in self.s["lots"].items() if lots and (q := self.long_qty(s)) > EPS}
         for s, lots in (self.s.get("shorts") or {}).items():
@@ -129,15 +139,32 @@ class Account:
         return out
 
     def short_value(self, prices: dict | None = None) -> float:
-        """What it would cost to buy back every short now (a positive number)."""
+        """What it would cost to buy back every short stock or fund now (a positive number). A spread's sold option
+        is not in it: the spread's own collateral covers it (see reserved_cash)."""
         if not self.s.get("shorts"):
             return 0.0
-        return sum(-v for v in self.market_value(prices).values() if v < 0)
+        return sum(-v for s, v in self.market_value(prices).items() if v < 0 and " " not in s)
+
+    # ------------------------------------------------------------ League tier 2: spreads (owner, Dec 29)
+    def spreads(self) -> list:
+        return self.s.get("spreads") or []
+
+    def spread_legs(self) -> set:
+        return {x for sp in self.spreads() for x in (sp["long"], sp["short"])}
+
+    def collateral(self) -> float:
+        """Cash a credit spread keeps aside: strike width x 100 x contracts (the credit received plus the player's
+        own cash, which is the spread's maximum loss). A debit spread was paid in full: nothing more is held."""
+        return sum(sp["width"] * sp["qty"] for sp in self.spreads() if sp["credit"])
+
+    def reserved_cash(self, prices: dict | None = None) -> float:
+        """Cash the broker holds aside: short sale proceeds and spread collateral. It can't be spent or lent."""
+        return self.short_value(prices) + self.collateral()
 
     def borrowed(self, prices: dict | None = None) -> float:
-        """The margin loan: money borrowed from the broker. Short sale proceeds are held aside by the broker, so
-        they never pay down the loan (a long-only account: simply -cash when cash is negative)."""
-        return max(0.0, self.short_value(prices) - self.cash)
+        """The margin loan: money borrowed from the broker. Short sale proceeds and spread collateral are held aside
+        by the broker, so they never pay down the loan (a long-only account: simply -cash when cash is negative)."""
+        return max(0.0, self.reserved_cash(prices) - self.cash)
 
     def market_value(self, prices: dict | None = None) -> dict:
         px = prices or self.s["last_prices"]
@@ -146,17 +173,44 @@ class Account:
     def equity(self, prices: dict | None = None) -> float:
         return self.cash + sum(self.market_value(prices).values())
 
+    def leaps_ok(self, sym: str, day: str | None = None) -> bool:
+        """A bought option this account may hold on margin (League tier 2 LEAPS): its recipe asked for it and more
+        than 270 days remain to expiry."""
+        if not self.s.get("leaps_margin") or " " not in sym:
+            return False
+        from .options import LEAPS_DAYS, parse
+        day = (day or self.s.get("last_interest_date") or "")[:10]
+        return bool(day) and (parse(sym)[1] - _d(day)).days > LEAPS_DAYS
+
+    def reqs(self, sym: str, day: str | None = None) -> tuple[float, float]:
+        """margin_reqs for this account: a LEAPS it may hold on margin needs 75% (Reg T loan value 25%)."""
+        if self.leaps_ok(sym, day):
+            from .options import LEAPS_REQ
+            return LEAPS_REQ, LEAPS_REQ
+        return margin_reqs(sym)
+
     def _req(self, s: str, v: float, i: int, prices: dict | None) -> float:
         if v >= 0:
-            return v * margin_reqs(s)[i]
+            return v * self.reqs(s)[i]
         px = (prices or {}).get(s) or self.s["last_prices"].get(s, 0.0)
         return -v * short_reqs(s, px)[i]
 
+    def _requirement(self, i: int, prices: dict | None) -> float:
+        mv = self.market_value(prices)
+        if not self.s.get("spreads"):
+            return sum(self._req(s, v, i, prices) for s, v in mv.items())
+        legs = self.spread_legs()
+        out = sum(self._req(s, v, i, prices) for s, v in mv.items() if s not in legs)
+        for sp in self.spreads():   # a spread needs its maximum loss from here, in full (no loan value)
+            value = mv.get(sp["long"], 0.0) + mv.get(sp["short"], 0.0)
+            out += max(0.0, value + (sp["width"] * sp["qty"] if sp["credit"] else 0.0))
+        return out
+
     def maint_requirement(self, prices: dict | None = None) -> float:
-        return sum(self._req(s, v, 1, prices) for s, v in self.market_value(prices).items())
+        return self._requirement(1, prices)
 
     def buying_power_used(self, prices: dict | None = None) -> float:
-        return sum(self._req(s, v, 0, prices) for s, v in self.market_value(prices).items())
+        return self._requirement(0, prices)
 
     def realized_by_year(self, year: int) -> tuple[float, float]:
         """This year's realized trading gains (short, long term). Fund payouts are left out: see payouts_by_year."""
@@ -227,7 +281,7 @@ class Account:
             return
         m = config.arena()["margin"]
         interest = self.borrowed() * m["annual_rate"] * days / 360.0
-        fee = self.short_value() * m["short_borrow_rate"] * days / 360.0
+        fee = self.short_value() * m["short_borrow_rate"] * days / 360.0   # stocks and funds only, not sold options
         self.s["cash"] -= interest + fee
         self.s["costs"]["margin_interest"] += interest
         self.s["costs"]["borrow_fee"] = self.s["costs"].get("borrow_fee", 0.0) + fee
@@ -313,6 +367,134 @@ class Account:
         self.s["costs"]["slippage"] += qty * abs(fill - price)
         return sum(fees.values())
 
+    def _option_fees(self, qty: float, notional: float, buy: bool) -> dict:
+        """Per-contract option fees for one leg (config/arena.json "fees"); a sale also pays the SEC fee."""
+        f = config.arena()["fees"]
+        contracts = qty / 100
+        return {"commission": f["commission_per_trade"] + contracts * f["option_fee_per_contract"],
+                "finra_taf": contracts * f["option_reg_fee_per_contract"],
+                "sec_fee": 0.0 if buy else math.ceil(notional * f["sec_fee_rate"] * 100) / 100}
+
+    def write_option(self, sym: str, qty: float, price: float, when: str, reason: str = "spread: sold leg",
+                     slip: float | None = None) -> dict | None:
+        """Sell `qty` option shares to open (qty > 0): only as a spread's sold leg (open_spread). At the bid of a live
+        quote, else the model price less slippage. Ledger side "SHORT", lots in state["shorts"] like a short stock."""
+        if qty < 1e-6 or price <= 0 or self.s["busted"] or " " not in sym or self.long_qty(sym) > EPS:
+            return None
+        if slip is None:
+            slip = self._slippage(sym, qty * price, None, None)
+        fill = price * (1 - slip)
+        ba = (getattr(self, "quotes_now", None) or {}).get(sym)
+        if ba and ba[0] and ba[1]:
+            fill = float(ba[0])
+        notional = qty * fill
+        fee_total = self._book_fees(self._option_fees(qty, notional, buy=False), qty, fill, price)
+        self.s["cash"] += notional - fee_total
+        self.s.setdefault("shorts", {}).setdefault(sym, []).append(
+            {"qty": qty, "price": (notional - fee_total) / qty, "date": when[:10]})
+        rec = {"time": when, "sym": sym, "side": "SHORT", "qty": round(qty, LEDGER_DP), "price": round(fill, LEDGER_DP),
+               "ref": round(price, LEDGER_DP), "fees": round(fee_total, 6), "reason": reason, "dp": LEDGER_DP}
+        self.s["trades"].append(rec)
+        return rec
+
+    def _leg_price(self, sym: str, side: str, px: dict) -> float:
+        """What one leg would fill at: the ask (buy) or bid (sell) of a live quote, else the price +- slippage."""
+        ba = (getattr(self, "quotes_now", None) or {}).get(sym)
+        if ba and ba[0] and ba[1]:
+            return float(ba[1] if side == "BUY" else ba[0])
+        slip = self._slippage(sym, 0.0, None, None)
+        return px[sym] * (1 + slip) if side == "BUY" else px[sym] * (1 - slip)
+
+    def open_spread(self, key: str, long_sym: str, short_sym: str, budget: float, px: dict, when: str,
+                    meta: dict | None = None, cash_only: bool = True) -> list:
+        """Open one defined-risk spread: buy `long_sym`, sell `short_sym` (same underlying, type and expiry), as
+        many contracts as make its maximum loss `budget` dollars (fees included), never more than the cash it
+        can spend (cash_only: it sells some stocks and funds first, as for any option). Needs a price for BOTH legs
+        (live: a real quote for each), else it opens nothing. Returns the fills."""
+        from .options import parse, spread_type
+        if self.s["busted"] or not (px.get(long_sym) and px.get(short_sym)) or budget <= 50:
+            return []
+        u, exp, kind, k_long = parse(long_sym)
+        u2, exp2, kind2, k_short = parse(short_sym)
+        if (u, exp, kind) != (u2, exp2, kind2) or k_long == k_short:
+            return []   # never a naked or mismatched sold leg
+        typ, credit = spread_type(kind, k_long, k_short)
+        width = abs(k_long - k_short)
+        net = self._leg_price(long_sym, "BUY", px) - self._leg_price(short_sym, "SELL", px)   # paid per share
+        loss_ps = net + width if credit else net
+        f = config.arena()["fees"]
+        fee_ps = 2 * (f["option_fee_per_contract"] + f["option_reg_fee_per_contract"]) / 100
+        if loss_ps <= 0 or (not credit and net >= width):
+            return []   # a quote that can't be right (a riskless spread): wait for a sane one
+        fills = []
+        if cash_only:
+            fills += self._raise_cash(budget, px, when, meta or {})
+        room = max(0.0, self.free_cash()) * 0.995
+        qty = min(budget, room) / (loss_ps + fee_ps)
+        if qty * loss_ps <= 50:
+            return fills
+        long_fill = self.trade(long_sym, qty, px[long_sym], when, "spread: bought leg", forced=True)
+        if not long_fill:
+            return fills
+        short_fill = self.write_option(short_sym, qty, px[short_sym], when)
+        if not short_fill:   # never left holding half a spread
+            self.trade(long_sym, -qty, px[long_sym], when, "spread: could not sell its other leg", forced=True)
+            return fills
+        paid = (qty * long_fill["price"] + long_fill["fees"] - qty * short_fill["price"] + short_fill["fees"]) / qty
+        self.s.setdefault("spreads", []).append({"key": key, "long": long_sym, "short": short_sym, "qty": qty,
+                                                  "type": typ, "credit": credit, "width": width,
+                                                  "net": round(paid, 6), "opened": when[:10]})
+        return fills + [long_fill, short_fill]
+
+    def close_spread(self, sp: dict, px: dict, when: str, reason: str = "spread closed", forced: bool = False) -> list:
+        """Close one spread as a unit: buy back the sold leg, sell the bought leg. Only with a price for both legs
+        (forced, for a margin call or a wiped-out account: whatever price it has)."""
+        prices = {k: px.get(k) or (self.s["last_prices"].get(k) if forced else None) for k in (sp["long"], sp["short"])}
+        if not all(prices.values()):
+            return []
+        out = []
+        q_short = self.short_qty(sp["short"])
+        if q_short > EPS:
+            out.append(self._cover(sp["short"], q_short, prices[sp["short"]], when, reason, None, None, True, None))
+        q_long = self.long_qty(sp["long"])
+        if q_long > EPS:
+            out.append(self.trade(sp["long"], -q_long, prices[sp["long"]], when, reason, forced=True))
+        self.prune_spreads()
+        return [x for x in out if x]
+
+    def prune_spreads(self) -> None:
+        """Forget spreads whose sold leg is gone (closed or expired). A sold leg is never left uncovered: if the
+        bought leg is gone first (it can't, short of a wiped-out account), the sold one is bought back at once."""
+        if "spreads" not in self.s:
+            return
+        keep = []
+        for sp in self.s["spreads"]:
+            if self.short_qty(sp["short"]) <= EPS:
+                continue
+            excess = self.short_qty(sp["short"]) - self.long_qty(sp["long"])
+            if excess > 1e-6:
+                p = self.s["last_prices"].get(sp["short"])
+                if p:
+                    self._cover(sp["short"], excess, p, self.s.get("last_interest_date") or sp["opened"],
+                                "spread: bought back, its covering leg was gone", None, None, True, 0.0)
+                if self.short_qty(sp["short"]) <= EPS:
+                    continue
+            keep.append(sp)
+        if keep:
+            self.s["spreads"] = keep
+        else:
+            self.s.pop("spreads")
+
+    def expire_short(self, sym: str, intrinsic: float, when: str) -> dict | None:
+        """A spread's sold option at expiry: bought back at its intrinsic value in cash (a simplification: no early
+        assignment, no shares delivered), or expired worthless (the whole premium kept). Ledger side "COVER"."""
+        q = self.short_qty(sym)
+        if q <= EPS:
+            return None
+        if intrinsic > 0.005:
+            return self._cover(sym, q, intrinsic, when, "expired ITM (settled)", None, None, True, 0.0)
+        return self._cover(sym, q, 0.0, when, "expired worthless", None, None, True, 0.0)
+
     def open_short(self, sym: str, qty: float, price: float, when: str, reason: str = "short",
                    adv: float | None = None, vol: float | None = None, slip: float | None = None) -> dict | None:
         """Sell `qty` borrowed shares (qty > 0). The proceeds go into cash, held aside by the broker: they never
@@ -348,9 +530,15 @@ class Account:
         if slip is None:
             slip = self._slippage(sym, qty * price, adv, vol)
         fill = price * (1 + slip)
-        notional = qty * fill
         f = config.arena()["fees"]
-        fee_total = self._book_fees({"commission": f["commission_per_trade"]}, qty, fill, price)
+        fees = {"commission": f["commission_per_trade"]}
+        if " " in sym:   # a spread's sold option bought back: per-contract fees, at the ask of a live quote
+            ba = (getattr(self, "quotes_now", None) or {}).get(sym)
+            if ba and ba[0] and ba[1] and slip:
+                fill = float(ba[1])
+            fees = self._option_fees(qty, 0.0, buy=True) if price > 0 else {"commission": 0.0}
+        notional = qty * fill
+        fee_total = self._book_fees(fees, qty, fill, price)
         self.s["cash"] -= notional + fee_total
         cost_ps = (notional + fee_total) / qty
         lots, remaining, gain = self.s["shorts"][sym], qty, 0.0
@@ -514,11 +702,17 @@ class Account:
         if eq >= self.maint_requirement(prices):
             return fills
         self.s["margin_calls"] += 1
+        legs = self.spread_legs()
         for _ in range(30):
             req = self.maint_requirement(prices)
             if self.equity(prices) >= req * 1.1 or not self.positions():
                 break
-            for sym, q in list(self.positions().items()):
+            others = {k: q for k, q in self.positions().items() if k not in legs}
+            if not others or not any(prices.get(k) or self.s["last_prices"].get(k) for k in others):
+                for sp in list(self.spreads()):   # only spreads left: close them, each as a unit
+                    fills += self.close_spread(sp, prices, when, "margin call", forced=True)
+                break
+            for sym, q in list(others.items()):
                 px = prices.get(sym) or self.s["last_prices"].get(sym)
                 if not px:
                     continue   # no price at all: can't sell it; the other holdings cover the call
@@ -595,8 +789,8 @@ class Account:
         return [x for x in out if x]
 
     def free_cash(self) -> float:
-        """Cash it can spend without borrowing: short sale proceeds are held aside by the broker."""
-        return self.cash - self.short_value()
+        """Cash it can spend without borrowing: short sale proceeds and spread collateral are held aside by the broker."""
+        return self.cash - self.reserved_cash()
 
     def rebalance(self, targets: dict, prices: dict, when: str, band: float, meta: dict | None = None,
                   stop_cooldown_days: int = 5, options_cash_only: bool = False) -> list:
@@ -613,26 +807,28 @@ class Account:
                 self.s["stopped"].pop(sym)
             else:
                 targets = {k: v for k, v in targets.items() if k != sym}
+        legs = self.spread_legs()   # League spreads trade as units (options.trade_spreads), never here
         targets = {s: w for s, w in targets.items()
-                   if not s.startswith("_") and (w > 1e-4 or (w < -1e-4 and shortable(s))) and prices.get(s)}
+                   if not s.startswith("_") and s not in legs and (w > 1e-4 or (w < -1e-4 and shortable(s)))
+                   and prices.get(s)}
         # Cap total initial-margin use at 100% of equity (Reg T / 4210). Longs and shorts share the one limit.
-        used = sum(w * margin_reqs(s)[0] if w > 0 else -w * short_reqs(s, prices[s])[0] for s, w in targets.items())
+        used = sum(w * self.reqs(s, when)[0] if w > 0 else -w * short_reqs(s, prices[s])[0] for s, w in targets.items())
         if used > 0.98:
             targets = {s: w * 0.98 / used for s, w in targets.items()}
         # Not asked to borrow (longs add up to 100% or less, no shorts): never spend more than the cash on hand. Each
         # buy is sized on equity and then pays the spread and fees, so without this a fully invested account slid a few
         # dollars into a margin loan (Dec 28: League recipes showed "Borrowing $35 on margin").
         unlevered = (sum(w for w in targets.values() if w > 0) <= 1.0 + 1e-9 and all(w >= 0 for w in targets.values())
-                     and not self.s.get("shorts"))
+                     and not self.stock_shorts())
         mv = self.market_value(prices)
         # Options count as holdings too (they used to be skipped, which re-bought the same option every day).
-        cur = {s: v / eq for s, v in mv.items()}
+        cur = {s: v / eq for s, v in mv.items() if s not in legs}
         fills = []
         if unlevered:
             # New holdings need cash: trim what sits above its target first, whatever the band (Dec 28: Whale
             # Watcher's 99% S&P filler stayed whole inside its wide band and its new pick was bought on margin).
             new = sum(w for s, w in targets.items() if w > 0 and cur.get(s, 0.0) <= 0)
-            need = new * eq - self.cash * 0.995
+            need = new * eq - self.free_cash() * 0.995
             over = {s: cur[s] - targets.get(s, 0.0) for s in cur
                     if cur[s] > 0 and cur[s] - targets.get(s, 0.0) > 1e-4 and prices.get(s) and " " not in s}
             if need > 50 and over:
@@ -645,7 +841,7 @@ class Account:
                         if f:
                             fills.append(f)
                 mv = self.market_value(prices)
-                cur = {s: v / eq for s, v in mv.items()}
+                cur = {s: v / eq for s, v in mv.items() if s not in legs}
         # Sells first (most negative change), then buys. The symbol breaks ties so the order never depends on
         # Python's per-run set ordering (equal-weight picks tie; buying power can run out partway through).
         for sym in sorted(set(cur) | set(targets), key=lambda s: (targets.get(s, 0) - cur.get(s, 0), s)):
@@ -680,12 +876,14 @@ class Account:
                 fills.append(self.trade(sym, qty, p, when, "rebalance" if tw else "exit", m.get("adv"), m.get("vol")))
             else:
                 # Buying power left after current positions.
-                room = (self.equity(prices) - self.buying_power_used(prices)) / margin_reqs(sym)[0]
+                req0 = self.reqs(sym, when)[0]
+                room = (self.equity(prices) - self.buying_power_used(prices)) / req0
                 cls = config.sym_info(sym)["class"]
-                if options_cash_only and cls == "option":
-                    fills += self._raise_cash(min(diff * eq, room * 0.995), prices, when, meta)
+                if options_cash_only and cls == "option":   # a LEAPS on margin: 75% of it in cash (req0)
+                    fills += self._raise_cash(min(diff * eq, room * 0.995) * req0, prices, when, meta)
                 if cls == "crypto" or (options_cash_only and cls == "option") or unlevered:
-                    room = min(room, max(0.0, self.free_cash() if self.s.get("shorts") else self.cash))
+                    cash_room = max(0.0, self.free_cash())
+                    room = min(room, cash_room / req0 if cls == "option" and not unlevered else cash_room)
                 spend = min(diff * eq, room * 0.995)
                 if spend > 50:
                     fills.append(self.trade(sym, spend / p, p, when, "entry" if cw == 0 else "rebalance",
