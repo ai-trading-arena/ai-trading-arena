@@ -21,6 +21,16 @@
       "bot": "cautious",
       "date": "2026-12-28",
       "changelog": "Owner Dec 28: stop banking the goal (lock_in off) for the rival cup; backtests show no measurable difference"
+    },
+    {
+      "bot": "crypto_breakout",
+      "date": "2026-12-28",
+      "changelog": "Research 18: two candidate second Moonshot Cup entries added as research settings, in no season (owner decides): crypto_breakout (20-day high breakout in Bitcoin, Ether and Solana, recommended) and rebound (crash rebound in leveraged funds, rejected)"
+    },
+    {
+      "bot": "rebound",
+      "date": "2026-12-28",
+      "changelog": "Research 18: two candidate second Moonshot Cup entries added as research settings, in no season (owner decides): crypto_breakout (20-day high breakout in Bitcoin, Ether and Solana, recommended) and rebound (crash rebound in leveraged funds, rejected)"
     }
   ],
   "settings": {
