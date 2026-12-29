@@ -186,7 +186,9 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
     headline = next((l[9:].strip() for l in head.splitlines() if l.startswith("Headline:")), "")
     if not started:
         days = (datetime.fromisoformat(off["start"]) - now).days + 1
-        tag, title = f"{days} days to the opening bell", "Meet the bots"
+        tag = (f"{days} day{'s' if days != 1 else ''} to the opening bell" if days > 0
+               else "The opening bell has rung")   # no Season 1 data yet after the start: never a negative count
+        title = "Meet the bots"
         # The weekend before the opening bell (Jan 2-3) adds the Season 1 preview box; to make room, each bio is its
         # one-sentence personality from the preview, as on the site's preview screen.
         pbox, short = preview_box(site_dir, pers) if days <= PREVIEW_DAYS else ("", {})
