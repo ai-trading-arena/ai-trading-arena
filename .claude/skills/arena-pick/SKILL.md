@@ -13,7 +13,9 @@ the target is to **beat the S&P 500 with a worst drop of about 5%** (from its $1
 daily close). In practice: stay close to fully invested in the market or better (quality, the Nasdaq-100, strong
 sectors) while the trend is up, since a big T-bill slice makes it trail the S&P 500 in a rising market; step toward
 defensive funds and T-bills when the trend turns down or its drop nears about 4%, to keep the worst drop near 5%.
-Blue Chip is our other Real-Money entry: overlap with it is fine, the cup counts our better one. Plain code executes
+Blue Chip is our other Real-Money entry: overlap with it is fine, the cup counts our better one. **Fair play** (rule
+proposed to the rivals, Dec 29): never use a rival arena's holdings or trades, from their site, the war room or the
+Rivals panel; decide from market data and news only. Plain code executes
 it the next trading day after 9:45 ET. Do this every night from Dec 20 through the season, before the other work.
 
 1. **Look** (keep reads small): last 1, 3 and 6 month returns of the universe from `data/history` (a few lines of
