@@ -27,7 +27,7 @@
  },
  "crystal": {
   "updated": "2026-12-29",
-  "thoughts": "Its goal is now $200,000, and it stops betting once it gets there (owner, Dec 29). In past markets that stop doesn't change its chance of finishing ahead, but it locks in a big win instead of risking it chasing $500,000. A rough NFL weekend in practice cut its account by more than half, a reminder that its past-market tests bet smaller than it does live.",
+  "thoughts": "Its goal is now $200,000, and it stops betting once it gets there (owner, Dec 29). In past markets that stop doesn't change its chance of finishing ahead, but it locks in a big win instead of risking it on a longer chase. A rough NFL weekend in practice cut its account by more than half, a reminder that its past-market tests bet smaller than it does live.",
   "testing_next": "Fix how its past-market history counts trading volume (it reads far smaller than live), then retest a limit on the money riding on all open bets at once with January's weeks."
  },
  "claude": {
