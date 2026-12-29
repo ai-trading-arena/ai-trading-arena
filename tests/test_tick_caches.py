@@ -28,11 +28,11 @@ def test_kalshi_series_list_fetched_once_a_day(tmp_path, monkeypatch):
             calls.append(cats)
             return {"KXHIGHCHI": "Climate and Weather"}
 
-    assert live._kalshi_series(FakeKalshi, "all", "2026-12-23") == {"KXHIGHCHI": "Climate and Weather"}
-    assert live._kalshi_series(FakeKalshi, "all", "2026-12-23") == {"KXHIGHCHI": "Climate and Weather"}
+    assert live._series_today(FakeKalshi, "all", "2026-12-23") == {"KXHIGHCHI": "Climate and Weather"}
+    assert live._series_today(FakeKalshi, "all", "2026-12-23") == {"KXHIGHCHI": "Climate and Weather"}
     assert len(calls) == 1
-    live._kalshi_series(FakeKalshi, ["Climate and Weather"], "2026-12-23")   # other categories: fetch again
-    live._kalshi_series(FakeKalshi, "all", "2026-12-24")                     # next day: fetch again
+    live._series_today(FakeKalshi, ["Climate and Weather"], "2026-12-23")   # other categories: fetch again
+    live._series_today(FakeKalshi, "all", "2026-12-24")                     # next day: fetch again
     assert len(calls) == 3
     assert not old.exists() and (tmp_path / "cache" / "kalshi_series.json").exists()   # out of the data branch
 

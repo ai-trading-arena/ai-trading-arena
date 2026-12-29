@@ -721,8 +721,6 @@ def _tick(now: datetime | None = None) -> dict:
 
 
 if __name__ == "__main__":
-    import json
-
     when = datetime.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else None
     rep = tick(when)
     # Action logs are public: leave private leagues out of the printed report (warnings name League players by id).
@@ -732,4 +730,3 @@ if __name__ == "__main__":
         sys.exit(1)
 
 
-_kalshi_series = _series_today   # same daily cache, earlier name used by tests

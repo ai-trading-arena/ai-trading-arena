@@ -74,7 +74,6 @@ h3 { font-size: 14px; margin: 16px 0 4px; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; max-width: 1100px; margin: 0 auto; flex-wrap: wrap; }
 .brand { display: flex; gap: 10px; align-items: center; }
 .logo { font-size: 26px; color: var(--accent); }
-.season-pick { font-size: 13px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; }
 select, button { font: inherit; color: inherit; }
 select { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
 
@@ -284,8 +283,6 @@ table.holds td { vertical-align: top; }
   .top .sub { display: none; }
   .top .notice { font-size: 11px; }
   .logo { font-size: 18px; }
-  .season-pick { font-size: 0; width: 100%; }
-  .season-pick select { font-size: 14px; width: 100%; }
   .headline { font-size: 13px; padding: 4px 16px; }
   .banner { font-size: 12px; padding: 6px 10px; margin-bottom: 6px; }
   .tabs button { font-size: 14px; padding: 6px 10px; }
@@ -322,7 +319,6 @@ h1, h2, .hero-num, .card .value, .bot-stats b { letter-spacing: -0.025em; }
 .feed-each { grid-column: 1 / -1; } .feed-each summary { cursor: pointer; color: var(--text-secondary); min-height: 32px; display: flex; align-items: center; }
 .feed-each ul { margin: 2px 0 0; padding-left: 18px; font-size: 14px; } .feed .feed-each li { display: list-item; border-top: 0; padding: 0; margin: 4px 0; }
 .moves-older { margin: 10px 0 4px; }
-.section-title { max-width: 1100px; margin: 20px auto 8px; font-size: 20px; }
 .vchart { width: 100%; height: auto; } .axis-t { font-size: 11px; fill: var(--text-secondary); }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .pcard { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
@@ -367,7 +363,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .intro h2 { margin: 0 0 8px; font-size: 18px; } .intro ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .intro .q-close { position: absolute; top: 10px; right: 10px; }
 .meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; max-width: 1100px; margin: 0 auto 10px; }
-@media (max-width: 600px) { #banner { display: none; } .meta-row .season-pick select { max-width: 100%; } }
+@media (max-width: 600px) { #banner { display: none; } }
 .insight { flex: 1 0 200px; max-width: 320px; text-align: left; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; display: grid; gap: 3px; font: inherit; color: inherit; }
 button.insight { cursor: pointer; } button.insight:hover { border-color: var(--text-secondary); }
 .insight small { color: var(--text-secondary); font-size: 12px; font-weight: 700; } .insight span { font-size: 14px; line-height: 1.35; }
@@ -454,8 +450,6 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 .pay-mark { stroke: var(--text-secondary); stroke-width: 1; } .pay-mark.k { stroke-dasharray: 2 3; } .pay-mark.be { stroke-dasharray: 8 3; }
 .pay-mark.today { stroke: var(--text-primary); stroke-width: 2; }
 .pay-label, .pay-axis { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; } .pay-label { fill: var(--text-primary); }
-/* Allocation donut on bot profiles */
-.donut-wrap { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
 .donut { width: 120px; height: 120px; flex: none; }
 .donut-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 .donut-legend .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
@@ -683,8 +677,6 @@ details.allhist > div { margin-top: 12px; }
 .idea-what-if { display: block; margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
 /* Rivals cup (Dec 28) */
 .cup { margin: 12px 0; } .cup h3 { margin: 0 0 4px; }
-.cup-table { width: 100%; font-size: 14px; } .cup-table td:last-child, .cup-table th:last-child { text-align: right; }
-.cup-total { font-size: 16px; margin: 8px 0 4px; }
 /* League standings, commentary, crowns, bigger marks (owner, Dec 29: reading glasses and phones) */
 #family { font-size: 16px; } #family .small, #family .muted.small { font-size: 14px; }
 .lg-stand h2 { margin: 0 0 4px; font-size: 20px; } .lg-lead { font-size: 18px; margin: 0 0 10px; }

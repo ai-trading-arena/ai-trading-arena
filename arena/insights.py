@@ -172,7 +172,7 @@ def contributions(st: dict, trades: list[dict], equity: list[dict], since: str, 
     before = [p for p in equity if _day(p["t"]) < since]
     start_eq = before[-1]["equity"] if before else start_cash
     total = after[-1]["equity"] - start_eq
-    lots, last = st.get("lots") or {}, st.get("last_prices") or {}
+    last = st.get("last_prices") or {}
     flows: dict[str, list[float]] = {}
     for t in trades:
         if _day(t.get("time", "")) >= since:

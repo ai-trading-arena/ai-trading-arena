@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess  # nosec B404
 import sys
 from datetime import date
