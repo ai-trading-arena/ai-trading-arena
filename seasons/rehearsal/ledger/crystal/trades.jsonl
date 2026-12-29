@@ -119,3 +119,4 @@
 {"time":"2026-12-29T15:16:33-05:00","side":"settle","sym":"KXWT20MATCH-26DEC291100INDRSA-IND:no","qty":48236,"price":1.0,"fees":0.0,"gain":25694.11,"reason":"settled: won","title":"India wins"}
 {"time":"2026-12-29T15:16:33-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC30PSUUK-PSU:yes","qty":18112,"price":0.41,"fees":306.7,"reason":"bold play","title":"Penn St. wins"}
 {"time":"2026-12-29T16:31:11-05:00","side":"settle","sym":"KXEPLGAME-26DEC29TOTBRI-BRI:yes","qty":3497,"price":0.0,"fees":0.0,"gain":-1457.55,"reason":"settled: lost","title":"Brighton wins"}
+{"time":"2026-12-29T17:21:10-05:00","side":"settle","sym":"KXEPLGAME-26DEC29EVEMCI-MCI:no","qty":5670,"price":1.0,"fees":0.0,"gain":3249.28,"reason":"settled: won","title":"Manchester City wins"}
