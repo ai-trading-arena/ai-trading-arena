@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-28T20:51:20-05:00",
+ "generated": "2026-12-28T21:21:18-05:00",
  "overall": "OK",
  "overall_since": "2026-12-28T16:25:34-05:00",
  "summary": "All systems normal",
@@ -9,11 +9,11 @@
  "day": "trading day",
  "mode": "offhours",
  "next": "Tue 09:00 AM ET: market mode: a tick every 15 minutes (first by 09:05) until 16:50",
- "stale_warn_after": "2026-12-28T22:44-05:00",
- "stale_fail_after": "2026-12-29T00:37-05:00",
+ "stale_warn_after": "2026-12-28T23:14-05:00",
+ "stale_fail_after": "2026-12-29T01:07-05:00",
  "needs_owner": false,
- "code": "56b449d86fa1",
- "content": "56b449d86fa1",
+ "code": "574dc80809d4",
+ "content": "efb5ff155acd",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -27,7 +27,7 @@
   {
    "id": "decisions",
    "level": "OK",
-   "text": "Bots: all 18 accounts in live seasons are up to date with their decisions.",
+   "text": "Bots: all 19 accounts in live seasons are up to date with their decisions.",
    "since": "2026-12-25T13:05:33-05:00",
    "needs_owner": false
   },
@@ -48,7 +48,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 56b449d, the newest commit that passed CI.",
+   "text": "Release: the bots run 574dc80, the newest commit that passed CI.",
    "since": "2026-12-28T14:31:53-05:00",
    "needs_owner": false
   }
