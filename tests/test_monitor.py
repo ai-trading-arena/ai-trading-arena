@@ -338,3 +338,13 @@ def test_health_needs_a_look_fails(arena, monkeypatch):
     monkeypatch.setattr(health, "summary", lambda days, now=None: {"verdict": "Needs a look: 3 of 26 market-hour updates ran"})
     res = _run(arena[1])
     assert _levels(res)["health"] == "FAIL" and "3 of 26" in monitor.text(res)
+
+
+def test_website_data_near_its_size_budget_warns(arena):
+    """Dec 29: the real summary.json reached 150.6 KB while tests only measured the dry-run sample."""
+    store, root = arena
+    assert "site_size" not in _levels(_run(root))
+    t = (NOW - timedelta(minutes=8)).isoformat()
+    _w(store / "site" / "summary.json", json.dumps({"tick": {"time": t}, "pad": "x" * (monitor.SUMMARY_WARN_BYTES + 10)}))
+    res = _run(root)
+    assert _levels(res)["site_size"] == "WARN" and "KB" in next(c["text"] for c in res["checks"] if c["key"] == "site_size")

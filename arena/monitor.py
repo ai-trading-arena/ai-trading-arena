@@ -35,6 +35,9 @@ from . import calendar as cal, config, schedule, store
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
 _RANK = {FAIL: 0, WARN: 1, OK: 2}
+# The website's summary.json budget (tests/test_budgets.py: 150 KB) and the size at which the monitor warns (Dec 29).
+SUMMARY_BUDGET_BYTES = 150 * 1024
+SUMMARY_WARN_BYTES = 140 * 1024
 _SKIP = re.compile(r"^(.+?) skipped this update: (.*)$")
 
 
@@ -406,10 +409,14 @@ class Checks:
 
     # ---- the website ----
     def website(self) -> None:
+        f = self.store / "site" / "summary.json"
+        if f.exists() and f.stat().st_size > SUMMARY_WARN_BYTES:   # the real file (tests only measure a sample)
+            self.add(WARN, "site_size", f"Website: data/summary.json is {f.stat().st_size / 1000:.0f} KB, near its "
+                     f"{SUMMARY_BUDGET_BYTES // 1000} KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.")
         last = getattr(self, "last_tick", None)
         if not last:
             return
-        built = _read_json(self.store / "site" / "summary.json") or {}
+        built = _read_json(f) or {}
         bt = _dt((built.get("tick") or {}).get("time"))
         lt = _dt(last["t"])
         ws = self.sc["website"]
