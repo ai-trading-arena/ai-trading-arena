@@ -119,7 +119,7 @@ Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude se
 
 Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site loads in 80 ms desktop, 145 ms phone; CI test job up 50% in two days):
 - [ ] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick).
-- [ ] **P5:** nightly: fetch only SEC days not already fetched (weekly 4-day refresh for late filings): about 5-6 min a night.
+- [x] **P5** (found done Dec 28): `fetch_insiders.py --recent` skips days already in the feed and downloads only yesterday, today and the Saturday refresh (`--full` forces the window).
 - [ ] **P8:** cache the installed Python environment keyed on the lock hash (6-8 s per tick job; supply-chain care).
 - [ ] **P9 (low):** combine or lazy-load the Board's 8 per-bot files plus the 79 KB summary.json.
 
