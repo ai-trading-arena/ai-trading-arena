@@ -1,6 +1,6 @@
 {
   "_doc": "Crystal Ball: the prediction-markets bot (owner request, Dec 20). Simulated only: prices and results come from Kalshi's public market data (the same contracts Alpaca lists for paper trading); fills, fees and settlement happen in our own ledger, and order or portfolio endpoints are refused by arena/safety.py. Every topic is allowed (owner, Dec 21), but any market whose title mentions violence, crime or death is skipped (owner: no violence, crime or death predictions).",
-  "goal": 500000,
+  "goal": 200000,
   "allowed_categories": "all",
   "blocked_title_words": [
     "war",
@@ -48,8 +48,9 @@
   "margin": "none: contracts are fully paid",
   "api_base": "https://api.elections.kalshi.com/trade-api/v2",
   "strategy": {
-    "_doc": "Goal-seeking bold play: stake just enough on near-coin-flip markets that the open bets together would reach the goal if they all win (the gap is split across open bets), capped by cash and by what each market could realistically absorb. Stops betting once the after-tax goal is reached. One game is one bet (research 13): all markets on one game or event (same event key, arena/predict.py event_key) count as one, so it holds at most max_bets_per_event bets per game (it can never bet both ways on one game) and stakes at most max_share_per_event of its account value on one game.",
+    "_doc": "Goal-seeking bold play: stake just enough on near-coin-flip markets that the open bets together would reach the goal if they all win (the gap is split across open bets), capped by cash and by what each market could realistically absorb. Stops betting once the after-tax goal is reached (stop_at_goal, owner Dec 29: Season 1's goal is $200,000 and it places no new bets at or above it; open bets ride to settlement; without stop_at_goal it would bank the goal and bet only the extra). One game is one bet (research 13): all markets on one game or event (same event key, arena/predict.py event_key) count as one, so it holds at most max_bets_per_event bets per game (it can never bet both ways on one game) and stakes at most max_share_per_event of its account value on one game.",
     "_doc_experiments": "Optional knobs for scripts/crystal_experiments.py (Dec 29), today's behavior when left as they are: sizing \"bold\" (goal-seeking stakes) or \"fixed\" with stake_frac (that share of the account's value per bet, still capped by max_share_of_volume, max_share_per_event, cash and min_stake); side \"cheaper\" (the cheaper side of a market whose YES odds are in the band) or \"in_band\" (whichever side's price is in the band is bought, e.g. the favorite for a 0.65 to 0.85 band); max_open_share (absent: no cap) keeps all open stakes together under that share of the account; bank_above (absent: off) stops new bets while the after-tax value is above that amount.",
+    "stop_at_goal": true,
     "sizing": "bold",
     "side": "cheaper",
     "decide_after_hour_et": 10,

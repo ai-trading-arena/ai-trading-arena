@@ -302,8 +302,13 @@ export const goalOdds = c => ((state.summary.odds || {}).bots || {})[c.id];
 export function oddsBar(c) {
   const o = goalOdds(c);
   // Crystal Ball's past prices cover only a few months, too few to measure its odds: plain words, no bar
-  // (a bar would read as progress). 1 in 5 is the bold-play ceiling for fair bets: $100,000 to $500,000.
-  if (c.strategy === "crystal") return el("p", { class: "odds small muted" }, "Only a few months of past prices exist, too few to measure its odds. Even if every bet were fair, its best chance would be about 1 in 5.");
+  // (a bar would read as progress). With fair bets, bold play's best chance is starting cash over the goal
+  // ($100,000 to $200,000: about 1 in 2).
+  if (c.strategy === "crystal") {
+    const n = c.goal && state.season?.starting_cash ? Math.round(c.goal / state.season.starting_cash) : 0;
+    return el("p", { class: "odds small muted" }, "Only a few months of past prices exist, too few to measure its odds." +
+      (n > 1 ? ` Even if every bet were fair, its best chance would be about 1 in ${n}.` : ""));
+  }
   if (!o) return null;
   const p = o.p;
   return el("div", { class: "odds", title: `Based on ${o.n || "past"} historical stretches of ${state.summary.odds.days_left} trading days` },

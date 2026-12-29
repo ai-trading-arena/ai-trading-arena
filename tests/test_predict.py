@@ -62,11 +62,24 @@ def test_goal_reached_banks_goal_and_bets_only_the_extra():
     a = predict.EventAccount(100_000)
     a.s["cash"] = 900_000
     protected = predict.pretax_target(500_000, 100_000)
-    fills = predict.decide(a, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t")
+    r = _rules(stop_at_goal=False)                       # the bank-the-extra mode (Season 1 stops instead, below)
+    fills = predict.decide(a, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t", r)
     assert fills and a.cash >= protected - 1          # the goal amount was never put at risk
     b = predict.EventAccount(100_000)
     b.s["cash"] = protected + 50                         # extra too small to bet
-    assert predict.decide(b, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t") == []
+    assert predict.decide(b, [mk("A", .47, .49, vol=10_000_000)], NOW, 500_000, "t", r) == []
+
+
+def test_stop_at_goal_places_no_new_bets_once_the_goal_is_reached():
+    # Owner, Dec 29: Season 1's goal is $200,000 and Crystal Ball stops betting there (config stop_at_goal).
+    assert predict.rules()["goal"] == 200_000 and predict.rules()["strategy"]["stop_at_goal"] is True
+    a = predict.EventAccount(100_000)
+    a.s["cash"] = predict.pretax_target(200_000, 100_000) + 50_000      # well past the goal after tax
+    tally = {}
+    assert predict.decide(a, [mk("A", .47, .49, vol=10_000_000)], NOW, 200_000, "t", tally=tally) == []
+    assert tally["skipped"]["covered"] == 1
+    below = predict.EventAccount(100_000)                                # still short of it: bets as usual
+    assert predict.decide(below, [mk("A", .47, .49, vol=10_000_000)], NOW, 200_000, "t")
 
 
 def test_kalshi_reads_allowed_orders_refused():
@@ -261,6 +274,7 @@ def test_crystal_rules_text_follows_the_knobs():
     assert any("Only near coin flips" in x for x in today) and any("cheaper side" in x for x in today)
     assert any("lands near its $500,000 goal" in x for x in today)
     assert not any("open bets together" in x or "no new bets" in x for x in today)
+    assert any("Once it reaches $500,000 after tax, it stops placing new bets" in x for x in today)
     alt = insights.crystal_rules(_rules(side="in_band", price_low=0.65, price_high=0.85, sizing="fixed",
                                         stake_frac=0.035, max_open_share=0.35, bank_above=105_000), 500_000)
     text = " ".join(alt)

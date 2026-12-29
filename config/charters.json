@@ -76,8 +76,8 @@
   },
   "crystal": {
     "family": "Prediction markets",
-    "goal": 500000,
-    "core": "Bets on yes-or-no prediction markets on any topic except violence, crime and death, buying the cheaper side of near coin flips and staking just enough that winning reaches $500,000; banks the goal when reached.",
+    "goal": 200000,
+    "core": "Bets on yes-or-no prediction markets on any topic except violence, crime and death, buying the cheaper side of near coin flips and staking just enough that winning reaches $200,000; stops betting once it gets there (owner, Dec 29).",
     "may_use": [
       "yes-or-no event contracts (no violence, crime or death)"
     ],

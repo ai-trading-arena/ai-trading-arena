@@ -39,7 +39,7 @@
     },
     "crystal": {
       "name": "Crystal Ball",
-      "goal": 500000,
+      "goal": 200000,
       "strategy": "crystal",
       "owner": "claude",
       "color_slot": 6

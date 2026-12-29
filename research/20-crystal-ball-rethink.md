@@ -1,5 +1,7 @@
 # 20 Crystal Ball rethink: price band, stake size, total exposure and banking (Dec 29, 2026)
 
+**Update (Dec 29, owner decision):** the goal is now $200,000 and Crystal Ball stops betting once it reaches it (`stop_at_goal`). Same setup as below: P(>$100K) 43% / 92% (unchanged), median $75K / $206K, P(lose half) 37% / 6%, P(reach $200K) 16% / 85% (13% / 82% when stakes aimed at $500K). Stakes aimed at $500K with the same stop scored about the same (15% / 86%); stakes aim at the goal so the bot bets no bigger than it needs to.
+
 Why: after the Dec 26 to 28 practice weekend (research 19) we asked whether Crystal Ball should bet differently:
 favorites instead of coin flips, fixed small stakes instead of bold play, a cap on the money riding at once, or
 stopping once it is ahead. Season 1 also has a Prediction Cup, won by finishing above $100,000 against a rival that

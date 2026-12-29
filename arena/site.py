@@ -687,7 +687,8 @@ def _extra_settings(kind: str, p: dict, goal: float | None, start: float) -> dic
                 "max_days_to_close": st["max_days_to_close"],
                 "scan_hours": [st["decide_after_hour_et"], st.get("scan_until_hour_et", st["decide_after_hour_et"])],
                 "max_share_of_volume": st["max_share_of_volume"],
-                **({"max_share_per_event": st["max_share_per_event"]} if st.get("max_share_per_event") else {})}
+                **({"max_share_per_event": st["max_share_per_event"]} if st.get("max_share_per_event") else {}),
+                **({"stop_at_goal": True} if st.get("stop_at_goal") else {})}
     o = p.get("options")
     if isinstance(o, dict) and goal:
         b = o.get("bold") or {}

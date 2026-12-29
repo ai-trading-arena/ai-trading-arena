@@ -166,7 +166,7 @@ def test_crystal_insights_wins_losses_longshots_movers_and_record():
     assert {t["topic"]: t["bets"] for t in x["topics"]} == {"Sports": 3, "Weather": 1}
     tl = x["timeline"]
     assert [b["status"] for b in tl] == ["won", "lost", "won", "open"] and tl[-1]["close"].startswith("2027-01-07")
-    assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 8
+    assert all("\u2014" not in s for s in x["rules"]) and len(x["rules"]) == 9   # 9th: the stop at the goal (owner, Dec 29)
 
 
 def test_game_shares_add_up_bets_on_one_game_over_account_value():

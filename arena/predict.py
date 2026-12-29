@@ -246,7 +246,7 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
            tally: dict | None = None) -> list[dict]:
     """Bold play: stake so that winning gets as close to the goal as possible, spread over the most liquid
     near-coin-flip markets, each capped by a share of its daily volume, one bet per game or event and at most
-    max_share_per_event of the account on one game (research 13). Once the goal is reached it banks it and bets only the extra.
+    max_share_per_event of the account on one game (research 13). Once the goal is reached it banks it and bets only the extra (or, with stop_at_goal, stops betting).
     With tally (a dict), it also records how many markets it looked at and why each one was not bought."""
     r = r or rules()
     st = r["strategy"]
@@ -262,6 +262,12 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         return []
     target = pretax_target(goal, acct.s["start_cash"])
     banked = after_tax >= goal
+    if banked and st.get("stop_at_goal"):
+        # Stop at the goal (owner, Dec 29, Season 1 goal $200,000): once there after tax, no new bets at all;
+        # open bets ride to settlement.
+        if tally is not None and candidates(markets, now, r, tally):
+            _note(tally, "covered", None, tally["fits"])
+        return []
     if banked:
         # Goal reached: the goal stays safe in cash; only the extra above it is bet, aiming to double that extra.
         spare = acct.equity() - target

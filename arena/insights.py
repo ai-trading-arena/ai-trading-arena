@@ -911,6 +911,8 @@ def crystal_rules(r: dict, goal: float | None) -> list[str]:
           if s.get("max_open_share") else []),
         *([f"While its account is worth more than {_money(s['bank_above'])} after tax, it places no new bets."]
           if s.get("bank_above") else []),
+        *([f"Once it reaches {_money(goal) if goal else 'its goal'} after tax, it stops placing new bets and lets the open ones finish."]
+          if s.get("stop_at_goal") else []),
         f"At most {s['max_positions']} bets open at once, one per question. It looks for new ones from "
         f"{s['decide_after_hour_et'] % 12 or 12} AM to {s.get('scan_until_hour_et', 16) % 12 or 12} PM Eastern.",
         *([f"One bet per game or event: never two markets on the same game (like its winner and its point spread), so it "

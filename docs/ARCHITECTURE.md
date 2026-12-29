@@ -18,7 +18,7 @@ money and no real orders, ever.
 | Steady     | $125,000   | Momentum: the top 3 climbing ETFs, up to 2x, gold, bonds or T-bills when the market trend turns down |
 | Cautious   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund) |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings), monthly; spare money in SPY |
-| Crystal Ball | $500,000 | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, one per game (at most 25% of the account on one game, owner rule Dec 23), scanned 10 AM to 4 PM (public market data, simulated fills) |
+| Crystal Ball | $200,000 (stops betting there; practice run $500,000) | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, one per game (at most 25% of the account on one game, owner rule Dec 23), scanned 10 AM to 4 PM (public market data, simulated fills) |
 | Claude's Pick | none | Portfolio chosen nightly by Claude's judgment, traded by plain code |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
@@ -361,7 +361,7 @@ answer (Dubins and Savage, "bold play") is to take enough risk that the goal
 becomes reachable, and to stop taking risk the moment it is reached. So every
 competitor gets:
 1. An engine sized to its goal: options and max leverage for Moonshot, swing trades for Aggressive, momentum for Steady, risk parity for Cautious.
-2. A **bank-the-goal rule** (owner's change, Dec 20): once after-tax value clears the goal, the goal amount moves to T-bills and stays there, and only the extra above the goal keeps trading with the bot's normal strategy. Crystal Ball does the same with cash: the goal stays put and it bets only the extra.
+2. A **bank-the-goal rule** (owner's change, Dec 20): once after-tax value clears the goal, the goal amount moves to T-bills and stays there, and only the extra above the goal keeps trading with the bot's normal strategy. Crystal Ball stops betting at its goal instead (owner, Dec 29: `stop_at_goal` in config/prediction_markets.json); open bets ride to settlement.
 
 **Baseline result vs. the S&P 500 (prototype, no options, no lock-in):** the
 plain buy-and-hold benchmark had the best median 90-day outcome and made money
@@ -477,7 +477,7 @@ month-in-review of the bots only, never The League) is made on the first Saturda
 4. Alpaca paper account set up; its keys read market data only.
 5. Family card: published at a public address for the iPhone Shortcut; nicknames only, checked by the private-words guard.
 6. Public numbers use a generic tax setting (not the household's real one).
-7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000; since Dec 21 every topic except violence, crime and death).
+7. Two more bots join Season 1 win or lose: Whale Watcher (insider buying) and Crystal Ball (kid-friendly prediction markets, goal $500,000, $200,000 with a stop there from Dec 29; since Dec 21 every topic except violence, crime and death).
 8. The League: any number of players, entries by text to the owner, nicknames only; shown on the public League tab (Dec 21); monthly portfolio changes.
 
 
