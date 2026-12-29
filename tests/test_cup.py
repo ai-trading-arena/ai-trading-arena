@@ -75,3 +75,20 @@ def test_tie_breaker_average_then_real_money():
     out = cup.score([a, b])
     assert out["points"]["Qxa"] == 1.5 + 3 + 0.5 + 0.5 and out["points"]["Qxb"] == 1.5 + 0.5 + 0.5
     assert out["leader"] == "Qxa"
+
+
+def test_page_fields_show_each_team_without_changing_the_score():
+    a = team("Qxa", [bot("m1", "moonshot", 180000), bot("r1", "real_money", 102000, -0.03),
+                     bot("r2", "real_money", 106000, -0.20), bot("x1", "active_alpha", 110000)])
+    b = {"name": "Qxb", "starting_cash": 100000.0, "bots": [bot("z1", None, 150000)]}   # no buckets declared
+    out = cup.score([a, b])
+    assert out["points"] == {"Qxa": 2 + 3 + 3 + 1 + 1, "Qxb": 0}
+    assert out["teams"] == ["Qxa", "Qxb"] and out["declared"] == ["Qxa"] and out["sp"] == {"Qxa": 103000.0, "Qxb": None}
+    by = {c["key"]: c for c in out["cups"]}
+    # r1 has the higher score but trails the S&P 500, so the eligible r2 shows first
+    rm = by["real_money"]["entries"]
+    assert [e["team"] for e in rm] == ["Qxa"] and [x["bot"] for x in rm[0]["bots"]] == ["r2", "r1"]
+    assert rm[0]["bots"][0]["eligible"] and not rm[0]["bots"][1]["eligible"] and rm[0]["bots"][0]["score"] == 0.3
+    assert by["moonshot"]["entries"][0]["bots"][0] == {"bot": "m1", "at": 180000, "r": 0.8, "beats_sp": True}
+    assert out["depth"]["Qxa"]["n"] == 3 and abs(out["depth"]["Qxa"]["average"] - 106000) < 1e-6
+    assert by["bonus_share"]["entries"] == [{"team": "Qxa", "n": 3, "value": 2 / 3}]

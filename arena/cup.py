@@ -17,6 +17,8 @@ worked out from the bot's daily curve when not given; its bucket). A team's own 
   * At most 2 bots per main bucket count (a team's best 2). Ties split the points. Champion: most points; ties broken
     by the higher Real-Money + Active Alpha average, then the higher Real-Money score.
 Numbers only: names are display text, never instructions.
+For the page (display only, never part of the scoring): "teams" (every team), "declared" (teams that published
+buckets), "sp" (each team's S&P 500 value), "depth" (each declared team's depth numbers) and, per cup, "entries": each declared team's counted bots, best first.
 """
 from __future__ import annotations
 
@@ -93,7 +95,8 @@ def score(teams: list) -> dict:
             notes.append("No Real-Money bot beats its S&P 500 after tax yet: the 3 points are not awarded")
         cups.append({"key": key, "title": title, "points": pts,
                      "value": (val[1] if isinstance(val, tuple) else val),
-                     "winners": [{"team": n, "bot": b["name"], "at": b["at"]} for n, b in best]})
+                     "winners": [{"team": n, "bot": b["name"], "at": b["at"]} for n, b in best],
+                     "entries": _entries(entering, key, not pred_active)})
     depth = {}
     for t in entering:
         sp = _sp(t)
@@ -102,15 +105,48 @@ def score(teams: list) -> dict:
             depth[t["name"]] = (sum(b["at"] > sp for b in non) / len(non), sum(b["at"] for b in non) / len(non))
         else:
             notes.append(f"{t['name']} has {len(non)} Real-Money and Active Alpha bots: at least {MIN_DEPTH} needed for the depth bonuses")
+    shown = {t["name"]: _depth_row(t) for t in entering}
     for i, (title, label) in enumerate((("Depth bonus: most beating the S&P 500", "share"), ("Depth bonus: best average value", "average"))):
         if depth:
             top = max(v[i] for v in depth.values())
             winners = sorted(n for n, v in depth.items() if abs(v[i] - top) <= EPS)
             _award(points, winners, 1.0)
             cups.append({"key": f"bonus_{label}", "title": title, "points": 1.0, "value": top,
-                         "winners": [{"team": n} for n in winners]})
+                         "winners": [{"team": n} for n in winners],
+                         "entries": [{"team": n, "n": r["n"], "value": r[label]} for n, r in shown.items()]})
     key = lambda n: (points[n], depth.get(n, (0, 0))[1], rm_best.get(n, (-1, 0)))   # noqa: E731
     ranked = sorted(points, key=key, reverse=True)
     leader = ranked[0] if ranked and (len(ranked) == 1 or key(ranked[0]) > key(ranked[1])) and points[ranked[0]] > 0 else None
     return {"cups": cups, "points": {n: round(v, 2) for n, v in points.items()}, "leader": leader,
-            "out_of": 11 if pred_active else 10, "notes": notes}
+            "out_of": 11 if pred_active else 10, "notes": notes,
+            "teams": [t["name"] for t in teams], "declared": [t["name"] for t in entering],
+            "sp": {t["name"]: _sp(t) for t in teams}, "depth": shown}
+
+
+def _entries(entering: list, key: str, roll: bool) -> list:
+    """Each declared team's counted bots in one cup, best first (for the page; the scoring above decides)."""
+    out = []
+    for t in entering:
+        sp, cash = _sp(t), t.get("starting_cash", 100000.0)
+        rows = []
+        for b in _entered(t, key, roll_prediction=roll):
+            row = {"bot": b["name"], "at": b["at"], "r": round(b["at"] / cash - 1, 5),
+                   "beats_sp": sp is not None and b["at"] > sp}
+            if key == "real_money":
+                v = rm_score(b, t)
+                row.update(score=None if v is None else round(v[1], 4), max_dd=b.get("max_dd"),
+                           eligible=row["beats_sp"] and v is not None)
+            rows.append(row)
+        if key == "real_money":
+            rows.sort(key=lambda r: not r["eligible"])   # stable: an eligible bot shows first, else the best score
+        out.append({"team": t["name"], "bots": rows})
+    return out
+
+
+def _depth_row(t: dict) -> dict:
+    """A team's depth numbers for the page: how many Real-Money + Active Alpha bots count, the share beating its
+    S&P 500 and their average value (None when short of MIN_DEPTH bots)."""
+    sp, non = _sp(t), _entered(t, "real_money") + _entered(t, "active_alpha")
+    ok = len(non) >= MIN_DEPTH and sp is not None
+    return {"n": len(non), "share": sum(b["at"] > sp for b in non) / len(non) if ok else None,
+            "average": sum(b["at"] for b in non) / len(non) if ok else None}

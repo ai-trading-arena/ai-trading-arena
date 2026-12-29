@@ -41,3 +41,9 @@ def test_rival_daily_curve_gives_the_cup_drawdown():
     qx, qy = out["bots"]
     assert qx["bucket"] == "real_money" and qx["max_dd"] == round(95950 / 101000 - 1, 5)
     assert "bucket" not in qy and "max_dd" not in qy
+
+
+def test_record_day_keeps_cup_points(tmp_path):
+    them = [{"name": "Qxteam", "bots": [{"r": 0.02}]}]
+    rivals.record_day(tmp_path, _season([0.01]), them, {"points": {"Qxus": 5.5, "Qxteam": 2.5}})
+    assert json.loads((tmp_path / rivals.HISTORY).read_text())[0]["cup"] == {"Qxus": 5.5, "Qxteam": 2.5}

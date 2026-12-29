@@ -3,6 +3,7 @@
 import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
+import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
 export function renderIntro() {
   const box = document.getElementById("intro");
@@ -14,7 +15,7 @@ export function renderIntro() {
     el("h2", { class: "intro-h" }, "New here? The arena in 10 seconds"),
     // Short on purpose (UX review, Dec 23): three one-line facts, so the leader's dollar number stays on the first screen.
     el("ul", { class: "intro-list" }, el("li", {}, el("b", {}, "Pretend money, real prices: "), "every bot gets $100,000 of fake money."),
-      el("li", {}, el("b", {}, "Wild goals: "), "some aim for $1 million in 3 months."),
+      el("li", {}, el("b", {}, "Three teams, one cup: "), "our bots race two rival AI arenas, bucket by bucket."),
       el("li", {}, el("b", {}, "The bar to beat: "), "the S&P 500. Tap any bot to see why it trades.")));
 }
 
@@ -113,43 +114,81 @@ export function renderMeta() {
 
 export function renderCards() {
   if (!state.season.competitors.some(c => c.started)) return renderLineup();
-  const comps = [...state.season.competitors].filter(c => !c.pending).sort((a, b) => b.after_tax - a.after_tax);
-  const bench = comps.find(c => c.benchmark);
+  const s = state.season, comps = [...s.competitors].filter(c => !c.pending).sort((a, b) => b.after_tax - a.after_tax);
+  const bench = comps.find(c => c.benchmark), grouped = cupSeason(s);
   // Bots still in research get their own cards at the end, unranked.
-  const pendingCards = state.season.competitors.filter(c => c.pending).map(c =>
+  const pendingCards = s.competitors.filter(c => c.pending).map(c =>
     el("div", { class: "card pending" },
       el("div", { class: "name" }, key(c), c.name),
       el("div", { class: "chips" }, el("span", { class: "chip" }, "Joins Jan 4")),
       el("div", { class: "value muted" }, "$100,000 start"),
       c.goal ? el("div", { class: "goal" }, `Goal ${usdK(c.goal)}`) : null,
       el("p", { class: "muted pend" }, c.pending)));
-  const cards = comps.map((c, i) => {
+  const data = rivalsNow() || {};
+  const card = (c, i) => {
     const vsBench = bench && !c.benchmark && bench.started ? c.after_tax - bench.after_tax : null;
     const chips = [];
     if (c.locked_in) chips.push("🔒 Goal banked, playing with the extra");
     if (c.margin_calls) chips.push(`⚠️ ${c.margin_calls} margin call${c.margin_calls > 1 ? "s" : ""}`);
     if (c.benchmark) chips.push("benchmark");
-    const goalBlock = c.goal ? el("div", { class: "goal" },
-      `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
-      el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
-        el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
-      : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "League player's own portfolio"
-        : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
+    const rb = grouped && c.bucket ? rivalBest(c, data, s) : null, gap = rb ? c.after_tax - rb.e.at : 0;
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
-      c.started ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
+      c.started && !grouped ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
       el("div", { class: "name" }, key(c), avatar(c), shortName(c)),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsSP(vsBench)}`) : null),
-      goalBlock,
-      oddsBar(c),
+      rb ? el("div", { class: "vs-rival small" }, `vs ${rb.t.name}'s best (${rb.e.bot}): `,
+        el("b", { class: Math.abs(gap) < 0.5 ? "" : gap > 0 ? "up" : "down" }, Math.abs(gap) < 0.5 ? "even" : (gap > 0 ? "+" : "-") + usdK(Math.abs(gap)))) : null,
+      grouped ? quietGoal(c) : goalBlock(c),
+      grouped ? null : oddsBar(c),
       diaryLine(c),
-      c.id === "crystal" ? (t => t ? el("p", { class: "small cb-closed" }, t) : null)(crystalClosedLine(state.summary.market_day, (state.summary.moves || {})[state.season.id], new Date())) : null,
+      c.id === "crystal" ? (t => t ? el("p", { class: "small cb-closed" }, t) : null)(crystalClosedLine(state.summary.market_day, (state.summary.moves || {})[s.id], new Date())) : null,
       sparkline(c),
       chips.length ? el("div", { class: "chips" }, chips.map(t => t === "benchmark" ? term("benchmark", "Benchmark", "chip") : el("span", { class: "chip" }, t))) : null);
-  });
-  document.getElementById("cards").replaceChildren(...cards, ...pendingCards);
+  };
+  const box = document.getElementById("cards");
+  box.classList.toggle("grouped", grouped);
+  if (!grouped) return box.replaceChildren(...comps.map(card), ...pendingCards);
+  // The cup's line-up (Dec 29): our bots by the cup they race in, then the house bots, then the yardstick.
+  const cup = cupFor(data, s), groups = [];
+  for (const k of ["moonshot", "real_money", "active_alpha", "prediction"]) {
+    const list = comps.filter(c => !c.benchmark && c.bucket && cupKey(c, cup) === k);
+    if (list.length) groups.push([`${CUPS[k].emoji} ${CUPS[k].title} (${CUPS[k].pts} pt${CUPS[k].pts > 1 ? "s" : ""})`, "Racing in it. " + CUPS[k].how, list]);
+  }
+  const team = state.summary.team_name || "Our team";
+  // House bots and the yardstick (owner, Dec 29: keep them compact): one line each, below the cup groups.
+  const house = [...comps.filter(c => !c.benchmark && !c.bucket), ...s.competitors.filter(c => c.pending), ...(bench ? [bench] : [])];
+  const line = c => el("li", {}, el("button", { class: "house-row" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
+    key(c), el("span", { class: "hr-name" }, avatar(c), shortName(c), c.benchmark ? el("span", { class: "chip" }, "the yardstick") : c.pending ? el("span", { class: "chip" }, "joins Jan 4") : null),
+    el("span", { class: "hr-v" }, c.pending ? "$100,000" : usd(c.after_tax)),
+    c.pending ? el("span", { class: "hr-c muted" }, "in research") : el("span", { class: "hr-c " + (Math.abs(c.return_pct || 0) < 0.00005 ? "" : c.return_pct > 0 ? "up" : "down") }, pctFine(c.return_pct || 0)),
+    el("span", { class: "hr-s muted small" }, c.benchmark ? "Buys and holds. Every bot is measured against it." : c.pending ? "" : bench && bench.started ? vsSP(c.after_tax - bench.after_tax) : "")));
+  const houseBox = house.length ? el("section", { class: "cgroup house", "aria-label": "Not in the cup" }, el("h3", {}, "Not in the cup: house bots and the yardstick"),
+    el("p", { class: "muted small" }, "They race on this site only. Tap one for its profile."), el("ul", { class: "house-list" }, house.map(line))) : null;
+  // Each group sits side by side with the others on wide screens, as wide as its number of cards.
+  box.replaceChildren(el("h2", { class: "cards-h" }, `${team}'s bots, by cup`), ...groups.map(([h, sub, list, extra]) => {
+    const n = list.length + (extra || []).length;
+    return el("section", { class: "cgroup", style: `--n:${n}`, "aria-label": h }, el("h3", {}, h), el("p", { class: "muted small" }, sub),
+      el("div", { class: "cgroup-cards" }, ...list.map(card), ...(extra || [])));
+  }), houseBox);
+}
+function goalBlock(c) {
+  return c.goal ? el("div", { class: "goal" },
+    `Goal ${usdK(c.goal)} · ${Math.round((c.progress || 0) * 100)}% of the way`,
+    el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((c.progress || 0) * 100), "aria-valuemin": 0, "aria-valuemax": 100 },
+      el("span", { style: `width:${Math.min(100, (c.progress || 0) * 100)}%;background:${c.color_slot == null ? "var(--series-hl)" : color(c.color_slot)}` })))
+    : el("div", { class: "goal" }, c.benchmark ? "Buys the S&P 500 and holds. The bar to beat." : c.owner === "family" ? "League player's own portfolio"
+      : c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "No goal: just trying to beat the S&P 500.");
+}
+// In the cup the S&P 500 and the rivals come first; each bot's own goal stays, in one quiet line.
+function quietGoal(c) {
+  if (c.benchmark) return null;
+  if (!c.goal) return el("div", { class: "goal quiet" }, c.strategy === "claude" && state.summary.claude_pick ? "Claude decides each night. Tap to read why." : "Own goal: beat the S&P 500.");
+  const o = c.strategy === "crystal" ? null : goalOdds(c);
+  return el("div", { class: "goal quiet" }, `Own goal ${usdK(c.goal)}: ${Math.round((c.progress || 0) * 100)}% of the way`,
+    o ? ` · ${o.p < 0.005 ? "under 1%" : Math.round(o.p * 100) + "%"} odds` : "");
 }
 
 // Before a race starts every card would read "$100,000 · 0.00%" (UX review P2-7): one compact line-up instead.
@@ -319,17 +358,20 @@ export function oddsBar(c) {
     el("span", { class: "small" }, el("b", {}, p < 0.005 ? "<1%" : Math.round(p * 100) + "%"), " odds today of reaching its goal"));
 }
 export function renderHero() {
-  const box = document.getElementById("hero"), s = state.season;
+  const box = document.getElementById("hero"), s = state.season, strip = document.getElementById("cup-strip");
+  if (cupSeason(s)) {
+    renderCupHero(box, s).then(() => { if (state.season === s) renderCards(); });   // cards add each rival's best once rivals.json is in
+    return;
+  }
+  box.classList.remove("cup-hero");
+  strip.hidden = true;
   const live = s.competitors.filter(c => c.started && !c.pending);
   const ranked = [...live].sort((a, b) => b.after_tax - a.after_tax);
   const bench = live.find(c => c.benchmark);
   if (!ranked.length) {
-    const start = new Date(s.start), days = Math.max(0, Math.ceil((start - new Date()) / 864e5));
-    const best = s.competitors.filter(c => goalOdds(c)).sort((a, b) => goalOdds(b).p - goalOdds(a).p)[0];
-    box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, raceShort(s)),
-      el("div", { class: "hero-num" }, days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`),
-      el("p", {}, `until the opening bell. ${s.competitors.length - 1} bots, $100,000 of pretend money each, one yardstick: the S&P 500.`)),
-      best ? el("div", { class: "hero-side" }, el("small", {}, "Best odds to hit its goal"), el("b", {}, `${avatarText(best)} ${best.name}`), oddsBar(best)) : null);
+    const days = Math.max(0, Math.ceil((new Date(s.start) - new Date()) / 864e5));   // races outside the cup only (Dec 29)
+    box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, raceShort(s)), el("div", { class: "hero-num" }, days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `${days} days`),
+      el("p", {}, "until the opening bell. One yardstick: the S&P 500.")));
     return;
   }
   const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
@@ -341,7 +383,6 @@ export function renderHero() {
 }
 export const avatarText = c => (persona(c) || {}).avatar || "";
 // Insight cards: interesting facts about the bots and what they hold (not a generic price ticker).
-export function renderMarket() { renderInsights(); }
 // UX review P2-15 (Dec 23): at most 3 cards, never a repeat of the hero, and only cards about one bot are buttons.
 // Market moves carry their own day (the gauges come from the nightly closes, which can be a day older than the board).
 const marketDay = m => m.date ? "on " + new Date(m.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "last session";
@@ -376,15 +417,11 @@ export function renderInsights() {
     const run = bots.filter(c => c.streak && c.streak.days >= 3 && !c.benchmark).sort((a, b) => b.streak.days - a.streak.days)[0];
     if (run) add(run.streak.dir === "up" ? "📈" : "🥶", run.streak.dir === "up" ? "Hot streak" : "Cold streak",
       `${name(run)} has ${run.streak.dir === "up" ? "gained" : "lost"} value ${run.streak.days} days in a row`, run);
-    const near = bots.filter(c => c.goal && c.progress != null && c !== leader).sort((a, b) => b.progress - a.progress)[0];
-    if (near) add("🏁", "Closest to its goal", `${name(near)}: ${Math.round(near.progress * 100)}% of the way to ${usdK(near.goal)}`, near);
     const safe = live.map(c => [c, (c.cash || 0) / (c.equity || 1) + c.positions.filter(p => p.sym === "BIL").reduce((a, p) => a + p.weight, 0)]).sort((a, b) => b[1] - a[1])[0];
     if (safe && safe[1] > 0.3) add("🛟", "Playing it safest", `${name(safe[0])}: ${Math.round(Math.min(1, safe[1]) * 100)}% in cash and T-bills`, safe[0]);
     if (bench && bench.day_change != null) add(bench.day_change >= 0 ? "📈" : "📉", "The yardstick today", `S&P 500 ${pct(bench.day_change)}, the number every bot has to beat`);
   } else {
     // The hero already names the best odds, so it is not repeated here.
-    const wild = bots.filter(c => c.goal).sort((a, b) => b.goal - a.goal)[0];
-    if (wild) add("🚀", "Wildest goal", `${name(wild)} wants to turn $100K into ${usdK(wild.goal)} in 3 months`, wild);
     const pk = state.summary.claude_pick, cl = bots.find(c => c.strategy === "claude");
     if (pk && cl) add("🧠", "Claude's latest call", pk.reasoning.split(". ")[0] + ".", cl);
     const sp = (state.summary.market || []).find(m => m.sym === "SPY");

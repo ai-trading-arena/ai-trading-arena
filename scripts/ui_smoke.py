@@ -194,6 +194,7 @@ def rivals_problems(page, site: Path, url: str, tag: str, out: Path, teams: dict
             page.goto(url)
             page.wait_for_function("() => { const r = document.querySelector('#rivals'); return r && !/Loading/.test(r.innerText) && r.innerText.length > 40; }", timeout=8000)
             page.wait_for_timeout(300)
+            page.eval_on_selector_all("#rivals details.rv-more", "ds => ds.forEach(d => (d.open = true))")   # folded since Dec 29
             text = page.inner_text("#rivals")
             where = f"{tag}/rivals-{case}"
             if must not in text or not page.locator(f"#rivals {sel}").count():

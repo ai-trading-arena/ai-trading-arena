@@ -46,7 +46,7 @@ async function boot() {
   renderIntro();
   previewLink();   // the Season 1 preview, until the opening bell
   renderMarketDay();
-  if ((state.summary.rivals || []).length) { document.getElementById("rivals-wrap").hidden = false; renderRivals(); }
+  if ((state.summary.rivals || []).length) renderRivals();   // it shows its panel once two teams can be compared
   document.addEventListener("click", e => { if (!e.target.closest(".term")) document.getElementById("gloss").hidden = true; });
   await selectSeason(pick.id);
   route();

@@ -308,7 +308,7 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
         out["cup"] = cup_standings(our_season, teams)
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / "rivals.json").write_text(json.dumps(out, separators=(",", ":")))
-    record_day(site_dir, our_season, teams)
+    record_day(site_dir, our_season, teams, out.get("cup"))
     return out
 
 
@@ -340,7 +340,9 @@ def cup_standings(our_season: dict | None, teams: list) -> dict | None:
                          for c in (our_season or {}).get("competitors", []) if c.get("started") and isinstance(c.get("after_tax"), (int, float))]}
         theirs = [{"name": t["name"], "starting_cash": t.get("starting_cash", 100000.0), "bots": t.get("bots", [])}
                   for t in teams if not t.get("error") and t.get("bots")]
-        return cup.score([ours, *theirs])
+        out = cup.score([ours, *theirs])
+        out["season"] = (our_season or {}).get("id")
+        return out
     except Exception as e:   # noqa: BLE001 - a scoring hiccup must never fail a tick
         tickctx.warn(f"rival cup not scored this update ({type(e).__name__})")
         return None
@@ -354,9 +356,10 @@ def _team_scores(rows: list) -> dict | None:
     return {"avg": round(sum(rs) / len(rs), 5), "best": round(max(rs), 5), "n": len(rs)} if rs else None
 
 
-def record_day(site_dir, our_season: dict | None, teams: list) -> None:
+def record_day(site_dir, our_season: dict | None, teams: list, cup_out: dict | None = None) -> None:
     """Keep the day's scores for the rivalry's daily story (backlog R1): ours from our season's bots, theirs from each
-    reachable scoreboard. The last update of a day wins; the file keeps the latest 200 days. Never raises."""
+    reachable scoreboard, and each team's cup points when the cup was scored (Dec 29: the Leaderboard's "since the
+    last close" line). The last update of a day wins; the file keeps the latest 200 days. Never raises."""
     try:
         ours = _team_scores([{"r": c.get("return_pct"), "benchmark": c.get("benchmark")}
                              for c in (our_season or {}).get("competitors", []) if c.get("started") and not c.get("pending")])
@@ -372,7 +375,10 @@ def record_day(site_dir, our_season: dict | None, teams: list) -> None:
         day = datetime.now(cal.ET).date().isoformat()
         season = (our_season or {}).get("id")
         rows = [r for r in rows if r.get("d") != day or r.get("season") != season]
-        rows.append({"d": day, "season": season, "us": ours, "them": theirs})
+        row = {"d": day, "season": season, "us": ours, "them": theirs}
+        if isinstance(cup_out, dict) and isinstance(cup_out.get("points"), dict):
+            row["cup"] = cup_out["points"]
+        rows.append(row)
         f.write_text(json.dumps(sorted(rows, key=lambda r: (r["d"], str(r.get("season"))))[-200:], separators=(",", ":")))
     except Exception as e:   # noqa: BLE001 - the history is a nice-to-have: never fail a tick over it
         tickctx.warn(f"rival history not updated ({type(e).__name__})")
