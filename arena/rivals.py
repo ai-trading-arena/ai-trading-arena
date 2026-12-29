@@ -321,6 +321,21 @@ def pending_names() -> list:
     return [_text(r.get("name"), 20) for r in raw[:MAX_RIVALS] if isinstance(r, dict) and _text(r.get("name"), 20)]
 
 
+def cup_entry() -> dict:
+    """Our Season 1 cup declaration (rules v5, due Jan 3): team name, the bot -> bucket roster and the fill model,
+    published in summary.json so every team's scorer reads the same thing. Never raises."""
+    try:
+        cfg = json.loads((config.CONFIG_DIR / "rivals.json").read_text())
+    except (OSError, ValueError):
+        cfg = {}
+    roster = {str(k): v for k, v in (cfg.get("buckets") or {}).items()
+              if v in ("moonshot", "real_money", "active_alpha", "prediction") and ID.fullmatch(str(k))}
+    return {"team": our_name(), "season": "season-1", "roster": roster,
+            "fill_model": {"stocks_etfs_crypto": "shared config/arena.json slippage model (slippage_bps + impact) on live quotes",
+                           "options": "live bid/ask: buy at the ask, sell at the bid, marks at the midpoint; spread over 50% of mid = no quote; last real quote carried up to 2 trading days, then intrinsic",
+                           "prediction_markets": "live Kalshi bid/ask plus the pinned taker fee and $0.01 per contract slippage"}}
+
+
 def our_name() -> str:
     """Our team's name in the rivalry (config/rivals.json "our_name"; owner, Dec 28)."""
     try:

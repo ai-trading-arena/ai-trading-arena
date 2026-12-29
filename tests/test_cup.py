@@ -92,3 +92,14 @@ def test_page_fields_show_each_team_without_changing_the_score():
     assert by["moonshot"]["entries"][0]["bots"][0] == {"bot": "m1", "at": 180000, "r": 0.8, "beats_sp": True}
     assert out["depth"]["Qxa"]["n"] == 3 and abs(out["depth"]["Qxa"]["average"] - 106000) < 1e-6
     assert by["bonus_share"]["entries"] == [{"team": "Qxa", "n": 3, "value": 2 / 3}]
+
+
+def test_cup_entry_declares_our_roster_and_fill_model():
+    from arena import rivals
+    e = rivals.cup_entry()
+    assert e["team"] == "Opus Capital" and e["season"] == "season-1"
+    assert e["roster"] == {"moonshot": "moonshot", "crypto_breakout": "moonshot", "bluechip": "real_money", "claude": "real_money",
+                           "aggressive": "active_alpha", "steady": "active_alpha", "crystal": "prediction"}
+    assert sum(b == "prediction" for b in e["roster"].values()) <= 1
+    assert all(sum(b == k for b in e["roster"].values()) <= 2 for k in ("moonshot", "real_money", "active_alpha"))
+    assert set(e["fill_model"]) == {"stocks_etfs_crypto", "options", "prediction_markets"}

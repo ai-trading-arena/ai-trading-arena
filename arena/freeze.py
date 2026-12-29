@@ -18,7 +18,7 @@ import json
 import sys
 from datetime import date, datetime, timedelta
 
-from . import config
+from . import calendar as cal, config
 
 SEASON_KEYS = ("rules", "starting_cash", "scoring", "start", "end")
 UPCOMING = timedelta(days=7)   # a season is enforced from a week before its opening bell
@@ -77,9 +77,14 @@ def enforced(season: dict, today: date) -> bool:
     return start - UPCOMING <= today <= end
 
 
+def _today() -> date:
+    """New York's date (Dec 28: the container's UTC date rolls over at 7 PM ET), like arena.tuning and the CHANGELOG."""
+    return datetime.now(cal.ET).date()
+
+
 def problems(today: date | None = None) -> list[str]:
     """Plain-words problems for every enforced season (empty list: all frozen settings match)."""
-    today = today or date.today()
+    today = today or _today()
     frozen = load_frozen().get("seasons", {})
     now = current()
     out = []
@@ -111,7 +116,7 @@ def approve(reason: str, only: list[str] | None = None, today: date | None = Non
     unknown = [s for s in (only or []) if s not in now]
     if unknown:
         raise ValueError(f"no such season: {', '.join(unknown)}")
-    stamp = (today or date.today()).isoformat()
+    stamp = (today or _today()).isoformat()
     for sid in only or sorted(now):
         seasons[sid] = {**now[sid], "approved": stamp, "reason": reason.strip()}
     data = {"_doc": data.pop("_doc"), **{k: v for k, v in data.items() if k != "seasons"},

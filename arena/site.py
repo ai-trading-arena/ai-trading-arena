@@ -1059,6 +1059,7 @@ def build(tick_report: dict | None = None) -> dict:
     rv, out["rivals_rule"] = rivals.load_config(config.CONFIG_DIR / "rivals.json")
     out["rivals"] = [{"name": r["name"]} for r in rv]
     out["team_name"] = rivals.our_name()
+    out["cup_entry"] = rivals.cup_entry()
     out["rivals_pending"] = rivals.pending_names()   # their scoreboards are fetched here, into rivals.json
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
     notes = _load_optional(REPORTS_DIR / "bot_notes.json", {}, lambda v: isinstance(v, dict))
