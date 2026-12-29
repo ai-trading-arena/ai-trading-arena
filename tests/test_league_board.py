@@ -113,3 +113,19 @@ def test_a_failing_site_piece_warns_and_is_left_out(monkeypatch):
     assert site._guarded("the thing could not be built ({e})", lambda: {}["missing"]) is None
     assert warned == ["the thing could not be built (KeyError)"]
     assert site._guarded("never used ({e})", lambda a, b: a + b, 2, 3) == 5 and len(warned) == 1
+
+
+def test_league_profiles_are_sent_once():
+    """site.share_profiles (Dec 29): one copy per player; a season-specific profile that differs stays on the player."""
+    from arena import site
+    p1, p2 = {"emblem": "Q", "tagline": "x"}, {"emblem": "R"}
+    seasons = [{"competitors": [{"id": "p01", "owner": "family", "profile": dict(p1)}, {"id": "moonshot", "owner": "claude", "profile": {"a": 1}}]},
+               {"competitors": [{"id": "p01", "owner": "family", "profile": dict(p1)}, {"id": "p02", "owner": "family", "profile": dict(p2)}]}]
+    shared = site.share_profiles(seasons)
+    assert shared == {"p01": p1, "p02": p2}
+    assert all("profile" not in c for s in seasons for c in s["competitors"] if c["owner"] == "family")
+    assert seasons[0]["competitors"][1]["profile"] == {"a": 1}   # bots keep theirs
+    seasons = [{"competitors": [{"id": "p01", "owner": "family", "profile": dict(p1)}]},
+               {"competitors": [{"id": "p01", "owner": "family", "profile": dict(p2)}]}]
+    site.share_profiles(seasons)
+    assert "profile" not in seasons[0]["competitors"][0] and seasons[1]["competitors"][0]["profile"] == p2

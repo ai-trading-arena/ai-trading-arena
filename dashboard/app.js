@@ -15,6 +15,9 @@ import { previewLink } from "./js/preview.js";
 async function boot() {
   try {
     state.summary = await getJSON("data/summary.json");
+    // League profiles are sent once (site.share_profiles); put each back on its player in every season.
+    const lp = state.summary.league_profiles || {};
+    for (const s of state.summary.seasons || []) for (const c of s.competitors || []) if (!c.profile && lp[c.id]) c.profile = lp[c.id];
   } catch (e) {
     document.getElementById("cards").replaceChildren(el("p", { class: "empty" }, "No data yet. The first trading tick will create it."));
     return;

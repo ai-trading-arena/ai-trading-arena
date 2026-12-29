@@ -641,6 +641,21 @@ def _latest_report() -> dict | None:
 _SITE_ERRORS = (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError, IndexError, OSError)
 
 
+def share_profiles(seasons: list) -> dict:
+    """Each League player's profile once, by id, instead of in every season it plays (Dec 29: the practice and the
+    official League repeated the same 14 KB, pushing summary.json past its budget). Takes `profile` off a player only
+    when it matches the shared copy; the page puts it back on load (app.js), so every reader still sees c.profile."""
+    shared = {}
+    for s in seasons:
+        for c in s.get("competitors", []):
+            p = c.get("profile")
+            if c.get("owner") != "family" or not p:
+                continue
+            if shared.setdefault(c["id"], p) == p:
+                del c["profile"]
+    return shared
+
+
 def _guarded(warning: str, fn, *args):
     """fn(*args), or None after a tick warning when it fails on odd data. `warning` names the type as {e}."""
     try:
@@ -1457,6 +1472,7 @@ def build(tick_report: dict | None = None) -> dict:
         pass
     if out["tick"] is not None and tickctx.peek():   # unreadable content files, on the site's health line too
         out["tick"] = {**out["tick"], "warnings": [*out["tick"].get("warnings", []), *tickctx.peek()]}
+    out["league_profiles"] = share_profiles(out["seasons"])
     store.write_site("summary.json", out)
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     pv = _guarded("the Season 1 preview could not be built ({e})", preview, s1)
