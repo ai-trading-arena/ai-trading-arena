@@ -179,16 +179,56 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
     lender every dividend. Stocks and funds only (no crypto). Each short at most 50% of the account, all shorts at most
     100%. Shorts and longs share one margin limit. *Warning: a price can rise without limit, so a short can lose more
     than you put in.*
-  - **Calls and puts (bought only):** listed options on stocks and funds in the universe, priced like Moonshot's
-    (real quotes where Alpaca has them, the same model otherwise). Paid in cash, never with borrowed money: when the
-    cash runs out, the broker sells a little of the player's stocks and funds to pay for new ones. All option bets
-    together at most 60% of the account. *Warning: options can expire worthless.*
+  - **Calls and puts (bought only):** listed options on stocks and funds in the universe, priced like Moonshot's:
+    real quotes only in the live game, a pricing model in backtests (see "Options: the fine print" below). Paid in
+    cash, never with borrowed money: when the cash runs out, the broker sells a little of the player's stocks and
+    funds to pay for new ones. All option bets together at most 60% of the account, counted when they are bought.
+    *Warning: options can expire worthless.*
   - **Tier 2 (owner approved Dec 29, from Jan 4):** defined-risk vertical spreads (bull call, bear put, short put
     and bear call spreads, a risk reversal from a short put spread plus a call) and LEAPS on 75% margin: see
     "Recipe format". Not yet: naked short options, covered calls and cash-secured puts, straddles and strangles,
     limit and stop orders, prediction-market slices. Tier 3 (only if asked): day-trading buying power, portfolio
     margin, futures, crypto on margin.
 - Taxes: closing a short is a short-term gain or loss; the wash-sale rule is not applied to shorts (a simplification).
+
+### Options: the fine print (checked against the code, Dec 29)
+
+For players who want the exact mechanics. Research note 22 (`research/22-p09-option-structures.md`) has the code
+references.
+
+- **The 60% limit is checked on the recipe, at the price you pay.** Each bought leg's `weight` is the share of the
+  account spent on it when it is bought or rolled, and all the weights together must be 60% or less. Nothing trims
+  an option later: a winner can grow past 60% of the account between rolls, and a loser is not topped up. For a
+  spread, the weight is the spread's most it can lose (what it costs, net, for a bull call spread), not the price of
+  the bought call on its own.
+- **One bet per stock and kind.** A recipe can have one bought call and one bought put on each stock or fund. A
+  spread uses that one slot: you can't hold a single call and a call spread on the same fund, but a call spread and
+  a put spread on it is fine. A spread's sold leg must end on the same date (`months`) as its bought leg.
+- **Live game: real quotes only.** An option trades only when it has a real two-sided quote (buy at the ask, sell
+  at the bid) with a gap of no more than half its midpoint. It is valued at the midpoint. A held option with no
+  quote keeps its last real quote for up to 2 trading days, then counts at what it would be worth if it expired
+  right then (its intrinsic value), until a quote comes back. A spread trades only when both legs have a quote.
+  Your strike and date are moved to the nearest listed contract (within 8% of the strike for a single option, 3%
+  for each leg of a spread, and 10 days of the date).
+- **Backtests use a model, not real quotes.** The price is Black-Scholes with a 4% interest rate, no dividends and
+  a volatility of the fund's last 20 days of moves, at least 15%, times 1.10. Buying pays 0.05% above that price and
+  selling gets 0.05% below it. Real option quotes are wider than that, especially for options far from today's
+  price, so backtests flatter options a little (research note 22 measures how much).
+- **Fees:** $0.65 commission plus $0.03 regulatory fee per contract, per leg, when it opens, when it closes, and when it is settled in the money at expiry (one that expires
+  worthless pays none).
+- **Fractional contracts.** The game buys exactly the dollar amount asked, so it may hold, say, 37.4 contracts. Fees
+  are charged on the fraction too.
+- **No early exercise or assignment.** Options are held until they are sold, rolled or expire. At expiry each one is
+  settled in cash at its intrinsic value: in the live game from the market open on expiry day, in backtests at that
+  day's opening price. No shares change hands.
+- **The final score counts open options at their value.** The after-tax score values everything at its current
+  price (options at their midpoint) and takes off the tax as if all of it were sold that day (all short-term).
+  It does not take off the bid/ask gap or the fees a real sale would pay.
+- **What the readback shows:** strikes as "x% above today's price", the money at risk and, for spreads, that the
+  loss has a limit. Once a spread is held, the League card shows its most it can lose and most it can make in
+  dollars. The game does not show option Greeks (delta and so on), break-even prices, or the most a single call
+  or put can lose and make in dollars. Adding delta, break-even and the dollar limits to the readback is possible
+  (the engine already has the pricing and delta math), about half a day of work with tests, if the owner wants it.
 - **Monthly changes (owner, Dec 20):** a player may send a new portfolio any time; it takes effect on the first trading
   day of the next month (Feb 1, Mar 1). Claude stores it in the roster as `"next": {"effective": "YYYY-MM-DD", "params": {...}}`;
   the engine switches on that date and makes one full rebalance. Claude never changes a family portfolio on its own.
