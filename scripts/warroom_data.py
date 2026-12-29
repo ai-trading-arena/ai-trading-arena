@@ -34,7 +34,7 @@ START = 100000.0
 
 def _write(path: Path, rows: list, cols: list) -> None:
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, cols, extrasaction="ignore")
+        w = csv.DictWriter(f, cols, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
