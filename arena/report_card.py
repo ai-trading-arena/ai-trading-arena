@@ -82,6 +82,9 @@ def build(site: Path, season: str = "family-practice") -> dict:
 
 
 def main(argv: list[str]) -> None:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip().splitlines()[2].strip())   # the usage line
+        return
     site = Path(argv[argv.index("--site") + 1]) if "--site" in argv else Path("site")
     season = argv[argv.index("--season") + 1] if "--season" in argv else "family-practice"
     print(json.dumps(build(site, season), indent=1))
