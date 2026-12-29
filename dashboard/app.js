@@ -1,5 +1,5 @@
 /* AI Trading Arena dashboard. Vanilla JS, no dependencies, loaded as ES modules (no bundler).
-   Data: data/summary.json (small, loads first), data/<season>/<id>.json and
+   Data: data/summary.json (small, loads first), data/<season>/<id>.json, data/bot_changes.json and
    data/backtest.json (lazy). All data text is set via textContent.
    This entry module boots the page; each tab lives in js/<tab>.js and shared helpers in js/ui.js.
    Side effects (listeners, boot) stay here so the modules can import each other safely. */

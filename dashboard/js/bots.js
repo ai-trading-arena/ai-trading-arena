@@ -104,6 +104,8 @@ export async function renderBots() {
   if (c.started && !state.details[key_]) {
     try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { curve: [], trades: [], holdings: [] }; }
   }
+  // Every bot's change log, in its own file so the first load stays small (arena/site.py). A failed fetch is retried next time.
+  if (!state.botChanges) { try { state.botChanges = await getJSON("data/bot_changes.json"); } catch { /* the box says so */ } }
   const d = state.details[key_] || { trades: [], holdings: [] };
   const p = persona(c) || {};
   const bench = bots.find(x => x.benchmark && x.started);
@@ -187,10 +189,10 @@ export async function renderBots() {
       : "No options yet. On its first trading day Moonshot buys call options on its strongest pick, about a month out. They can multiply in value or expire worthless."),
     el("p", { class: "muted small" }, term("option", "What is an option?"))) : null;
   // changes
-  const nCh = (info.changes || []).length;
-  const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : "none yet"})`),
-    nCh ? el("ol", { class: "changes" }, info.changes.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
-      : el("p", { class: "muted" }, "No changes yet.")));
+  const log = info.changes || (state.botChanges ? state.botChanges[c.id] || [] : null), nCh = (log || []).length;
+  const changes = el("section", { class: "panel" }, el("details", { class: "more" }, el("summary", {}, `What changed and why (${nCh ? nCh + " change" + (nCh > 1 ? "s" : "") : log ? "none yet" : "not loaded"})`),
+    nCh ? el("ol", { class: "changes" }, log.map(x => el("li", {}, el("b", {}, fmtDate(x.date + "T12:00:00") + ": "), x.what, el("div", { class: "muted small" }, "Why: " + x.why))))
+      : el("p", { class: "muted" }, log ? "No changes yet." : "The change log could not be loaded. Try again in a minute.")));
   // recent moves
   const moves = (d.trades || []).slice(0, 3);
   const allMoves = () => { try { sessionStorage.setItem("arena-moves-bot", c.id); } catch { /* private mode */ } state.movesDays = 0;

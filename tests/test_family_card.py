@@ -77,3 +77,21 @@ def test_card_lanes_use_the_sites_shared_scale():
     assert abs(g["qxbench"][0] - max(family_card.lane_pos(150_000, 100_000, 250_000), big_at + 4)) < 1e-9
     # A bot that hasn't started yet still sets the scale, as on the site.
     assert family_card.lanes(cs[1:], 100_000, [250_000, 110_000])["qxsmall"] == g["qxsmall"]
+
+
+def test_bot_change_logs_live_in_their_own_file_and_reach_the_work_card(tmp_path, monkeypatch):
+    """Dec 29: the change logs (14 KB) left summary.json for bot_changes.json; the monthly card still counts them."""
+    import dry_run
+    import family_card
+    dry_run.use_sample_league(monkeypatch)
+    dry_run.run(str(tmp_path), times=[datetime(2026, 12, 21, 10, 5)])
+    site_dir = tmp_path / "site"
+    sm = json.loads((site_dir / "summary.json").read_text())
+    logs = json.loads((site_dir / "bot_changes.json").read_text())
+    assert set(logs) == set(sm["bots"]) and all("changes" not in b for b in sm["bots"].values())
+    assert any(logs.values())
+    seen = {}
+    monkeypatch.setattr(family_card, "build_work", lambda summary, url: seen.update(summary) or ("<p>x</p>", "x", "2027-01-02"))
+    monkeypatch.setattr("sys.argv", ["family_card.py", "--work", "--html-only"])
+    family_card.main(str(site_dir), str(tmp_path / "out"))
+    assert {cid: b["changes"] for cid, b in seen["bots"].items()} == logs

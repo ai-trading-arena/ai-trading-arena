@@ -385,6 +385,10 @@ def main(site_dir: str, out_dir: str, url: str = "ai-trading-arena.github.io/ai-
     site, out = Path(site_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     summary = json.loads((site / "summary.json").read_text())
+    log = site / "bot_changes.json"   # the bots' change logs, kept out of summary.json (arena/site.py)
+    if log.exists():
+        for cid, rows in json.loads(log.read_text()).items():
+            summary["bots"].get(cid, {})["changes"] = rows
     page, caption, stamp = build_work(summary, url) if "--work" in sys.argv else build(summary, site, url)
     if not page:
         print("nothing to show yet")

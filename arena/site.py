@@ -1539,7 +1539,9 @@ def build(tick_report: dict | None = None) -> dict:
     if out["tick"] is not None and tickctx.peek():   # unreadable content files, on the site's health line too
         out["tick"] = {**out["tick"], "warnings": [*out["tick"].get("warnings", []), *tickctx.peek()]}
     out["league_profiles"] = share_profiles(out["seasons"])
-    store.write_site("summary.json", out)
+    # The bots' change logs (14 KB) go to their own file, which only the Bots tab and the monthly card read (Dec 29).
+    store.write_site("bot_changes.json", {cid: b["changes"] for cid, b in out["bots"].items()})
+    store.write_site("summary.json", {**out, "bots": {cid: {k: v for k, v in b.items() if k != "changes"} for cid, b in out["bots"].items()}})
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     pv = _guarded("the Season 1 preview could not be built ({e})", preview, s1)
     if pv:

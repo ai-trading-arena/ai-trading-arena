@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: The website's first data file is lighter: the bots' change logs (14 KB) moved from summary.json to bot_changes.json, read only by the Bots tab and the monthly card. On the live data summary.json goes from 149 KB to 135 KB, back under the monitor's 143 KB warning (site_size). Nothing on the page changes.
 - 2026-12-29: OWNER DECISION: backtest option fills now cross the documented half-spread in config/arena.json (2% of the model price, at least $0.02 a share, each way) instead of the model price +/- 0.05%. Live fills are unchanged (real bid and ask). Option buys are sized by their fill price so a weight is what the option costs and a LEAPS loan stays within 25% of its marked value after the spread. Moonshot's odds, the official backtest and League option backtests rerun with it.
 - 2026-12-29: League roster: p09 competition recipe set as next, effective 2027-01-04 (owner approved); the practice recipe keeps trading through Dec 31.
 - 2026-12-29: New skills (owner approved): arena-safe-change (before/after proof with the new scripts/site_snapshot.py, then ship.sh) and arena-rivalry (the cup routine, fair play, war room, game plans); arena-season gains the full add-a-player checklist; arena-nightly and arena-builder point to them.
