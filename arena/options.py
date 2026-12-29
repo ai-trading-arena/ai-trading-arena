@@ -422,36 +422,50 @@ def from_occ(code: str) -> str:
     return make_symbol(u, date(2000 + int(d[:2]), int(d[2:4]), int(d[4:])), kind, int(k) / 1000)
 
 
-def snap_to_listed(targets: dict, chain: dict, held: set) -> dict:
-    """Swap each new option pick (a model strike and Friday) for the nearest contract that really trades:
-    same underlying and type, expiry within 10 days, closest strike. Held options and picks with no listed
-    neighbour stay as they are (the model prices them)."""
+SNAP_DAYS = 10
+
+
+def snap_days(exp: date, today: date | None) -> int:
+    """How far from a pick's Friday a listed expiry may be when none is within SNAP_DAYS: 20% of the time to expiry.
+    Weekly expiries are listed only about two months ahead; further out there are mostly monthly ones, so a 4-month
+    pick can be 2 weeks from the nearest (Dec 29: a League player's calls never found a contract)."""
+    return max(SNAP_DAYS, round((exp - today).days * 0.2)) if today else SNAP_DAYS
+
+
+def snap_to_listed(targets: dict, chain: dict, held: set, today: date | None = None) -> dict:
+    """Swap each new option pick (a model strike and Friday) for the nearest contract that really trades: same
+    underlying and type, closest strike (within 8%), expiry within 10 days, else within snap_days. A contract with a
+    usable quote now comes before one that is only listed. Held options and picks with no listed neighbour stay as
+    they are (unquoted, they open nothing)."""
     if not chain:
         return targets
+    quoted = market_prices(chain, chain)
     out = {}
     for k, w in targets.items():
-        if not is_option(k) or k in held or k in chain:
+        if k.startswith("_") or not is_option(k) or k in held or k in quoted:
             out[k] = w
             continue
         u, exp, kind, K = parse(k)
         best = None
         for c in chain:
             cu, cexp, ckind, cK = parse(c)
-            if cu != u or ckind != kind or abs((cexp - exp).days) > 10:
+            off = abs((cexp - exp).days)
+            if cu != u or ckind != kind or off > snap_days(exp, today) or abs(cK - K) / K >= 0.08:
                 continue
-            score = (abs(cK - K) / K, abs((cexp - exp).days))
+            score = (c not in quoted, off > SNAP_DAYS, abs(cK - K) / K, off)
             if best is None or score < best[0]:
                 best = (score, c)
-        out[best[1] if best and best[0][0] < 0.08 else k] = w
+        pick = best[1] if best else k
+        out[pick] = out.get(pick, 0.0) + w   # two picks may land on the same contract
     return out
 
 
 SPREAD_SNAP = 0.03
 
 
-def snap_spreads(plans: list, chain: dict) -> list:
+def snap_spreads(plans: list, chain: dict, today: date | None = None) -> list:
     """snap_to_listed for spreads: both legs move to contracts that really trade, on ONE listed expiry (within 10
-    days of the pick), each at the closest listed strike (within 3%, tighter than a single option's 8%, so the
+    days of the pick, else within snap_days), each at the closest listed strike (within 3%, tighter than a single option's 8%, so the
     spread keeps its shape), the two strikes still different. A plan with
     no such pair stays as it is: unquoted, it opens nothing. Held spreads are left alone."""
     if not chain:
@@ -466,7 +480,7 @@ def snap_spreads(plans: list, chain: dict) -> list:
         by_exp: dict = {}
         for c in chain:
             cu, cexp, ckind, cK = parse(c)
-            if cu == u and ckind == kind and abs((cexp - exp).days) <= 10:
+            if cu == u and ckind == kind and abs((cexp - exp).days) <= snap_days(exp, today):
                 by_exp.setdefault(cexp, []).append(cK)
         best = None
         for cexp, strikes in by_exp.items():
@@ -474,7 +488,8 @@ def snap_spreads(plans: list, chain: dict) -> list:
             b = min(strikes, key=lambda k: (abs(k - k_short), k))
             if a == b or abs(a - k_long) / k_long >= SPREAD_SNAP or abs(b - k_short) / k_short >= SPREAD_SNAP:
                 continue
-            score = (abs(a - k_long) / k_long + abs(b - k_short) / k_short, abs((cexp - exp).days), cexp)
+            off = abs((cexp - exp).days)
+            score = (off > SNAP_DAYS, abs(a - k_long) / k_long + abs(b - k_short) / k_short, off, cexp)
             if best is None or score < best[0]:
                 best = (score, cexp, a, b)
         if best:

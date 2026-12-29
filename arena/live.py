@@ -210,13 +210,20 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
     # are listed separately: each underlying's chain is fetched for every type it holds or wants (Dec 29: before,
     # only calls were fetched, so a League put never had a quote).
     chain, dte = {}, o.get("dte", 30)
-    wanted = {(opt.parse(k)[0], opt.parse(k)[2]) for k in opt.plan_syms(opt_tgt) | held}
-    for u, kind in sorted(wanted):
+    # A League recipe asks only for expiries near each contract: the whole range up to a 4-month or longer pick is more
+    # than the page cap for funds with daily expiries (QQQ), which cut off the far end (Dec 29).
+    windows = set()
+    for k in opt.plan_syms(opt_tgt) | held:
+        u, exp, kind, _ = opt.parse(k)
+        near_days = timedelta(days=0 if k in held else opt.snap_days(exp, now.date()))
+        windows.add((u, kind, max(now.date(), exp - near_days), exp + near_days) if legs
+                    else (u, kind, now.date(), now.date() + timedelta(days=dte + 20)))
+    for u, kind, first, last in sorted(windows):
         if quotes.get(u):
-            chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u], kind))
-    opt_tgt = opt.snap_to_listed(opt_tgt, chain, held)
+            chain.update(option_chain(u, first, last, quotes[u], kind))
+    opt_tgt = opt.snap_to_listed(opt_tgt, chain, held, now.date())
     if opt_tgt.get("_spreads"):
-        opt_tgt["_spreads"] = opt.snap_spreads(opt_tgt["_spreads"], chain)
+        opt_tgt["_spreads"] = opt.snap_spreads(opt_tgt["_spreads"], chain, now.date())
     keys = opt.plan_syms(opt_tgt) | held
     # Real quotes only (Season 1 rules with the rival arenas, owner accepted Dec 28): never the model in live trading.
     op_px, real, labels = opt.real_quote_marks(keys, chain, acct.s.setdefault("option_last_real", {}), quotes, now.date())
