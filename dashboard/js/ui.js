@@ -104,6 +104,11 @@ export const fmtDate = (t, o = { month: "short", day: "numeric" }) => fmtIn(t, o
 export const fmtWDay = t => fmtIn(t, { weekday: "short", month: "short", day: "numeric" });   // "Tue, Dec 22"
 export const fmtDT = t => fmtIn(t, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
 export const nyDay = t => fmt({}, NY, "en-CA").format(new Date(t));   // "2026-12-22", for comparing days
+export const nyToday = () => nyDay(Date.now());
+// A New York calendar day as a whole number (days since 1970), for counting days between dates.
+export const nyDayNum = t => { const [y, m, d] = nyDay(t).split("-"); return Date.UTC(+y, m - 1, +d) / 864e5; };
+// A stable number for today plus a key: picks the same daily line (or quiz) all day, a fresh one tomorrow.
+export const dayHash = (k = "") => [...nyToday() + k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 export async function getJSON(path) {
   const r = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + Date.now());

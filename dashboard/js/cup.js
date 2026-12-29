@@ -2,7 +2,7 @@
    ended today) and one card per cup, our entry against each rival's best. Scored on our side by arena/cup.py into
    data/rivals.json ("cup"); when that file has no cup for this race yet, our own bots fill in from summary.json.
    Rival text is set as text only, and only plain fields are read: names are trimmed, numbers must be finite. */
-import { el, getJSON, pct, state, usd } from "./ui.js";
+import { dayHash, el, getJSON, nyDayNum, pct, state, usd } from "./ui.js";
 
 const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
 const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, n);
@@ -55,8 +55,7 @@ const LINES = {
   usBack: ["{T} is composing a comeback.", "{T} is tuning up for the second movement."],
   hack: ["{L} found a vulnerability in {T}'s lineup.", "{L} is patching its way to the top."],
 };
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const pick = (k, L, T) => { const pool = LINES[k], h = [...today() + k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const pick = (k, L, T) => { const pool = LINES[k], h = dayHash(k);
   return pool[h % pool.length].replace(/\{L\}/g, L).replace(/\{T\}/g, T); };
 const top = pts => { const r = Object.entries(pts || {}).filter(([, v]) => num(v, null) !== null).sort((a, b) => b[1] - a[1]);
   return r.length && (r.length === 1 || r[0][1] > r[1][1]) && r[0][1] > 0 ? r[0][0] : null; };
@@ -135,8 +134,7 @@ const dot = t => el("i", { class: "team-dot" + (t.i === null ? " hollow" : ""), 
 const status = { undeclared: "No buckets declared yet", down: "Scoreboard not read at the last update", pending: "Signed up, no scoreboard yet" };
 
 function nyDays(s) {
-  const n = t => { const [y, mo, d] = new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).split("-"); return Date.UTC(+y, +mo - 1, +d) / 864e5; };
-  const total = n(s.end) - n(s.start) + 1, today = n(Date.now());
+  const n = nyDayNum, total = n(s.end) - n(s.start) + 1, today = n(Date.now());
   return { total, done: Math.max(0, Math.min(total, today - n(s.start) + 1)), toStart: n(s.start) - today, left: Math.max(0, n(s.end) - today) };
 }
 

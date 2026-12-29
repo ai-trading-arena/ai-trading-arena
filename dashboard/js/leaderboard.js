@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
+import { NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
@@ -34,8 +34,7 @@ export function renderMarketDay() {
 export function crystalClosedLine(m, moves, now) {
   const text = m ? marketDayText(m, now) : "";
   if (!text.startsWith("Stock market closed")) return "";
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
-  const nyDay = t => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(t));
+  const day = nyDay(now);
   const big = (moves || []).filter(x => x.bot === "crystal" && x.side === "settle" && typeof x.gain === "number" && nyDay(x.time) === day)
     .sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain))[0];
   const tail = big ? ` Biggest today: ${big.gain >= 0 ? "won" : "lost"} ${usd(Math.abs(big.gain))} on "${big.sym}".` : "";
@@ -43,7 +42,7 @@ export function crystalClosedLine(m, moves, now) {
 }
 
 export function marketDayText(m, now) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: NY, year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map(x => [x.type, x.value]));
   const day = `${p.year}-${p.month}-${p.day}`, mins = +p.hour * 60 + +p.minute;
   if (!m.until || day > m.until) return "";   // calendar too old to trust: say nothing rather than guess
@@ -100,8 +99,7 @@ export function renderMeta() {
   const s = state.season;
   const start = new Date(s.start), end = new Date(s.end), now = new Date();
   // Count calendar days in New York time, starting at Day 1 on the first day of the race.
-  const nyN = t => { const [y, mo, d] = new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).split("-"); return Date.UTC(+y, +mo - 1, +d) / 864e5; };
-  const total = nyN(end) - nyN(start) + 1, done = Math.max(1, Math.min(total, nyN(now) - nyN(start) + 1));
+  const total = nyDayNum(end) - nyDayNum(start) + 1, done = Math.max(1, Math.min(total, nyDayNum(now) - nyDayNum(start) + 1));
   const bits = [
     el("span", {}, s.status === "upcoming" ? (d => d <= 1 ? "Starts tomorrow" : `Starts in ${d} days`)(Math.ceil((start - now) / 864e5)) : s.status === "live" ? `Day ${done} of ${total}` : "Finished"),
     el("span", {}, "Starting cash ", usd(s.starting_cash)),
@@ -257,9 +255,9 @@ export function renderReport() {
   if (!r) {
     // No report yet (Dec 22): say when the next one is written. The nightly session writes it around 11:45 PM ET
     // on trading days (weekdays; market holidays are skipped too, so this can be a day early).
-    const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })), d = new Date(ny);
-    while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-    const when = d.getDate() === ny.getDate() ? "tonight" : d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) + " night";
+    const today = nyToday(), d = new Date(today + "T12:00:00Z");   // today's New York date, as a calendar day
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+    const when = d.toISOString().slice(0, 10) === today ? "tonight" : d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) + " night";
     box.replaceChildren(el("p", { class: "muted" }, `No report yet. Claude writes one after each trading day, around 11:45 PM ET; the next one is due ${when}.`));
     return;
   }
@@ -496,11 +494,10 @@ export function awardRacePanel(season) {
 // Chips pick everyone or one bot. "All" folds each bot's moves in one tick into one line and shows at most two lines
 // per bot per day ("and N more" opens the rest), so a bot that bets all day can't drown the others. Moves come from
 // the summary first (a few per bot), then from each bot's own file (up to 250) once those load.
-const MOVES_KEY = "arena-moves-bot", NY = "America/New_York", PER_BOT_DAY = 2;
-const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: NY });
+const MOVES_KEY = "arena-moves-bot", PER_BOT_DAY = 2;
 const nyTime = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: NY }) + " ET";
 function dayLabel(day) {
-  const today = nyDay(Date.now()), yest = nyDay(Date.now() - 864e5);
+  const today = nyToday(), yest = nyDay(Date.now() - 864e5);
   return day === today ? "Today" : day === yest ? "Yesterday"
     : new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
@@ -660,15 +657,14 @@ export function renderHeadline() {
     const now = new Date(), live = state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined" && !s.id.startsWith("family") && s.mode !== "family")
       || state.summary.seasons.find(s => s.status === "live" && s.mode !== "combined");
     const next = state.summary.seasons.filter(s => s.status === "upcoming").sort((a, b) => new Date(a.start) - new Date(b.start))[0];
-    const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET";
+    const when = s => new Date(s.start).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: NY }) + " ET";
     if (live) tag = "Live now";
     text = live ? `${live.mode === "rehearsal" ? "The " + raceShort(live).toLowerCase() : raceShort(live)} is on. Tap any lane in the race to see what that bot is doing and why.`
       : next ? `Next up: ${raceShort(next)} starts ${when(next)}.` : "Between seasons. Check the final results in the season menu.";
   }
   // Opening day (new, Dec 21): on the official season's first day, say when the first trades land and count them.
-  const nyDay = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const off = state.summary.seasons.find(s => s.mode === "official");
-  if (off && nyDay(off.start) === nyDay(Date.now())) {
+  if (off && nyDay(off.start) === nyToday()) {
     const bots = off.competitors.filter(c => !c.benchmark && !c.pending), traded = bots.filter(c => c.started && c.n_trades > 0).length;
     tag = "Opening day";
     text = traded ? `${traded} of ${bots.length} bots have made their first trades. Watch them land in Latest moves below.`
@@ -685,7 +681,7 @@ export function lateBy() {
   if (!live) return null;
   const last = (state.summary.tick || {}).time || state.summary.generated;
   const age = (now - new Date(last)) / 6e4;
-  const et = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
+  const et = new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
   const p = Object.fromEntries(et.map(x => [x.type, x.value])), mins = (+p.hour % 24) * 60 + +p.minute;
   const marketOpen = !["Sat", "Sun"].includes(p.weekday) && mins >= 9 * 60 + 45 && mins <= 16 * 60;
   const limit = marketOpen ? 45 : 12 * 60;  // every 15 min in market hours; overnight ticks (crypto only) are sparse

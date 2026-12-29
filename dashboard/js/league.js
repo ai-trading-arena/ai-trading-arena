@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { LEAGUE_SLOTS, avatar, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, nyDay, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -102,7 +102,7 @@ function botsCorner(live, players) {
 // Standings at a glance (owner, Dec 29): rank, player, return after tax and against the S&P 500, a crown on the leader
 // and places moved since the previous close, then the commentary: one line from each pool arena/site.py wrote
 // (league_board), picked by the New York date so a daily visit reads fresh.
-const daily = (pool, k) => pool[[...nyDay(Date.now()) + k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length];
+const daily = (pool, k) => pool[dayHash(k) % pool.length];
 const who = c => [(c.profile && c.profile.emblem) || "", c.name].join(" ").trim();
 function standings(live, bd, bench, off, bestBot) {
   const by = Object.fromEntries(live.competitors.map(c => [c.id, c])), rows = bd.table.map(r => ({ ...r, c: by[r.id] })).filter(r => r.c);
@@ -347,7 +347,7 @@ export function entriesBanner() {
   const close = new Date(lg.entries_close + "T23:59:59-05:00"), now = Date.now();
   if (now > close.getTime() || now > new Date(lg.start).getTime()) return changeBanner(lg, now);
   const days = Math.ceil((close.getTime() - now) / 864e5);
-  const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
+  const when = close.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: NY });
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Last day to join The League!" : `${days} days left to join The League.`),
     el("span", {}, ` Entries close ${when}, and no new players can join after that. Describe a portfolio in your own words and text it to the League organizer, to start with everyone on ${nyDate(lg.start)}.`));
@@ -358,7 +358,7 @@ function changeBanner(lg, now) {
   const next = (lg.change_days || []).map(d => new Date(d + "T09:30:00-05:00")).find(d => d.getTime() > now);
   if (!next || now > new Date(lg.end).getTime()) return null;
   const days = Math.ceil((next.getTime() - now) / 864e5);
-  const when = next.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
+  const when = next.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: NY });
   if (days > 7) return null;
   return el("section", { class: "panel entries", role: "note" },
     el("b", {}, days <= 1 ? "Change day is tomorrow!" : `${days} days to the next change day.`),
@@ -372,7 +372,7 @@ function progressStrip(live) {
   const weeks = Math.max(1, Math.round((end - start) / (7 * 864e5)));   // 13 for the League, 2 for its practice run
   const week = Math.min(weeks, Math.floor((now - start) / (7 * 864e5)) + 1), left = Math.ceil((end - now) / 864e5);
   const next = (live.change_days || []).map(d => new Date(d + "T09:30:00-05:00")).find(d => d.getTime() > now);
-  const fmt = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  const fmt = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: NY });
   return el("div", { class: "progress-strip", role: "note" },
     el("span", {}, el("b", {}, `Week ${week} of ${weeks}`)),
     next ? el("span", {}, `Next change day: ${fmt(next)}`) : null,

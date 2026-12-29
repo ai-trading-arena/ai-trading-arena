@@ -2,7 +2,7 @@
    tug-of-war rope. Two or more: a podium. Their scoreboards are fetched on our side (arena/rivals.py) into
    data/rivals.json, which has passed the private-words guard; this page never calls another site. Even so, only
    plain fields are read: ids are short tokens, numbers must be finite, names are text (set via textContent). */
-import { el, getJSON, pct, persona, state, svg, usd } from "./ui.js";
+import { el, getJSON, nyToday, pct, persona, state, svg, usd } from "./ui.js";
 import { loadHistory, loadRivals } from "./cup.js";
 
 const EVEN = 0.0005, MEDALS = ["🥇", "🥈", "🥉"], RANKS = ["1st", "2nd", "3rd", "4th"];
@@ -158,7 +158,7 @@ async function battleReport(mine, rival, rule) {
   const k = rule === "best" ? "best" : "avg";
   const g = (Array.isArray(rows) ? rows : []).filter(r => r && r.season === (mine && mine.id) && r.us && r.them && r.them[rival] && day(r.d))
     .map(r => ({ d: day(r.d), v: num(r.us[k], 0) - num(r.them[rival][k], 0) }));
-  const note = state.summary.rivals_daily, today = new Date().toISOString().slice(0, 10);
+  const note = state.summary.rivals_daily, today = nyToday();   // New York's date, like the note's (was UTC: wrong after 7 PM ET)
   const fresh = note && note.text && note.date && (new Date(today) - new Date(note.date)) / 864e5 <= 2;
   if (!g.length && !fresh) return null;
   const sign = v => (v > EVEN ? 1 : v < -EVEN ? -1 : 0);

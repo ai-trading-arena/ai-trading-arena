@@ -1,5 +1,5 @@
 /* The Learn tab: lessons, the daily quiz and the glossary list. */
-import { GLOSSARY, el, fmtDate, state, term, usd } from "./ui.js";
+import { GLOSSARY, dayHash, el, fmtDate, nyToday, state, term, usd } from "./ui.js";
 import { openQuick } from "./leaderboard.js";
 // ---------------------------------------------------------------- learn hub
 export const LESSONS = [
@@ -45,8 +45,8 @@ export function quizQuestions() {
   const s = state.season, bots = s.competitors.filter(c => !c.pending && !c.benchmark);
   const nm = c => c.name.replace(" (buy & hold)", "");
   const byId = Object.fromEntries(s.competitors.map(c => [c.id, c]));
-  const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  let seed = [...day].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const day = nyToday();
+  let seed = dayHash();
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   const shuffle = a => a.map(x => [rnd(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
   const pick = (right, wrong) => ({ right, options: shuffle([right, ...shuffle(wrong.filter(w => w !== right)).slice(0, 3)]) });
