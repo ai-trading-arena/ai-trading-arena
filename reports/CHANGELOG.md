@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: Fix: an account that isn't meant to borrow now pays for a new holding by trimming what sits above its target, instead of borrowing. Whale Watcher held 99% S&P 500 as filler, and with its wide rebalancing band the filler stayed whole when it bought a new insider pick (Galaxy Digital), so the pick was bought on margin (cash -$11,540). Backtest effect: Whale Watcher unchanged, Steady's typical 3-month result up slightly ($103,253 to $103,405), Cautious unchanged. Margin rules unchanged; bots that ask for more than 100% still borrow.
 - 2026-12-28: Claude's monthly ideas on each League card read as numbered cards under a heading that says how many there are and how many days until the change day. Display only.
 - 2026-12-28: Each League card has a heat strip: every holding as a tile as wide as its share, green or red by how it moved over the past week, with the week's best and worst holding named under it. Display only.
 - 2026-12-28: "Places over time" on the League tab: each player's place at every close as a colored line, so a comeback (or a slide) is easy to see. Display only.

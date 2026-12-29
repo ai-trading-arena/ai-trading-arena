@@ -625,6 +625,24 @@ class Account:
         # Options count as holdings too (they used to be skipped, which re-bought the same option every day).
         cur = {s: v / eq for s, v in mv.items()}
         fills = []
+        if unlevered:
+            # New holdings need cash: trim what sits above its target first, whatever the band (Dec 28: Whale
+            # Watcher's 99% S&P filler stayed whole inside its wide band and its new pick was bought on margin).
+            new = sum(w for s, w in targets.items() if w > 0 and cur.get(s, 0.0) <= 0)
+            need = new * eq - self.cash * 0.995
+            over = {s: cur[s] - targets.get(s, 0.0) for s in cur
+                    if cur[s] > 0 and cur[s] - targets.get(s, 0.0) > 1e-4 and prices.get(s) and " " not in s}
+            if need > 50 and over:
+                total = sum(over.values()) * eq
+                for s in sorted(over):
+                    amt = min(over[s] * eq, need * over[s] * eq / total)
+                    if amt > 50:
+                        m = meta.get(s, {})
+                        f = self.trade(s, -amt / prices[s], prices[s], when, "rebalance", m.get("adv"), m.get("vol"))
+                        if f:
+                            fills.append(f)
+                mv = self.market_value(prices)
+                cur = {s: v / eq for s, v in mv.items()}
         # Sells first (most negative change), then buys. The symbol breaks ties so the order never depends on
         # Python's per-run set ordering (equal-weight picks tie; buying power can run out partway through).
         for sym in sorted(set(cur) | set(targets), key=lambda s: (targets.get(s, 0) - cur.get(s, 0), s)):
