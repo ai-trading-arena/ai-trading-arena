@@ -118,9 +118,9 @@ Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude se
 - [ ] **E9 (later):** skip tests and CodeQL on content-only commits. E10 (Apr): archive data-branch history at season close.
 
 Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site loads in 80 ms desktop, 145 ms phone; CI test job up 50% in two days):
-- [ ] **P6/P7:** fast path for Aggressive's swing_targets (1.85 s a tick); memoize features() and read prices from the loaded panel in site/insights (1.5-2 s a tick).
+- [x] **P6/P7** (measured Dec 28, nothing left to do): a whole offline tick with every bot and the site build takes 0.88 s; Aggressive's latest swing decision is 0.03 s. The largest piece left is Moonshot's option history (0.4 s), not worth the complexity.
 - [x] **P5** (found done Dec 28): `fetch_insiders.py --recent` skips days already in the feed and downloads only yesterday, today and the Saturday refresh (`--full` forces the window).
-- [ ] **P8:** cache the installed Python environment keyed on the lock hash (6-8 s per tick job; supply-chain care).
+- [ ] **P8 (low, assessed Dec 28):** the tick already caches pip downloads (setup-python `cache: pip`); the remaining 6-8 s is the install itself. Caching site-packages would save it but restores code from a cache instead of hash-checked wheels; not worth it before the season.
 - [ ] **P9 (low):** combine or lazy-load the Board's 8 per-bot files plus the 79 KB summary.json.
 
 ## Streamlining (owner, Dec 25: "as capacity allows"; none of it changes a trade, a rule or a score)
