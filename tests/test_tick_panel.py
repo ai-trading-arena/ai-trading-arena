@@ -2,7 +2,6 @@
 scan P7, Dec 24), with the same numbers: the Insights closes match the CSV path exactly, and a site built on a
 dress-rehearsal store is the same file for file (apart from the build time stamp)."""
 import json
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -11,7 +10,6 @@ import pytest
 from arena import config, insights, tickctx
 from arena.data import load_panel
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 

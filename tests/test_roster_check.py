@@ -1,6 +1,4 @@
 """Roster check: problems are named by player id only, never by nickname or recipe (Action logs are public)."""
-import sys
-from pathlib import Path
 import json
 
 import pytest
@@ -8,7 +6,6 @@ import pytest
 from arena import roster_check
 from scripts.dry_run import SAMPLE_LEAGUE
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 SECRET_TEXT = ("Test Pilot", "Rocket Fan", "QQQ", "NOPE", "0.7")

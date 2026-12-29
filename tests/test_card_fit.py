@@ -6,13 +6,11 @@ Renders each card in Chromium from dry-run data and a fake date. Skips when no C
 """
 import json
 import os
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 UTC = timezone.utc

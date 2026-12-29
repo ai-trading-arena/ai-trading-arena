@@ -5,7 +5,6 @@ import importlib.util
 import json
 import os
 import shutil
-import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +16,6 @@ from arena import backtest, config, data, insights, replay, site, step, taxes
 from arena.broker import Account
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import dry_run  # noqa: E402
 
 

@@ -2,7 +2,6 @@
 an unreadable content file from main, slow rivals or a slow Kalshi never cost the other bots their trades."""
 import json
 import subprocess
-import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +9,6 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import dry_run  # noqa: E402
 
 

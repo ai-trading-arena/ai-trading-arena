@@ -16,7 +16,6 @@ from arena.broker import Account, short_reqs
 from arena.data import Panel
 from arena.strategies import check_recipe, describe_recipe, league_rules, target_series
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 OLD = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.3}, "rebalance": "monthly", "trailing_stop": 0.15}

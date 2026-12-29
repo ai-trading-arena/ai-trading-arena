@@ -3,14 +3,12 @@ last trading day, not from whichever after-hours update happened to run after th
 Sunday Jan 3 2027 at 23:59, so their last trading day is Thursday Dec 31 (Jan 1 is a holiday)."""
 import json
 import shutil
-import sys
 from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 PRACTICE = ("rehearsal", "family-practice")

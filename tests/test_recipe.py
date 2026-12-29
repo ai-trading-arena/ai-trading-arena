@@ -1,12 +1,9 @@
-import sys
-from pathlib import Path
 import json
 
 from arena import config, season
 from arena.broker import Account
 from arena.strategies import apply_exits, band_for, check_recipe, describe_recipe
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 R = {"type": "recipe", "holdings": {"AAPL": 0.5, "SPY": 0.3}, "rebalance": "monthly", "trailing_stop": 0.15}

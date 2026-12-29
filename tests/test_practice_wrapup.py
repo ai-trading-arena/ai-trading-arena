@@ -1,6 +1,5 @@
 """Practice wrap-up (P-20261223-1): the practice run's standings, frozen once final, plus the words in
 reports/practice_wrapup.json, on one screen reachable from the About tab."""
-import sys
 import json
 from pathlib import Path
 
@@ -8,7 +7,6 @@ import pytest
 
 from arena import site
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

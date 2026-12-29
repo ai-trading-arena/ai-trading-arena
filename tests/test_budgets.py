@@ -1,12 +1,10 @@
 """Performance budgets (performance review, Dec 21). Sizes measured then: summary.json 55 KB (14 KB gzipped),
 per-bot files under 5 KB, app.js 108 KB, recipe_prices.json 312 KB (loaded only when someone opens "Try it")."""
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import dry_run  # noqa: E402
 KB = 1024
 

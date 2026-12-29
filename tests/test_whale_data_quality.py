@@ -1,6 +1,5 @@
 """Whale Watcher data quality (Dec 23): filer typos, missing tickers, footnoted Form 4 values, and prices for
 this month's new clusters. Every company, ticker and person here is made up."""
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -8,7 +7,6 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import fetch_insiders as fi  # noqa: E402
 
 from arena import strategies  # noqa: E402

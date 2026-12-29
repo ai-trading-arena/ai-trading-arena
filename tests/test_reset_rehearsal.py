@@ -7,10 +7,8 @@ The League runs on the stand-in roster (the roster file is empty), and the priva
 """
 import hashlib
 import json
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 

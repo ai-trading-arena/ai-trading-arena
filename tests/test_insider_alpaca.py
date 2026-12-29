@@ -1,6 +1,5 @@
 """Whale data: Alpaca fills prices for cluster stocks Yahoo can't price (scripts/fetch_insiders.py, owner approved
 Dec 23, P-20261223-5). Hermetic: Yahoo and Alpaca are stubbed; tickers are made up (QX...)."""
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +7,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import fetch_insiders as fi  # noqa: E402
 
 from arena import strategies  # noqa: E402

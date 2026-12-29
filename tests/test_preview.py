@@ -2,7 +2,6 @@
 sentence on its personality, built from the nightly's backtest files (arena/site.py, site/preview.json), shown on the
 #preview screen and, the weekend before the opening bell, in a box on the family card. Hermetic: fixture files only."""
 import json
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,7 +10,6 @@ import pytest
 from arena import config, site
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
 S1 = {"id": "season-1", "name": "Season 1", "start": "2027-01-04T09:30:00-05:00", "starting_cash": 100_000, "competitors": {
     "moonshot": {"name": "Moonshot", "goal": 1_000_000, "strategy": "moonshot"},

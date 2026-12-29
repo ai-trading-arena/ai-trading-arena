@@ -2,14 +2,12 @@
 the monthly change window is refused, by id only; players already in are never affected; the owner can override."""
 import json
 import os
-import sys
 from pathlib import Path
 
 import pytest
 
 from arena import entries, roster_check, season as seasons
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 NAMES = ("Qxowner A", "Qxowner B", "Qxowner C")

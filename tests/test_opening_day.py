@@ -2,11 +2,9 @@
 League open with fresh accounts, everyone trades after 9:45 (Crystal Ball after 10:00), and Moonshot buys a fresh
 option 15% above the day's price (not an old pick)."""
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 

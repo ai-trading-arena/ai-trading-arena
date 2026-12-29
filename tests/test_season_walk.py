@@ -14,14 +14,12 @@ import json
 import math
 import random
 import shutil
-import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 # The dry run's test player, with a slice of Bitcoin so crypto finals are covered too.

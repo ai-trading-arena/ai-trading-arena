@@ -2,7 +2,6 @@
 whale reader in arena/strategies.py. Fixtures are made-up companies and people (tests/fixtures/insiders)."""
 import io
 import re
-import sys
 import zipfile
 from pathlib import Path
 
@@ -11,7 +10,6 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import fetch_insiders as fi  # noqa: E402
 
 from arena import data, strategies  # noqa: E402

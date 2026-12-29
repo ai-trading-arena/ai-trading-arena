@@ -1,10 +1,7 @@
 """A stale Claude's Pick holds what the bot has instead of dumping everything into SPY (review, Dec 22)."""
 import json
-import sys
 from datetime import date, timedelta
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 

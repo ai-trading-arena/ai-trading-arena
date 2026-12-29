@@ -1,8 +1,5 @@
 """Event calendar parsers (scripts/fetch_events.py) on small samples shaped like the real pages."""
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 FED = """<h4><a id="1">2027 FOMC Meetings</a></h4>
 <div class="row fomc-meeting"><div class="fomc-meeting__month col-xs-5"><strong>January</strong></div>

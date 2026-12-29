@@ -1,10 +1,7 @@
 """L12 (Dec 28): earnings dates for the League's holdings plus Fed and CPI days in the next week."""
 import json
-import sys
 from datetime import date, datetime
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import fetch_earnings as fe  # noqa: E402
 
 from arena import site  # noqa: E402

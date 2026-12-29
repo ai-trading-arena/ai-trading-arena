@@ -1,12 +1,9 @@
-import sys
-from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from arena import predict, safety
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 NOW = datetime(2027, 1, 5, 15, 0, tzinfo=timezone.utc)

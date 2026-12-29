@@ -1,7 +1,6 @@
 """P5 (Dec 24): the nightly fetches only the SEC days its daily feed doesn't have yet, plus a Saturday refresh of the
 whole window. Hermetic: a stubbed EDGAR (no network) serves made-up Form 4s built from tests/fixtures/insiders."""
 import re
-import sys
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -10,7 +9,6 @@ import pandas.testing as pdt
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 import fetch_insiders as fi  # noqa: E402
 
 FORM4 = (ROOT / "tests" / "fixtures" / "insiders" / "form4_test_corp.txt").read_text()

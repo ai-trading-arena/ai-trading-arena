@@ -12,8 +12,14 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
+from pathlib import Path
 
 import pytest
+
+# scripts/ on the import path for every test (dry_run, release_check, family_card ...): one line here instead of
+# one in each test file (Dec 29 cleanup).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 
 # CI runs the suite on every core with pytest-xdist (`-n auto --dist loadgroup`, performance scan P3, Dec 24); a plain

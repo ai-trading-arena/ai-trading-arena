@@ -4,7 +4,6 @@ import hashlib
 import json
 import shutil
 import subprocess
-import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -13,7 +12,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows"
-sys.path.insert(0, str(ROOT / "scripts"))
 import dry_run  # noqa: E402
 
 import release_check  # noqa: E402

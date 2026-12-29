@@ -4,7 +4,6 @@ runs once on that code (scripts/tick_rollback.sh). Hermetic: a fake gh on PATH, 
 rehearsal's offline tick on a throwaway store."""
 from __future__ import annotations
 
-import sys
 import json
 import os
 import re
@@ -16,7 +15,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

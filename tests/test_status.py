@@ -1,7 +1,6 @@
 """The expected schedule (config/schedule.json), the end-of-tick self-check and status.json (architecture review P0
 items 1, 2 and 6, Dec 24): calendar-aware verdicts at fake times, the dead-man check, ids only, never failing a tick.
 Hermetic: a fake data branch and fake content in tmp_path, a fixed clock, no network."""
-import sys
 import json
 import os
 import re
@@ -14,7 +13,6 @@ import pytest
 
 from arena import calendar as cal, monitor, schedule
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

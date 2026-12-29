@@ -1,11 +1,8 @@
 """Price-feed failures: Alpaca down falls back to Yahoo with a visible warning, gaps are filled, and a tick with no
 prices at all trades nothing and keeps every account's value (no fake crash to $0)."""
 import json
-import sys
 from datetime import datetime
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import dry_run  # noqa: E402
 
 
