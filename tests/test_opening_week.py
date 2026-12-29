@@ -163,7 +163,7 @@ def _check_day(store, tmp_path, label, now):
                 assert _finite(d), (label, c["detail"])
                 if c.get("n_trades") and not c.get("benchmark"):
                     assert d.get("insights"), (label, c["detail"])
-        if s["mode"] != "combined":
+        if s["mode"] != "combined" and not s.get("slim"):   # slim: a finished practice run once Season 1 is on (no moves)
             traded = {c["id"] for c in s["competitors"] if c.get("n_trades")}
             assert traded <= {m["bot"] for m in summary["moves"].get(s["id"], [])}, (label, s["id"])   # nobody crowded out
     assert replay.check() == {}, label
@@ -254,6 +254,7 @@ def test_opening_week(week, tmp_path, monkeypatch):
     summary, _ = _check_day(store, tmp_path, "jan4", _et(2027, 1, 4, 20, 37))
     by = {s["id"]: s for s in summary["seasons"]}
     assert all(by[sid]["status"] == "finished" and by[sid]["awards"] for sid in PRACTICE)
+    assert all(by[sid]["slim"] and sid not in summary["moves"] for sid in PRACTICE)   # standings only (summary.json budget)
     assert by["season-1"]["status"] == "live" and by["season-1"]["award_race"]
     fresh("2027-01-04")
 
