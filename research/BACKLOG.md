@@ -135,7 +135,7 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 Security (fresh reviewer; full report kept by the session):
 
 Efficiency (Actions about 2,050 job-min/day now, nothing near a limit; Claude sessions are the scarce resource):
-- [ ] **E2:** consolidate the Claude checks into one fresh-session watchdog reading status.json (market days 9:12, 9:52, then hourly; off-hours every 4 h) plus the nightly worker and the Jan 4 one-shot: about 32 wake-ups a day to about 15. Needs the owner to retire the worker-session hourly watchdog in the app.
+- [x] **E2 done Dec 29 (owner):** one watchdog scheduled task ("AI Trading Arena: watchdog") at 12:12, 4:12 and 8:12 AM, hourly 9:12 AM to 4:12 PM and 8:12 PM New York time, every day: 12 runs a day instead of 14, no overlaps. Extras: heartbeat check at 9:12, decisions at 10:12, nightly at 4:12. The off-hours watchdog and the old hourly Actions watchdog are switched off (kept for their history).
 - [ ] **E9 (later):** skip tests and CodeQL on content-only commits. E10 (Apr): archive data-branch history at season close.
 
 Performance (tick engine about 20 s in scan hours, about 80% of it Kalshi; site loads in 80 ms desktop, 145 ms phone; CI test job up 50% in two days):

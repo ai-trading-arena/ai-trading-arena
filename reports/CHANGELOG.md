@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: OWNER DECISION: the two watchdog scheduled tasks are merged into one (12 runs a day instead of 14, no overlaps), with a pre-open heartbeat check at 9:12 AM, the decision check at 10:12 and the nightly check at 4:12 AM (backlog E2).
 - 2026-12-29: Monitor check real_money_cash: fails if a Real-Money Cup bot (Blue Chip, Magnum Opus) ever has cash below $0 in Season 1, since the rival arenas' rules forbid borrowing there. The practice run's small negative balances date from before the Dec 28 no-borrowing fix and reset on Jan 4.
 - 2026-12-29: The monitor warns when the real website data file (summary.json) passes 140 KB of its 150 KB budget; tests only measured a sample.
 - 2026-12-29: War room refreshed nightly (arena-nightly step 7b, scripts/warroom_data.py, numbers only); first refresh with Zero-Day Alpha's declared buckets and HODL My Beer. A rival bot that is renamed or moves cups keeps one line in the war room's history.

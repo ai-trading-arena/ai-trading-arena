@@ -224,7 +224,7 @@ contacted only for what only the owner can do. Each layer watches the one below 
   next expected event, `stale_warn_after` and `stale_fail_after`, code and content commits, `rolled_back` and `rollback` (the tick ran the previous release, RUNBOOK (k)), and one line per check
   (`id`, `level`, plain `text`, `since`, `needs_owner`). Ids only; lines matching the private-words list are hidden.
 - **Dead-man:** every tick rewrites it, so its age says whether the arena is alive (20 minutes in market hours, 75
-  otherwise; WARN at 1.5x, FAIL at 3x). `python -m arena.monitor --watch status.json` is the whole watchdog check,
+  otherwise; WARN at 1.5x, FAIL at 3x). `python -m arena.monitor --watch status.json` is the whole watchdog check (one scheduled Claude task since Dec 29: 12:12, 4:12 and 8:12 AM, hourly 9:12 AM to 4:12 PM and 8:12 PM ET),
   on the public file, with no credentials. The About tab's System status line (`dashboard/js/status.js`) reads it too.
 - **Nothing emails.** The monitor and the self-check never fail a run; Claude's scheduled checks read status.json and
   fix what they can, and tell the owner only about `needs_owner` lines or a FAIL they could not fix.
