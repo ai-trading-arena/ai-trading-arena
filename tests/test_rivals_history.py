@@ -29,3 +29,15 @@ def test_nothing_to_record_and_a_broken_file(tmp_path):
     (tmp_path / rivals.HISTORY).write_text("{not json")
     rivals.record_day(tmp_path, _season([0.01]), [{"name": "Qxteam", "bots": [{"r": 0.0}]}])
     assert len(json.loads((tmp_path / rivals.HISTORY).read_text())) == 1
+
+
+def test_rival_daily_curve_gives_the_cup_drawdown():
+    s = {"seasons": [{"id": "season-1", "mode": "official", "start": "2027-01-04", "starting_cash": 100000,
+                      "competitors": [{"id": "qx", "name": "Qx", "after_tax": 103000, "bucket": "real_money",
+                                       "daily": [["2027-01-04", 101000, 101000], ["2027-01-05", 95950, 96000],
+                                                 ["2027-01-06", 103000, 103000], ["bad", 1, 1]]},
+                                      {"id": "qy", "name": "Qy", "after_tax": 99000, "bucket": "nonsense"}]}]}
+    out = rivals.sanitize(s)
+    qx, qy = out["bots"]
+    assert qx["bucket"] == "real_money" and qx["max_dd"] == round(95950 / 101000 - 1, 5)
+    assert "bucket" not in qy and "max_dd" not in qy

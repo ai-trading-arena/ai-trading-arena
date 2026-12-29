@@ -95,14 +95,17 @@ export async function renderRivals() {
   const got = Array.isArray(data.teams) ? data.teams.filter(t => t && typeof t === "object") : [];
   // The cup (Dec 28) is scored on our side (arena/cup.py, in data/rivals.json); the rope still shows average returns.
   const rule = data.rule === "cup" ? "average" : RULE[data.rule] ? data.rule : RULE[state.summary.rivals_rule] ? state.summary.rivals_rule : "average";
-  const teams = [team(0, "Claude", mine), ...rivals.map((r, k) => {
+  const us = txt(state.summary.team_name, 30) || "Claude";
+  const teams = [team(0, us, mine), ...rivals.map((r, k) => {
     const label = txt(r.name, 20) || `Rival ${k + 1}`, t = got.find(x => txt(x.name, 20) === label);
     return t && !t.error ? team(k + 1, label, t, { baseDay: day(t.base_day), official: t.official === true }) : { i: k + 1, label, comps: [], error: t && t.error === "shape" ? "shape" : "down" };
   })];
   const live = teams.filter(t => !t.error), down = teams.filter(t => t.error);
-  const notes = down.map(t => el("p", { class: "muted small rival-note" }, t.error === "down"
-    ? `Couldn't reach Team ${t.label}'s scoreboard at the last update. It will try again on the next one.`
-    : `Team ${t.label}'s scoreboard isn't in a shape this page can read yet, so it sits this one out.`));
+  const pending = (state.summary.rivals_pending || []).map(n => txt(n, 20)).filter(Boolean)
+    .map(n => el("p", { class: "muted small rival-note" }, `${n} has signed up but hasn't shared its scoreboard yet. It joins here as soon as it does.`));
+  const notes = [...pending, ...down.map(t => el("p", { class: "muted small rival-note" }, t.error === "down"
+    ? `Couldn't reach ${t.label}'s scoreboard at the last update. It will try again on the next one.`
+    : `${t.label}'s scoreboard isn't in a shape this page can read yet, so it sits this one out.`))];
   if (live.length < 2) {
     box.replaceChildren(el("h2", {}, "Rivals"), ...notes);
     return;
@@ -110,7 +113,7 @@ export async function renderRivals() {
   // Like with like: a team that can only show the other kind of run (its Season 1 against our practice run, or the
   // reverse) is named plainly, and returns are not lined up by date across different runs.
   const ourOff = !!mine && mine.mode === "official", odd = live.filter(t => t.i && t.official !== ourOff);
-  const runs = odd.length ? `Not the same run: Team Claude shows ${ourOff ? "Season 1" : "its practice run"}, while ${odd.map(t => `Team ${t.label}`).join(" and ")} ${odd.length > 1 ? "show" : "shows"} ${ourOff ? "a practice run" : "Season 1"}.` : null;
+  const runs = odd.length ? `Not the same run: ${us} shows ${ourOff ? "Season 1" : "its practice run"}, while ${odd.map(t => t.label).join(" and ")} ${odd.length > 1 ? "show" : "shows"} ${ourOff ? "a practice run" : "Season 1"}.` : null;
   const fair = runs || await fairStart(live);
   if (runs) fairDay = null;
   const label = rule === "total" && fairDay ? `all bots' money, counted from ${fmtDay(fairDay)}` : RULE[rule];
@@ -138,7 +141,7 @@ export async function renderRivals() {
       : "Each slot races its bots from every team. The bar grows right for a gain and left for a loss; the crown marks the leader.") : null,
     groups.length ? el("ol", { class: "matchups" }, groups.map(g => (two ? ropeRow(g) : barRow(g, groups)))) : null,
     !two && solo.length ? el("div", { class: "solo" }, live.filter(t => solo.some(c => c.t === t.i)).map(t =>
-      el("p", { class: "small" }, el("b", {}, `Only on Team ${t.label}: `), solo.filter(c => c.t === t.i).map(c => `${c.name} ${pct(c.r)}`).join(", ")))) : null,
+      el("p", { class: "small" }, el("b", {}, `Only on ${t.label}: `), solo.filter(c => c.t === t.i).map(c => `${c.name} ${pct(c.r)}`).join(", ")))) : null,
     table(all, live)].filter(Boolean));
 }
 
@@ -151,10 +154,10 @@ function cupTable(c) {
   const teams = Object.keys(pts).map(k => txt(k, 20)).sort((a, b) => num(pts[b], 0) - num(pts[a], 0));
   const who = cp => (cp.winners || []).length ? cp.winners.map(w => txt(w.team, 20) + (w.bot ? ` (${txt(w.bot, 40)})` : "")).join(" and ") : "Not awarded yet";
   return el("div", { class: "cup" }, el("h3", {}, "🏆 The 10-point cup"),
-    el("p", { class: "muted small" }, "Season 1 rules agreed with the rival arenas: 2 points for the best Moonshot bot, 3 for the best real-money bot (return divided by its worst drop, and it must beat the S&P 500), 3 for the best Active Alpha bot, and 2 bonus points for depth."),
+    el("p", { class: "muted small" }, "Season 1 rules agreed with the rival arenas: 2 points for the best Moonshot bot, 3 for the best real-money bot (return divided by its worst drop, and it must beat the S&P 500), 3 for the best Active Alpha bot, 2 bonus points for depth, and 1 for the best prediction-market bot when at least two teams enter one."),
     el("table", { class: "cup-table" }, el("thead", {}, el("tr", {}, el("th", {}, "Cup"), el("th", {}, "Leading"), el("th", {}, "Points"))),
       el("tbody", {}, c.cups.map(cp => el("tr", {}, el("td", {}, txt(cp.title, 60)), el("td", {}, who(cp)), el("td", {}, fmt(num(cp.points, 0))))))),
-    el("p", { class: "cup-total" }, teams.flatMap((t, i) => [i ? " · " : "", el("b", {}, `Team ${t}`), ` ${fmt(num(pts[t], 0))}`])),
+    el("p", { class: "cup-total" }, teams.flatMap((t, i) => [i ? " · " : "", el("b", {}, t), ` ${fmt(num(pts[t], 0))}`]), ` (out of ${num(c.out_of, 10)})`),
     (c.notes || []).length ? el("ul", { class: "muted small" }, c.notes.slice(0, 6).map(n => el("li", {}, txt(n, 200)))) : null);
 }
 
@@ -162,6 +165,7 @@ function cupTable(c) {
 // data/rivals_history.json (one row per day: each team's average and best bot): days won, the current streak, the
 // biggest lead each side has held, lead changes, and the daily gap as a small line (above the middle: Claude ahead).
 async function battleReport(mine, rival, rule) {
+  const us = txt(state.summary.team_name, 30) || "Claude";
   let rows = [];
   try { rows = await getJSON("data/rivals_history.json"); } catch { /* no history yet */ }
   const k = rule === "best" ? "best" : "avg";
@@ -177,22 +181,22 @@ async function battleReport(mine, rival, rule) {
   const changes = g.slice(1).filter((x, i) => sign(x.v) && sign(g[i].v) && sign(x.v) !== sign(g[i].v)).length;
   const best = Math.max(0, ...g.map(x => x.v)), worst = Math.min(0, ...g.map(x => x.v));
   const facts = g.length ? [
-    `Days ahead at the close: Claude ${won}, ${rival} ${lost}.`,
-    streak > 1 ? `${sign(g[g.length - 1].v) > 0 ? "Claude" : rival} has led ${streak} days running.` : "",
-    best > EVEN ? `Claude's biggest lead: ${pts(best)}.` : "", worst < -EVEN ? `${rival}'s biggest lead: ${pts(-worst)}.` : "",
+    `Days ahead at the close: ${us} ${won}, ${rival} ${lost}.`,
+    streak > 1 ? `${sign(g[g.length - 1].v) > 0 ? us : rival} has led ${streak} days running.` : "",
+    best > EVEN ? `${us}'s biggest lead: ${pts(best)}.` : "", worst < -EVEN ? `${rival}'s biggest lead: ${pts(-worst)}.` : "",
     `Lead changes: ${changes}.`].filter(Boolean).join(" ") : "";
   let chart = null;
   if (g.length > 1) {
     const W = 240, H = 44, m = Math.max(EVEN * 4, ...g.map(x => Math.abs(x.v))), X = i => 2 + i * (W - 4) / (g.length - 1), Y = v => H / 2 - (v / m) * (H / 2 - 3);
     chart = svg("svg", { class: "battle-line", viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img",
-      "aria-label": `The daily gap: ${g.length} days, above the middle when Claude was ahead` },
+      "aria-label": `The daily gap: ${g.length} days, above the middle when ${us} was ahead` },
       svg("line", { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: "battle-zero" }),
       svg("polyline", { points: g.map((x, i) => `${X(i).toFixed(1)},${Y(x.v).toFixed(1)}`).join(" "), class: "battle-gap" }));
   }
   return el("div", { class: "battle" }, el("h3", {}, "Battle report"),
     fresh ? el("p", { class: "battle-note" }, txt(note.text, 700)) : null,
     facts ? el("p", { class: "small" }, facts) : null, chart,
-    chart ? el("p", { class: "muted small" }, "The line is the gap at each day's close: above the middle, Claude was ahead.") : null);
+    chart ? el("p", { class: "muted small" }, `The line is the gap at each day's close: above the middle, ${us} was ahead.`) : null);
 }
 
 // Tug-of-war: the team that's ahead has pulled more of the rope to its side (1 point of return = 10%, capped).
@@ -228,8 +232,8 @@ function podium(live, o) {
         el("span", { class: "pod-block" }, el("span", { "aria-hidden": "true" }, MEDALS[k] || ""), RANKS[k]));
     })),
     el("p", { class: "vs-call" }, !o.started ? "Dead even so far: every bot on every team starts with $100,000 of pretend money."
-      : Math.abs(lead) < o.even ? `Neck and neck at the top: Team ${p1.t.label} and Team ${p2.t.label} are ${o.rule === "total" ? "within $50" : "less than 0.1 point apart"}.`
-      : [el("b", {}, `Team ${p1.t.label} leads`), ` by ${o.gap(lead)} over Team ${p2.t.label} (${o.label}).`]));
+      : Math.abs(lead) < o.even ? `Neck and neck at the top: ${p1.t.label} and ${p2.t.label} are ${o.rule === "total" ? "within $50" : "less than 0.1 point apart"}.`
+      : [el("b", {}, `${p1.t.label} leads`), ` by ${o.gap(lead)} over ${p2.t.label} (${o.label}).`]));
 }
 function ropeRow([a, b]) {
   const d = a.r - b.r, lead = d > EVEN ? "a" : d < -EVEN ? "b" : null;
@@ -243,7 +247,7 @@ function barRow(g, groups) {
   return el("li", { class: "mu3" }, el("b", {}, g[0].emoji ? g[0].emoji + " " : "", g[0].name), el("ul", {}, g.map(c => {
     const w = Math.abs(c.r) / max * 50;
     return el("li", { class: crown === c ? "win" : "" }, el("span", { class: "mb-team" }, crown === c ? "👑 " : "", c.team),
-      el("span", { class: "mb", role: "img", "aria-label": `Team ${c.team}: ${pct(c.r)}` },
+      el("span", { class: "mb", role: "img", "aria-label": `${c.team}: ${pct(c.r)}` },
         el("i", { style: `left:${c.r < 0 ? 50 - w : 50}%;width:${w}%;background:var(--series-${c.t + 1})` })),
       el("span", { class: "mb-v " + cls(c.r) }, pct(c.r)));
   })));

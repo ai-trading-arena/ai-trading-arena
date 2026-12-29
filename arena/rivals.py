@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-from . import calendar as cal, safety, tickctx
+from . import calendar as cal, config, safety, tickctx
 
 MAX_RIVALS, MAX_BOTS, MAX_BYTES, TIMEOUT = 3, 30, 400 * 1024, 10
 FRESH_MINUTES, BUDGET_S = 60, 20
@@ -101,8 +101,19 @@ def sanitize(summary, slots: dict | None = None, official: bool | None = None) -
                "r": round(r, 6), "at": round(at, 2), "benchmark": c.get("benchmark") is True}
         if isinstance(c.get("detail"), str) and DETAIL.fullmatch(c["detail"]):
             bot["detail"] = c["detail"]
-        if c.get("bucket") in ("moonshot", "real_money", "active_alpha"):   # the cup (Dec 28): known values only
+        if c.get("bucket") in ("moonshot", "real_money", "active_alpha", "prediction"):   # the cup: known values only
             bot["bucket"] = c["bucket"]
+        daily = c.get("daily")
+        if isinstance(daily, list):   # rules v5: [[date, pretax, after_tax], ...]; the cup's drawdown comes from it
+            rows = [(r[0][:10], _num(r[1])) for r in daily[-300:]
+                    if isinstance(r, list) and len(r) >= 2 and isinstance(r[0], str) and DAY.match(r[0])]
+            rows = [(d, v) for d, v in rows if v is not None and v > 0]
+            if rows:
+                peak, worst = cash, 0.0
+                for _, v in sorted(rows):
+                    peak = max(peak, v)
+                    worst = min(worst, v / peak - 1)
+                bot.setdefault("max_dd", round(worst, 5))
         dd = _num(c.get("max_dd"))
         if dd is not None and -1 <= dd <= 0:
             bot["max_dd"] = round(dd, 5)
@@ -301,11 +312,29 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
     return out
 
 
+def pending_names() -> list:
+    """Rival teams signed up without a scoreboard address yet (config/rivals.json "pending_rivals")."""
+    try:
+        raw = json.loads((config.CONFIG_DIR / "rivals.json").read_text()).get("pending_rivals") or []
+    except (OSError, ValueError):
+        raw = []
+    return [_text(r.get("name"), 20) for r in raw[:MAX_RIVALS] if isinstance(r, dict) and _text(r.get("name"), 20)]
+
+
+def our_name() -> str:
+    """Our team's name in the rivalry (config/rivals.json "our_name"; owner, Dec 28)."""
+    try:
+        name = json.loads((config.CONFIG_DIR / "rivals.json").read_text()).get("our_name")
+    except (OSError, ValueError):
+        name = None
+    return _text(name, 30) if isinstance(name, str) and name.strip() else "Claude"
+
+
 def cup_standings(our_season: dict | None, teams: list) -> dict | None:
-    """The 10-point cup (arena/cup.py) for Team Claude and every rival that could be read. Never raises."""
+    """The 10-point cup (arena/cup.py) for our team and every rival that could be read. Never raises."""
     from . import cup
     try:
-        ours = {"name": "Claude", "starting_cash": float((our_season or {}).get("starting_cash") or 100000.0),
+        ours = {"name": our_name(), "starting_cash": float((our_season or {}).get("starting_cash") or 100000.0),
                 "bots": [{"id": c["id"], "name": c["name"], "bucket": c.get("bucket"), "at": c.get("after_tax"),
                           "max_dd": c.get("max_dd"), "benchmark": bool(c.get("benchmark"))}
                          for c in (our_season or {}).get("competitors", []) if c.get("started") and isinstance(c.get("after_tax"), (int, float))]}

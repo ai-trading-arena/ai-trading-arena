@@ -173,11 +173,11 @@ def fake_rivals(site: Path) -> dict:
 # Rivals panel scenarios: (teams, team score rule, text that must show, CSS selector that must exist).
 RIVAL_CASES = {
     "one": (["Qxteam"], "average", "Bot vs bot", ".vs .rope"),
-    "three": (["Qxteam", "Zyteam"], "average", "Only on Team", ".pod .p3"),
-    "one-down": (["Qxteam", "Wvteam"], "average", "Couldn't reach Team Wvteam", ".vs .rope"),
-    "three-down": (["Qxteam", "Zyteam", "Wvteam"], "best", "Couldn't reach Team Wvteam", ".pod .p3"),
+    "three": (["Qxteam", "Zyteam"], "average", "Only on ", ".pod .p3"),
+    "one-down": (["Qxteam", "Wvteam"], "average", "Couldn't reach Wvteam", ".vs .rope"),
+    "three-down": (["Qxteam", "Zyteam", "Wvteam"], "best", "Couldn't reach Wvteam", ".pod .p3"),
     "mismatch": (["Zyteam", "Sxteam"], "total", "Not the same run", ".pod .p3"),
-    "hostile": (["Hostile", "Broke"], "average", "Team Broke's scoreboard isn't in a shape", ".vs .rope"),
+    "hostile": (["Hostile", "Broke"], "average", "Broke's scoreboard isn't in a shape", ".vs .rope"),
 }
 
 

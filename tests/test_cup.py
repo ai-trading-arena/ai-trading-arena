@@ -41,5 +41,37 @@ def test_no_real_money_winner_ties_and_depth():
 def test_only_best_two_per_bucket_count_and_missing_drawdown():
     a = team("Qxa", [bot(f"x{i}", "active_alpha", 100000 + i * 1000) for i in range(4)] + [bot("r1", "real_money", 109000, None)])
     out = cup.score([a])
-    assert any("no drawdown" in n for n in out["notes"])
+    assert any("no daily curve" in n for n in out["notes"])
     assert cup._entered(a, "active_alpha")[0]["id"] == "x3" and len(cup._entered(a, "active_alpha")) == 2
+
+
+def test_prediction_cup_only_with_two_teams_else_rolls_into_moonshot():
+    a = team("Qxa", [bot("m1", "moonshot", 120000), bot("p1", "prediction", 150000)])
+    b = team("Qxb", [bot("m2", "moonshot", 130000)])
+    out = cup.score([a, b])
+    by = {c["key"]: c for c in out["cups"]}
+    assert "prediction" not in by and out["out_of"] == 10
+    assert by["moonshot"]["winners"][0]["bot"] == "p1"                     # rolled in, and the best Moonshot entry
+    b["bots"].append(bot("p2", "prediction", 140000))
+    out = cup.score([a, b])
+    by = {c["key"]: c for c in out["cups"]}
+    assert out["out_of"] == 11 and by["prediction"]["winners"][0]["bot"] == "p1"
+    assert by["moonshot"]["winners"][0]["bot"] == "m2"                      # prediction bots no longer count there
+
+
+def test_real_money_in_a_down_market_ranks_by_return():
+    a = team("Qxa", [bot("r1", "real_money", 98000, -0.02)], sp=90000)     # -2%: ranked by return
+    b = team("Qxb", [bot("r2", "real_money", 95000, -0.01)], sp=90000)     # -5%
+    c = team("Qxc", [bot("r3", "real_money", 100500, -0.20)], sp=90000)    # +0.5% / 20% = 0.025: positive beats any negative
+    by = {x["key"]: x for x in cup.score([a, b, c])["cups"]}
+    assert by["real_money"]["winners"][0]["bot"] == "r3"
+    by = {x["key"]: x for x in cup.score([a, b])["cups"]}
+    assert by["real_money"]["winners"][0]["bot"] == "r1"
+
+
+def test_tie_breaker_average_then_real_money():
+    a = team("Qxa", [bot("x1", "active_alpha", 110000), bot("r1", "real_money", 104000, -0.02), bot("x2", "active_alpha", 104000)])
+    b = team("Qxb", [bot("x3", "active_alpha", 110000), bot("r2", "real_money", 104000, -0.08), bot("x4", "active_alpha", 104000)])
+    out = cup.score([a, b])
+    assert out["points"]["Qxa"] == 1.5 + 3 + 0.5 + 0.5 and out["points"]["Qxb"] == 1.5 + 0.5 + 0.5
+    assert out["leader"] == "Qxa"

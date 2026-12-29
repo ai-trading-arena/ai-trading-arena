@@ -112,11 +112,25 @@ def max_drawdown_daily(rows: list, start: float) -> float | None:
     return round(worst, 5)
 
 
+def daily_closes_cup(rows: list) -> list:
+    """Each bot's daily closing value, the cup's agreed public field (rules v5, Dec 28):
+    [["YYYY-MM-DD", pretax, after_tax], ...], the last update of each New York day; at most 300 days."""
+    from . import calendar as cal
+    days = {}
+    for r in rows:
+        try:
+            d = datetime.fromisoformat(r["t"]).astimezone(cal.ET).date().isoformat()
+            days[d] = [d, round(float(r["equity"]), 2), round(float(r.get("after_tax", r["equity"])), 2)]
+        except (KeyError, TypeError, ValueError):
+            continue
+    return [days[d] for d in sorted(days)][-300:]
+
+
 def cup_bucket(cid: str) -> str | None:
     """The rivals' cup bucket of one of our bots (config/rivals.json "buckets"): moonshot, real_money or active_alpha;
     None for a bot not entered in the cup (it still races on our site)."""
     b = (_load_optional(config.CONFIG_DIR / "rivals.json", {}, lambda v: isinstance(v, dict)).get("buckets") or {}).get(cid)
-    return b if b in ("moonshot", "real_money", "active_alpha") else None
+    return b if b in ("moonshot", "real_money", "active_alpha", "prediction") else None
 
 
 def week_moves(syms: list, last_prices: dict, closes=None) -> dict:
@@ -260,6 +274,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
+    summary["daily"] = daily_closes_cup(store.read_jsonl(season["id"], cid, "equity"))
     summary["streak"] = _streak(season["id"], cid)
     all_trades = store.read_jsonl(season["id"], cid, "trades")
     equity = store.read_jsonl(season["id"], cid, "equity")
@@ -415,6 +430,7 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
+    summary["daily"] = daily_closes_cup(store.read_jsonl(season["id"], cid, "equity"))
     all_trades = store.read_jsonl(season["id"], cid, "trades")
     ins = insights.build(base["strategy"], {}, st, all_trades, [], start, goal)
     trades = [dict(t) for t in all_trades[-250:][::-1]]
@@ -1041,7 +1057,9 @@ def build(tick_report: dict | None = None) -> dict:
     if odds is not None:
         out["odds"] = odds
     rv, out["rivals_rule"] = rivals.load_config(config.CONFIG_DIR / "rivals.json")
-    out["rivals"] = [{"name": r["name"]} for r in rv]   # their scoreboards are fetched here, into rivals.json
+    out["rivals"] = [{"name": r["name"]} for r in rv]
+    out["team_name"] = rivals.our_name()
+    out["rivals_pending"] = rivals.pending_names()   # their scoreboards are fetched here, into rivals.json
     charters = json.loads((config.CONFIG_DIR / "charters.json").read_text())
     notes = _load_optional(REPORTS_DIR / "bot_notes.json", {}, lambda v: isinstance(v, dict))
     changes = [c for c in _load_optional(REPORTS_DIR / "changes.json", [], lambda v: isinstance(v, list))
