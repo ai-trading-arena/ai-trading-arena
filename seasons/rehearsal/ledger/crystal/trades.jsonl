@@ -104,3 +104,5 @@
 {"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXITFDOUBLES-26DEC29CAMMARMARRAD-CAMMAR:no","qty":12752,"price":0.51,"fees":223.08,"reason":"bold play","title":"Gerard Campana Lee / Alex Marti Pujolras wins"}
 {"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNBAGAME-26DEC29HOULAL-LAL:yes","qty":12451,"price":0.45,"fees":215.72,"reason":"bold play","title":"Los Angeles L wins"}
 {"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.37,"fees":146.34,"reason":"bold play","title":"Oregon wins"}
+{"time":"2026-12-29T10:45:50-05:00","side":"settle","sym":"KXITFDOUBLES-26DEC29CAMMARMARRAD-CAMMAR:no","qty":12752,"price":1.0,"fees":0.0,"gain":6025.4,"reason":"settled: won","title":"Gerard Campana Lee / Alex Marti Pujolras wins"}
+{"time":"2026-12-29T10:45:50-05:00","side":"buy","sym":"KXITFDOUBLES-26DEC29HEIKONCOLREI-HEIKON:yes","qty":14224,"price":0.39,"fees":236.88,"reason":"bold play","title":"Sebastian Heinrich / Aleksander Konstantin wins"}
