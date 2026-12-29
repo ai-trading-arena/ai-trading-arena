@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -170,3 +171,127 @@ def test_max_open_share_knob_is_off_by_default():
     from pathlib import Path
     st = json.loads((Path(__file__).resolve().parents[1] / "config" / "prediction_markets.json").read_text())["strategy"]
     assert "max_open_share" not in st
+
+
+# -- Crystal Ball experiment knobs (Dec 29, scripts/crystal_experiments.py): all off by default.
+
+def _rules(**knobs):
+    import copy
+    r = copy.deepcopy(predict.rules())
+    r["strategy"].update(knobs)
+    return r
+
+
+def _fills(r, markets, cash=100_000):
+    a = predict.EventAccount(cash)
+    return a, predict.decide(a, markets, NOW, 500_000, "t", r)
+
+
+def _spent(fills):
+    return [f["qty"] * f["price"] + f["fees"] for f in fills]
+
+
+def test_experiment_knobs_default_to_todays_behavior():
+    st = predict.rules()["strategy"]
+    assert st["sizing"] == "bold" and st["side"] == "cheaper"
+    assert not {"stake_frac", "bank_above", "max_open_share"} & set(st)
+    mk_all = [mk("A", .40, .42), mk("B", .55, .57, vol=40_000), mk("C", .75, .77), mk("D", .20, .22)]
+    bare = _rules()
+    del bare["strategy"]["sizing"], bare["strategy"]["side"]
+    _, f1 = _fills(predict.rules(), mk_all)
+    _, f2 = _fills(bare, mk_all)
+    assert [(f["sym"], f["qty"]) for f in f1] == [(f["sym"], f["qty"]) for f in f2]
+    assert {f["sym"] for f in f1} == {"A:yes", "B:no"}        # the cheaper side of the near coin flips only
+
+
+def test_fixed_sizing_stakes_a_share_of_the_account():
+    r = _rules(sizing="fixed", stake_frac=0.035)
+    _, fills = _fills(r, [mk("A", .48, .50, vol=900_000), mk("B", .40, .42, vol=800_000)])
+    # the stake is before the fee, as for bold play
+    assert len(fills) == 2 and all(3_450 <= f["qty"] * f["price"] <= 3_500 for f in fills)
+    # still capped by the market's volume (10% of 20,000 contracts at about 50 cents = $1,000)
+    _, thin = _fills(r, [mk("A", .48, .50, vol=20_000)])
+    assert thin[0]["qty"] * thin[0]["price"] <= 1_000
+    # and by min_stake
+    _, none = _fills(_rules(sizing="fixed", stake_frac=0.0005), [mk("A", .48, .50)])
+    assert none == []
+
+
+def test_in_band_side_buys_the_favorite():
+    r = _rules(side="in_band", price_low=0.65, price_high=0.85, sizing="fixed", stake_frac=0.02)
+    yes_fav, no_fav, flip, longshot = mk("Y", .74, .76), mk("N", .24, .26), mk("F", .49, .51), mk("L", .05, .07)
+    assert predict.pick_side({**yes_fav, "mid": .75}, r["strategy"]) == "yes"
+    assert predict.pick_side({**no_fav, "mid": .25}, r["strategy"]) == "no"
+    tally = {}
+    a = predict.EventAccount(100_000)
+    fills = predict.decide(a, [yes_fav, no_fav, flip, longshot], NOW, 500_000, "t", r, tally)
+    assert {f["sym"] for f in fills} == {"Y:yes", "N:no"}
+    assert tally["skipped"]["lopsided"] == 2
+    assert all(0.75 <= f["price"] <= 0.78 for f in fills)       # paid the favorite's price (ask plus slippage)
+    # the cheaper rule keeps reading the band on YES's price: a NO favorite is still lopsided for a 65-85 band
+    assert predict.skip_reason(no_fav, NOW, _rules(price_low=0.65, price_high=0.85)) == "lopsided"
+    # a band spanning 50 cents: both sides fit, the cheaper one is bought, as today
+    assert predict.pick_side({**flip, "mid": .5}, _rules(side="in_band")["strategy"]) == "yes"
+    assert predict.pick_side({**mk("X", .54, .56), "mid": .55}, _rules(side="in_band")["strategy"]) == "no"
+
+
+def test_max_open_share_caps_all_open_bets_together():
+    ms = [mk(f"M{i}", .48, .50, vol=900_000) for i in range(8)]
+    a, fills = _fills(_rules(sizing="fixed", stake_frac=0.05, max_open_share=0.12), ms)
+    assert sum(p["cost"] for p in a.s["positions"].values()) <= 12_000 + sum(f["fees"] for f in fills)
+    assert len(fills) == 3                                     # 5% + 5% + the 2% left
+    _, uncapped = _fills(_rules(sizing="fixed", stake_frac=0.05), ms)
+    assert len(uncapped) == 8
+
+
+def test_bank_above_stops_new_bets_while_ahead():
+    r = _rules(bank_above=105_000)
+    a = predict.EventAccount(110_000)
+    a.s["start_cash"] = 100_000
+    tally = {}
+    assert predict.decide(a, [mk("A", .48, .50)], NOW, 500_000, "t", r, tally) == []
+    assert tally["skipped"]["covered"] == 1
+    _, fills = _fills(r, [mk("A", .48, .50)])                  # below the line (starting at $100,000): bets as usual
+    assert fills
+
+
+def test_crystal_rules_text_follows_the_knobs():
+    from arena import insights
+    today = insights.crystal_rules(predict.rules(), 500_000)
+    assert any("Only near coin flips" in x for x in today) and any("cheaper side" in x for x in today)
+    assert any("lands near its $500,000 goal" in x for x in today)
+    assert not any("open bets together" in x or "no new bets" in x for x in today)
+    alt = insights.crystal_rules(_rules(side="in_band", price_low=0.65, price_high=0.85, sizing="fixed",
+                                        stake_frac=0.035, max_open_share=0.35, bank_above=105_000), 500_000)
+    text = " ".join(alt)
+    assert "between 65% and 85%" in text and "in that range" in text and "3.5% of its account" in text
+    assert "35% of its account" in text and "$105,000" in text and "—" not in text
+
+
+def test_crystal_experiments_script_runs(tmp_path):
+    import sys
+    from pathlib import Path
+    import pandas as pd
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import crystal_experiments as ce
+    rows = []
+    for k in range(60):
+        d = (datetime(2026, 5, 1) + timedelta(days=k)).date()
+        close = f"{(d + timedelta(days=1)).isoformat()}T20:00:00Z"
+        for j, (bid, ask) in enumerate(((0.47, 0.49), (0.77, 0.79))):
+            rows.append({"date": d.isoformat(), "ticker": f"W{k}-{j}", "series": "KXQ", "category": "Climate and Weather",
+                         "title": "Will it be warm?", "close_time": close, "yes_bid": bid, "yes_ask": ask,
+                         "volume": 500_000, "result": "yes" if (k + j) % 3 else "no"})
+    f = tmp_path / "k.csv.gz"
+    pd.DataFrame(rows).to_csv(f, index=False)
+    out = tmp_path / "out"
+    assert ce.main(["--data", str(f), "--out", str(out), "--quick", "--window-days", "14", "--step", "7",
+                    "--workers", "1"]) == 0
+    res = json.loads((out / "results.json").read_text())
+    assert res["rows"][0]["setting"] == "baseline (today)" and len(res["rows"]) == 1 + len(ce.QUICK)
+    base = res["rows"][0]
+    assert base["before"]["windows"] and base["after"]["windows"]           # history crosses 2026-06-01
+    assert base["all"]["windows"] == base["before"]["windows"] + base["after"]["windows"]
+    assert all(r["all"]["bets_per_day"] > 0 for r in res["rows"])
+    assert (out / "results.csv").read_text().startswith("setting,part,windows")
+    assert len(ce.grid(False)) == 1 + 3 * 4 * 2 * 2

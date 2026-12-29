@@ -9,6 +9,7 @@ are fewer windows than for the stock bots.
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,12 +21,13 @@ DATA = config.DATA_DIR / "kalshi" / "kalshi_daily.csv.gz"
 WINDOW_DAYS = 91
 
 
-def load() -> dict:
+def load(path=None) -> dict:
     """Market days keyed by date. Empty (no crash) when the history file is missing or came down empty."""
-    if not DATA.exists() or DATA.stat().st_size < 64:
+    f = DATA if path is None else Path(path)
+    if not f.exists() or f.stat().st_size < 64:
         return {}
     try:
-        df = pd.read_csv(DATA)
+        df = pd.read_csv(f)
     except pd.errors.EmptyDataError:
         return {}
     if df.empty:
@@ -71,18 +73,24 @@ def run(days: dict, start: str, end: str, cash: float, goal: float, r: dict) -> 
     return acct, curve
 
 
-def windows(days: dict, goal: float, cash: float = 100_000, step: int = 7) -> dict:
-    r = rules()
+def windows(days: dict, goal: float, cash: float = 100_000, step: int = 7, r: dict | None = None,
+            window_days: int = WINDOW_DAYS, detail: bool = False) -> dict:
+    """Rolling windows of window_days, started every step days. r overrides the rules; detail adds each window's bet
+    count, days and stakes (scripts/crystal_experiments.py), left out of the official results file to keep it small."""
+    r = r or rules()
     dates = sorted(days)
     first, last = datetime.fromisoformat(dates[0]).date(), datetime.fromisoformat(dates[-1]).date()
     res, s = [], first
-    while s + timedelta(days=WINDOW_DAYS) <= last:
-        acct, curve = run(days, s.isoformat(), (s + timedelta(days=WINDOW_DAYS - 1)).isoformat(), cash, goal, r)
+    while s + timedelta(days=window_days) <= last:
+        acct, curve = run(days, s.isoformat(), (s + timedelta(days=window_days - 1)).isoformat(), cash, goal, r)
         at = curve[-1][1] if curve else cash
         eq = np.array([c[1] for c in curve] or [cash])
         res.append({"start": s.isoformat(), "end": curve[-1][0] if curve else s.isoformat(), "after_tax": round(at, 2),
                     "pretax": round(acct.equity(), 2), "min_equity": round(float(eq.min()), 2),
                     "trades": len(acct.s["trades"]), "costs": round(sum(acct.s["costs"].values()), 2)})
+        if detail:
+            stakes = [t["qty"] * t["price"] + t["fees"] for t in acct.s["trades"] if t["side"] == "buy"]
+            res[-1].update(bets=len(stakes), days=len(curve), stakes=[round(x, 2) for x in stakes])
         s += timedelta(days=step)
     at = np.array([w["after_tax"] for w in res])
     if not len(at):

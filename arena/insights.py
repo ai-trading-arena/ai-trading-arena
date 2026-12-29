@@ -891,15 +891,26 @@ def big_game(st: dict, shares: dict[str, dict], limit: float = BIG_GAME_SHARE) -
 def crystal_rules(r: dict, goal: float | None) -> list[str]:
     """Its picking rules, one plain sentence each, straight from config/prediction_markets.json."""
     s = r["strategy"]
+    band = f"{s['price_low'] * 100:.0f}% and {s['price_high'] * 100:.0f}%"
+    in_band = s.get("side", "cheaper") == "in_band"
+    caps = (f"never more than {s['max_share_of_volume'] * 100:.0f}% of a market's daily trading or less than "
+            f"{_money(s['min_stake'])}.")
     return [
         f"Only questions that end within {s['max_days_to_close']} days, but not in the next {s['min_hours_to_close']} hours.",
-        f"Only near coin flips: the crowd's odds must be between {s['price_low'] * 100:.0f}% and {s['price_high'] * 100:.0f}%.",
+        (f"Only questions where one side's odds are between {band}." if in_band
+         else f"Only near coin flips: the crowd's odds must be between {band}."),
         f"Only busy markets: buyers and sellers within {s['max_spread'] * 100:.0f}¢ of each other, and at least "
         f"{s['min_volume_24h']:,} contracts traded in the last day.",
-        "It always takes the cheaper side (YES when YES costs 50¢ or less, otherwise NO): the biggest payoff per dollar.",
-        "Each bet is sized so that, if all its open bets win, it lands near its "
-        + (f"{_money(goal)} goal" if goal else "goal")
-        + f", but never more than {s['max_share_of_volume'] * 100:.0f}% of a market's daily trading or less than {_money(s['min_stake'])}.",
+        ("It buys the side whose odds are in that range (the cheaper one if both are)." if in_band else
+         "It always takes the cheaper side (YES when YES costs 50¢ or less, otherwise NO): the biggest payoff per dollar."),
+        (f"Each bet is {s['stake_frac'] * 100:g}% of its account's value, but " + caps
+         if s.get("sizing", "bold") == "fixed" else
+         "Each bet is sized so that, if all its open bets win, it lands near its "
+         + (f"{_money(goal)} goal" if goal else "goal") + ", but " + caps),
+        *([f"All its open bets together never hold more than {s['max_open_share'] * 100:.0f}% of its account."]
+          if s.get("max_open_share") else []),
+        *([f"While its account is worth more than {_money(s['bank_above'])} after tax, it places no new bets."]
+          if s.get("bank_above") else []),
         f"At most {s['max_positions']} bets open at once, one per question. It looks for new ones from "
         f"{s['decide_after_hour_et'] % 12 or 12} AM to {s.get('scan_until_hour_et', 16) % 12 or 12} PM Eastern.",
         *([f"One bet per game or event: never two markets on the same game (like its winner and its point spread), so it "

@@ -15,6 +15,7 @@ import json
 import math
 import re
 from datetime import datetime
+from functools import lru_cache
 
 from . import config, taxes
 
@@ -39,8 +40,16 @@ def kid_friendly(m: dict, r: dict | None = None) -> bool:
     if r["allowed_categories"] != "all" and m.get("category") not in r["allowed_categories"]:
         return False
     text = f"{m.get('title', '')} {m.get('subtitle', '')}".lower()
-    # Whole words (plus plurals and past tense), so "war" blocks "wars" but not "warm" or "warning".
-    return not any(re.search(rf"\b{re.escape(w)}(?:s|es|ed|d)?\b", text) for w in r["blocked_title_words"])
+    return not _blocked_re(tuple(r["blocked_title_words"])).search(text)
+
+
+@lru_cache(maxsize=8)
+def _blocked_re(words: tuple) -> re.Pattern:
+    """One pattern for every blocked word (the backtest checks each market every day, so this is compiled once).
+    Whole words (plus plurals and past tense), so "war" blocks "wars" but not "warm" or "warning"."""
+    if not words:
+        return re.compile(r"(?!)")
+    return re.compile(r"\b(?:" + "|".join(re.escape(w) for w in words) + r")(?:s|es|ed|d)?\b")
 
 
 class EventAccount:
@@ -159,6 +168,30 @@ def event_key(ticker: str) -> str:
     return f"{parts[0]}-{parts[1]}"
 
 
+def in_band(mid: float, st: dict) -> bool:
+    """The market's odds fit the price band. With side "cheaper" (today) the band is read on YES's price, as always; with
+    "in_band" (Crystal Ball experiments, scripts/crystal_experiments.py, off unless set) either side's price may sit in the band, and that side is bought,
+    so a favorites band such as 0.65 to 0.85 finds both YES and NO favorites."""
+    lo, hi = st["price_low"], st["price_high"]
+    if st.get("side", "cheaper") == "in_band":
+        return lo <= mid <= hi or lo <= 1 - mid <= hi
+    return lo <= mid <= hi
+
+
+def pick_side(m: dict, st: dict) -> str:
+    """Which side to buy. "cheaper" (default, today): the cheaper side, the biggest payoff per dollar. "in_band": the side
+    whose price sits in the band (for a favorites band, the favorite); when both sides do, the cheaper one."""
+    mid = m["mid"] if "mid" in m else (m["yes_bid"] + m["yes_ask"]) / 2
+    cheaper = "yes" if mid <= 0.5 else "no"
+    if st.get("side", "cheaper") != "in_band":
+        return cheaper
+    lo, hi = st["price_low"], st["price_high"]
+    yes_in, no_in = lo <= mid <= hi, lo <= 1 - mid <= hi
+    if yes_in and no_in:
+        return cheaper
+    return "yes" if yes_in else "no"
+
+
 def skip_reason(m: dict, now: datetime, r: dict) -> str | None:
     """The first rule a market fails, or None when it is a candidate."""
     st = r["strategy"]
@@ -172,7 +205,7 @@ def skip_reason(m: dict, now: datetime, r: dict) -> str | None:
     if hours > st["max_days_to_close"] * 24:
         return "too_late"
     mid = (m["yes_bid"] + m["yes_ask"]) / 2
-    if not (st["price_low"] <= mid <= st["price_high"]):
+    if not in_band(mid, st):
         return "lopsided"
     if m["yes_ask"] - m["yes_bid"] > st["max_spread"]:
         return "wide_spread"
@@ -219,8 +252,16 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
     st = r["strategy"]
     if acct.s["busted"]:
         return []
+    fixed = st.get("sizing", "bold") == "fixed"
+    after_tax = acct.after_tax()[0]
+    if st.get("bank_above") and after_tax > st["bank_above"]:
+        # Lead protection (Crystal Ball experiments, scripts/crystal_experiments.py, off unless set): while the account is worth more than this after
+        # tax, no new bets; open bets ride to settlement. Separate from the goal.
+        if tally is not None and candidates(markets, now, r, tally):
+            _note(tally, "covered", None, tally["fits"])
+        return []
     target = pretax_target(goal, acct.s["start_cash"])
-    banked = acct.after_tax()[0] >= goal
+    banked = after_tax >= goal
     if banked:
         # Goal reached: the goal stays safe in cash; only the extra above it is bet, aiming to double that extra.
         spare = acct.equity() - target
@@ -233,6 +274,8 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
     else:
         need = target - acct.equity()
         budget = acct.cash
+    if fixed:
+        need = math.inf     # fixed stakes don't aim at the goal; they only stop when the goal is banked (above)
     held = {k.split(":")[0] for k in acct.s["positions"]}
     # One game is one bet (research 13): open bets and money already riding on each game or event.
     per_event, event_share = st.get("max_bets_per_event"), st.get("max_share_per_event")
@@ -261,10 +304,14 @@ def decide(acct: EventAccount, markets: list[dict], now: datetime, goal: float, 
         if per_event and ev_bets.get(e, 0) >= per_event:
             _note(tally, "same_game", m)
             continue
-        side = "yes" if m["mid"] <= 0.5 else "no"    # the cheaper side: biggest payoff per dollar
+        side = pick_side(m, st)    # default: the cheaper side, biggest payoff per dollar
         price = m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]
         cap = st["max_share_of_volume"] * (m.get("volume_24h") or 0) * price
-        stake = min(budget, cap, need * price / (1 - price))
+        if fixed:
+            # Fixed sizing (Crystal Ball experiments, scripts/crystal_experiments.py, off unless set): a set share of the account's value per bet.
+            stake = min(budget, cap, st["stake_frac"] * equity)
+        else:
+            stake = min(budget, cap, need * price / (1 - price))
         if event_share:
             stake = min(stake, event_share * equity - ev_cost.get(e, 0.0))
         if stake < st["min_stake"]:
