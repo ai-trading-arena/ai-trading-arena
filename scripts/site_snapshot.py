@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 TABS = ["board", "bots", "family", "learn", "about"]
@@ -72,7 +73,7 @@ def take(out: Path, store: Path | None) -> None:
     shutil.copytree(ROOT / "dashboard", site)
     shutil.copytree(work / "store" / "site", site / "data")
     srv = _serve(site)
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = urlunsplit(("http", f"{srv.server_address[0]}:{srv.server_address[1]}", "/", "", ""))   # local test server only
     errors, tables = [], {}
     exe = "/opt/pw-browsers/chromium"
     with sync_playwright() as p:

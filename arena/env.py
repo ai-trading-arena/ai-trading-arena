@@ -16,6 +16,10 @@ VARS: dict[str, dict] = {
                           "does": "turns the price-panel cache in data/cache on or off"},
     "KALSHI_CACHE_DIR": {"set_by": "tick.yml (update and rollback steps), ci.yml", "read_by": "arena/live.py",
                          "does": "folder for the daily Kalshi series cache (kept out of the data branch)"},
+    "SNAP_CLOCK": {"set_by": "local runs (skill arena-safe-change)", "read_by": "scripts/site_snapshot.py",
+                   "does": "the frozen page clock for before/after snapshots (default 2026-12-29T06:00:00Z)"},
+    "SNAP_NOISE_PX": {"set_by": "local runs (skill arena-safe-change)", "read_by": "scripts/site_snapshot.py",
+                      "does": "pixels a screenshot may differ by and still count as rendering noise (default 300)"},
     "ARENA_WORKERS": {"set_by": "local runs", "read_by": "arena/backtest.py",
                       "does": "number of processes for backtest windows (1 = plain loop)"},
     # --------------------------------------------------------------- test and rehearsal switches
