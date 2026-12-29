@@ -160,5 +160,17 @@
     "bot": "moonshot",
     "what": "Moonshot now trades options only on real market quotes: it buys at the asking price and sells at the bid, and values a contract at the middle of a real quote. With no live quote it waits; a contract it already holds keeps its last real quote for up to 2 trading days, then counts at what it would pay if used today.",
     "why": "Those are the Season 1 rules agreed with the rival arenas (owner, Dec 28): no theoretical prices in live trading. Real quotes for its picks were about 38% below the old pricing model, and testing showed the switch barely changes its odds (research/16)."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "moonshot",
+    "what": "Moonshot's Season 1 goal drops from $1 million to $200,000. Its option bets size off the goal, so it starts with about a quarter of its money in options instead of three quarters, and once it reaches $200,000 it banks that and keeps playing with the extra.",
+    "why": "The rival arenas score the Moonshot Cup on value, not goals. In every past 3-month window since 2014, a $200,000 goal finished above $200,000 about 26% of the time (14% at $1 million) and lost half its money 33% of the time (61% at $1 million). Owner approved Dec 28."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "steady, aggressive, cautious",
+    "what": "Steady, Aggressive and Cautious no longer bank their goal in T-bills when they reach it; they keep competing past it.",
+    "why": "In the cup every dollar counts, and backtests showed banking made no measurable difference for these three. Owner's call, Dec 28."
   }
 ]

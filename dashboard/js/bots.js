@@ -297,7 +297,7 @@ export const LEARN_BY_BOT = {
   moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
   aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
   steady: ["Steady follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
-  cautious: ["Cautious spreads its bets and banks its goal in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
+  cautious: ["Cautious spreads its bets and parks what doesn't qualify in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
   whale: ["Whale Watcher copies ", ["insider buying"], " and parks the rest in the ", ["S&P 500"], ". The test: do company bosses know something the market doesn't?"],
   crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
   claude: ["Claude's Pick is pure judgment, no fixed rules. Its diary puts each night's reasoning next to what happened the next day: does good-sounding reasoning win?"],

@@ -3,8 +3,8 @@
   "moonshot": {
     "avatar": "🚀",
     "tagline": "Swings for the fences",
-    "bio": "Puts a big slice of its money into options, bets that the hottest stock or fund will shoot up soon: they can grow ten times over or go to zero. The only bot with a real (tiny) shot at $1 million.",
-    "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from $1 million, the more it bets: about 75% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Between swaps, when a winning option pushes the account past its borrowing limit, it trims everything a little, which banks part of the win. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
+    "bio": "Puts a big slice of its money into options, bets that the hottest stock or fund will shoot up soon: they can grow ten times over or go to zero. In Season 1 it aims for $200,000 and banks it once there, to win the Moonshot Cup.",
+    "strategy": "Buys call options on its strongest momentum pick (a hot stock or 3x fund), about 15% above today's price and about 30 days out, and swaps them for fresh ones a week before they expire. The farther it is from its goal, the more it bets: in Season 1, aiming for $200,000, about 25% of its money in options at the start, shrinking to 10% as it gets close. The rest rides its momentum picks, crypto included, with borrowed money. Between swaps, when a winning option pushes the account past its borrowing limit, it trims everything a little, which banks part of the win. Live, it trades real listed option contracts, valued at real market prices whenever there is a quote."
   },
   "aggressive": {
     "avatar": "🔥",
@@ -21,7 +21,7 @@
   "cautious": {
     "avatar": "🐢",
     "tagline": "Slow and steady wins?",
-    "bio": "Spreads its money across stocks, bonds, gold and calm kinds of companies, holding only the ones that are going up. Once it reaches $110,000 it tucks that away safely and keeps playing with the extra.",
+    "bio": "Spreads its money across stocks, bonds, gold and calm kinds of companies, holding only the ones that are going up. Aiming for $110,000, and it keeps playing past it.",
     "strategy": "Every week it holds each fund in its mix (the S&P 500, the Nasdaq-100, small companies, long-term bonds, gold, health care and utilities) that is above its 150-day trend line, sized so each one adds the same risk, with some borrowed money. Never more than 60% in one fund; the rest waits in T-bills. Once it reaches $110,000 after tax, it tucks that away in T-bills and keeps playing with the extra."
   },
   "whale": {

@@ -3,22 +3,22 @@
   "moonshot": {
     "updated": "2026-12-28",
     "thoughts": "Down 38% in practice: its gold-miner option, bought on the first day before the live option prices were added, is far below its strike and runs out Jan 8. That is the bold-play trade: most seasons lose a lot, a few win big. Season 1 starts fresh with a new option.",
-    "testing_next": "From now on it trades options only on real market quotes, buying at the ask and selling at the bid, as the rules agreed with the rival arenas require. Live option prices instead of the model, once a week of market-hours quotes is in. A band around its trend line (tested Dec 26) barely changed its trades, so it keeps its rules."
+    "testing_next": "Season 1 goal is now $200,000 (owner, Dec 28): it starts with about 25% in options instead of 75%, and banks the $200,000 once reached. From now on it trades options only on real market quotes, buying at the ask and selling at the bid, as the rules agreed with the rival arenas require. Live option prices instead of the model, once a week of market-hours quotes is in. A band around its trend line (tested Dec 26) barel"
   },
   "aggressive": {
-    "updated": "2026-12-25",
+    "updated": "2026-12-28",
     "thoughts": "Up 0.5% in practice, holding the Nasdaq fund while it waits for a sharp dip in a 3x fund. A swing trader sits still a lot; in past markets it made money about two times in three.",
-    "testing_next": "Exit rules for its swing trades, to make it more consistent. Its $250,000 goal and swing-trading style stay as they are (owner's choice, Dec 21)."
+    "testing_next": "From Season 1 it no longer tucks its goal away in T-bills once it gets there: in the rival cup every dollar counts, and backtests showed banking made no real difference for it. Exit rules for its swing trades, to make it more consistent. Its $250,000 goal and swing-trading style stay as they are (owner's choice, Dec 21)."
   },
   "steady": {
-    "updated": "2026-12-25",
+    "updated": "2026-12-28",
     "thoughts": "Down 0.2% in practice, waiting in T-bills because its trend test still says the market is below its trend line. That kept it out of the holiday rally, which is the price of its safety rule.",
-    "testing_next": "Weekly Friday tuning within its limits. Next research aims at fewer bad stretches rather than more goal hits."
+    "testing_next": "From Season 1 it no longer tucks its goal away in T-bills once it gets there: in the rival cup every dollar counts, and backtests showed banking made no real difference for it. Weekly Friday tuning within its limits. Next research aims at fewer bad stretches rather than more goal hits."
   },
   "cautious": {
-    "updated": "2026-12-25",
+    "updated": "2026-12-28",
     "thoughts": "Up 2.9% in practice and the leading stock bot, thanks to its 60% in health care. It needs about 7% more to reach $110,000.",
-    "testing_next": "Selling its highest-cost shares first and other tax-smart trades were tested and rejected; next is whether its trend window is too slow to rejoin a rally."
+    "testing_next": "From Season 1 it no longer tucks its goal away in T-bills once it gets there: in the rival cup every dollar counts, and backtests showed banking made no real difference for it. Selling its highest-cost shares first and other tax-smart trades were tested and rejected; next is whether its trend window is too slow to rejoin a rally."
   },
   "whale": {
     "updated": "2026-12-27",

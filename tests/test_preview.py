@@ -137,8 +137,8 @@ def test_family_card_box_on_the_weekend_before_the_opening_bell(data, tmp_path):
     sm = {"seasons": [off], "personalities": json.loads((ROOT / "config" / "personalities.json").read_text())}
     jan2 = family_card.build(sm, site_dir, "x", now=datetime(2027, 1, 2, 14, 41, tzinfo=timezone.utc))[0]
     dec26 = family_card.build(sm, site_dir, "x", now=datetime(2026, 12, 26, 14, 41, tzinfo=timezone.utc))[0]
-    assert "Season 1 preview" in jan2 and "The only bot with a real (tiny) shot" not in jan2   # short bios make room
-    assert "Season 1 preview" not in dec26 and "The only bot with a real (tiny) shot" in dec26
+    assert "Season 1 preview" in jan2 and "banks it once there" not in jan2   # short bios make room
+    assert "Season 1 preview" not in dec26 and "banks it once there" in dec26
     (site_dir / "preview.json").unlink()   # no preview file: the card is as before
     assert family_card.preview_box(site_dir, {}) == ("", {})
     assert "Season 1 preview" not in family_card.build(sm, site_dir, "x", now=datetime(2027, 1, 2, 14, 41, tzinfo=timezone.utc))[0]

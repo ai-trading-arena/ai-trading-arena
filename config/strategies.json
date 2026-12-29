@@ -35,7 +35,7 @@
     "max_gross": 2.0,
     "trailing_stop": 0.12,
     "rebalance_band": 0.05,
-    "lock_in": true,
+    "lock_in": false,
     "lock_in_buffer": 1.01
   },
   "aggressive": {
@@ -60,7 +60,7 @@
     "max_gross": 1.6,
     "rebalance_band": 0.05,
     "trailing_stop": 1.0,
-    "lock_in": true,
+    "lock_in": false,
     "lock_in_buffer": 1.01,
     "_doc": "Swing trading (Dec 21): buy 3x index funds after a sharp 2-day drop while they're above their 200-day trend; sell on the bounce or after 10 days. Waits in the Nasdaq-100."
   },
@@ -141,7 +141,7 @@
         "max": 0.8
       }
     },
-    "_doc": "Options convexity (Dec 21): a slice of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Bold play (adopted Dec 22, research 02): on each roll the call slice is sized by distance to the goal (premium_frac x (needed gain / 4) ^ 0.5, clipped to 10% to 80%): 75% at the start, 10% near $1M. Backtests price options with Black-Scholes from realized volatility plus spreads and option fees; live ticks snap to a real listed contract and trade only on real quotes (Season 1 rules with the rival arenas, Dec 28): buy at the ask, sell at the bid, marked at the midpoint; with no live quote it waits, and a held contract keeps its last real quote up to 2 trading days, then its intrinsic value. Never the model in live trading."
+    "_doc": "Options convexity (Dec 21): a slice of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Bold play (adopted Dec 22, research 02): on each roll the call slice is sized by distance to the goal (premium_frac x (needed gain / 4) ^ 0.5, clipped to 10% to 80%): 25% at the start with Season 1's $200K goal (75% with the practice run's $1M), 10% near the goal. Backtests price options with Black-Scholes from realized volatility plus spreads and option fees; live ticks snap to a real listed contract and trade only on real quotes (Season 1 rules with the rival arenas, Dec 28): buy at the ask, sell at the bid, marked at the midpoint; with no live quote it waits, and a held contract keeps its last real quote up to 2 trading days, then its intrinsic value. Never the model in live trading."
   },
   "cautious": {
     "type": "multi_asset",
@@ -162,7 +162,7 @@
     "max_gross": 1.95,
     "rebalance_band": 0.05,
     "trailing_stop": 1.0,
-    "lock_in": true,
+    "lock_in": false,
     "lock_in_buffer": 1.01,
     "cash_to_bil": true,
     "_doc": "Risk parity (Dec 21): every asset above its 150-day trend line, sized so each adds equal risk, scaled up to the leverage limit; T-bills otherwise.",
