@@ -44,6 +44,7 @@ Copy everything in the box into the family group chat.
 > card in this chat. 🔮🐋🚀
 
 ## What Claude does with each reply
+Designing an entry with the owner (theme, nickname, options, the family card) follows the `league-picker` skill; building it here follows `arena-season`.
 
 - **Translates:** company names to symbols (Nike to NKE, Disney to DIS), themes to 3 to 6 well-known companies
   (and says which), "bonds" to a bond fund, "the market" to the S&P 500.

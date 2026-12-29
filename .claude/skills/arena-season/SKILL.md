@@ -17,6 +17,7 @@ description: Create, start, close or archive AI Trading Arena seasons and add co
 - Closing: after the final close the tick writes a provisional final; the nightly job's `arena.final` replaces it with official closes. Write `reports/<season>-final.md` (scoreboard, lessons and charts) after that nightly.
 
 ## The League entries (portfolio recipes)
+The conversational side (personality to theme, recipe options, the family card, the starter profile and the hand-off to this session) is the `league-picker` skill; this section keeps the mechanics.
 
 Process and the message to send family: `docs/FAMILY.md`.
 
