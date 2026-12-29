@@ -129,3 +129,21 @@ def test_league_profiles_are_sent_once():
                {"competitors": [{"id": "p01", "owner": "family", "profile": dict(p2)}]}]
     site.share_profiles(seasons)
     assert "profile" not in seasons[0]["competitors"][0] and seasons[1]["competitors"][0]["profile"] == p2
+
+
+def test_a_late_joiner_is_new_on_its_first_close_then_gets_an_arrow():
+    """Dec 29 check: five players who first traded Dec 28 showed "new" that evening (no earlier close to compare), and
+    an arrow from the next close on. Pinned here so neither half regresses."""
+    late = lambda vals: [[d, v, v] for d, v in zip(DAYS[-len(vals):], vals)]   # noqa: E731
+    base = comps()
+    joiner = player("p04", "Qx Delta", [101500], daily=late([101500]))
+    b = site.league_board([*base, joiner], 100000)
+    row = next(r for r in b["table"] if r["id"] == "p04")
+    assert row["move"] is None                                   # first close: shown as "new"
+    def next_close(c, gain=0):   # one more trading-day close, Dec 29
+        v = c["after_tax"] + gain
+        return dict(c, after_tax=v, daily=[*c["daily"], ["2026-12-29", v, v]])
+    more = [next_close(c, 300 if c["id"] == "p04" else 0) for c in [*base, joiner]]
+    b2 = site.league_board(more, 100000)
+    row2 = next(r for r in b2["table"] if r["id"] == "p04")
+    assert row2["move"] is not None                              # second close: an arrow (or 0, no move)
