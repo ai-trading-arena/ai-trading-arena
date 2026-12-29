@@ -19,8 +19,8 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] **War room page check.** Dec 29: no failure recorded and the page runs cleanly on the refreshed data in a local harness; the page's own check runs the next time the owner opens it.
 
 ## Parked (owner, Dec 29)
-- **Anti-copying delay for cup bots on the public site**: built on branch `worktree-agent-a4da1d3c84a3fc826` (commit 95f194f4): holdings and trades of cup bots shown as of the previous close; values, curves and the cup stay live. Parked because the public repo's data branch and config/claude_pick.json show live holdings anyway; the owner proposed a fair-play rule to the rivals instead ("no bot may use another arena's holdings or trades"; our side enforced by tests/test_fair_play.py). Revisit only if the rivals reject the rule.
-- **Lighter first load** (after Jan 4): branch `worktree-agent-a4f1ed743b384e0bc` (commit db9dbcc9): per-season curves.json, full bot files on demand; 32 -> 23 requests, ~49 KB less; 30 of 30 views identical. Merge after opening day.
+- **Anti-copying delay for cup bots on the public site**: built on branch `parked/anti-copy-delay` (commit 95f194f4): holdings and trades of cup bots shown as of the previous close; values, curves and the cup stay live. Parked because the public repo's data branch and config/claude_pick.json show live holdings anyway; the owner proposed a fair-play rule to the rivals instead ("no bot may use another arena's holdings or trades"; our side enforced by tests/test_fair_play.py). Revisit only if the rivals reject the rule.
+- **Lighter first load** (after Jan 4): branch `parked/lighter-first-load` (commit db9dbcc9): per-season curves.json, full bot files on demand; 32 -> 23 requests, ~49 KB less; 30 of 30 views identical. Merge after opening day.
 
 ## After Jan 4: from the Dec 29 code-economy review
 - [ ] **Split each bot's site file** (built, branch db9dbcc9, see Parked) into a small curve file (first screen: value chart, race replay, moves) and the full detail (trades, holdings) loaded when a bot page opens: about 190 KB less on first load.
