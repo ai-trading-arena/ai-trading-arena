@@ -120,3 +120,4 @@
 {"time":"2026-12-29T15:16:33-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC30PSUUK-PSU:yes","qty":18112,"price":0.41,"fees":306.7,"reason":"bold play","title":"Penn St. wins"}
 {"time":"2026-12-29T16:31:11-05:00","side":"settle","sym":"KXEPLGAME-26DEC29TOTBRI-BRI:yes","qty":3497,"price":0.0,"fees":0.0,"gain":-1457.55,"reason":"settled: lost","title":"Brighton wins"}
 {"time":"2026-12-29T17:21:10-05:00","side":"settle","sym":"KXEPLGAME-26DEC29EVEMCI-MCI:no","qty":5670,"price":1.0,"fees":0.0,"gain":3249.28,"reason":"settled: won","title":"Manchester City wins"}
+{"time":"2026-12-29T17:51:06-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC29ECUSCAR-SCAR15:yes","qty":15731,"price":0.0,"fees":0.0,"gain":-7825.74,"reason":"settled: lost","title":"South Carolina wins by over 14.5 points"}
