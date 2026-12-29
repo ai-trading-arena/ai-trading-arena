@@ -45,11 +45,12 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 # The footer (scoreboard address and the pretend-money line) is pinned below the content box and never moves.
 # If the content is too tall (rehearsal, Dec 23: the Jan 2 card was 61px over), the page fits itself before the
 # screenshot: tighter spacing first, then it drops optional boxes in data-drop order (1 Coming up, 2 headline,
-# 3 Learn, 4 practice run), then clamps the bot bios to two lines, then one. Never the standings or the footer.
+# 3 Learn, 4 practice run). Bot bios clamp to two lines before any box goes, and to one line before the practice
+# run box goes (10 bots since Dec 28). Never the standings or the footer.
 FIT = """<script>(function(){var b=document.body,m=document.querySelector('.m'),over=function(){return m.scrollHeight>m.clientHeight+1};
 function fit(){b.classList.remove('tight','tighter','tightest');document.querySelectorAll('[data-drop]').forEach(function(e){e.style.display=''});
-if(over()){b.classList.add('tight');var ds=[].slice.call(document.querySelectorAll('[data-drop]')).sort(function(x,y){return x.dataset.drop-y.dataset.drop});
-for(var i=0;i<ds.length&&over();i++){ds[i].style.display='none'}if(over())b.classList.add('tighter');if(over())b.classList.add('tightest')}b.dataset.fit=over()?'over':'ok'}
+if(over()){b.classList.add('tight');if(over())b.classList.add('tighter');var ds=[].slice.call(document.querySelectorAll('[data-drop]')).sort(function(x,y){return x.dataset.drop-y.dataset.drop});
+for(var i=0;i<ds.length&&over();i++){if(ds[i].dataset.drop==='4'){if(over())b.classList.add('tighter');if(over())b.classList.add('tightest');if(!over())break}ds[i].style.display='none'}if(over())b.classList.add('tighter');if(over())b.classList.add('tightest')}b.dataset.fit=over()?'over':'ok'}
 fit();if(document.fonts)document.fonts.ready.then(fit)})()</script>"""
 
 
@@ -223,8 +224,14 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
         ev = next((x for x in summary.get("events") or [] if x["date"] <= (now + timedelta(days=7)).date().isoformat()), None)
         if ev and title != "Halfway there":   # the recap card needs the room
             d = datetime.fromisoformat(ev["date"])
-            extra += (f'<div class="b" data-drop="1"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
+            coming = (f'<div class="b" data-drop="1"><b>{"🏛️" if ev["kind"] == "fed" else "🧾"} Coming up</b><p>{e(ev["label"])} on {d.strftime("%A, %b")} {d.day}. '
                       f'{"Interest-rate news can swing every bot." if ev["kind"] == "fed" else "Inflation news can move stocks and bonds."}</p></div>')
+            # 10 bots since Dec 28: Learn and Coming up share a row so a normal Saturday keeps both.
+            learn_box = f'<div class="b" data-drop="3"><b>📚 Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div>'
+            if learn_box in extra:
+                extra = extra.replace(learn_box, f'<div class="two">{learn_box}{coming}</div>')
+            else:
+                extra += coming
         caption = f"Week {week} in the AI Trading Arena: {best['name']} leads at {signed(best['return_pct'])}. Pretend money, real prices."
         if now.date() == halfway_saturday(off):   # the midpoint week's card is a recap instead
             tag, title = f"{off['name'].split(':')[0]} · week {week}", "Halfway there"

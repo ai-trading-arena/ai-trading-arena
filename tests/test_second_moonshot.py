@@ -84,4 +84,6 @@ def test_research_ids_run_on_the_real_history_and_stay_out_of_every_season():
         assert len(t) == len(panel.dates) and any(set(d) - {"BIL"} for d in t)
     for f in (config.CONFIG_DIR / "seasons").glob("*.json"):
         comps = json.loads(f.read_text()).get("competitors", {})
-        assert not any(c.get("strategy") in ("crypto_breakout", "rebound") for c in comps.values()), f.name
+        assert not any(c.get("strategy") == "rebound" for c in comps.values()), f.name   # rejected (research/18)
+    s1 = json.loads((config.CONFIG_DIR / "seasons" / "season-1.json").read_text())["competitors"]
+    assert s1["crypto_breakout"]["name"] == "HODL My Beer"   # entered Dec 28 (owner): our 2nd Moonshot Cup bot

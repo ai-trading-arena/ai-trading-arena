@@ -20,6 +20,7 @@
   --series-7: #6a4ce2;
   --series-8: #ec4647;
   --series-9: #8a5a3c;          /* an 8th League player (U4, Dec 28): warm brown, not the alert red */
+  --series-10: #0b97b0;         /* HODL My Beer (Dec 28): cyan */
   --series-ctx: #c4c8cd;        /* family players not highlighted */
   --series-hl: #191919;         /* the one highlighted family player: ink, thick line, stands apart from every hue */
   --good: #0a7f2e;
@@ -47,6 +48,7 @@
     --series-7: #9887ef;
     --series-8: #eb6263;
     --series-9: #c08a63;
+    --series-10: #35bcd6;
     --series-ctx: #4a4f56;
     --up: #4fd18a;
     --down: #ff7a7a;

@@ -64,7 +64,7 @@ export const color = slot => `var(--series-${slot || 0})`;
 export const MARKS = { 0: { shape: null, dash: "5 4" }, 1: { shape: "circle", dash: "" }, 2: { shape: "square", dash: "10 4" },
   3: { shape: "triangle", dash: "10 3 2 3" }, 4: { shape: "diamond", dash: "1.5 4" },
   5: { shape: "tri-down", dash: "14 3 2 3 2 3" }, 6: { shape: "plus", dash: "5 2" }, 7: { shape: "hex", dash: "2 2 8 2" },
-  9: { shape: "star", dash: "8 2 1.5 2" } };
+  9: { shape: "star", dash: "8 2 1.5 2" }, 10: { shape: "circle", dash: "6 2 1.5 2" } };
 // League players' race slots: 8 distinct colors and markers (U4: slot 8 is the alert red, so the 8th player gets 9).
 export const LEAGUE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 9];  // whale, crystal ball, claude
 export const isFocus = c => !!state.highlight && c.id === state.highlight;

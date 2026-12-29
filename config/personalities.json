@@ -53,5 +53,11 @@
     "tagline": "Plays by real-money rules",
     "bio": "The bot you could actually copy with real money: six big, steady companies, no borrowing, no leverage, no bets. When the market turns down, it steps aside.",
     "strategy": "Each day it holds the 6 strongest of 13 large, steady companies (like Costco, Coca-Cola, Microsoft and Thermo Fisher) that are above their 150-day trend line, at most 25% in any one and more in the calmer ones. When the market's own trend breaks, it moves to the strongest of utilities, health care, gold, long Treasuries or T-bills. It never borrows and never uses leveraged funds, options or shorts. A 15% safety net sells a stock that falls that far from its high."
+  },
+  "crypto_breakout": {
+    "avatar": "🍺",
+    "tagline": "Watch this",
+    "bio": "Waits quietly in T-bills, then jumps on Bitcoin, Ether or Solana the moment one breaks out to a new high, and steps off when the tune fades. Our second shot at the Moonshot Cup, aiming for $200,000.",
+    "strategy": "Buys a coin (Bitcoin, Ether or Solana) the day after it closes above its highest close of the last 20 trading days, and sells it after it closes below its lowest close of the last 10. Coins it holds share its money equally; nothing is borrowed. The rest waits in T-bills. Once it reaches $200,000 it banks that and keeps playing with the extra."
   }
 }

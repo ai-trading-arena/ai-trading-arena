@@ -44,5 +44,10 @@
     "updated": "2026-12-28",
     "thoughts": "New for Season 1: built to win the real-money part of the rivalry cup. In past 3-month stretches it beat the S&P 500 a bit more than half the time, and its worst stretch lost much less than the S&P 500's worst.",
     "testing_next": "Whether adding unleveraged tech funds to its list helps, and how often its safety net fires in practice."
+  },
+  "crypto_breakout": {
+    "updated": "2026-12-28",
+    "thoughts": "New for Season 1: our second shot at the Moonshot Cup. In past 3-month stretches it almost never lost half its money, and it rarely moves with Moonshot, so when one stumbles the other can still carry the cup.",
+    "testing_next": "How often a breakout fades within days (false starts), and whether weekend moves, which it can't trade on, cost it much."
   }
 }

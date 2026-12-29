@@ -302,6 +302,7 @@ export const LEARN_BY_BOT = {
   crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
   claude: ["Magnum Opus (Claude's own pick) is pure judgment, no fixed rules. Its diary puts each night's reasoning next to what happened the next day: does good-sounding reasoning win?"],
   bluechip: ["Blue Chip shows what an ordinary account can do: no borrowing, no ", ["leveraged ETF", "leveraged funds"], ", just big, steady companies and a ", ["safety net"], ". The question: can careful stock picking beat the ", ["S&P 500"], " with smaller drops?"],
+  crypto_breakout: ["HODL My Beer follows a simple ", ["trend"], " rule on the biggest coins: buy a new high, sell a new low. Crypto can double or halve in weeks, which is why it races for the Moonshot Cup."],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
 export function holdTable(rows) {

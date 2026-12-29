@@ -48,7 +48,8 @@
     "whale": "Reads insider filings more carefully and picks each new month's stocks on that month's first trading day (Jan 4 for Season 1).",
     "crystal": "Treats every question about one game as one bet: one side per game, at most 25% of its money on a game (the owner's Season 1 rule).",
     "claude": "No change to how it picks. If a night's pick is ever missing, it now keeps what it holds instead of selling everything.",
-    "bluechip": "Joined for the last days of practice (Dec 28): a new bot built for real-money rules, six big, steady companies and no borrowing. Practice was a quick check that it trades and prices cleanly before Jan 4."
+    "bluechip": "Joined for the last days of practice (Dec 28): a new bot built for real-money rules, six big, steady companies and no borrowing. Practice was a quick check that it trades and prices cleanly before Jan 4.",
+    "crypto_breakout": "New in the last practice week: joins Dec 29 so its first breakout trades are tested before Jan 4."
   },
   "league": "The League's recipes ran just as written, and practice didn't change any of them. Entries for The League close on Saturday, Jan 2."
 }

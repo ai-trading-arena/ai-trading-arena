@@ -65,6 +65,13 @@
       "owner": "benchmark",
       "color_slot": 0,
       "benchmark": true
+    },
+    "crypto_breakout": {
+      "name": "HODL My Beer",
+      "goal": 200000,
+      "strategy": "crypto_breakout",
+      "owner": "claude",
+      "color_slot": 10
     }
   },
   "rules": {

@@ -119,5 +119,18 @@
     "research": [
       "17"
     ]
+  },
+  "crypto_breakout": {
+    "family": "Crypto trend breakout",
+    "goal": 200000,
+    "core": "Breakouts in the largest coins: buy a coin on a new 20-day high, sell on a new 10-day low, T-bills otherwise; no borrowing. Our second Moonshot Cup entry (owner, Dec 28; research/18).",
+    "may_use": [
+      "BTC-USD, ETH-USD, SOL-USD",
+      "T-bills and cash",
+      "no borrowing, no shorting, no options"
+    ],
+    "research": [
+      "research/18-second-moonshot.md"
+    ]
   }
 }

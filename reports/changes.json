@@ -178,5 +178,11 @@
     "bot": "claude",
     "what": "Claude's Pick is now Magnum Opus and our second bot in the rivals' Real-Money Cup. It still picks by judgment every night, but only from ordinary stocks and funds: no crypto, no 2x or 3x funds, no borrowing, and no single stock above a quarter of its money.",
     "why": "Real-Money is worth 3 points and nobody scores it unless a bot beats the S&P 500, so two entries double our chances. Its practice run had the smallest drops of our bots, which is what that cup rewards. Owner's call, Dec 28."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "crypto_breakout",
+    "what": "New bot: HODL My Beer, our second Moonshot Cup entry. It buys Bitcoin, Ether or Solana when one breaks out to a 20-day high, sells on a 10-day low, and waits in T-bills otherwise. Goal $200,000, banked when reached.",
+    "why": "The Moonshot Cup goes to the single best bot, so a second entry that moves differently from Moonshot raises our chance at the top. Since 2020, the better of the two reached $150,000 in 41% of 3-month stretches, against 31% for Moonshot alone (research/18). Owner's call, Dec 28."
   }
 ]
