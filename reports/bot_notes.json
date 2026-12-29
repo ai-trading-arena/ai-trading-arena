@@ -31,9 +31,9 @@
     "testing_next": "Fix how its past-market history counts trading volume (it reads far smaller than live), so its backtest bets the way it does live; then test a limit on the money riding on all open bets at once."
   },
   "claude": {
-    "updated": "2026-12-28",
+    "updated": "2026-12-29",
     "thoughts": "Up 0.9% in practice, a hair behind the S&P 500 because it keeps a quarter in T-bills. It has kept the same mix all week, since nothing big changed.",
-    "testing_next": "Now called Magnum Opus and entered in the rivals' Real-Money Cup: it plays by real-money rules (ordinary stocks and funds only, no borrowing, no stock above a quarter of its money) and aims for steady gains with small drops. Nothing to test: it decides each night with the latest news."
+    "testing_next": "New aim from Dec 29: beat the S&P 500 while keeping its worst drop near 5%, the shape the Real-Money Cup rewards (a smaller drop earns nothing extra). Expect fewer T-bills while the market's trend is up."
   },
   "sp500": {
     "updated": "2026-12-25",

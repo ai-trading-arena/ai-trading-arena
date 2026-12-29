@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: OWNER DECISION: Magnum Opus's nightly aim is retuned to how the Real-Money Cup is scored: beat the S&P 500 after tax with a worst drop near 5% (drops under 5% count as 5%, so extra safety earns nothing), mostly invested while the trend is up, stepping to defensive funds and T-bills when it turns or its drop nears 4%. Rules unchanged (real-money limits, 25% per stock, 40% per fund). Judgment bot, so no backtest; the arena-pick skill carries the aim.
 - 2026-12-29: OWNER DECISION: the two watchdog scheduled tasks are merged into one (12 runs a day instead of 14, no overlaps), with a pre-open heartbeat check at 9:12 AM, the decision check at 10:12 and the nightly check at 4:12 AM (backlog E2).
 - 2026-12-29: Monitor check real_money_cash: fails if a Real-Money Cup bot (Blue Chip, Magnum Opus) ever has cash below $0 in Season 1, since the rival arenas' rules forbid borrowing there. The practice run's small negative balances date from before the Dec 28 no-borrowing fix and reset on Jan 4.
 - 2026-12-29: The monitor warns when the real website data file (summary.json) passes 140 KB of its 150 KB budget; tests only measured a sample.

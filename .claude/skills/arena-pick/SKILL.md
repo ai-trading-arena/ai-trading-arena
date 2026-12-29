@@ -6,8 +6,14 @@ description: Make tonight's Claude's Pick for the AI Trading Arena - choose the 
 # Claude's Pick (nightly)
 
 Claude's Pick (shown as **Magnum Opus** since Dec 28) is the arena's judgment bot: no fixed rules, just Claude's call
-each night. It is our second entry in the rivals' **Real-Money Cup** (3 points), won on return divided by worst drop and
-only if it beats the S&P 500 after tax: favor steady gains and small drawdowns over big swings. Plain code executes
+each night. It is our second entry in the rivals' **Real-Money Cup** (3 points). **How that cup is scored, and so
+what to aim for** (owner, Dec 29): only a bot that beats the S&P 500 after tax can win; among those, the score is
+return divided by its worst drop, but any drop under 5% counts as 5%. So a drop smaller than 5% earns nothing extra:
+the target is to **beat the S&P 500 with a worst drop of about 5%** (from its $100,000 start and its own highs, at the
+daily close). In practice: stay close to fully invested in the market or better (quality, the Nasdaq-100, strong
+sectors) while the trend is up, since a big T-bill slice makes it trail the S&P 500 in a rising market; step toward
+defensive funds and T-bills when the trend turns down or its drop nears about 4%, to keep the worst drop near 5%.
+Blue Chip is our other Real-Money entry: overlap with it is fine, the cup counts our better one. Plain code executes
 it the next trading day after 9:45 ET. Do this every night from Dec 20 through the season, before the other work.
 
 1. **Look** (keep reads small): last 1, 3 and 6 month returns of the universe from `data/history` (a few lines of

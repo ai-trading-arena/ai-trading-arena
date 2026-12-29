@@ -184,5 +184,11 @@
     "bot": "crypto_breakout",
     "what": "New bot: HODL My Beer, our second Moonshot Cup entry. It buys Bitcoin, Ether or Solana when one breaks out to a 20-day high, sells on a 10-day low, and waits in T-bills otherwise. Goal $200,000, banked when reached.",
     "why": "The Moonshot Cup goes to the single best bot, so a second entry that moves differently from Moonshot raises our chance at the top. Since 2020, the better of the two reached $150,000 in 41% of 3-month stretches, against 31% for Moonshot alone (research/18). Owner's call, Dec 28."
+  },
+  {
+    "date": "2026-12-29",
+    "bot": "claude",
+    "what": "Magnum Opus now aims to beat the S&P 500 while keeping its worst drop near 5%, instead of keeping drops as small as possible. It will hold fewer T-bills while the market is rising and step toward safer funds when it turns down.",
+    "why": "In the rivals' Real-Money Cup, a bot must beat the S&P 500 to win, and any drop under 5% counts as 5%, so playing extra safe earns nothing. Its 25% T-bill slice kept it just behind the S&P 500 in practice. Owner's call, Dec 29."
   }
 ]

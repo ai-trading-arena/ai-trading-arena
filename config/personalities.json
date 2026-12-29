@@ -40,7 +40,7 @@
     "avatar": "🎼",
     "tagline": "Claude's own masterpiece",
     "bio": "No fixed rules. Every night Claude reads the market news, picks the portfolio, and explains why. Formerly Claude's Pick; it now plays by real-money rules in the rivals' Real-Money Cup.",
-    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Real-money rules since Dec 28: only ordinary stocks and funds (no crypto, no 2x or 3x funds, no options), never borrows, and no single stock above a quarter of its money. At most 40% in one holding. If no new pick arrives for more than 5 days, it keeps what it holds instead of trading."
+    "strategy": "No fixed rules. Every night Claude looks at the market (and the news when it can), picks the portfolio and explains why; plain code makes the trades. Real-money rules since Dec 28: only ordinary stocks and funds (no crypto, no 2x or 3x funds, no options), never borrows, and no single stock above a quarter of its money. At most 40% in one holding. Its aim, set for the rivals' Real-Money Cup: beat the S&P 500 while keeping its worst drop near 5%, so it stays mostly invested in a rising market. If no new pick arrives for more than 5 days, it keeps what it holds instead of trading."
   },
   "sp500": {
     "avatar": "📈",
