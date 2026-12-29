@@ -41,7 +41,8 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .f{flex-shrink:0;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}
 .m{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
 .tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:21px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
-.tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}"""
+.tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}
+.bio.one>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.bio.one{align-items:center;font-size:13px}"""
 # The footer (scoreboard address and the pretend-money line) is pinned below the content box and never moves.
 # If the content is too tall (rehearsal, Dec 23: the Jan 2 card was 61px over), the page fits itself before the
 # screenshot: tighter spacing first, then it drops optional boxes in data-drop order (1 Coming up, 2 headline,
@@ -134,6 +135,15 @@ def halfway(summary: dict, off: dict, started: list[dict], pers: dict) -> tuple[
     return out, caption
 
 
+def _cup_buckets() -> dict:
+    """Our bots' cups in the rivals' Championship Cup (config/rivals.json buckets); {} if unreadable."""
+    try:
+        b = json.loads((Path(__file__).resolve().parents[1] / "config" / "rivals.json").read_text()).get("buckets") or {}
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in b.items() if isinstance(k, str) and v in ("moonshot", "real_money", "active_alpha", "prediction")}
+
+
 PREVIEW_DAYS = 3   # the "Meet the bots" card this many days or fewer before the opening bell carries the preview box
 
 
@@ -180,10 +190,17 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
         # The weekend before the opening bell (Jan 2-3) adds the Season 1 preview box; to make room, each bio is its
         # one-sentence personality from the preview, as on the site's preview screen.
         pbox, short = preview_box(site_dir, pers) if days <= PREVIEW_DAYS else ("", {})
-        body = "".join(f'<div class="bio"><span>{e(pers.get(c["id"], {}).get("avatar", ""))}</span><div><b>{e(c["name"])}</b>'
-                       f'{" · goal $" + format(int(c["goal"]), ",") if c.get("goal") else ""}: '
-                       f'{e(short.get(c["id"]) or pers.get(c["id"], {}).get("bio", ""))}</div></div>'
-                       for c in off["competitors"])
+        # 10 bots since Dec 28: one line each (emoji, name, cup, goal, tagline), grouped by the rivals' cup, the
+        # house bots next and the S&P 500 last, so nothing is cut mid-sentence.
+        cups = _cup_buckets()
+        order = {"moonshot": 0, "real_money": 1, "active_alpha": 2, "prediction": 3}
+        bots = sorted(off["competitors"], key=lambda c: (bool(c.get("benchmark")), order.get(cups.get(c["id"]), 4)))
+        badge = {"moonshot": "🚀", "real_money": "💼", "active_alpha": "⚡", "prediction": "🔮"}
+        body = "".join(f'<div class="bio one"><span>{e(pers.get(c["id"], {}).get("avatar", ""))}</span><div><b>{e(c["name"])}</b>'
+                       f'{" " + badge[cups[c["id"]]] if c["id"] in cups else ""}'
+                       f'{" · goal $" + format(int(c["goal"]), ",") if c.get("goal") else ""}'
+                       f' · {e(pers.get(c["id"], {}).get("tagline") or short.get(c["id"]) or pers.get(c["id"], {}).get("bio", ""))}</div></div>'
+                       for c in bots)
         extra = (f'<div class="two"><div class="b"><b>How it works</b><p>Each bot gets $100,000 of pretend money and trades real stocks at real prices '
                  f'from Jan 4 to Apr 2. Taxes and fees count.</p></div><div class="b"><b>Learn it in 10 seconds: {e(learn[0])}</b><p>{e(learn[1])}</p></div></div>')
         caption = f"Meet the bots! {days} days until the AI Trading Arena opening bell on Jan 4. Pretend money, real prices."
@@ -253,7 +270,7 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
             extra += f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{rows}</p></div>'
         elif players:
             extra += (f'<div class="b"><b>👨‍👩‍👧 The League</b><p>{len(players)} player{"s" if len(players) != 1 else ""} signed up: '
-                      f'{e(", ".join(c["name"] for c in players[:6]))}. Entries close Jan 2.</p></div>')
+                      f'{e(", ".join(c["name"] for c in players[:8]))}{f" and {len(players) - 8} more" if len(players) > 8 else ""}. Entries close Jan 2.</p></div>')
     # Season over: the awards (bots and League players each get their own).
     if off.get("status") == "finished" and off.get("awards"):
         extra += '<div class="b"><b>🏅 Season awards</b><p>' + "&nbsp;&nbsp;".join(

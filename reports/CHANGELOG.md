@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: Graphics refreshed for the new goals and roster: the share image (dashboard/og.png, now drawn by scripts/make_og.py) shows all nine bots by cup; the family card's "Meet the bots" lists every bot on one line (cup badge, goal, tagline) grouped by cup with the S&P 500 last, and names every League player.
+- 2026-12-28: OWNER DECISION: the practice run uses the new goals too (Moonshot $200,000, so the Leaderboard cards, race lanes and family card match Season 1); Learn and About text updated to match.
 - 2026-12-28: Fixes: The League tab printed "null" when no player had earnings coming up (a bad push that slipped past the website check; the website check caught it, the push command didn't stop). Real-Money bots behind the S&P 500 now read "behind S&P 500" instead of "not eligible", and the unawarded cup reads "up for grabs".
 - 2026-12-28: League "Coming up this week" (L12): earnings dates for stocks players hold, plus Fed and inflation-report days, in a panel on The League tab and a line on each card. New nightly step scripts/fetch_earnings.py writes data/earnings.json (dates only, read-only public calendar; a failed lookup keeps the old date).
 - 2026-12-28: League card for p01 filled in (tagline, intro, rule name, sign-off and emoji labels on its holdings); it had only its emblem because it joined without an intro message.

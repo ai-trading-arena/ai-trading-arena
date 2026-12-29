@@ -10,7 +10,7 @@ export const LESSONS = [
   ["🪂", "Safety nets", "safety net", "A stop-loss sells after a set drop. It prevents disasters but can sell right before a bounce.", "steady"],
   ["🐋", "Do insiders know more?", "insider buying", "Company bosses must report their own trades. When several buy at once, is it a signal? Whale Watcher tests it.", "whale"],
   ["🔮", "Prices are probabilities", "prediction market", "In a prediction market a 30¢ contract means a 30% chance. If the crowd is right on average, fees make betting a slow loser. Crystal Ball tests whether bold bets can beat that.", "crystal"],
-  ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot buys call options because they are its only real shot at $1 million.", "moonshot"],
+  ["🎯", "Options: small cost, big multiplier", "option", "An option can multiply in value or expire worthless. Moonshot buys call options because they are its best shot at a big goal: $200,000 in three months.", "moonshot"],
   ["🧠", "Judgment vs rules", "backtest", "Rule bots can be tested on the past. Magnum Opus, Claude's own pick, can't: judgment changes with the news. Which wins?", "claude"],
 ];
 // Why Moonshot bets more when it's far behind (P-20261222-3): exact coin-flip odds from arena/coinflip.py

@@ -4,7 +4,7 @@
   "competitors": {
     "moonshot": {
       "name": "Moonshot",
-      "goal": 1000000,
+      "goal": 200000,
       "strategy": "moonshot",
       "owner": "claude",
       "color_slot": 1
