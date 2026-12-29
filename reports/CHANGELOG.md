@@ -244,3 +244,4 @@
 - 2026-12-29: Closed the rest of backlog T1 (the STORE_DIR setups point at different folders, so a shared fixture would save little). An options.bs_delta removal was undone: the Dec 28 dead-code pass keeps it on purpose.
 - 2026-12-29: scripts/ship.sh: one all-or-nothing gate before every push (tests, website check, security check, season freeze, roster check, rebase, tests again if main moved, push); every skill that pushes now calls it.
 - 2026-12-29: Release check test: a bot account started from scratch must buy at the 9:46 pass, so the check proves an order path end to end even on a quiet sample morning.
+- 2026-12-29: Crystal Ball history rebuilt with the sports markets it bets on (161,528 rows); its backtest stakes are now about a seventh of live instead of a twentieth; a total-exposure cap is still inconclusive on seven windows, so no change (research/19).

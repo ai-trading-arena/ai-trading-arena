@@ -37,3 +37,25 @@ them. Those markets trade far less, so the 10%-of-volume rule kept every backtes
 
 Fix: scripts/fetch_kalshi.py now visits the series the bot actually bets on first (PRIORITY_SERIES). The next full
 download adds them to the history; then the backtest, its published odds and the Season 1 preview can be re-run.
+
+## Re-run on the fixed history (Dec 29, afternoon)
+
+The new download (161,528 rows, Aug 15 to Dec 29) now has the sports markets: 653 NFL spread markets, 206 NFL game,
+546 NFL total, 614 college football game and 652 NBA game markets. Backtest stakes rose from a median of $245 to
+$652 (90th percentile $5,720, largest $28,339); live practice is still bigger (median $4,853), because the live bot
+decides during the day on a rolling 24-hour volume that peaks around game time, while the backtest uses each day's
+closing candle.
+
+Seven 4-month windows (91 days, starting weekly):
+
+| Total-exposure cap | Goal | Made money | Median | Bad case (p10) | Worst | Best |
+|---|---|---|---|---|---|---|
+| None (current) | 0% | 7 of 7 | $121,823 | $110,260 | $101,117 | $139,020 |
+| 75% | 0% | 7 of 7 | $124,159 | $110,260 | $101,117 | $141,240 |
+| 50% | 0% | 7 of 7 | $116,893 | $104,472 | $101,980 | $135,974 |
+| 35% | 0% | 7 of 7 | $133,983 | $115,622 | $109,679 | $158,872 |
+
+Verdict: still no change. Seven overlapping windows from four and a half months of history are too few to choose a
+cap (the rows don't even move in one direction), and the backtest still bets smaller than live. The history now
+grows with every monthly download; re-test once it covers a full NFL season, and before then treat Crystal Ball's
+published odds as optimistic.
