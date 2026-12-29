@@ -1,11 +1,19 @@
 {
-  "_doc": "Other arenas built from this code by a different AI (for example a friend's Gemini-built fork), up to 3. Add {\"name\": \"<team nickname>\", \"scoreboard_url\": \"https://<their-org>.github.io/<repo>/\"} to rivals; nicknames only, never real names. Only https GitHub Pages addresses (*.github.io) are read. The tick and Pages workflows fetch each scoreboard on our side (arena/rivals.py: timeout, size cap, plain fields only) into data/rivals.json, which passes the private-words guard like all published data; visitors' browsers never call the rival's site. One rival shows the head-to-head (VS and tug-of-war rope); two or more show a podium. Optional per rival: \"slots\": {\"their_bot_id\": \"our_bot_id\"} pairs bots that a team named differently (bots without a match are listed under 'Only on Team X').",
-  "_team_score": "How a team scores: \"average\" (default, the average of its bots' returns), \"best\" (its best bot's return) or \"total\" (all its bots' money added up, so a team with more bots has more money).",
-  "team_score": "average",
-  "rivals": [
-    {
-      "name": "Gemini",
-      "scoreboard_url": "https://security-dude.github.io/ai-trading-arena/"
-    }
-  ]
+ "_doc": "Other arenas built from this code by a different AI (for example a friend's Gemini-built fork), up to 3. Add {\"name\": \"<team nickname>\", \"scoreboard_url\": \"https://<their-org>.github.io/<repo>/\"} to rivals; nicknames only, never real names. Only https GitHub Pages addresses (*.github.io) are read. The tick and Pages workflows fetch each scoreboard on our side (arena/rivals.py: timeout, size cap, plain fields only) into data/rivals.json, which passes the private-words guard like all published data; visitors' browsers never call the rival's site. One rival shows the head-to-head (VS and tug-of-war rope); two or more show a podium. Optional per rival: \"slots\": {\"their_bot_id\": \"our_bot_id\"} pairs bots that a team named differently (bots without a match are listed under 'Only on Team X').",
+ "_team_score": "How a team scores: \"average\" (default, the average of its bots' returns), \"best\" (its best bot's return) or \"total\" (all its bots' money added up, so a team with more bots has more money). \"cup\" (Season 1 rules agreed with the rival arenas, Dec 28): the 10-point cup. Moonshot Cup 2 points (best bot in the bucket), Real-Money Cup 3 (best return divided by its worst daily-close drop, at least 5%, among bots beating the S&P 500 after tax; not awarded if none does), Active Alpha Cup 3 (best bot), and 1 point each for the highest share of non-Moonshot bots beating the S&P 500 and the highest average non-Moonshot value (teams with at least 3 non-Moonshot bots). Ties split the points. Computed by arena/cup.py.",
+ "team_score": "cup",
+ "rivals": [
+  {
+   "name": "Gemini",
+   "scoreboard_url": "https://security-dude.github.io/ai-trading-arena/"
+  }
+ ],
+ "_buckets": "Owner, Dec 28: our bots entered in the cup and their buckets (moonshot, real_money, active_alpha), at most 2 per bucket as our rule edits propose. A bot not listed races on our site only. Rival arenas publish a bucket on each bot in their summary.json.",
+ "buckets": {
+  "moonshot": "moonshot",
+  "crystal": "moonshot",
+  "bluechip": "real_money",
+  "aggressive": "active_alpha",
+  "steady": "active_alpha"
+ }
 }

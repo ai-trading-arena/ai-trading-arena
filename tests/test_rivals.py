@@ -31,7 +31,7 @@ def test_config(tmp_path):
 
 def test_real_config_keeps_one_rival():
     got, rule = rivals.load_config(config.CONFIG_DIR / "rivals.json")
-    assert [r["name"] for r in got] == ["Gemini"] and rule == "average"
+    assert [r["name"] for r in got] == ["Gemini"] and rule == "cup"   # owner, Dec 28: the 10-point cup
 
 
 def test_sanitize_keeps_plain_fields_only():

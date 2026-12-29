@@ -91,6 +91,34 @@ def _league_week_headlines() -> dict:
     return out
 
 
+def max_drawdown_daily(rows: list, start: float) -> float | None:
+    """The rivals' cup drawdown (Dec 28): worst fall from a peak in daily 4 PM closing value before tax, the peak
+    starting at the season's starting cash; the last value of each New York day counts as that day's close.
+    Negative (e.g. -0.083), or None with no history."""
+    from . import calendar as cal
+    days = {}
+    for r in rows:
+        try:
+            days[datetime.fromisoformat(r["t"]).astimezone(cal.ET).date()] = float(r["equity"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not days:
+        return None
+    peak, worst = float(start), 0.0
+    for d in sorted(days):
+        v = days[d]
+        peak = max(peak, v)
+        worst = min(worst, v / peak - 1)
+    return round(worst, 5)
+
+
+def cup_bucket(cid: str) -> str | None:
+    """The rivals' cup bucket of one of our bots (config/rivals.json "buckets"): moonshot, real_money or active_alpha;
+    None for a bot not entered in the cup (it still races on our site)."""
+    b = (_load_optional(config.CONFIG_DIR / "rivals.json", {}, lambda v: isinstance(v, dict)).get("buckets") or {}).get(cid)
+    return b if b in ("moonshot", "real_money", "active_alpha") else None
+
+
 def week_moves(syms: list, last_prices: dict, closes=None) -> dict:
     """Each symbol's move over about a week (backlog L2, L3, Dec 28): its latest price against its close five trading
     days back in data/history. `closes` (tests): a DataFrame of daily closes, columns by symbol."""
@@ -180,7 +208,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
                                  lambda v: isinstance(v, dict) and isinstance(v.get("players", {}), dict)).get("players") or {}).get(cid)
         profile = _league_profile(cid)
     base = {"id": cid, "name": comp["name"], "goal": comp.get("goal"), "owner": comp.get("owner"), "recipe": recipe, "ideas": ideas,
-            "profile": profile,
+            "profile": profile, "bucket": cup_bucket(cid) if season.get("mode") in ("official", "rehearsal") else None,
             "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:
@@ -231,6 +259,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
+    summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
     summary["streak"] = _streak(season["id"], cid)
     all_trades = store.read_jsonl(season["id"], cid, "trades")
     equity = store.read_jsonl(season["id"], cid, "equity")
@@ -385,6 +414,7 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
+    summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
     all_trades = store.read_jsonl(season["id"], cid, "trades")
     ins = insights.build(base["strategy"], {}, st, all_trades, [], start, goal)
     trades = [dict(t) for t in all_trades[-250:][::-1]]

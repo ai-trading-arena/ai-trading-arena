@@ -26,7 +26,7 @@ from . import calendar as cal, safety, tickctx
 
 MAX_RIVALS, MAX_BOTS, MAX_BYTES, TIMEOUT = 3, 30, 400 * 1024, 10
 FRESH_MINUTES, BUDGET_S = 60, 20
-RULES = ("average", "best", "total")
+RULES = ("average", "best", "total", "cup")
 ID = re.compile(r"[a-z0-9_-]{1,30}", re.I)
 DETAIL = re.compile(r"[\w-]{1,40}/[\w-]{1,40}\.json")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
@@ -101,6 +101,11 @@ def sanitize(summary, slots: dict | None = None, official: bool | None = None) -
                "r": round(r, 6), "at": round(at, 2), "benchmark": c.get("benchmark") is True}
         if isinstance(c.get("detail"), str) and DETAIL.fullmatch(c["detail"]):
             bot["detail"] = c["detail"]
+        if c.get("bucket") in ("moonshot", "real_money", "active_alpha"):   # the cup (Dec 28): known values only
+            bot["bucket"] = c["bucket"]
+        dd = _num(c.get("max_dd"))
+        if dd is not None and -1 <= dd <= 0:
+            bot["max_dd"] = round(dd, 5)
         bots.append(bot)
     if not any(not b["benchmark"] for b in bots):
         return None
@@ -288,10 +293,28 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
             b.pop("detail", None)
     out = {"fetched_at": datetime.now().astimezone().isoformat(timespec="seconds"), "rule": rule,
            "common_start": common, "teams": teams}
+    if rule == "cup":
+        out["cup"] = cup_standings(our_season, teams)
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / "rivals.json").write_text(json.dumps(out, separators=(",", ":")))
     record_day(site_dir, our_season, teams)
     return out
+
+
+def cup_standings(our_season: dict | None, teams: list) -> dict | None:
+    """The 10-point cup (arena/cup.py) for Team Claude and every rival that could be read. Never raises."""
+    from . import cup
+    try:
+        ours = {"name": "Claude", "starting_cash": float((our_season or {}).get("starting_cash") or 100000.0),
+                "bots": [{"id": c["id"], "name": c["name"], "bucket": c.get("bucket"), "at": c.get("after_tax"),
+                          "max_dd": c.get("max_dd"), "benchmark": bool(c.get("benchmark"))}
+                         for c in (our_season or {}).get("competitors", []) if c.get("started") and isinstance(c.get("after_tax"), (int, float))]}
+        theirs = [{"name": t["name"], "starting_cash": t.get("starting_cash", 100000.0), "bots": t.get("bots", [])}
+                  for t in teams if not t.get("error") and t.get("bots")]
+        return cup.score([ours, *theirs])
+    except Exception as e:   # noqa: BLE001 - a scoring hiccup must never fail a tick
+        tickctx.warn(f"rival cup not scored this update ({type(e).__name__})")
+        return None
 
 
 HISTORY = "rivals_history.json"   # one row per New York day: each team's average and best bot return (R1, Dec 28)

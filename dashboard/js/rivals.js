@@ -93,7 +93,8 @@ export async function renderRivals() {
   let data = {};
   try { data = (await getJSON("data/rivals.json")) || {}; } catch { /* not fetched yet: every rival shows as unreachable */ }
   const got = Array.isArray(data.teams) ? data.teams.filter(t => t && typeof t === "object") : [];
-  const rule = RULE[data.rule] ? data.rule : RULE[state.summary.rivals_rule] ? state.summary.rivals_rule : "average";
+  // The cup (Dec 28) is scored on our side (arena/cup.py, in data/rivals.json); the rope still shows average returns.
+  const rule = data.rule === "cup" ? "average" : RULE[data.rule] ? data.rule : RULE[state.summary.rivals_rule] ? state.summary.rivals_rule : "average";
   const teams = [team(0, "Claude", mine), ...rivals.map((r, k) => {
     const label = txt(r.name, 20) || `Rival ${k + 1}`, t = got.find(x => txt(x.name, 20) === label);
     return t && !t.error ? team(k + 1, label, t, { baseDay: day(t.base_day), official: t.official === true }) : { i: k + 1, label, comps: [], error: t && t.error === "shape" ? "shape" : "down" };
@@ -130,6 +131,7 @@ export async function renderRivals() {
     fair ? el("p", { class: "small" }, fair) : null,
     ...notes,
     two ? faceOff(live, groups, { rule, label, season, started, even, gap, show }) : podium(live, { rule, label, season, started, even, gap, show }),
+    data.rule === "cup" ? cupTable(data.cup) : null,
     report,
     groups.length ? el("h3", {}, "Bot vs bot") : null,
     groups.length ? el("p", { class: "muted small" }, two ? "Each bot faces the rival bot in the same slot. Whoever is ahead has pulled more of the rope to their side."
@@ -138,6 +140,22 @@ export async function renderRivals() {
     !two && solo.length ? el("div", { class: "solo" }, live.filter(t => solo.some(c => c.t === t.i)).map(t =>
       el("p", { class: "small" }, el("b", {}, `Only on Team ${t.label}: `), solo.filter(c => c.t === t.i).map(c => `${c.name} ${pct(c.r)}`).join(", ")))) : null,
     table(all, live)].filter(Boolean));
+}
+
+// The 10-point cup (Season 1 rules with the rival arenas, Dec 28): each cup's winner and points, the totals, and any
+// notes (a Real-Money Cup not awarded, a team short of bots for the bonuses). Text from rivals is set as text only.
+function cupTable(c) {
+  if (!c || !Array.isArray(c.cups)) return null;
+  const pts = c.points && typeof c.points === "object" ? c.points : {};
+  const fmt = v => (Number.isInteger(v) ? String(v) : num(v, 0).toFixed(1));
+  const teams = Object.keys(pts).map(k => txt(k, 20)).sort((a, b) => num(pts[b], 0) - num(pts[a], 0));
+  const who = cp => (cp.winners || []).length ? cp.winners.map(w => txt(w.team, 20) + (w.bot ? ` (${txt(w.bot, 40)})` : "")).join(" and ") : "Not awarded yet";
+  return el("div", { class: "cup" }, el("h3", {}, "🏆 The 10-point cup"),
+    el("p", { class: "muted small" }, "Season 1 rules agreed with the rival arenas: 2 points for the best Moonshot bot, 3 for the best real-money bot (return divided by its worst drop, and it must beat the S&P 500), 3 for the best Active Alpha bot, and 2 bonus points for depth."),
+    el("table", { class: "cup-table" }, el("thead", {}, el("tr", {}, el("th", {}, "Cup"), el("th", {}, "Leading"), el("th", {}, "Points"))),
+      el("tbody", {}, c.cups.map(cp => el("tr", {}, el("td", {}, txt(cp.title, 60)), el("td", {}, who(cp)), el("td", {}, fmt(num(cp.points, 0))))))),
+    el("p", { class: "cup-total" }, teams.flatMap((t, i) => [i ? " · " : "", el("b", {}, `Team ${t}`), ` ${fmt(num(pts[t], 0))}`])),
+    (c.notes || []).length ? el("ul", { class: "muted small" }, c.notes.slice(0, 6).map(n => el("li", {}, txt(n, 200)))) : null);
 }
 
 // Battle report (backlog R1, Dec 28): Claude's note on the rivalry, written each evening, plus the record from
