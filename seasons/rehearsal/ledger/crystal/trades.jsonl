@@ -94,3 +94,4 @@
 {"time":"2026-12-28T10:00:56-05:00","side":"buy","sym":"KXEPLGAME-26DEC29TOTBRI-BRI:yes","qty":3497,"price":0.4,"fees":58.75,"reason":"bold play","title":"Brighton wins"}
 {"time":"2026-12-28T17:21:01-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC28ARMYVT-ARMY:no","qty":34811,"price":0.0,"fees":0.0,"gain":-14156.0,"reason":"settled: lost","title":"Army wins"}
 {"time":"2026-12-28T17:21:01-05:00","side":"settle","sym":"KXBTCD-26DEC2817-T48499.99:no","qty":7155,"price":0.0,"fees":0.0,"gain":-3702.72,"reason":"settled: lost","title":"Bitcoin price on Dec 28, 2026? ($48,500 or above)"}
+{"time":"2026-12-28T20:51:10-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC28DUKEARIZ-ARIZ10:no","qty":3827,"price":0.0,"fees":0.0,"gain":-1903.83,"reason":"settled: lost","title":"Arizona wins by over 9.5 points"}

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-28T20:36:37-05:00",
+ "generated": "2026-12-28T20:51:20-05:00",
  "overall": "OK",
  "overall_since": "2026-12-28T16:25:34-05:00",
  "summary": "All systems normal",
@@ -8,12 +8,12 @@
  "fail_key": "",
  "day": "trading day",
  "mode": "offhours",
- "next": "Mon 08:37 PM ET: nightly data and backtest (done by 22:00; FAIL if not by 04:00 next day)",
- "stale_warn_after": "2026-12-28T22:29-05:00",
- "stale_fail_after": "2026-12-29T00:22-05:00",
+ "next": "Tue 09:00 AM ET: market mode: a tick every 15 minutes (first by 09:05) until 16:50",
+ "stale_warn_after": "2026-12-28T22:44-05:00",
+ "stale_fail_after": "2026-12-29T00:37-05:00",
  "needs_owner": false,
- "code": "90d8f798f1fe",
- "content": "90d8f798f1fe",
+ "code": "56b449d86fa1",
+ "content": "56b449d86fa1",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -41,14 +41,14 @@
   {
    "id": "pick",
    "level": "OK",
-   "text": "Claude's Pick: made for 2026-12-27.",
+   "text": "Magnum Opus (Claude's Pick): made for 2026-12-27.",
    "since": "2026-12-24T11:16:43-05:00",
    "needs_owner": false
   },
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 90d8f79, the newest commit that passed CI.",
+   "text": "Release: the bots run 56b449d, the newest commit that passed CI.",
    "since": "2026-12-28T14:31:53-05:00",
    "needs_owner": false
   }
