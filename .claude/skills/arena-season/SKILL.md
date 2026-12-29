@@ -12,6 +12,8 @@ description: Create, start, close or archive AI Trading Arena seasons and add co
   a personality with `avatar`, `tagline`, `bio` and `strategy` (`config/personalities.json`), an entry in
   `reports/bot_notes.json` and a `reports/changes.json` line, then follow the checklist "Update the words users
   read" in `arena-builder`. `tests/test_strategy_text.py` checks every Season 1 bot has them.
+- Whenever a bot joins, leaves or changes cup, redraw the share image in the same commit: `python scripts/make_og.py`
+  (the picture link previews show; it lists the bots).
 - Closing: after the final close the tick writes a provisional final; the nightly job's `arena.final` replaces it with official closes. Write `reports/<season>-final.md` (scoreboard, lessons and charts) after that nightly.
 
 ## The League entries (portfolio recipes)
