@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-29: OWNER DECISION (League tier 2, approved for Jan 2): League recipes may hold defined-risk vertical spreads (bull call, bear put, short put and bear call spreads, each held at its maximum loss; a short put spread plus a long call reads as a risk reversal) and LEAPS (9 months or more) bought on 75% margin. Entered by the Jan 2 deadline, traded from the Jan 4 opening bell (TIER2_FROM). Naked short options stay forbidden. Margin values in config/arena.json unchanged; the rules live in arena/options.py and arena/strategies.py, which the season freeze does not fingerprint, so this line records the approval. Also fixed: live League puts never got a quote (only calls were fetched).
 - 2026-12-29: Universe: add USD (2x chip makers) and QLD (2x Nasdaq-100) for a League player's research; the nightly job fetches their history.
 - 2026-12-29: League: p09 joins (owner): 40% in four 4-month calls, the rest in T-bills and long bonds, no margin or stops; trades in the practice run from the next update and starts Season 1 on Jan 4. A 9th League color (cyan).
 - 2026-12-29: Fair play with the rival arenas (the owner proposed "no bot may use another arena's holdings or trades"): tests/test_fair_play.py proves no trading code reads rival data (it feeds only the website and the cup score), and Magnum Opus's nightly pick instructions say the same.
