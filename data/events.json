@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T02:36:01+00:00",
+ "updated": "2026-12-29T02:21:40+00:00",
  "events": [
   {
    "date": "2021-01-27",
@@ -162,24 +162,9 @@
    "label": "Fed rate decision"
   },
   {
-   "date": "2025-01-15",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
    "date": "2025-01-29",
    "kind": "fed",
    "label": "Fed rate decision"
-  },
-  {
-   "date": "2025-02-12",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
-   "date": "2025-03-12",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
   },
   {
    "date": "2025-03-19",
@@ -187,24 +172,9 @@
    "label": "Fed rate decision"
   },
   {
-   "date": "2025-04-10",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
    "date": "2025-05-07",
    "kind": "fed",
    "label": "Fed rate decision"
-  },
-  {
-   "date": "2025-05-13",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
-   "date": "2025-06-11",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
   },
   {
    "date": "2025-06-18",
@@ -212,19 +182,9 @@
    "label": "Fed rate decision"
   },
   {
-   "date": "2025-07-15",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
    "date": "2025-07-30",
    "kind": "fed",
    "label": "Fed rate decision"
-  },
-  {
-   "date": "2025-08-12",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
   },
   {
    "date": "2025-08-22",
@@ -232,19 +192,9 @@
    "label": "Fed rate decision"
   },
   {
-   "date": "2025-09-11",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
-  },
-  {
    "date": "2025-09-17",
    "kind": "fed",
    "label": "Fed rate decision"
-  },
-  {
-   "date": "2025-10-24",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
   },
   {
    "date": "2025-10-29",
@@ -255,11 +205,6 @@
    "date": "2025-12-10",
    "kind": "fed",
    "label": "Fed rate decision"
-  },
-  {
-   "date": "2025-12-18",
-   "kind": "cpi",
-   "label": "Inflation report (CPI)"
   },
   {
    "date": "2026-01-13",
