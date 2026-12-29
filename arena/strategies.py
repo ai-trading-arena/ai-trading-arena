@@ -124,7 +124,14 @@ def targets_at(f: dict, i: int, p: dict) -> dict:
         gross *= p.get("vix_scale", 0.6)  # fear regime: cut size (defaults keep the original rule)
     if p.get("fed_day_scale") and "fed" in f and bool(f["fed"].iloc[i]):
         gross *= p["fed_day_scale"]       # research knob: smaller book into a Fed decision (off by default)
-    return {s: float(wi * gross) for s, wi in zip(picks, w)}
+    out = {s: float(wi * gross) for s, wi in zip(picks, w)}
+    if p.get("max_weight"):   # Real-Money rules (Dec 28): no single holding above max_weight (off by default)
+        out = {s: min(v, p["max_weight"]) for s, v in out.items()}
+    if p.get("cash_to_bil"):  # money the book doesn't use waits in T-bills instead of cash (off by default)
+        spare = 0.99 - sum(out.values())
+        if spare > 0.01:
+            out["BIL"] = out.get("BIL", 0.0) + spare
+    return out
 
 
 def apply_lock_in(targets: dict, after_tax_value: float, goal: float | None, p: dict, equity: float | None = None) -> dict:
