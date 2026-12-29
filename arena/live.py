@@ -235,6 +235,10 @@ def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dic
     Pick with no fresh pick, Whale Watcher without insider data, or most of the plan without a live price."""
     if not (t.regular and t.now.time() >= DECISION_TIME and acct.s.get("last_decision") != t.today):
         return None, None
+    # RELEASE-CHECK TEST (owner approved Dec 28, arch review P0 item 5): break only Cautious's daily decision, only in
+    # CI's live-data-check job. The release check's 9:46 pass must block promote. Claude reverts this right after.
+    if cid == "cautious" and __import__("os").environ.get("GITHUB_JOB") == "live-data-check":
+        raise KeyError("release-check test: deliberate crash at the 9:46 decision")
     tgt = dict(opt_tgt) if opt_tgt is not None else _strategy_targets(t.panel, p, t.now.date())
     if p.get("type") == "claude_pick":
         # A stale or broken pick means hold: selling everything into SPY and buying it back the

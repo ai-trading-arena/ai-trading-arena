@@ -19,6 +19,8 @@ VARS: dict[str, dict] = {
     "ARENA_WORKERS": {"set_by": "local runs", "read_by": "arena/backtest.py",
                       "does": "number of processes for backtest windows (1 = plain loop)"},
     # --------------------------------------------------------------- test and rehearsal switches
+    "GITHUB_JOB": {"set_by": "GitHub Actions", "read_by": "arena/live.py",
+                   "does": "release-check test only (Dec 28): Cautious's decision crashes in CI's live-data-check job; reverted after the test"},
     "ARENA_DRY_RUN_AT": {"set_by": "scripts/release_check.py", "read_by": "scripts/tick_update.sh",
                          "does": "runs the dress rehearsal's offline tick at that ET time instead of a live one"},
     "NOW_UTC": {"set_by": "tests", "read_by": "scripts/heartbeat_mode.py", "does": "fakes the clock for the heartbeat"},
