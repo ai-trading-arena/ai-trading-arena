@@ -117,7 +117,8 @@ def test_every_card_fits_with_its_footer(tmp_path, monkeypatch):
             if name == "weekly":
                 assert got["dropped"] == [] and "Coming up" in pg.inner_text("body"), got   # a normal Saturday keeps every box
             if name == "weekly-overfull":
-                assert "1" in got["dropped"] and got["rows"] == 8, got   # Coming up goes first; the standings stay
+                n = len(json.loads((Path(__file__).resolve().parents[1] / "config" / "seasons" / "rehearsal.json").read_text())["competitors"])
+                assert "1" in got["dropped"] and got["rows"] == n, got   # Coming up goes first; every standings row stays
         b.close()
 
 

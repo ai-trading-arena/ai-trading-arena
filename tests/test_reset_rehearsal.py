@@ -6,6 +6,7 @@ clock and checks the result: every check must pass, and the source store must be
 The League runs on the stand-in roster (the roster file is empty), and the private-words guard runs with made-up words.
 """
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -43,7 +44,7 @@ def test_reset_rehearsal_on_a_practice_store(tmp_path, monkeypatch):
     assert v.failed == 0, "\n".join(x for x in v.lines if x.startswith("FAIL"))
     text = "\n".join(v.lines)
     for what in ("season-1: every account started at $100,000", "family-league: every account traded at its first decision",
-                 "rehearsal: all 8 accounts have their final result", "practice_record.json is frozen",
+                 f"rehearsal: all {len(json.loads((Path(__file__).resolve().parents[1] / 'config' / 'seasons' / 'rehearsal.json').read_text())['competitors'])} accounts have their final result", "practice_record.json is frozen",
                  "every account matches its trade ledger", "the Leaderboard opens on Season 1", "payouts:",
                  "Season 1 Moonshot bought a fresh option", "private-words guard", "the source store was not changed"):
         assert what in text, what

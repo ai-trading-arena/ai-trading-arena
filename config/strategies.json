@@ -134,7 +134,12 @@
         "MSTR"
       ],
       "max_margin_use": 0.85,
-      "bold": {"ref": 4.0, "power": 0.5, "min": 0.1, "max": 0.8}
+      "bold": {
+        "ref": 4.0,
+        "power": 0.5,
+        "min": 0.1,
+        "max": 0.8
+      }
     },
     "_doc": "Options convexity (Dec 21): a slice of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Bold play (adopted Dec 22, research 02): on each roll the call slice is sized by distance to the goal (premium_frac x (needed gain / 4) ^ 0.5, clipped to 10% to 80%): 75% at the start, 10% near $1M. Backtests price options with Black-Scholes from realized volatility plus spreads and option fees; live ticks snap to a real listed contract and use its bid/ask midpoint (model only when there is no sane quote)."
   },
@@ -364,5 +369,49 @@
     "lock_in": true,
     "lock_in_buffer": 1.01,
     "_doc": "Retired Dec 21: Moonshot without options (never reached $1M in any backtest). Kept for the record."
+  },
+  "bluechip": {
+    "type": "momentum",
+    "risk_on_pool": [
+      "KO",
+      "MCD",
+      "COST",
+      "MSFT",
+      "AAPL",
+      "GOOGL",
+      "TMO",
+      "GILD",
+      "REGN",
+      "VRTX",
+      "NVO",
+      "AVGO",
+      "AMZN"
+    ],
+    "risk_off_pool": [
+      "XLU",
+      "XLV",
+      "GLD",
+      "TLT",
+      "BIL"
+    ],
+    "top_n": 6,
+    "mom_windows": [
+      21,
+      63,
+      126
+    ],
+    "mom_weights": [
+      0.3,
+      0.4,
+      0.3
+    ],
+    "trend_sma": 150,
+    "vol_target": 0.6,
+    "max_gross": 1.0,
+    "max_weight": 0.25,
+    "cash_to_bil": true,
+    "trailing_stop": 0.15,
+    "rebalance_band": 0.05,
+    "_doc": "Real-money rules (owner asked Dec 28, research/17): never borrows, no leveraged or inverse funds, no options, shorts or crypto, at most 25% in any one stock. Each day it holds the 6 strongest of 13 large, steady companies that are above their 150-day trend line, weighted so calmer ones get more; when the market's trend breaks it moves to the strongest of utilities, health care, gold, long Treasuries or T-bills. Money it doesn't use waits in T-bills. A 15% safety net sells a stock that falls that far from its high."
   }
 }

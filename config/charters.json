@@ -104,5 +104,18 @@
       "SPY"
     ],
     "research": []
+  },
+  "bluechip": {
+    "family": "Real-money quality",
+    "goal": null,
+    "core": "Plays by real-money rules: owns a handful of large, steady companies while the market trends up, steps aside into defensive funds and T-bills when it doesn't, and never borrows.",
+    "may_use": [
+      "stocks (at most 25% each)",
+      "unleveraged ETFs",
+      "T-bills"
+    ],
+    "research": [
+      "17"
+    ]
   }
 }

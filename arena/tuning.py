@@ -24,9 +24,9 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date
+from datetime import datetime
 
-from . import config
+from . import calendar as cal, config
 
 SNAPSHOT = config.CONFIG_DIR / "strategies_week.json"
 CHANGELOG = config.ROOT / "reports" / "CHANGELOG.md"
@@ -99,12 +99,17 @@ def load_snapshot() -> dict:
     return json.loads(SNAPSHOT.read_text())
 
 
+def _today() -> str:
+    """New York's date, like every CHANGELOG line (Dec 28: the container's UTC date rolls over at 7 PM ET)."""
+    return datetime.now(cal.ET).date().isoformat()
+
+
 def snapshot(today: str | None = None) -> dict:
     snap = {"_doc": "Bot settings at the start of this tuning week, written by `python -m arena.tuning snapshot` "
                     "on Friday after the tuning commit. tests/test_tuning.py fails if a numeric setting in "
                     "strategies.json moves more than 25% from here (see arena/tuning.py), unless the bot is "
                     "listed in structural with a date and its CHANGELOG line.",
-            "taken": today or date.today().isoformat(),
+            "taken": today or _today(),
             "structural": [],
             "settings": bots(config.strategies())}
     SNAPSHOT.write_text(json.dumps(snap, indent=2) + "\n")
@@ -113,7 +118,7 @@ def snapshot(today: str | None = None) -> dict:
 
 def add_structural(bot: str, text: str, today: str | None = None) -> dict:
     snap = load_snapshot()
-    snap["structural"].append({"bot": bot, "date": today or date.today().isoformat(), "changelog": text})
+    snap["structural"].append({"bot": bot, "date": today or _today(), "changelog": text})
     SNAPSHOT.write_text(json.dumps(snap, indent=2) + "\n")
     return snap
 

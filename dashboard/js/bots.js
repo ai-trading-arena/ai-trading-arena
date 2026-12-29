@@ -298,6 +298,7 @@ export const LEARN_BY_BOT = {
   whale: ["Whale Watcher copies ", ["insider buying"], " and parks the rest in the ", ["S&P 500"], ". The test: do company bosses know something the market doesn't?"],
   crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
   claude: ["Claude's Pick is pure judgment, no fixed rules. Its diary puts each night's reasoning next to what happened the next day: does good-sounding reasoning win?"],
+  bluechip: ["Blue Chip shows what an ordinary account can do: no borrowing, no ", ["leveraged ETF", "leveraged funds"], ", just big, steady companies and a ", ["safety net"], ". The question: can careful stock picking beat the ", ["S&P 500"], " with smaller drops?"],
   sp500: ["The ", ["S&P 500"], " is the ", ["benchmark"], ": most professional investors fail to beat it over time."],
 };
 export function holdTable(rows) {

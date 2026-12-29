@@ -51,6 +51,13 @@
       "owner": "claude",
       "color_slot": 7
     },
+    "bluechip": {
+      "name": "Blue Chip",
+      "goal": null,
+      "strategy": "bluechip",
+      "owner": "claude",
+      "color_slot": 9
+    },
     "sp500": {
       "name": "S&P 500 (buy & hold)",
       "goal": null,

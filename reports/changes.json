@@ -148,5 +148,11 @@
     "bot": "whale",
     "what": "Tested its rules again on fuller price data (almost every insider-bought stock now has prices): lower and higher trading filters, company size, CEO and CFO buys, buys that are big for the company's size, ignoring investment funds, price floors and caps per stock. Kept its current rules.",
     "why": "None beat both the current rule and the S&P 500 in past markets. With the fuller data its insider picks trailed the S&P 500 since 2020, and taking in more small companies made it worse, not better. See research/W4-whale-watcher-full-prices.md."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "bluechip",
+    "what": "New bot: Blue Chip plays by real-money rules: six large, steady companies, no borrowing, no leverage, no options, and it steps aside into safer funds when the market's trend breaks.",
+    "why": "The owner asked for a bot built for the rivalry's Real-Money Cup. In past markets it beat the S&P 500 in about 55% of 3-month stretches, before and after 2020, with a much smaller worst drop. See research/17-bluechip-real-money.md."
   }
 ]
