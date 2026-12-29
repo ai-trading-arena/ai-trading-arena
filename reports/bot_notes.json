@@ -26,9 +26,9 @@
     "testing_next": "Leaving out shares insiders got in a company's IPO (tested Dec 27) made no real difference, so it keeps its rule. Next: whether buying only after the stock has dipped helps."
   },
   "crystal": {
-    "updated": "2026-12-28",
+    "updated": "2026-12-29",
     "thoughts": "A rough NFL weekend in practice cut its account by more than half: several big bets lost together. Its past-market tests bet far smaller than it does live, so they made it look much safer than it is.",
-    "testing_next": "Make its backtest bet the way it does live, then test a limit on the money riding on all open bets at once."
+    "testing_next": "Fix how its past-market history counts trading volume (it reads far smaller than live), so its backtest bets the way it does live; then test a limit on the money riding on all open bets at once."
   },
   "claude": {
     "updated": "2026-12-28",
