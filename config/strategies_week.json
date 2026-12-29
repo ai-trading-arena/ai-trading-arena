@@ -31,6 +31,11 @@
       "bot": "rebound",
       "date": "2026-12-28",
       "changelog": "Research 18: two candidate second Moonshot Cup entries added as research settings, in no season (owner decides): crypto_breakout (20-day high breakout in Bitcoin, Ether and Solana, recommended) and rebound (crash rebound in leveraged funds, rejected)"
+    },
+    {
+      "bot": "portable_alpha",
+      "date": "2026-12-29",
+      "changelog": "Research 21: portable alpha (33% in the 3x S&P 500 fund for market exposure, the rest in a trend sleeve on bonds, metals and oil) added as a research setting portable_alpha, in no season (owner decides)"
     }
   ],
   "settings": {

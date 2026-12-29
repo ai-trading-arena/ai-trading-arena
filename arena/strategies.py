@@ -204,7 +204,8 @@ def _registry() -> dict:
     on their own simulator in arena/predict.py."""
     return {"momentum": _momentum, "buy_hold": _fixed, "recipe": _fixed, "insider": insider_targets,
             "multi_asset": multi_asset_targets, "swing": swing_targets, "options_momentum": options_targets,
-            "crypto_breakout": crypto_breakout_targets, "rebound": rebound_targets, "claude_pick": _claude_pick}
+            "crypto_breakout": crypto_breakout_targets, "rebound": rebound_targets,
+            "portable_alpha": portable_alpha_targets, "claude_pick": _claude_pick}
 
 
 def target_series(panel: Panel, p: dict) -> list[dict]:
@@ -343,6 +344,12 @@ def _period(day: str, how: str):
 
 def band_for(p: dict, day: str, prev_day: str | None) -> float:
     """Rebalance band for this decision. Recipes only rebalance on their schedule."""
+    if p.get("type") == "portable_alpha":
+        # Back to target on the first decision of each refresh period; in between, only a big drift trades.
+        how = p.get("refresh", "weekly")
+        if prev_day is None or _period(day, how) != _period(prev_day, how):
+            return p.get("rebalance_band", 0.02)
+        return p.get("drift_band", 0.15)
     if p.get("type") != "recipe":
         return p.get("rebalance_band", 0.05)
     how = p.get("rebalance", "never")
@@ -1011,6 +1018,72 @@ def rebound_targets(panel: Panel, p: dict) -> list[dict]:
         if spare > 0.01:
             t["BIL"] = spare
         out.append(t)
+    return out
+
+
+# ---------------------------------------------------------------- portable alpha (research 21, Active Alpha Cup candidate)
+# Market exposure from a small slice, the rest working elsewhere: `beta` holds a leveraged S&P 500 fund sized to about
+# 1x the market (33% in the 3x UPRO is about 100% of the S&P 500), which frees the rest of the account for a `sleeve`:
+# any other strategy's settings (its targets, a fraction of an account, are scaled by `sleeve_frac`). Return is
+# roughly the S&P 500 plus the sleeve, minus the leveraged fund's costs. No sleeve: the freed money waits in T-bills.
+#   hedge:    an inverse fund (e.g. "SPXU") paired with the sleeve's funds so the sleeve adds little market exposure:
+#             the sleeve's risky weight R becomes R x L/(L+1) plus R/(L+1) in the L-times inverse fund.
+#   risk_off: the beta leg's replacement (e.g. {"BIL": 0.33}) while SPY closes below its `trend_sma`-day line.
+#   refresh:  "weekly" or "monthly": the book is set from the last close of each period and traded back to target
+#             on the first trading day of the next (band_for); in between only a drift past `drift_band` trades.
+def _inverse_lev(sym: str) -> float:
+    from . import config
+    return float(abs(config.sym_info(sym).get("leverage", 1) or 1))
+
+
+def _portable_alpha_book(p: dict, beta: dict, sleeve: dict, risk_off: bool) -> dict:
+    legs = dict(p["risk_off"]) if risk_off else dict(beta)
+    frac = p.get("sleeve_frac", max(0.0, 0.99 - sum(beta.values())))
+    sl = {k: v * frac for k, v in sleeve.items() if not k.startswith("_") and v > 0}
+    hedge = p.get("hedge")
+    if hedge:
+        lev = _inverse_lev(hedge)
+        risky = sum(v for k, v in sl.items() if k != "BIL")
+        sl = {k: (v if k == "BIL" else v * lev / (lev + 1)) for k, v in sl.items()}
+        if risky > 0:
+            sl[hedge] = sl.get(hedge, 0.0) + risky / (lev + 1)
+    out = dict(legs)
+    for k, v in sl.items():
+        out[k] = out.get(k, 0.0) + v
+    spare = 0.99 - sum(out.values())
+    if spare > 0.01:
+        out["BIL"] = out.get("BIL", 0.0) + spare
+    return {k: float(v) for k, v in out.items() if v > 1e-4}
+
+
+def _next_trading_day(day):
+    from datetime import timedelta
+    from . import calendar as cal
+    d = day.date() + timedelta(days=1)
+    while not cal.is_trading_day(d):
+        d += timedelta(days=1)
+    return pd.Timestamp(d)
+
+
+def portable_alpha_targets(panel: Panel, p: dict) -> list[dict]:
+    beta = {s: w for s, w in p["beta"].items() if s in panel.close.columns}
+    sp = p.get("sleeve")
+    sleeve = target_series(panel, sp) if sp else [{} for _ in panel.dates]
+    off = None
+    if p.get("risk_off") and "SPY" in panel.close.columns:
+        n = p.get("trend_sma", 200)
+        spy = panel.close["SPY"]
+        off = (spy < spy.rolling(n, min_periods=n).mean()).to_numpy()
+    key_of = _refresh_key(p.get("refresh", "weekly"))
+    dates = panel.dates
+    out, cur = [], {}
+    for i, day in enumerate(dates):
+        # A new book on the last close of each period (the trading calendar says which day is last), so it trades
+        # on the first day of the next period, the day band_for lets the whole book move back to its targets.
+        nxt = dates[i + 1] if i + 1 < len(dates) else _next_trading_day(day)
+        if i == 0 or key_of(nxt) != key_of(day):
+            cur = _portable_alpha_book(p, beta, sleeve[i], bool(off[i]) if off is not None else False)
+        out.append(dict(cur))
     return out
 
 
