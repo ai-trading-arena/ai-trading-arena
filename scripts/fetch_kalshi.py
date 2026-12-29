@@ -125,6 +125,14 @@ def main() -> None:
                 stopped_early = True
                 break
             candles = _candles(st, m, fails)
+            if PROBE and candles and fails.get("_vol_shown", 0) < 6:
+                # Volume check (Dec 29, backlog): the history's daily volumes look 100x smaller than live 24-hour
+                # volume. Print the market's own lifetime volume next to each candle's raw volume fields.
+                fails["_vol_shown"] = fails.get("_vol_shown", 0) + 1
+                raw_fields = [{k: c.get(k) for k in c if "volume" in k or "interest" in k} for c in candles[-3:]]
+                print(f"volume check {m['ticker'][:40]}: market volume {m.get('volume')}, "
+                      f"sum of candle volume {sum(_num(c, 'volume') for c in candles):.0f} over {len(candles)} candles, "
+                      f"last 3 candles {raw_fields}")
             if not candles or sum(_num(c, "volume") for c in candles) < MIN_VOLUME:
                 continue
             seen_markets += 1
