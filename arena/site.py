@@ -751,6 +751,31 @@ def _backtest_view(r: dict) -> dict:
     return out
 
 
+# What a finished practice run no longer needs in summary.json once a real season has started (Dec 29: the two official
+# seasons would otherwise push the file past its 150 KB budget). The website hides those runs then (ui.js visibleRaces);
+# standings fields stay, each player's own detail file stays, and the practice wrap-up has its own file.
+_PRACTICE_HEAVY = ("spark", "positions", "daily", "stress", "last_targets", "costs", "tax", "recipe", "ideas", "change",
+                   "stop_watch")
+_PRACTICE_HEAVY_SEASON = ("board", "coming_up", "award_race")
+
+
+def slim_finished_practice(summary: dict, now: datetime) -> dict:
+    """A copy of summary with finished practice runs cut to their standings, once any non-practice season has started."""
+    def t(x):
+        return datetime.fromisoformat(x)
+    ss = summary.get("seasons") or []
+    real_started = any(s.get("mode") in ("official", "family") and t(s["start"]) <= now for s in ss)
+    gone = {s["id"] for s in ss if real_started and s.get("mode") == "rehearsal" and t(s["end"]) < now}
+    if not gone:
+        return summary
+    seasons_out = [{**{k: v for k, v in s.items() if k not in _PRACTICE_HEAVY_SEASON},
+                    "competitors": [{k: v for k, v in c.items() if k not in _PRACTICE_HEAVY} for c in s["competitors"]],
+                    "slim": True} if s["id"] in gone else s for s in ss]
+    moves = summary.get("moves")
+    return {**summary, "seasons": seasons_out,
+            **({"moves": {k: v for k, v in moves.items() if k not in gone}} if isinstance(moves, dict) else {})}
+
+
 def _combined_views(built: list[dict]) -> list[dict]:
     """'All players' views: a family season shown together with the bot season it runs beside."""
     by_id = {s["id"]: s for s in built}
@@ -1542,7 +1567,8 @@ def build(tick_report: dict | None = None) -> dict:
     out["league_profiles"] = share_profiles(out["seasons"])
     # The bots' change logs (14 KB) go to their own file, which only the Bots tab and the monthly card read (Dec 29).
     store.write_site("bot_changes.json", {cid: b["changes"] for cid, b in out["bots"].items()})
-    store.write_site("summary.json", {**out, "bots": {cid: {k: v for k, v in b.items() if k != "changes"} for cid, b in out["bots"].items()}})
+    store.write_site("summary.json", slim_finished_practice(
+        {**out, "bots": {cid: {k: v for k, v in b.items() if k != "changes"} for cid, b in out["bots"].items()}}, now))
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     pv = _guarded("the Season 1 preview could not be built ({e})", preview, s1)
     if pv:
