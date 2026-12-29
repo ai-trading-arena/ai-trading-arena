@@ -420,7 +420,7 @@ export async function renderFamily() {
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     progressStrip(live),
     weekCard(live, players, bench),
-    comingPanel(live, players),
+    ...[comingPanel(live, players)].filter(Boolean),
     raceBox,
     ...rivalryPanels(live), bd && crowns(live, bd),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.

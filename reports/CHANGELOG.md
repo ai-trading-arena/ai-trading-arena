@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-28: Fixes: The League tab printed "null" when no player had earnings coming up (a bad push that slipped past the website check; the website check caught it, the push command didn't stop). Real-Money bots behind the S&P 500 now read "behind S&P 500" instead of "not eligible", and the unawarded cup reads "up for grabs".
 - 2026-12-28: League "Coming up this week" (L12): earnings dates for stocks players hold, plus Fed and inflation-report days, in a panel on The League tab and a line on each card. New nightly step scripts/fetch_earnings.py writes data/earnings.json (dates only, read-only public calendar; a failed lookup keeps the old date).
 - 2026-12-28: League card for p01 filled in (tagline, intro, rule name, sign-off and emoji labels on its holdings); it had only its emblem because it joined without an intro message.
 - 2026-12-28: Our Season 1 cup declaration is now in the public summary.json (`cup_entry`: team, bot to bucket roster, fill model), as the rivals' rules ask by Jan 3. arena.freeze now dates approvals in New York time, like arena.tuning.

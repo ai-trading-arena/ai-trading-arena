@@ -186,7 +186,7 @@ function heroLine(cup, teams, started, out) {
   const bonus = won.filter(c => String(c.key).startsWith("bonus_")).length;
   if (bonus) names.push(bonus === 2 ? "both depth bonuses" : "a depth bonus");
   const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
-  const rm = cupOf(cup, "real_money"), off = rm && !(rm.winners || []).length ? " The Real-Money Cup's 3 points are not awarded yet: no Real-Money bot beats the S&P 500." : "";
+  const rm = cupOf(cup, "real_money"), off = rm && !(rm.winners || []).length ? " The Real-Money Cup's 3 points are up for grabs until a Real-Money bot passes the S&P 500." : "";
   return `${lead} leads with ${fmtPts(p(lead))} of ${out}` + (list ? `, ahead on ${list}.` : ".") + off;
 }
 // ---------------------------------------------------------------- the team x cup grid
@@ -235,13 +235,13 @@ function cupRow(key, cup, teams, s, started) {
   const gap = order.length > 1 ? (rm ? `${order[0].t.name} ahead, score ${val(order[0].e).toFixed(2)} to ${val(order[1].e).toFixed(2)}.`
     : `${order[0].t.name} ahead by ${usd(Math.abs(order[0].e.at - order[1].e.at))}.`) : "";
   const call = !started ? "Scored from the opening bell." : !cup ? "Scored at the next scoreboard update."
-    : win.length > 1 ? `Tied: ${win.join(" and ")} split it.` : win.length ? gap || `${win[0]} unopposed so far.` : rm ? "Not awarded yet: no Real-Money bot beats the S&P 500." : "Not awarded yet.";
+    : win.length > 1 ? `Tied: ${win.join(" and ")} split it.` : win.length ? gap || `${win[0]} unopposed so far.` : rm ? "Up for grabs: the first Real-Money bot to pass the S&P 500 takes the lead." : "Not awarded yet.";
   return el("div", { class: "cg-row", role: "row" }, rowHead(m.title, m.pts, m.how, call, m.emoji), teams.map((t, i) => {
     const lead = win.includes(t.name), pts = m.pts / Math.max(1, win.length);
     if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
     if (!ent[i].length) return cell(t, false, 0, el("span", { class: "small muted" }, "No bot entered"));
     return cell(t, lead, pts, el("ul", { class: "cg-bots" }, ent[i].map(e => {
-      const v = val(e), label = !started ? "not started" : rm ? (v !== null ? `score ${v.toFixed(2)}` : e.beats_sp ? "no daily curve yet" : "not eligible") : pct(e.r);
+      const v = val(e), label = !started ? "not started" : rm ? (v !== null ? `score ${v.toFixed(2)}` : e.beats_sp ? "no daily curve yet" : "behind S&P 500") : pct(e.r);
       const bar = rm ? el("span", { class: "cb rm" + (v === null ? " out" : ""), role: "img", "aria-label": `${e.bot}: ${label}` },
           v === null ? null : el("i", { style: `width:${Math.max(2, v / top * 100)}%;background:var(--series-${t.i + 1})` }))
         : el("span", { class: "cb", role: "img", "aria-label": `${e.bot}: ${label}` },
