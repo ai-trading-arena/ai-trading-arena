@@ -5,6 +5,19 @@ _Done items moved to research/DONE.md (Dec 28, backlog A4): this file keeps open
 
 Worked top to bottom by the builder whenever there is spare capacity. One commit per item.
 
+## Loose ends from Dec 28 (rivalry, goals, League, war room)
+- [ ] **Dec 29: rival name and cup grid.** Our saved copy of Zero-Day Alpha's scoreboard predates the rename (cached as "Gemini", no cup). After the next tick fetches it, check the Leaderboard grid fills in and every page says Zero-Day Alpha.
+- [ ] **By Jan 3: map the rivals' declared buckets.** When Zero-Day Alpha (and Portfolio TBD) publish a `bucket` per bot, check the cup grid, the scorer and the war room read them; until then the war room's buckets for them are guesses. Add Portfolio TBD's scoreboard address to config/rivals.json when it arrives (move it out of `pending_rivals`).
+- [ ] **League standings arrows show "new" for 5 of 8 players** who have been in since Dec 21 (only players with a close on the previous day get an arrow). Check against live data after the next tick; likely a missing close for players whose first trade came later.
+- [ ] **summary.json size, checked on real data.** The real file is ~147 KB of its 150 KB budget, but tests/test_budgets.py only measures the dry-run sample. Add a size line to the health check or monitor (warn over 140 KB). Item 10 of the Dec 29 cleanup (League profiles repeated in two seasons, ~20 KB) should bring it well under.
+- [ ] **War room refresh.** scripts/warroom_data.py builds its numbers; nothing runs it yet. Add a step to the nightly Claude session (skill arena-nightly) that runs it on the fresh site JSON and uploads the CSVs to the private war room, and refreshes the notes when standings change. HODL My Beer appears there after the first refresh.
+- [ ] **One gate-and-push script.** Dec 28 a push went out with the website check failing because a heredoc split the shell chain. Add scripts/ship.sh: pytest, ui_smoke, security_check, freeze, roster_check, rebase, pytest again, push, all-or-nothing; skills and docs call it instead of hand-written chains.
+- [ ] **Release check: keep a forced-trade case.** Dec 28 the release-check test stopped requiring a trade at 9:46 (real-quote options made the sample morning quiet). Add one scenario that must trade (e.g. a fresh account), so the check still proves an order path end to end.
+- [ ] **HODL My Beer on weekends (research, after Jan 4).** Like the backtest, the live tick decides only on stock-market days, so a Saturday crypto breakout waits until Monday. Test whether deciding on weekends (crypto trades 24/7) would have changed research/18's results before changing anything.
+- [ ] **Share image when the roster changes.** Run `python scripts/make_og.py` whenever a bot joins, leaves or changes cup (add to the arena-season skill's checklist).
+- [ ] **First Saturday card with 10 bots (Jan 9).** The weekly card now puts Learn and Coming up side by side to fit 10 standings rows; check the real one before 10 AM.
+- [ ] **War room page check.** The last edits (points rows, backups, our moves) were made while the page wasn't on screen, so its own check hasn't run on them: open it once and confirm.
+
 ## Open, most important first (updated Dec 21)
 
 - [ ] **League tier 2 (owner, Dec 24; switch on at a monthly change, Feb 1 or Mar 1):** selling options (covered calls and cash-secured puts first, then naked calls and puts with real margin rules; `option_legs` entries get `"side": "sell"`), spreads, straddles and strangles as one order with combined margin, limit, stop-loss and take-profit orders checked each tick (the reserved `orders` field), and prediction-market slices through arena/predict.py with the kid-friendly filter.
