@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
+import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
@@ -135,10 +135,10 @@ export function renderCards() {
       el("div", { class: "name" }, key(c), avatar(c), shortName(c)),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
-      el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
+      el("div", { class: "chg " + tone(c.return_pct || 0, 0.00005, "flat") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         vsBench !== null ? el("span", { class: "muted" }, ` · ${vsSP(vsBench)}`) : null),
       rb ? el("div", { class: "vs-rival small" }, `vs ${rb.t.name}'s best (${rb.e.bot}): `,
-        el("b", { class: Math.abs(gap) < 0.5 ? "" : gap > 0 ? "up" : "down" }, Math.abs(gap) < 0.5 ? "even" : (gap > 0 ? "+" : "-") + usdK(Math.abs(gap)))) : null,
+        el("b", { class: tone(gap, 0.5) }, Math.abs(gap) < 0.5 ? "even" : (gap > 0 ? "+" : "-") + usdK(Math.abs(gap)))) : null,
       grouped ? quietGoal(c) : goalBlock(c),
       grouped ? null : oddsBar(c),
       diaryLine(c),
@@ -161,7 +161,7 @@ export function renderCards() {
   const line = c => el("li", {}, el("button", { class: "house-row" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
     key(c), el("span", { class: "hr-name" }, avatar(c), shortName(c), c.benchmark ? el("span", { class: "chip" }, "the yardstick") : c.pending ? el("span", { class: "chip" }, "joins Jan 4") : null),
     el("span", { class: "hr-v" }, c.pending ? "$100,000" : usd(c.after_tax)),
-    c.pending ? el("span", { class: "hr-c muted" }, "in research") : el("span", { class: "hr-c " + (Math.abs(c.return_pct || 0) < 0.00005 ? "" : c.return_pct > 0 ? "up" : "down") }, pctFine(c.return_pct || 0)),
+    c.pending ? el("span", { class: "hr-c muted" }, "in research") : el("span", { class: "hr-c " + tone(c.return_pct || 0, 0.00005) }, pctFine(c.return_pct || 0)),
     el("span", { class: "hr-s muted small" }, c.benchmark ? "Buys and holds. Every bot is measured against it." : c.pending ? "" : bench && bench.started ? vsSP(c.after_tax - bench.after_tax) : "")));
   const houseBox = house.length ? el("section", { class: "cgroup house", "aria-label": "Not in the cup" }, el("h3", {}, "Not in the cup: house bots and the yardstick"),
     el("p", { class: "muted small" }, "They race on this site only. Tap one for its profile."), el("ul", { class: "house-list" }, house.map(line))) : null;
@@ -233,7 +233,7 @@ export function openDetail(c) {
     body.push(el("h3", {}, "Positions"), c.positions.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["Symbol", "Qty", "Price", "Value", "Weight", "Unrealized"].map(h => el("th", {}, h)))),
       el("tbody", {}, c.positions.map(p => el("tr", {}, el("td", {}, p.sym), el("td", {}, p.qty), el("td", {}, usdPx(p.price)), el("td", {}, usd(p.value)),
-        el("td", {}, (p.weight * 100).toFixed(1) + "%"), el("td", { class: p.unrealized >= 0 ? "up" : "down" }, usd(p.unrealized)))))))
+        el("td", {}, (p.weight * 100).toFixed(1) + "%"), el("td", { class: tone(p.unrealized) }, usd(p.unrealized)))))))
       : el("p", { class: "muted" }, "All cash."));
     const d = state.details[state.season.id + "/" + c.id];
     const trades = (d && d.trades) || [];
@@ -242,7 +242,7 @@ export function openDetail(c) {
     body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
       el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
       el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, isPayout(x) ? "PAYOUT" : x.side), el("td", {}, x.sym), el("td", {}, qtyFmt(x.qty)),
-        el("td", {}, usdPx(x.price)), el("td", {}, usd(x.fees, 2)), el("td", { class: (x.gain || 0) >= 0 ? "up" : "down" }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
+        el("td", {}, usdPx(x.price)), el("td", {}, usd(x.fees, 2)), el("td", { class: tone(x.gain || 0) }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
       : el("p", { class: "muted" }, "No trades yet."));
   }
   document.getElementById("detail-body").replaceChildren(...body);
@@ -375,7 +375,7 @@ export function renderHero() {
   const lead = ranked[0], beat = bench ? ranked.filter(c => !c.benchmark && c.after_tax > bench.after_tax).length : 0;
   box.replaceChildren(el("div", { class: "hero-main" }, el("small", {}, "Leader"),
       el("div", { class: "hero-num" }, `${avatarText(lead)} ${usd(lead.after_tax)}`),
-      el("p", {}, el("b", {}, lead.name), ` ${pctFine(lead.return_pct)} since the start`, lead.day_change != null ? [", ", el("span", { class: lead.day_change >= 0 ? "up" : "down" }, `${pct(lead.day_change)} today`)] : null, " (after tax)")),
+      el("p", {}, el("b", {}, lead.name), ` ${pctFine(lead.return_pct)} since the start`, lead.day_change != null ? [", ", el("span", { class: tone(lead.day_change) }, `${pct(lead.day_change)} today`)] : null, " (after tax)")),
     el("div", { class: "hero-side" }, el("small", {}, "Bots beating the S&P 500"), el("b", { class: "hero-mid" }, `${beat} of ${ranked.filter(c => !c.benchmark).length}`),
       bench ? el("p", { class: "muted small" }, `S&P 500: ${pctFine(bench.return_pct)} after tax`) : null));
 }
@@ -472,7 +472,7 @@ export function weeksPanel(season, title) {
         el("details", {}, el("summary", { class: "small" }, "Everyone's week"),
           el("ul", { class: "wk-bars" }, sorted.map(([id, v]) => el("li", {}, el("span", { class: "small" }, nm(id)),
             el("span", { class: "wbar" + (v < 0 ? " neg" : "") }, el("span", { style: `width:${Math.round(Math.abs(v) / top * 100)}%` })),
-            el("span", { class: "small " + (v >= 0 ? "up" : "down") }, pct(v)))))));
+            el("span", { class: "small " + tone(v) }, pct(v)))))));
     })));
   return box;
 }
@@ -510,7 +510,7 @@ export function seasonMoves(season) {
   return out.sort((a, b) => b.ms - a.ms);
 }
 const shortName = c => c.name.replace(" (buy & hold)", "");
-const money = v => el("span", { class: v >= 0 ? "up" : "down" }, (v >= 0 ? "+" : "") + usd(v));
+const money = v => el("span", { class: tone(v) }, (v >= 0 ? "+" : "") + usd(v));
 // One tick of one bot, several moves, in one plain line: bets won and lost with their dollars, then trades.
 export function tickLine(list, c) {
   const won = list.filter(x => (x.reason || "").toLowerCase() === "settled: won"), lost = list.filter(x => (x.reason || "").toLowerCase() === "settled: lost");
@@ -607,7 +607,7 @@ export function openQuick(c) {
       el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, p.tagline || "")),
       el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
     el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
-      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: tone(c.return_pct || 0) }, pctFine(c.return_pct || 0))),
       el("div", {}, el("small", {}, "Goal"), el("b", {}, c.goal ? usdK(c.goal) : "Beat the S&P"))),
     // Plain words first (UX review P2-11): the short bio, not the charter text or the change log (those are on the profile).
     el("h3", {}, "How it plays"), el("p", {}, p.bio || ch.core || ""),
@@ -636,8 +636,8 @@ function openPlayer(c) {
       el("div", {}, el("h2", {}, c.name), el("p", { class: "muted" }, (c.profile && (c.profile.tagline || c.profile.style)) || "League player: a family member's own portfolio")),
       el("button", { class: "q-close", "aria-label": "Close", onclick: () => dlg.close() }, "✕")),
     el("div", { class: "bot-stats" }, el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
-      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: (c.return_pct || 0) >= 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
-      el("div", {}, el("small", {}, "vs the S&P 500"), el("b", { class: gap == null || Math.abs(gap) < 0.5 ? "" : gap > 0 ? "up" : "down" },
+      el("div", {}, el("small", {}, "Change after tax"), el("b", { class: tone(c.return_pct || 0) }, pctFine(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "vs the S&P 500"), el("b", { class: gap == null ? "" : tone(gap, 0.5) },
         gap == null ? "Not started" : Math.abs(gap) < 0.5 ? "Even" : (gap > 0 ? "+" : "-") + usdK(Math.abs(gap))))),
     c.profile && c.profile.latest ? [el("h3", {}, "Latest from Claude"), el("p", {}, c.profile.latest.text, el("span", { class: "muted small" }, ` (${fmtDate(c.profile.latest.date + "T12:00:00")})`))] : null,
     c.profile && c.profile.intro ? [el("h3", {}, "Their intro to the family"), el("div", { class: "intro" }, richLines(c.profile.intro))] : null,

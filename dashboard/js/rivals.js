@@ -2,7 +2,7 @@
    tug-of-war rope. Two or more: a podium. Their scoreboards are fetched on our side (arena/rivals.py) into
    data/rivals.json, which has passed the private-words guard; this page never calls another site. Even so, only
    plain fields are read: ids are short tokens, numbers must be finite, names are text (set via textContent). */
-import { el, getJSON, nyToday, pct, persona, state, svg, usd } from "./ui.js";
+import { tone, el, getJSON, nyToday, pct, persona, state, svg, usd } from "./ui.js";
 import { loadHistory, loadRivals } from "./cup.js";
 
 const EVEN = 0.0005, MEDALS = ["🥇", "🥈", "🥉"], RANKS = ["1st", "2nd", "3rd", "4th"];
@@ -12,7 +12,7 @@ const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().sli
 const okId = v => typeof v === "string" && /^[a-z0-9_-]{1,30}$/i.test(v);
 const day = s => (typeof s === "string" && /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0, 10) : null);
 const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-const cls = v => (Math.abs(v) < EVEN ? "" : v > 0 ? "up" : "down");
+const cls = v => tone(v, EVEN);
 const pts = v => `${Math.abs(v * 100).toFixed(1)} point${Math.abs(v * 100).toFixed(1) === "1.0" ? "" : "s"}`;
 const dot = t => el("i", { class: "team-dot", style: `background:var(--series-${t.i + 1})`, "aria-hidden": "true" });
 

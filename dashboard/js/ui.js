@@ -34,7 +34,9 @@ export const laneK = (v, start = 100000) => {
   return usd(k, k % 1 ? 1 : 0) + "K";
 };
 // A dollar change with its sign; .up/.down add the ▲/▼ (style.css).
-export const chg = (v, d = 0) => el("span", { class: Math.abs(v) < 0.5 ? "" : v > 0 ? "up" : "down" }, (v >= 0.5 ? "+" : "") + usd(v, d));
+// Up/down color class: "up" at zero or above, "down" below; with `eps`, anything closer to zero than that is `flat`.
+export const tone = (v, eps = 0, flat = "") => eps && Math.abs(v) < eps ? flat : v >= 0 ? "up" : "down";
+export const chg = (v, d = 0) => el("span", { class: tone(v, 0.5) }, (v >= 0.5 ? "+" : "") + usd(v, d));
 // A gap in dollars against the S&P 500, never "-$0".
 // A League player's gap to the S&P 500 since the player's own first day (sp_base, Dec 25), in dollars.
 export const vsSpFair = (c, bench) => c.after_tax - (c.sp_base ? c.after_tax / (1 + (c.return_pct || 0)) * bench.after_tax / c.sp_base : bench.after_tax);

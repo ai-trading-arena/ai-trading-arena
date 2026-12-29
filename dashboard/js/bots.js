@@ -1,5 +1,5 @@
 /* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
-import { SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, fmtWDay, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
+import { tone, SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, fmtWDay, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
 import { allocationBar, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash, showTab } from "./router.js";
 import { renderMoves } from "./leaderboard.js";
@@ -117,7 +117,7 @@ export async function renderBots() {
           try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; } catch { b.textContent = url; } setTimeout(() => { b.textContent = "Copy link"; }, 2500); } }, "Copy link"))),
     el("div", { class: "bot-stats" },
       el("div", {}, el("small", {}, "Value after tax"), el("b", {}, usd(c.after_tax))),
-      el("div", {}, el("small", {}, "Change"), el("b", { class: Math.abs(c.return_pct || 0) < 0.00005 ? "" : c.return_pct > 0 ? "up" : "down" }, pctFine(c.return_pct || 0))),
+      el("div", {}, el("small", {}, "Change"), el("b", { class: tone(c.return_pct || 0, 0.00005) }, pctFine(c.return_pct || 0))),
       !c.goal && !c.benchmark && bench && c.started ? el("div", {}, el("small", {}, "vs the S&P 500"), el("b", {}, chg(c.after_tax - bench.after_tax))) : null,
       el("div", {}, el("small", {}, "Rank"), el("b", {}, rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "Not started"))),
     el("div", { class: "hero-odds" }, oddsBar(c)));
@@ -125,7 +125,7 @@ export async function renderBots() {
   const st_ = c.stress, sp = st_ ? Math.abs(st_.pct) : 0;
   const stressBox = st_ ? el("section", { class: "panel stress" }, el("h3", {}, "🧪 What if the S&P 500 fell 10% tomorrow?"),
     el("p", {}, sp < 0.01 ? `${c.name} would barely move: it's sitting mostly in cash or T-bills.`
-      : [`${c.name} would ${st_.pct < 0 ? "lose" : "gain"} about `, el("b", { class: st_.pct < 0 ? "down" : "up" }, `${Math.round(sp * 100)}% (${usd(Math.abs(st_.dollars))})`),
+      : [`${c.name} would ${st_.pct < 0 ? "lose" : "gain"} about `, el("b", { class: tone(st_.pct) }, `${Math.round(sp * 100)}% (${usd(Math.abs(st_.dollars))})`),
         sp > 0.15 ? ", more than the market itself, because of borrowed money, 3x funds or options." : sp < 0.07 ? ", less than the market, because some of its money is in safer things." : ", about as much as the market."]),
     el("p", { class: "muted small" }, "An estimate from how each holding moved with the S&P 500 over the last year. Real crashes can be worse.")) : null;
   // How it trades (personalities.json, checked by tests/test_strategy_text.py), then its charter.
@@ -213,7 +213,7 @@ function pickDiary(rows) {
   const order = Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
   const col = s => s === "cash" ? "var(--series-ctx)" : SEG[order.indexOf(s) % SEG.length];
   const nm = s => s === "cash" ? "Cash" : s === "BIL" ? "T-bills (BIL)" : `${(symInfo(s) || [s])[0]} (${s})`;
-  const move = v => el("b", { class: Math.abs(v) < 0.00005 ? "" : v > 0 ? "up" : "down" }, pctFine(v));   // .up/.down add the arrow
+  const move = v => el("b", { class: tone(v, 0.00005) }, pctFine(v));   // .up/.down add the arrow
   const card = r => {
     const mix = Object.entries(r.w).sort((a, b) => b[1] - a[1]), cash = 1 - mix.reduce((a, [, w]) => a + w, 0);
     if (cash > 0.005) mix.push(["cash", cash]);

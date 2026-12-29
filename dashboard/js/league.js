@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -35,14 +35,14 @@ function weekCard(live, players, bench) {
   const joinedSince = c => { const d = state.details[live.id + "/" + c.id], p0 = d && d.curve && d.curve[0]; return !base || (p0 && p0[0].slice(0, 10) > base); };
   const move = r => { if (level || joinedSince(r.c)) return null; const i = rankThen.indexOf(r) - rankNow.indexOf(r);
     const n = Math.abs(i), word = `${n} place${n > 1 ? "s" : ""}`;
-    return i ? el("span", { class: "muted", title: `${i > 0 ? "up" : "down"} ${word} since a week ago` }, " (", el("span", { class: i > 0 ? "up" : "down" }, word), ")") : null; };
+    return i ? el("span", { class: "muted", title: `${i > 0 ? "up" : "down"} ${word} since a week ago` }, " (", el("span", { class: tone(i) }, word), ")") : null; };
   return el("section", { class: "panel week-card" },
     el("div", { class: "week-top" }, el("h2", {}, "This week in The League"),
       el("span", { class: "muted small" }, base ? `${fmtDate(base + "T12:00:00")} to ${fmtDate(last + "T12:00:00")}` : `Through ${fmtDate(last + "T12:00:00")}`)),
     el("p", { class: "week-head" }, headline),
     el("ol", { class: "podium" }, rankNow.slice(0, 3).map((r, i) => el("li", {},
       el("span", { class: "medal", "aria-hidden": "true" }, ["🥇", "🥈", "🥉"][i]), el("b", {}, who(r.c)), move(r),
-      el("span", { class: "muted" }, ` ${usd(r.now)} · `), el("span", { class: r.d >= 0 ? "up" : "down" }, `${money(r.d)} this week`)))),
+      el("span", { class: "muted" }, ` ${usd(r.now)} · `), el("span", { class: tone(r.d) }, `${money(r.d)} this week`)))),
     el("ul", { class: "week-facts" },
       top.d > 0 ? el("li", {}, "🚀 Top mover: ", el("b", {}, who(top.c)), ` ${money(top.d)} (${pctFine(top.p)})`) : null,
       low !== top && low.d < 0 ? el("li", {}, "🧊 Rough week: ", el("b", {}, who(low.c)), ` ${money(low.d)}. Next week is a new week.`) : null,
@@ -95,7 +95,7 @@ function botsCorner(live, players) {
     bestP ? el("p", { class: "bc-duel" }, "Best bot ", el("b", {}, rows[0].c.name), ` ${pctFine(rows[0].r)} vs best player `, el("b", {}, bestP.c.name), ` ${pctFine(bestP.r)}: `,
       el("b", {}, bestP.r > rows[0].r ? "the family wins this round." : "the bots win this round.")) : null,
     el("ul", { class: "bc-list" }, rows.map(({ c, r }) => el("li", {},
-      el("span", { class: "bc-name" }, avatar(c), " ", c.name), el("span", { class: r >= 0 ? "up" : "down" }, pctFine(r)),
+      el("span", { class: "bc-name" }, avatar(c), " ", c.name), el("span", { class: tone(r) }, pctFine(r)),
       diary && diary.lines && diary.lines[c.id] ? el("span", { class: "bc-say muted" }, `"${diary.lines[c.id]}"`) : null))));
 }
 
@@ -113,7 +113,7 @@ function standings(live, bd, bench, off, bestBot) {
       el("span", { class: "lg-rk" }, r.rank), el("b", { class: "lg-nm" }, who(r.c), r.rank === 1 ? el("span", { role: "img", "aria-label": "leading" }, " 👑") : null),
       el("span", { class: "lg-ret " + (r.c.return_pct > 0 ? "up" : r.c.return_pct < 0 ? "down" : "") }, pctFine(r.c.return_pct || 0)),
       el("span", { class: "lg-sp muted" }, r.vs_sp == null ? "" : vsSP(r.vs_sp)),
-      el("span", { class: "lg-mv " + (r.move > 0 ? "up" : r.move < 0 ? "down" : "muted"), title: "places moved since the previous close" },
+      el("span", { class: "lg-mv " + tone(r.move, 0.5, "muted"), title: "places moved since the previous close" },
         r.move == null ? "new" : r.move ? Math.abs(r.move) : "=")))),
     ln.length ? el("p", { class: "lg-quip" }, "🎙️ ", ln[0]) : null,
     ln.length > 1 ? el("ul", { class: "lg-since" }, el("li", { class: "muted" }, bd.prev ? `Since the ${fmtWDay(bd.prev + "T12:00:00")} close:` : "Lately:"), ln.slice(1).map(t => el("li", {}, t))) : null,
@@ -132,7 +132,7 @@ function changeLine(ch) {
   if (!ch) return null;
   const on = fmtDate(ch.effective + "T12:00:00");
   return el("p", { class: "fam-change" }, el("b", {}, ch.since == null ? `🔁 Switching on ${on}: ` : `🔁 Changed ${on}: `), recipeWords(ch.words) || "a new recipe", ch.was ? el("span", { class: "muted" }, ` Was: ${recipeWords(ch.was)}`) : "",
-    ch.since == null ? "" : [" Since then ", el("span", { class: ch.since >= 0 ? "up" : "down" }, pctFine(ch.since)), ch.sp == null ? "" : ` vs the S&P 500's ${pctFine(ch.sp)}`, "."]);
+    ch.since == null ? "" : [" Since then ", el("span", { class: tone(ch.since) }, pctFine(ch.since)), ch.sp == null ? "" : ` vs the S&P 500's ${pctFine(ch.sp)}`, "."]);
 }
 
 // Built-in rivalries (backlog L4, Dec 28): pairs from reports/league_profiles.json, like Hype Hunter (shorts five
@@ -147,7 +147,7 @@ function rivalryPanels(live) {
     const pos = 50 + Math.max(-44, Math.min(44, gap / (start * 0.05) * 44));   // a $5,000 gap pulls the rope all the way
     const side = (c, right) => el("div", { class: "riv-side" + (right ? " r" : "") },
       el("span", { class: "riv-emblem", "aria-hidden": "true" }, (c.profile && c.profile.emblem) || ""), el("b", {}, c.name),
-      el("span", { class: week(c) >= 0 ? "up" : "down" }, `${money(week(c))} this week`),
+      el("span", { class: tone(week(c)) }, `${money(week(c))} this week`),
       Math.abs(week(c) - season(c)) >= 1 ? el("span", { class: "muted small" }, `${money(season(c))} so far`) : null);
     const lead = Math.abs(gap) < 1 ? "Dead even." : `${gap > 0 ? a.name : b.name} is ahead by ${usd(Math.abs(gap))}.`;
     return el("section", { class: "panel rivalry" }, el("h3", {}, `⚔️ ${r.title || "Rivalry"}`),
@@ -183,15 +183,14 @@ function heatStrip(all, name) {
   const icon = p => { const m = name(p.sym).match(/^([^\p{L}\p{N}\s]+)\s/u); return m ? m[1] : ""; };
   // Each tile: its emoji (the holdings list below pairs it with the name) or ticker, and the week's move when it fits.
   const label = p => { const w = Math.abs(p.weight), tag = icon(p) || p.sym.replace("-USD", "");
-    if (w >= 0.05) return [el("span", { class: "ht-n" }, tag), el("span", { class: "ht-p" }, pc(p.week))];   // % hides when narrow (CSS)
+    if (w >= 0.05) return [el("span", { class: "ht-n" }, tag), el("span", { class: "ht-p" }, pct(p.week))];   // % hides when narrow (CSS)
     return w >= 0.05 ? el("span", { class: "ht-n" }, tag) : ""; };
-  const pc = v => Math.abs(v) < 0.0005 ? "0.0%" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
   const sorted = [...wk].sort((a, b) => b.week - a.week), best = sorted[0], worst = sorted[sorted.length - 1];
   return el("div", { class: "heat" },
-    el("div", { class: "heat-strip", role: "img", "aria-label": "This week, holding by holding: " + wk.map(p => `${name(p.sym).split(":")[0]} ${pc(p.week)}`).join(", ") },
-      wk.map(p => el("span", { class: "heat-tile", style: `flex:${Math.abs(p.weight)} 1 0;background:${tone(p.week)}`, title: `${name(p.sym).split(":")[0]}: ${pc(p.week)} this week` }, label(p)))),
-    el("p", { class: "heat-note small" }, "This week: best ", el("b", {}, name(best.sym).split(":")[0]), best.short ? " (short)" : "", ` ${pc(best.week)}`,
-      worst.week < best.week ? [" · worst ", el("b", {}, name(worst.sym).split(":")[0]), worst.short ? " (short)" : "", ` ${pc(worst.week)}`] : null),
+    el("div", { class: "heat-strip", role: "img", "aria-label": "This week, holding by holding: " + wk.map(p => `${name(p.sym).split(":")[0]} ${pct(p.week)}`).join(", ") },
+      wk.map(p => el("span", { class: "heat-tile", style: `flex:${Math.abs(p.weight)} 1 0;background:${tone(p.week)}`, title: `${name(p.sym).split(":")[0]}: ${pct(p.week)} this week` }, label(p)))),
+    el("p", { class: "heat-note small" }, "This week: best ", el("b", {}, name(best.sym).split(":")[0]), best.short ? " (short)" : "", ` ${pct(best.week)}`,
+      worst.week < best.week ? [" · worst ", el("b", {}, name(worst.sym).split(":")[0]), worst.short ? " (short)" : "", ` ${pct(worst.week)}`] : null),
     el("p", { class: "heat-key muted small" }, "Width: share of the money. Color: this week's gain or loss, deeper for bigger", wk.some(p => p.short) ? " (a short gains when its stock falls)." : "."));
 }
 
@@ -279,7 +278,7 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
     earned.length ? el("div", { class: "fam-badges" }, earned.map(b => el("details", { class: "fam-badge" },
       el("summary", {}, `${b.icon} ${b.label}`), el("span", { class: "fam-badge-why" }, b.why)))) : null,
     el("div", { class: "fam-score" }, el("div", { class: "value" }, usd(c.after_tax)),
-      c.started ? el("div", { class: "chg " + (Math.abs(c.return_pct || 0) < 0.00005 ? "flat" : c.return_pct > 0 ? "up" : "down") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
+      c.started ? el("div", { class: "chg " + tone(c.return_pct || 0, 0.00005, "flat") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)")),
     pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
@@ -289,7 +288,7 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
       const g = sinceBought(p);
       return el("li", {}, el("span", { class: "h-name" }, name(p.sym), p.short ? el("span", { class: "muted" }, " (short)") : null),
         el("span", { class: "h-w" }, `${Math.round(Math.abs(p.weight) * 100)}%`),
-        el("span", { class: "h-g " + (g == null || Math.abs(g) < 0.0005 ? "flat" : g > 0 ? "up" : "down"), title: "since it was bought" }, g == null ? "" : Math.abs(g) < 0.0005 ? "0.0%" : `${g > 0 ? "+" : ""}${(g * 100).toFixed(1)}%`));
+        el("span", { class: "h-g " + (g == null ? "flat" : tone(g, 0.0005, "flat")), title: "since it was bought" }, g == null ? "" : pct(g)));
     })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
     all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
@@ -303,7 +302,7 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
       const verdict = Math.abs(x.saved) < 1 ? "about even" : x.saved > 0 ? `saved ${usd(x.saved)}` : `cost ${usd(-x.saved)}`;
       return el("li", {}, `${(pr.rule && pr.rule.name) || "Safety net"} ${x.short ? "bought back" : "sold"} ${nm} on ${when} at ${px(x.price)}; `,
         x.how === "bought back" ? `${x.short ? "the bet came back" : "it came back"} at ${px(x.later)}: ` : `it's at ${px(x.later)} now: `,
-        el("b", { class: Math.abs(x.saved) < 1 ? "" : x.saved > 0 ? "up" : "down" }, verdict), x.how === "now" ? " so far." : ".");
+        el("b", { class: tone(x.saved, 1) }, verdict), x.how === "now" ? " so far." : ".");
     })) : null,
     c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
     el("details", { class: "ideas" }, el("summary", {}, ideasTitle(c.ideas)),
