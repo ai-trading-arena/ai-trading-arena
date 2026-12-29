@@ -98,3 +98,9 @@
 {"time":"2026-12-28T22:21:17-05:00","side":"settle","sym":"KXNBAGAME-26DEC28NOPTOR-NOP:yes","qty":5176,"price":0.0,"fees":0.0,"gain":-2157.36,"reason":"settled: lost","title":"New Orleans wins"}
 {"time":"2026-12-28T23:36:13-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC28NYGDET-DET6:no","qty":67798,"price":0.0,"fees":0.0,"gain":-32365.96,"reason":"settled: lost","title":"Detroit wins by over 5.5 points?"}
 {"time":"2026-12-29T08:21:32-05:00","side":"settle","sym":"KXTESTMATCH-26DEC260300ENGSA-ENG:no","qty":5184,"price":1.0,"fees":0.0,"gain":2449.47,"reason":"settled: won","title":"England wins"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXT20MATCH-26DEC290700FORTACME-FORT:yes","qty":17605,"price":0.44,"fees":303.66,"reason":"bold play","title":"Fortune wins"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNCAAFSPREAD-26DEC29ECUSCAR-SCAR15:yes","qty":15731,"price":0.48,"fees":274.86,"reason":"bold play","title":"South Carolina wins by over 14.5 points"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC29OKSTCLEM-CLEM:no","qty":15315,"price":0.43,"fees":262.76,"reason":"bold play","title":"Clemson wins"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXITFDOUBLES-26DEC29CAMMARMARRAD-CAMMAR:no","qty":12752,"price":0.51,"fees":223.08,"reason":"bold play","title":"Gerard Campana Lee / Alex Marti Pujolras wins"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNBAGAME-26DEC29HOULAL-LAL:yes","qty":12451,"price":0.45,"fees":215.72,"reason":"bold play","title":"Los Angeles L wins"}
+{"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.37,"fees":146.34,"reason":"bold play","title":"Oregon wins"}
