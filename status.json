@@ -1,40 +1,26 @@
 {
  "schema": 1,
- "generated": "2026-12-29T11:17:06-05:00",
- "overall": "FAIL",
- "overall_since": "2026-12-29T11:01:51-05:00",
- "summary": "Bots that missed today's decision (due by 09:50 AM ET; Crystal Ball by 11:00 AM): family-practice/p09 (last never). Check the latest update's warnings.",
- "verdict": "1 problem, 2 to watch",
- "fail_key": "2026-12-29-ee790db1f19d",
+ "generated": "2026-12-29T11:25:01-05:00",
+ "overall": "WARN",
+ "overall_since": "2026-12-29T11:25:01-05:00",
+ "summary": "Website: data/summary.json is 148 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
+ "verdict": "0 problems, 1 to watch",
+ "fail_key": "",
  "day": "trading day",
  "mode": "market",
  "next": "Tue 04:00 PM ET: the market closes",
- "stale_warn_after": "2026-12-29T11:48-05:00",
- "stale_fail_after": "2026-12-29T12:18-05:00",
+ "stale_warn_after": "2026-12-29T11:56-05:00",
+ "stale_fail_after": "2026-12-29T12:26-05:00",
  "needs_owner": false,
- "code": "1fb8fc463a5f",
- "content": "9322b1a846b6",
+ "code": "c9e9aff04d32",
+ "content": "c9e9aff04d32",
  "rolled_back": false,
  "rollback": null,
  "checks": [
   {
-   "id": "missed_decision",
-   "level": "FAIL",
-   "text": "Bots that missed today's decision (due by 09:50 AM ET; Crystal Ball by 11:00 AM): family-practice/p09 (last never). Check the latest update's warnings.",
-   "since": "2026-12-29T11:01:51-05:00",
-   "needs_owner": false
-  },
-  {
-   "id": "held",
-   "level": "WARN",
-   "text": "Bots sitting out at the latest update: p09 waited: no live price for 40% of its plan.",
-   "since": "2026-12-29T11:01:51-05:00",
-   "needs_owner": false
-  },
-  {
    "id": "site_size",
    "level": "WARN",
-   "text": "Website: data/summary.json is 146 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
+   "text": "Website: data/summary.json is 148 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
    "since": "2026-12-29T11:01:51-05:00",
    "needs_owner": false
   },
@@ -43,6 +29,13 @@
    "level": "OK",
    "text": "Trading updates: the last one ran 0 minutes ago (one should run every 15 minutes in market hours).",
    "since": "2026-12-24T11:16:43-05:00",
+   "needs_owner": false
+  },
+  {
+   "id": "decisions",
+   "level": "OK",
+   "text": "Bots: all 20 accounts in live seasons are up to date with their decisions.",
+   "since": "2026-12-29T11:25:01-05:00",
    "needs_owner": false
   },
   {
@@ -62,7 +55,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 1fb8fc4, the newest commit that passed CI.",
+   "text": "Release: the bots run c9e9aff, the newest commit that passed CI.",
    "since": "2026-12-29T06:51:43-05:00",
    "needs_owner": false
   }

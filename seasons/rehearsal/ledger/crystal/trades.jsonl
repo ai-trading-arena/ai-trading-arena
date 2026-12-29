@@ -106,3 +106,5 @@
 {"time":"2026-12-29T10:01:00-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.37,"fees":146.34,"reason":"bold play","title":"Oregon wins"}
 {"time":"2026-12-29T10:45:50-05:00","side":"settle","sym":"KXITFDOUBLES-26DEC29CAMMARMARRAD-CAMMAR:no","qty":12752,"price":1.0,"fees":0.0,"gain":6025.4,"reason":"settled: won","title":"Gerard Campana Lee / Alex Marti Pujolras wins"}
 {"time":"2026-12-29T10:45:50-05:00","side":"buy","sym":"KXITFDOUBLES-26DEC29HEIKONCOLREI-HEIKON:yes","qty":14224,"price":0.39,"fees":236.88,"reason":"bold play","title":"Sebastian Heinrich / Aleksander Konstantin wins"}
+{"time":"2026-12-29T11:24:20-05:00","side":"settle","sym":"KXT20MATCH-26DEC290700FORTACME-FORT:yes","qty":17605,"price":1.0,"fees":0.0,"gain":9555.14,"reason":"settled: won","title":"Fortune wins"}
+{"time":"2026-12-29T11:24:20-05:00","side":"buy","sym":"KXEGYPLTOTAL-26DEC29DEGASY-3:no","qty":13346,"price":0.5,"fees":233.56,"reason":"bold play","title":"Will over 2.5 goals be scored? (Over 2.5 goals scored)"}
