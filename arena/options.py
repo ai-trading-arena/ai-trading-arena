@@ -43,13 +43,6 @@ def bs_price(S: float, K: float, T: float, sigma: float, kind: str = "C", r: flo
     return K * math.exp(-r * T) * _ncdf(-d2) - S * _ncdf(-d1)
 
 
-def bs_delta(S: float, K: float, T: float, sigma: float, kind: str = "C", r: float = RATE) -> float:
-    if T <= 0 or sigma <= 0:
-        return (1.0 if S > K else 0.0) if kind == "C" else (-1.0 if S < K else 0.0)
-    d1 = (math.log(S / K) + (r + sigma * sigma / 2) * T) / (sigma * math.sqrt(T))
-    return _ncdf(d1) if kind == "C" else _ncdf(d1) - 1
-
-
 def strike_step(S: float) -> float:
     return 0.5 if S < 25 else 1.0 if S < 200 else 5.0
 
