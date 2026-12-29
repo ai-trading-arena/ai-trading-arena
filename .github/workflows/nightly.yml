@@ -89,7 +89,7 @@ jobs:
             # The SEC parser never sees the token (security scan L3): it is needed only for the uploads.
             if env -u GH_TOKEN python scripts/fetch_insiders.py --recent 4 && cp out/recent.csv.gz data/insiders/recent.csv.gz; then
               gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload the recent SEC filings"
-              if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY" || echo "::warning::could not upload insider stock prices"; fi
+              if [ -f out/prices.tar.gz ]; then scripts/swap_release_asset.sh insider-data out/prices.tar.gz || echo "::warning::could not upload insider stock prices"; fi
             else
               echo "::warning::SEC insider filings fetch failed; keeping the filings we already have"
             fi

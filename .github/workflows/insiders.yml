@@ -43,7 +43,7 @@ jobs:
           # --full: a manual run (say after a parser fix) fetches the whole window again, not only the missing days.
           env -u GH_TOKEN python scripts/fetch_insiders.py --recent "$RECENT_DAYS" --full   # the token is for gh only (L3)
           gh release upload insider-data out/recent.csv.gz --clobber -R "$GITHUB_REPOSITORY"
-          if [ -f out/prices.tar.gz ]; then gh release upload insider-data out/prices.tar.gz --clobber -R "$GITHUB_REPOSITORY"; fi
+          if [ -f out/prices.tar.gz ]; then scripts/swap_release_asset.sh insider-data out/prices.tar.gz; fi
       - name: Fetch insider filings and prices
         if: ${{ inputs.recent_days == '' || inputs.recent_days == '0' }}
         env:
