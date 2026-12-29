@@ -685,3 +685,29 @@ details.allhist > div { margin-top: 12px; }
 .cup { margin: 12px 0; } .cup h3 { margin: 0 0 4px; }
 .cup-table { width: 100%; font-size: 14px; } .cup-table td:last-child, .cup-table th:last-child { text-align: right; }
 .cup-total { font-size: 16px; margin: 8px 0 4px; }
+/* League standings, commentary, crowns, bigger marks (owner, Dec 29: reading glasses and phones) */
+#family { font-size: 16px; } #family .small, #family .muted.small { font-size: 14px; }
+.lg-stand h2 { margin: 0 0 4px; font-size: 20px; } .lg-lead { font-size: 18px; margin: 0 0 10px; }
+.lg-table { list-style: none; margin: 0; padding: 0; }
+.lg-table li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto minmax(7em, auto) 3.2em; gap: 4px 12px; align-items: center; min-height: 44px; padding: 4px 6px; border-top: 1px solid var(--border); font-size: 17px; }
+.lg-table li.lead { background: color-mix(in srgb, #ffd34d 22%, transparent); border-radius: 10px; border-top-color: transparent; }
+.lg-rk { font-weight: 800; font-size: 20px; text-align: center; } .lg-nm { overflow-wrap: anywhere; }
+.lg-ret { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; } .lg-sp { font-size: 15px; text-align: right; }
+.lg-mv { font-weight: 800; text-align: right; font-size: 16px; }
+.lg-quip { font-size: 17px; font-weight: 700; margin: 12px 0 6px; text-wrap: balance; }
+.lg-since { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 16px; }
+.lg-crowns ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.lg-crowns li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
+.lg-crowns li > :not(.lg-ic) { grid-column: 2; } .lg-ic { font-size: 30px; line-height: 1; grid-row: 1 / 5; } .lg-win { font-weight: 800; font-size: 17px; }
+.fam-change, .fam-net { margin: 0; font-size: 15px; } .fam-net.near { color: var(--down); }
+#family .fam-card .value { font-size: 30px; } #family .fam-card .chg { font-size: 16px; }
+#family .fam-holdings, #family .fam-rule, #family .fam-stops, #family .fam-latest { font-size: 15px; } #family .fam-holdings .h-g { font-size: 15px; }
+#family .fam-badge { font-size: 15px; padding: 4px 12px; } #family .fam-badge > summary { min-height: 44px; }
+#family .heat-strip { height: 44px; } #family .heat-tile { font-size: 16px; font-weight: 700; }
+#family .progress-strip { font-size: 15px; } #family .progress-strip .pbar { height: 10px; }
+#family .podium li, #family .week-facts { font-size: 16px; } #family .fam-top .rank { font-size: 20px; font-weight: 800; }
+#family .ideas summary { font-size: 15px; min-height: 44px; } #family .lane-name { font-size: 15px; } .lg-table { max-width: 860px; } #family .rank-label { font-size: 15px; }
+@media (max-width: 600px) {
+  .lg-table li { grid-template-columns: 2em minmax(0, 1fr) auto 2.6em; padding: 6px 4px; }
+  .lg-sp { grid-column: 2 / 4; grid-row: 2; text-align: left; } .lg-mv { grid-row: 1; grid-column: 4; } #family .lane-name { font-size: 12px; }
+}

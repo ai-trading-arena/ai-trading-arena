@@ -230,6 +230,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
     if comp.get("owner") == "family":
         base["stops"] = stop_tracker(st.get("trades") or [])
+        base["change"] = recipe_change(season, cid)
     if st.get("kind") == "event":
         return _event_competitor(season, cid, base, st)
     acct = Account(state=st)
@@ -257,6 +258,8 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         for p in positions:
             if p["sym"] in moves:
                 p["week"] = moves[p["sym"]]
+    if comp.get("owner") == "family":
+        base["stop_watch"] = stop_watch(acct, comp.get("params") or {})
     goal = comp.get("goal")
     summary = {
         **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
@@ -995,6 +998,303 @@ def _add_sp_base(season: dict, comps: list) -> None:
         c["sp_base"] = round(base, 2)
 
 
+# ---------------------------------------------------------------- The League board (owner, Dec 29)
+# Standings with places moved since the previous close, a few "since last time" lines and witty commentary (pools of
+# lines, the page picks one per pool by the New York date so a daily visit reads fresh), category crowns, and each
+# player's recipe change with how it has gone since. Computed from the built summaries' daily closes, which come from
+# the players' own equity ledgers on the data branch, so the per-day ranks need no extra file.
+
+def stop_watch(acct, params: dict) -> dict | None:
+    """The holding closest to a League player's safety net (recipe "trailing_stop"): how far its price is above the
+    level that would sell it (a short: below the level that would buy it back). None without a stop."""
+    stop = float((params or {}).get("trailing_stop", 1.0) or 1.0)
+    if stop >= 1.0:
+        return None
+    basis, best = (params or {}).get("stop_basis", "trailing"), None
+    for sym, q in acct.positions().items():
+        p = acct.s["last_prices"].get(sym)
+        if " " in sym or not p or not q:
+            continue
+        if q < 0:
+            lots = acct.s["shorts"].get(sym) or []
+            ref = sum(l["qty"] * l["price"] for l in lots) / -q if basis == "purchase" else (acct.s.get("troughs") or {}).get(sym)
+            gap = ref * (1 + stop) / p - 1 if ref else None
+        else:
+            lots = acct.s["lots"].get(sym) or []
+            ref = sum(l["qty"] * l["cost"] for l in lots) / q if basis == "purchase" else (acct.s.get("peaks") or {}).get(sym)
+            gap = p / (ref * (1 - stop)) - 1 if ref else None
+        if gap is not None and (best is None or gap < best["gap"]):
+            best = {"sym": sym, "gap": round(gap, 4)}
+    return best
+
+
+def recipe_change(season: dict, cid: str) -> dict | None:
+    """A player's latest recipe change (FAMILY.md: a monthly change waits in the roster's "next" until its change day;
+    an optional "changes" list [{"effective", "params"}] keeps older ones): the day, the new recipe in words and the
+    old one. None without a change. Read from the roster as written, before "next" is applied."""
+    from .strategies import describe_recipe
+    try:
+        raw = (json.loads(seasons.roster_source(season)[0] or "{}").get("competitors") or {}).get(cid)
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    steps = [x for x in (raw.get("changes") if isinstance(raw.get("changes"), list) else []) if isinstance(x, dict)]
+    if isinstance(raw.get("next"), dict):
+        steps.append({**raw["next"], "was": raw.get("params")})
+    steps = sorted((x for x in steps if isinstance(x.get("effective"), str) and isinstance(x.get("params"), dict)),
+                   key=lambda x: x["effective"])
+    if not steps:
+        return None
+    last = steps[-1]
+    was = last.get("was") if isinstance(last.get("was"), dict) else (steps[-2]["params"] if len(steps) > 1 else None)
+
+    def words(p):
+        try:
+            return re.sub(r"^Buys at the opening bell: ", "", describe_recipe(p))[:300] if p else None
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
+    return {"effective": last["effective"][:10], "words": words(last["params"]), "was": words(was), "n": len(steps)}
+
+
+def _trading_closes(c: dict) -> dict:
+    """A summary's after-tax value at each NYSE trading day's close (weekends and holidays dropped)."""
+    from datetime import date
+    from . import calendar as cal
+    out = {}
+    for row in c.get("daily") or []:
+        try:
+            if cal.is_trading_day(date.fromisoformat(row[0])):
+                out[row[0]] = float(row[2])
+        except (TypeError, ValueError, IndexError):
+            continue
+    return out
+
+
+def _ranks(vals: dict) -> dict:
+    return {cid: i + 1 for i, cid in enumerate(sorted(vals, key=lambda k: -vals[k]))}
+
+
+_POOLS = {
+    "change": ["Lead change! {L} takes the top spot from {T}.", "New name at the top: {L}. {T} would like a word.",
+               "{L} slipped past {T} for first. Somebody check the replay."],
+    "tie": ["Dead heat at the top: {L} and {T} are level. Nobody blink.", "{L} and {T} are all square. Bring snacks."],
+    "close": ["{L} leads by a whisker, {G}. {T} can hear the footsteps.", "Too close to call: {L} is {G} ahead of {T}. One good day flips it.",
+              "{L} is out front by {G}, and {T} is close enough to read the label."],
+    "blowout": ["{L} is running away with it, {G} clear. {T} is rereading the rulebook.", "{L} has a {G} cushion. {T} needs a comeback for the ages.",
+                "{G} clear at the top: {L} is waving from a long way ahead."],
+    "lead": ["{L} sets the pace, {G} ahead of {T}. Nothing is safe yet.", "{L} leads by {G}; {T} is plotting a reply.",
+             "{L} is out front by {G}. {T} is just warming up."],
+    "streak": ["{L} has led {N} closes running. Comfortable up there?", "{N} closes in a row at the top for {L}. The crown is starting to fit.",
+               "{L}: first place, {N} closes running. Everyone else is taking notes."],
+    "up": ["{P} climbed {n} to #{r}. Somebody's portfolio ate its vegetables.", "Up {n}: {P} is now #{r}. Smooth move.",
+           "{P} jumps {n} to #{r}. The elevator is going up."],
+    "down": ["{P} slipped {n} to #{r}. Plenty of season left.", "{P} drops {n} to #{r}. Even the best take a breather.",
+             "{P} is down {n} to #{r} and already planning the comeback."],
+    "hot": ["{P} is up {N} closes in a row. Hot hand.", "{N} straight up days for {P}. Someone tell it to cool off.",
+            "{P} has gone up {N} closes running. Is it the shoes?"],
+    "cold": ["{P} is down {N} closes in a row. Every streak ends.", "{N} red closes running for {P}. The only way is up."],
+    "stop": ["Safety net watch: {P}'s {H} is {X} above its stop.", "{P}'s {H} is {X} from its safety net. Fingers crossed.",
+             "Tightrope alert: {H} is {X} above {P}'s stop."],
+    "sp": ["Nobody is beating the S&P 500 yet. The index is smug about it.", "The S&P 500 is still the one to beat. It is not being humble.",
+           "Everyone is chasing the S&P 500 so far. It is enjoying the view."],
+    "quiet": ["No places changed since the last close. Everyone's holding their breath.", "Same order as the last close. The calm before the storm?"],
+}
+
+
+def _pool(key: str, **kw) -> list:
+    out = []
+    for line in _POOLS[key]:
+        for k, v in kw.items():
+            line = line.replace("{" + k + "}", str(v))
+        out.append(line)
+    return out
+
+
+def _usd(v: float) -> str:
+    return f"${abs(v):,.0f}"
+
+
+def _sym_name(sym: str, profile: dict | None) -> str:
+    lab = ((profile or {}).get("labels") or {}).get(sym)
+    if lab:
+        return lab.split(":")[0].strip()[:40]
+    info = _symbols().get(sym)
+    return (info[0] if isinstance(info, list) and info else sym)[:40]
+
+
+_SYMS: dict = {}
+
+
+def _symbols() -> dict:
+    if not _SYMS:
+        _SYMS.update(_load_optional(config.CONFIG_DIR / "symbol_info.json", {}, lambda v: isinstance(v, dict)))
+    return _SYMS
+
+
+def _crown(key, icon, title, how, scores: dict, best, text) -> dict | None:
+    """A category crown: every player tied at the best score shares it."""
+    if not scores:
+        return None
+    top = best(scores.values())
+    ids = sorted(k for k, v in scores.items() if abs(v - top) < 1e-9)
+    return {"key": key, "icon": icon, "title": title, "how": how, "ids": ids, "text": text(ids[0], top)}
+
+
+def league_board(comps: list, start: float, today: str | None = None) -> dict | None:
+    """The League board for one season's built competitors (see the section comment). None before two players have
+    traded. Text names players by nickname only; the page fills nothing in but picks one line from each pool."""
+    from datetime import date, timedelta
+    players = [c for c in comps if c.get("started") and not c.get("benchmark") and c.get("owner") == "family"]
+    if len(players) < 2:
+        return None
+    bench = next((c for c in comps if c.get("benchmark") and c.get("started")), None)
+    by = {c["id"]: c for c in players}
+    name = lambda cid: by[cid]["name"]   # noqa: E731
+    closes = {c["id"]: _trading_closes(c) for c in players}
+    days = sorted({d for v in closes.values() for d in v})
+    now = {cid: float(c["after_tax"]) for cid, c in by.items()}
+    rank = _ranks(now)
+    order = sorted(now, key=lambda k: rank[k])
+    day_rank = {d: _ranks({cid: v[d] for cid, v in closes.items() if d in v}) for d in days}
+    prev = days[-2] if len(days) >= 2 else None
+    # Has the latest close's order "settled"? The latest close is the current value, so compare with the one before.
+    before = day_rank.get(prev, {})
+    level = prev is not None and max(closes[c].get(prev, start) for c in before) - min(closes[c].get(prev, start) for c in before) < 1
+    sp = lambda c: (float(bench["after_tax"]) * (c.get("after_tax") / (1 + (c.get("return_pct") or 0))) / c["sp_base"]
+                    if c.get("sp_base") else float(bench["after_tax"])) if bench else None   # noqa: E731
+    vs_sp = {cid: round(c["after_tax"] - sp(c), 2) for cid, c in by.items()} if bench else {}
+    lead_n = 0
+    for d in reversed(days):
+        if day_rank[d] and min(day_rank[d], key=day_rank[d].get) == order[0]:
+            lead_n += 1
+        else:
+            break
+    table = [{"id": cid, "rank": rank[cid], "move": None if level or cid not in before else before[cid] - rank[cid],
+              "vs_sp": vs_sp.get(cid)} for cid in order]
+    gap = now[order[0]] - now[order[1]]
+    lead, second, g = name(order[0]), name(order[1]), _usd(gap)
+    lines = []
+    prev_lead = min(before, key=before.get) if before and not level else None
+    if prev_lead and prev_lead != order[0] and prev_lead in by:
+        lines.append(_pool("change", L=lead, T=name(prev_lead)))
+    elif gap < 1:
+        lines.append(_pool("tie", L=lead, T=second))
+    elif lead_n >= 3:
+        lines.append(_pool("streak", L=lead, N=lead_n))
+    else:
+        lines.append(_pool("close" if gap < 0.005 * start else "blowout" if gap > 0.05 * start else "lead", L=lead, T=second, G=g))
+    moves = [r for r in table if r["move"]]
+    if moves:
+        up = max(moves, key=lambda r: r["move"])
+        dn = min(moves, key=lambda r: r["move"])
+        word = lambda n: f"{abs(n)} place{'s' if abs(n) > 1 else ''}"   # noqa: E731
+        if up["move"] > 0 and not (prev_lead and up["id"] == order[0]):   # a lead change already says so
+            lines.append(_pool("up", P=name(up["id"]), n=word(up["move"]), r=up["rank"]))
+        if dn["move"] < 0:
+            lines.append(_pool("down", P=name(dn["id"]), n=word(dn["move"]), r=dn["rank"]))
+    elif prev and not level:
+        lines.append(_pool("quiet"))
+    # Streaks of up or down closes, from the trading-day closes (the longest current one, at least 3).
+    runs = {}
+    for cid, v in closes.items():
+        vals = [v[d] for d in days if d in v]
+        ch = [b - a for a, b in zip(vals, vals[1:]) if abs(b - a) > 0.0001 * abs(a)]
+        n = 0
+        for x in reversed(ch):
+            if ch and (x > 0) == (ch[-1] > 0):
+                n += 1
+            else:
+                break
+        if ch:
+            runs[cid] = n if ch[-1] > 0 else -n
+    if runs:
+        hot, cold = max(runs, key=runs.get), min(runs, key=runs.get)
+        if runs[hot] >= 3:
+            lines.append(_pool("hot", P=name(hot), N=runs[hot]))
+        if runs[cold] <= -3:
+            lines.append(_pool("cold", P=name(cold), N=-runs[cold]))
+    near = sorted((c for c in players if (c.get("stop_watch") or {}).get("gap") is not None and c["stop_watch"]["gap"] < 0.03),
+                  key=lambda c: c["stop_watch"]["gap"])
+    if near:
+        c = near[0]
+        lines.append(_pool("stop", P=c["name"], H=_sym_name(c["stop_watch"]["sym"], c.get("profile")),
+                           X=f"{max(0.0, c['stop_watch']['gap']) * 100:.1f}%"))
+    if bench and max(vs_sp.values()) < 0:
+        lines.append(_pool("sp"))
+    # Category crowns: each from the race's own numbers, ties share the crown.
+    cats = []
+    picks = {}
+    for c in players:
+        for p in c.get("positions") or []:
+            if " " not in p["sym"] and p.get("cost") and abs(p.get("weight") or 0) > 0.005:
+                gain = p["unrealized"] / abs(p["cost"])
+                if c["id"] not in picks or gain > picks[c["id"]][0]:
+                    picks[c["id"]] = (gain, p["sym"])
+    if picks and max(v[0] for v in picks.values()) > 0:
+        cats.append(_crown("picker", "🎯", "Best stock picker", "Biggest gain on one holding since it was bought",
+                           {k: round(v[0], 4) for k, v in picks.items()}, max,
+                           lambda cid, v: f"{_sym_name(picks[cid][1], by[cid].get('profile'))} +{v * 100:.1f}%"))
+    # Drops, swings, bounces and trade counts only for players with 3 closes or more (a newcomer can't win "Steadiest"
+    # on its first day).
+    ok = {cid for cid, v in closes.items() if len(v) >= 3}
+    dd = {c["id"]: c["max_dd"] for c in players if c["id"] in ok and isinstance(c.get("max_dd"), (int, float))}
+    if dd:
+        cats.append(_crown("steady", "🧘", "Steadiest", "Smallest worst drop from a high", dd, max,
+                           lambda cid, v: "no drop yet" if v > -0.0005 else f"worst drop {v * 100:.1f}%"))
+    swings = {}
+    for cid, v in closes.items():
+        if cid not in ok:
+            continue
+        vals = [(d, v[d]) for d in days if d in v]
+        for (_, a), (d, b) in zip(vals, vals[1:]):
+            if a and (cid not in swings or abs(b / a - 1) > abs(swings[cid][0])):
+                swings[cid] = (b / a - 1, d)
+    if swings and max(abs(x[0]) for x in swings.values()) >= 0.0005:
+        sw = {k: round(abs(v[0]), 4) for k, v in swings.items()}
+        cats.append(_crown("swing", "🎢", "Biggest swing", "Largest one-day move, up or down", sw, max,
+                           lambda cid, v: f"{swings[cid][0] * 100:+.1f}% on {date.fromisoformat(swings[cid][1]).strftime('%b %-d')}"))
+    if vs_sp:
+        cats.append(_crown("twin", "🪞", "Closest to the S&P 500", "Nearest the S&P 500 over the same days",
+                           {k: round(abs(v), 2) for k, v in vs_sp.items()}, min, lambda cid, v: f"{_usd(v)} apart"))
+    last = date.fromisoformat(days[-1]) if days else None
+    wk = [d for d in days if last and d <= (last - timedelta(days=7)).isoformat()]
+    base = wk[-1] if wk else (days[0] if len(days) >= 3 else None)
+    then = [v[base] for v in closes.values() if base in v] if base else []
+    if then and max(then) - min(then) >= 1:   # not when everyone was still level (a season's first days)
+        gains = {cid: day_rank[base][cid] - rank[cid] for cid in by if cid in day_rank[base]}
+        if gains and max(gains.values()) > 0:
+            cats.append(_crown("improved", "📈", "Most improved", "Most places climbed in a week", gains, max,
+                               lambda cid, v: f"up {v} place{'s' if v > 1 else ''}"))
+    bounce = {cid: round(now[cid] / min(v.values()) - 1, 4) for cid, v in closes.items() if cid in ok and min(v.values()) < start}
+    if bounce and max(bounce.values()) >= 0.005:
+        cats.append(_crown("comeback", "🔄", "Comeback kid", "Biggest bounce off its own low", bounce, max,
+                           lambda cid, v: f"+{v * 100:.1f}% off its low"))
+    tr = {c["id"]: int(c.get("n_trades") or 0) for c in players if c["id"] in ok}
+    if len(set(tr.values())) > 1:
+        cats.append(_crown("diamond", "💎", "Diamond hands", "Fewest trades since the start", tr, min,
+                           lambda cid, v: f"{v} trade{'s' if v != 1 else ''}"))
+    if runs and max(runs.values()) >= 2:
+        cats.append(_crown("fire", "🔥", "On fire", "Most up closes in a row right now", {k: v for k, v in runs.items() if v > 0}, max,
+                           lambda cid, v: f"{v} up closes running"))
+    # Each player's recipe change, with how it has done since against the S&P 500 over the same days.
+    changes = {}
+    bcl = _trading_closes(bench) if bench else {}
+    for c in players:
+        ch = c.get("change")
+        if not ch:
+            continue
+        row = dict(ch)
+        b0 = [d for d in days if d < ch["effective"] and d in closes[c["id"]]]
+        if b0 and ch["effective"] <= (today or days[-1]) and closes[c["id"]][b0[-1]]:
+            row["since"] = round(now[c["id"]] / closes[c["id"]][b0[-1]] - 1, 4)
+            if bench and bcl.get(b0[-1]):
+                row["sp"] = round(float(bench["after_tax"]) / bcl[b0[-1]] - 1, 4)
+        changes[c["id"]] = row
+    return {"asof": days[-1] if days else None, "prev": prev, "table": table, "gap": round(gap, 2), "lead_n": lead_n,
+            "lines": lines, "cats": [x for x in cats if x], "changes": changes}
+
+
 def build(tick_report: dict | None = None) -> dict:
     now = datetime.now().astimezone()
     if tick_report:
@@ -1027,6 +1327,14 @@ def build(tick_report: dict | None = None) -> dict:
             entry["entries_close"] = s["rules"]["entries_close"]
         if isinstance((s.get("rules") or {}).get("change_days"), list):   # the League's monthly change days (L13, L15)
             entry["change_days"] = [str(d)[:10] for d in s["rules"]["change_days"]][:12]
+        if any(c.get("owner") == "family" for c in comps):
+            try:
+                board = league_board(comps, s["starting_cash"])
+            except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as e:   # never stops the tick
+                tickctx.warn(f"the League standings board could not be built ({type(e).__name__})")
+                board = None
+            if board:
+                entry["board"] = board
         if status == "finished":
             entry["awards"] = awards(s, comps)
         elif status == "live":   # award race (Dec 22): who is leading each award right now

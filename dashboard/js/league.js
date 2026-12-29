@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { LEAGUE_SLOTS, avatar, chartW, color, el, narrow, svg, fmtDate, getJSON, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { LEAGUE_SLOTS, avatar, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, nyDay, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -22,7 +22,6 @@ function weekCard(live, players, bench) {
   const rows = started.map(c => ({ c, now: c.after_tax, then: then(c) })).map(r => ({ ...r, d: r.now - r.then, p: r.now / r.then - 1 }));
   const rankNow = [...rows].sort((a, b) => b.now - a.now), rankThen = [...rows].sort((a, b) => b.then - a.then);
   const spP = bench && bench.started ? bench.after_tax / then(bench) - 1 : null;
-  const pr = c => c.profile || {}, who = c => `${pr(c).emblem ? pr(c).emblem + " " : ""}${c.name}`;
   const money = v => `${v >= 0 ? "+" : "-"}${usd(Math.abs(v))}`;
   const byMove = [...rows].sort((a, b) => b.d - a.d), top = byMove[0], low = byMove[byMove.length - 1];
   const gaps = rankNow.slice(1).map((r, i) => ({ a: rankNow[i], b: r, g: rankNow[i].now - r.now })).sort((x, y) => x.g - y.g);
@@ -48,7 +47,9 @@ function weekCard(live, players, bench) {
       top.d > 0 ? el("li", {}, "🚀 Top mover: ", el("b", {}, who(top.c)), ` ${money(top.d)} (${pctFine(top.p)})`) : null,
       low !== top && low.d < 0 ? el("li", {}, "🧊 Rough week: ", el("b", {}, who(low.c)), ` ${money(low.d)}. Next week is a new week.`) : null,
       gaps.length ? el("li", {}, "🏁 Closest race: ", el("b", {}, gaps[0].a.c.name), " and ", el("b", {}, gaps[0].b.c.name), `, ${usd(gaps[0].g)} apart`) : null,
-      beat != null ? el("li", {}, `📈 ${beat} of ${rows.length} beat the S&P 500 this week (it went ${pctFine(spP)})`) : null));
+      beat != null ? el("li", {}, `📈 ${beat} of ${rows.length} beat the S&P 500 this week (it went ${pctFine(spP)})`) : null,
+      ...rows.filter(r => (live.board?.changes[r.c.id] || {}).effective > (base || "") && live.board.changes[r.c.id].effective <= last)
+        .map(r => el("li", {}, "🔁 New recipe: ", el("b", {}, who(r.c)), ` switched on ${fmtDate(live.board.changes[r.c.id].effective + "T12:00:00")}`))));
 }
 
 // Rank over time (backlog L8, Dec 28): each player's place at every close, in their race color, so a comeback shows.
@@ -96,6 +97,42 @@ function botsCorner(live, players) {
     el("ul", { class: "bc-list" }, rows.map(({ c, r }) => el("li", {},
       el("span", { class: "bc-name" }, avatar(c), " ", c.name), el("span", { class: r >= 0 ? "up" : "down" }, pctFine(r)),
       diary && diary.lines && diary.lines[c.id] ? el("span", { class: "bc-say muted" }, `"${diary.lines[c.id]}"`) : null))));
+}
+
+// Standings at a glance (owner, Dec 29): rank, player, return after tax and against the S&P 500, a crown on the leader
+// and places moved since the previous close, then the commentary: one line from each pool arena/site.py wrote
+// (league_board), picked by the New York date so a daily visit reads fresh.
+const daily = (pool, k) => pool[[...nyDay(Date.now()) + k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length];
+const who = c => [(c.profile && c.profile.emblem) || "", c.name].join(" ").trim();
+function standings(live, bd, bench, off, bestBot) {
+  const by = Object.fromEntries(live.competitors.map(c => [c.id, c])), rows = bd.table.map(r => ({ ...r, c: by[r.id] })).filter(r => r.c);
+  const lead = rows[0].c, ln = bd.lines.map(daily);
+  return el("section", { class: "panel lg-stand" }, el("h2", {}, live.mode === "rehearsal" ? "League practice standings" : "The League standings"),
+    el("p", { class: "lg-lead" }, el("b", {}, lead.name), bd.gap < 1 ? ` and ${rows[1].c.name} are level at the top.` : ` leads at ${pctFine(lead.return_pct || 0)} after tax, ${usd(bd.gap)} ahead of ${rows[1].c.name}${bd.lead_n >= 2 ? ` (${bd.lead_n} closes running)` : ""}.`),
+    el("ol", { class: "lg-table" }, rows.map(r => el("li", { class: r.rank === 1 ? "lead" : "" },
+      el("span", { class: "lg-rk" }, r.rank), el("b", { class: "lg-nm" }, who(r.c), r.rank === 1 ? el("span", { role: "img", "aria-label": "leading" }, " 👑") : null),
+      el("span", { class: "lg-ret " + (r.c.return_pct > 0 ? "up" : r.c.return_pct < 0 ? "down" : "") }, pctFine(r.c.return_pct || 0)),
+      el("span", { class: "lg-sp muted" }, r.vs_sp == null ? "" : vsSP(r.vs_sp)),
+      el("span", { class: "lg-mv " + (r.move > 0 ? "up" : r.move < 0 ? "down" : "muted"), title: "places moved since the previous close" },
+        r.move == null ? "new" : r.move ? Math.abs(r.move) : "=")))),
+    ln.length ? el("p", { class: "lg-quip" }, "🎙️ ", ln[0]) : null,
+    ln.length > 1 ? el("ul", { class: "lg-since" }, el("li", { class: "muted" }, bd.prev ? `Since the ${fmtWDay(bd.prev + "T12:00:00")} close:` : "Lately:"), ln.slice(1).map(t => el("li", {}, t))) : null,
+    el("p", { class: "muted small" }, `Bars to beat: S&P 500 ${bench && bench.started ? pct(bench.return_pct) : "not started"} · best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""} `,
+      bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "not started", ". Returns are after tax; arrows show places moved since the previous close."));
+}
+// Category crowns (owner, Dec 29): award-style superlatives from the race's own numbers (arena/site.py), ties share.
+function crowns(live, bd) {
+  const by = Object.fromEntries(live.competitors.map(c => [c.id, c]));
+  return bd.cats.length ? el("section", { class: "panel lg-crowns" }, el("h3", {}, "👑 Category crowns"),
+    el("ul", {}, bd.cats.map(k => el("li", {}, el("span", { class: "lg-ic", "aria-hidden": "true" }, k.icon), el("b", {}, k.title),
+      el("span", { class: "lg-win" }, "👑 ", k.ids.map(i => by[i] ? who(by[i]) : i).join(" & ")), el("span", {}, k.text), el("span", { class: "muted small" }, k.how))))) : null;
+}
+// What they changed (owner, Dec 29): the latest recipe change and how it has gone since, against the S&P 500.
+function changeLine(ch) {
+  if (!ch) return null;
+  const on = fmtDate(ch.effective + "T12:00:00");
+  return el("p", { class: "fam-change" }, el("b", {}, ch.since == null ? `🔁 Switching on ${on}: ` : `🔁 Changed ${on}: `), recipeWords(ch.words) || "a new recipe", ch.was ? el("span", { class: "muted" }, ` Was: ${recipeWords(ch.was)}`) : "",
+    ch.since == null ? "" : [" Since then ", el("span", { class: ch.since >= 0 ? "up" : "down" }, pctFine(ch.since)), ch.sp == null ? "" : ` vs the S&P 500's ${pctFine(ch.sp)}`, "."]);
 }
 
 // Built-in rivalries (backlog L4, Dec 28): pairs from reports/league_profiles.json, like Hype Hunter (shorts five
@@ -197,7 +234,7 @@ function badges(live, players, bench) {
   return out;
 }
 
-function playerCard(c, i, live, bench, players, earned = []) {
+function playerCard(c, i, live, bench, players, earned = [], bd) {
   const pr = c.profile || {}, labels = pr.labels || {};
   const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
   const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
@@ -215,6 +252,7 @@ function playerCard(c, i, live, bench, players, earned = []) {
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)")),
     pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
+    changeLine(bd && bd.changes[c.id]),
     heatStrip(all, name),
     held.length ? el("ul", { class: "fam-holdings", "aria-label": "What it owns now" }, held.map(p => {
       const g = sinceBought(p);
@@ -224,6 +262,8 @@ function playerCard(c, i, live, bench, players, earned = []) {
     })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
     all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
+    c.stop_watch ? el("p", { class: "fam-net" + (c.stop_watch.gap < 0.03 ? " near" : "") }, `🪢 ${(pr.rule && pr.rule.name) || "Safety net"}: closest is ${name(c.stop_watch.sym).split(":")[0]}, `,
+      el("b", {}, `${(Math.max(0, c.stop_watch.gap) * 100).toFixed(1)}%`), " from its stop.") : null,
     // Stop tracker (L10): what each stop that fired did, in the player's own rule name.
     (c.stops || []).length ? el("ul", { class: "fam-stops" }, c.stops.slice().reverse().map(x => {
       const nm = name(x.sym).split(":")[0], when = fmtDate(x.day + "T12:00:00"), px = v => usd(v, v < 10 ? 2 : 0);
@@ -337,8 +377,9 @@ export async function renderFamily() {
   const lead = ranked.find(c => c.started);
   const raceBox = el("section", { class: "panel race" });
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
+  const bd = live.board;
   box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
-    el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
+    bd ? standings(live, bd, bench, off, bestBot) : el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
         el("p", {}, lead ? leadLine(lead, bench) : `Everyone starts with $100,000 of pretend money on ${nyDate(live.start)}.`)),
       el("div", { class: "hero-side" }, el("small", {}, "The bars to beat"),
@@ -347,9 +388,9 @@ export async function renderFamily() {
     progressStrip(live),
     weekCard(live, players, bench),
     raceBox,
-    ...rivalryPanels(live),
+    ...rivalryPanels(live), bd && crowns(live, bd),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.
-    (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || []))))(badges(live, players, bench)),
+    (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || [], bd))))(badges(live, players, bench)),
     ...[botsCorner(live, players), rankChart(live, players), weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
