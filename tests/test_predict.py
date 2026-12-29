@@ -294,4 +294,69 @@ def test_crystal_experiments_script_runs(tmp_path):
     assert base["all"]["windows"] == base["before"]["windows"] + base["after"]["windows"]
     assert all(r["all"]["bets_per_day"] > 0 for r in res["rows"])
     assert (out / "results.csv").read_text().startswith("setting,part,windows")
-    assert len(ce.grid(False)) == 1 + 3 * 4 * 2 * 2
+    assert len(ce.grid(False)) == 1 + 3 * 6 * 3 * 3
+    assert len(ce.grid(False, ["fav 65-85 in_band"])) == 1 + 6 * 3 * 3
+    # P(goal) is always against the bot's own goal, whatever a bold-play experiment aims at
+    assert ce.summarize([{"after_tax": 130_000, "bets": 1, "days": 1, "stakes": [1.0]}], 100_000)["p_goal"] == 0
+    # the bold-play goals are experiment inputs; the rules' own goal is untouched
+    r, g = ce.setting(predict.rules(), "fav 65-85 in_band", "bold 125K", 0.5, 110_000)
+    assert g == 125_000 and r["goal"] == predict.rules()["goal"] and r["strategy"]["sizing"] == "bold"
+    assert r["strategy"]["max_open_share"] == 0.5 and r["strategy"]["bank_above"] == 110_000
+    assert ce.setting(predict.rules(), "coin 35-65 cheaper", "fixed 2%", None, None)[1] is None
+    # with the season bootstrap: in-sample and out-of-sample seasons, each a full 91 days
+    out2 = tmp_path / "out2"
+    assert ce.main(["--data", str(f), "--out", str(out2), "--quick", "--window-days", "14", "--step", "7",
+                    "--workers", "1", "--split", "2026-05-29", "--seasons", "3"]) == 0
+    base = json.loads((out2 / "results.json").read_text())["rows"][0]
+    assert base["seasons_before"]["windows"] == 3 and base["seasons_after"]["windows"] == 3
+    assert base["seasons_before"]["bets_per_day"] > 0
+
+
+def _ce_history():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import crystal_experiments as ce
+    days = {}
+    for k in range(21):
+        d = (datetime(2026, 11, 2) + timedelta(days=k)).date()
+        close = datetime(d.year, d.month, d.day, tzinfo=timezone.utc) + timedelta(days=2, hours=20)
+        days[d.isoformat()] = [
+            {"ticker": f"KXQGAME-26NOV{d.day:02d}QXAQXB-QXA", "title": "Qxa vs Qxb", "subtitle": "", "category": "Sports",
+             "yes_bid": 0.47, "yes_ask": 0.49, "volume_24h": 500_000, "close_time": close.isoformat(), "close_dt": close,
+             "result": "yes" if k % 3 else "no"},
+            {"ticker": f"KXQSPREAD-26NOV{d.day:02d}QXAQXB-QXA3", "title": "Qxa wins by 3", "subtitle": "",
+             "category": "Sports", "yes_bid": 0.50, "yes_ask": 0.52, "volume_24h": 400_000, "close_time": close.isoformat(),
+             "close_dt": close, "result": "no"},
+            {"ticker": f"KXQLOP-{k}", "title": "Lopsided", "subtitle": "", "category": "Sports", "yes_bid": 0.95,
+             "yes_ask": 0.97, "volume_24h": 400_000, "close_time": close.isoformat(), "close_dt": close, "result": "yes"}]
+    return ce, days
+
+
+def test_crystal_experiments_prefilter_changes_nothing():
+    from arena import predict_backtest as pb
+    ce, days = _ce_history()
+    r = predict.rules()
+    f = ce.prefilter(days, r)
+    assert all("KXQLOP" not in m["ticker"] for ms in f.values() for m in ms)     # never a candidate: dropped
+    a = pb.windows(days, 500_000, step=3, r=r, window_days=7, detail=True)["windows"]
+    b = pb.windows(f, 500_000, step=3, r=r, window_days=7, detail=True)["windows"]
+    assert a == b and a
+
+
+def test_crystal_experiments_season_bootstrap():
+    import random
+    ce, days = _ce_history()
+    assert ce.weeks(days) == ["2026-11-02", "2026-11-09", "2026-11-16"]
+    # a copy keeps the game grouping (one bet per game) but never shares a name with another copy
+    t1, t2 = ce._rename("KXQGAME-26NOV02QXAQXB-QXA", 0), ce._rename("KXQSPREAD-26NOV02QXAQXB-QXA3", 0)
+    assert predict.event_key(t1) == predict.event_key(t2) != predict.event_key(ce._rename("KXQGAME-26NOV02QXAQXB-QXA", 1))
+    assert predict.event_key(ce._rename("KXRAIN-26NOV02", 3)) != predict.event_key("KXRAIN-26NOV02")
+    sd = ce.season(days, ["2026-11-09"], random.Random(1), start="2030-01-07", length=10)
+    assert len(sd) == 10 and min(sd) == "2030-01-07"
+    m0, src = sd["2030-01-07"][0], days["2026-11-09"][0]
+    # moved in time with its day: still closes two days and 20 hours after the day it is quoted
+    assert (m0["close_dt"] - datetime(2030, 1, 7, tzinfo=timezone.utc)) == (src["close_dt"] - datetime(2026, 11, 9, tzinfo=timezone.utc))
+    assert m0["ticker"] != src["ticker"] and days["2026-11-09"][0]["ticker"] == src["ticker"]   # history not changed
+    rows = ce.seasons(ce.prefilter(days, predict.rules()), ["2026-11-02", "2026-11-09"], 2, 7, predict.rules(), 500_000, 100_000)
+    assert len(rows) == 2 and all(r["days"] == ce.SEASON_DAYS and r["bets"] > 0 for r in rows)
