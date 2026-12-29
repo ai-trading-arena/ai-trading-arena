@@ -23,7 +23,14 @@ def rules() -> dict:
     return json.loads((config.CONFIG_DIR / "prediction_markets.json").read_text())
 
 
-def fee(contracts: float, price: float, rate: float = 0.07) -> float:
+def _kalshi(key: str, default: float) -> float:
+    """Pinned in config/arena.json fees (rules v5 with the rival arenas, Dec 28)."""
+    from . import config
+    return float(config.arena()["fees"].get(key, default))
+
+
+def fee(contracts: float, price: float, rate: float | None = None) -> float:
+    rate = _kalshi("kalshi_fee_rate", 0.07) if rate is None else rate
     return math.ceil(rate * contracts * price * (1 - price) * 100 - 1e-9) / 100
 
 
@@ -70,7 +77,8 @@ class EventAccount:
                 self.s["last_prices"][t] = prices[t]
 
     # -- trading
-    def buy(self, m: dict, side: str, stake: float, when: str, slip: float = 0.01) -> dict | None:
+    def buy(self, m: dict, side: str, stake: float, when: str, slip: float | None = None) -> dict | None:
+        slip = _kalshi("kalshi_slippage_per_contract", 0.01) if slip is None else slip
         price = min(0.99, (m["yes_ask"] if side == "yes" else 1 - m["yes_bid"]) + slip)
         qty = math.floor(stake / price)
         f = fee(qty, price)

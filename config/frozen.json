@@ -2,28 +2,28 @@
   "_doc": "Approved fingerprints of the money rules (config/arena.json minus _doc keys; each season's rules, starting_cash, scoring, start, end). Written by python -m arena.freeze --approve; checked by tests/test_season_freeze.py. Never edit by hand.",
   "seasons": {
     "family-league": {
-      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "arena": "b4110fc7feb7fb7ce616887ae1d54c38468a7fe73de6c87840565f106f191eb7",
       "season": "65e15fb85cf5609beadfb8d25eede5fa36832c3c31a8578e50c2d07adaba383d",
-      "approved": "2026-12-24",
-      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
+      "approved": "2026-12-29",
+      "reason": "Owner accepted the rival arenas' Season 1 rules (v5) on Dec 28: Kalshi fee (7%) and slippage ($0.01/contract) pinned in config/arena.json fees with the same values Crystal Ball always used; _short_doc notes defined-risk option spreads are allowed (no bot uses them)"
     },
     "family-practice": {
-      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "arena": "b4110fc7feb7fb7ce616887ae1d54c38468a7fe73de6c87840565f106f191eb7",
       "season": "2bca8cdca1a317e5b42b2cf965a5bcec7c7f549f87f4010d75c16964b3569ea9",
-      "approved": "2026-12-24",
-      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
+      "approved": "2026-12-29",
+      "reason": "Owner accepted the rival arenas' Season 1 rules (v5) on Dec 28: Kalshi fee (7%) and slippage ($0.01/contract) pinned in config/arena.json fees with the same values Crystal Ball always used; _short_doc notes defined-risk option spreads are allowed (no bot uses them)"
     },
     "rehearsal": {
-      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "arena": "b4110fc7feb7fb7ce616887ae1d54c38468a7fe73de6c87840565f106f191eb7",
       "season": "546cad84fea72404b1e2696076a6bac36af2709f163941f7afe13ced778e926f",
-      "approved": "2026-12-24",
-      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
+      "approved": "2026-12-29",
+      "reason": "Owner accepted the rival arenas' Season 1 rules (v5) on Dec 28: Kalshi fee (7%) and slippage ($0.01/contract) pinned in config/arena.json fees with the same values Crystal Ball always used; _short_doc notes defined-risk option spreads are allowed (no bot uses them)"
     },
     "season-1": {
-      "arena": "a816ad2cf38d0aacb5c570db52520fc7486d0ccf88af927caca9977099f8671b",
+      "arena": "b4110fc7feb7fb7ce616887ae1d54c38468a7fe73de6c87840565f106f191eb7",
       "season": "4e72bfef253813a86ff082619822dc5bc91a50c30baec15eb1fa45d21acc92e6",
-      "approved": "2026-12-24",
-      "reason": "owner decision Dec 24: full legal trading for The League (tier 1: margin, shorts, bought options)"
+      "approved": "2026-12-29",
+      "reason": "Owner accepted the rival arenas' Season 1 rules (v5) on Dec 28: Kalshi fee (7%) and slippage ($0.01/contract) pinned in config/arena.json fees with the same values Crystal Ball always used; _short_doc notes defined-risk option spreads are allowed (no bot uses them)"
     }
   }
 }

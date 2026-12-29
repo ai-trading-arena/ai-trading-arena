@@ -19,7 +19,10 @@
     "impact_coeff": 0.1,
     "option_reg_fee_per_contract": 0.03,
     "option_half_spread_pct": 0.02,
-    "option_min_half_spread": 0.02
+    "option_min_half_spread": 0.02,
+    "kalshi_fee_rate": 0.07,
+    "kalshi_slippage_per_contract": 0.01,
+    "_kalshi_doc": "Prediction markets (rules v5 with the rival arenas, Dec 28): Kalshi's taker fee ceil(kalshi_fee_rate x contracts x price x (1 - price)) per order, rounded up to the cent, and kalshi_slippage_per_contract added to the ask. Same values Crystal Ball has always used."
   },
   "margin": {
     "_doc": "Reg T + FINRA 4210. Maintenance on leveraged ETFs = min(100%, 25% x leverage). Crypto is cash-only.",
@@ -29,7 +32,7 @@
     "crypto_req": 1.0,
     "annual_rate": 0.0725,
     "pdt_min_equity": 25000,
-    "_short_doc": "Short selling (owner decision Dec 24: League accounts only; the bots never short). Reg T: opening a short needs the sale proceeds plus initial_req (50%) of its value, so 150% in all. FINRA 4210 maintenance on a short: the greater of short_maint_req (30%) of its value (times the leverage for a leveraged ETF, at most 100%) or short_min_per_share_high a share at prices of short_low_price or more; under short_low_price, the greater of short_min_per_share_low a share or 100% of its value. A daily stock-borrow fee of short_borrow_rate a year on the short's value (one flat rate, a simplification: no hard-to-borrow stocks). Short sale proceeds earn nothing and never reduce margin interest. No shorting crypto or options.",
+    "_short_doc": "Short selling (owner decision Dec 24: League accounts only; the bots never short). Reg T: opening a short needs the sale proceeds plus initial_req (50%) of its value, so 150% in all. FINRA 4210 maintenance on a short: the greater of short_maint_req (30%) of its value (times the leverage for a leveraged ETF, at most 100%) or short_min_per_share_high a share at prices of short_low_price or more; under short_low_price, the greater of short_min_per_share_low a share or 100% of its value. A daily stock-borrow fee of short_borrow_rate a year on the short's value (one flat rate, a simplification: no hard-to-borrow stocks). Short sale proceeds earn nothing and never reduce margin interest. No shorting crypto; no uncovered short options (defined-risk multi-leg option spreads backed by their maximum loss are allowed under the Season 1 rules with the rival arenas, Dec 28; our bots don't use them yet).",
     "short_maint_req": 0.3,
     "short_min_per_share_high": 5.0,
     "short_min_per_share_low": 2.5,
