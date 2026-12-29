@@ -44,6 +44,12 @@ export const chg = (v, d = 0) => el("span", { class: tone(v, 0.5) }, (v >= 0.5 ?
 // A League player's gap to the S&P 500 since the player's own first day (sp_base, Dec 25), in dollars.
 export const vsSpFair = (c, bench) => c.after_tax - (c.sp_base ? c.after_tax / (1 + (c.return_pct || 0)) * bench.after_tax / c.sp_base : bench.after_tax);
 // A recipe's plain words with fund codes swapped for names ("SPY" -> "S&P 500 fund").
+// League tier 2 (Dec 29): each spread as one plain line, the risk reversal pairing and LEAPS loans, written by
+// arena/site.py (tier2_summary). Nothing for an account without them.
+export function tier2Lines(c, cls = "fam-tier2") {
+  const rows = [...(c.spreads || []).map(s => s.text), ...(c.risk_reversal || []), ...(c.leaps || []).map(x => x.text)];
+  return rows.length ? el("ul", { class: cls + " small", "aria-label": "Spreads and LEAPS" }, rows.map(r => el("li", {}, recipeWords(r)))) : null;
+}
 export const recipeWords = t => (t || "").replace(/\b[A-Z][A-Z0-9-]{1,7}\b/g, w => (state.summary.symbols || {})[w] ? state.summary.symbols[w][0] : w);
 // A League player's intro message (reports/league_profiles.json): lines, "" between paragraphs, **bold** and *italic*
 // only. Built from text nodes, never HTML, so the file can't inject markup.

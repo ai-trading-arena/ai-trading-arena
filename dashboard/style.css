@@ -655,6 +655,7 @@ details.allhist > div { margin-top: 12px; }
 .bc-name { font-weight: 600; } .bc-say { grid-column: 1 / -1; font-size: 13px; font-style: italic; }
 /* League stop tracker (L10, Dec 28) */
 .fam-stops { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 3px; }
+.fam-tier2, .q-tier2 { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
 /* League badges (L7, Dec 28) */
 .fam-badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .fam-badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 14px; background: color-mix(in srgb, var(--acc, var(--accent)) 15%, transparent); border: 1px solid color-mix(in srgb, var(--acc, var(--accent)) 45%, transparent); }

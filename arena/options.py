@@ -141,15 +141,19 @@ def settle_expired(acct, under: dict, today: date, when: str, now: datetime | No
     it runs overnight too, and an option must not be cashed out at 00:11 on expiry day from after-hours prices, so
     on the expiry day itself it settles only from 9:30 AM ET on. After the expiry day it always settles."""
     done = []
-    for s in [x for x in acct.positions() if is_option(x)]:
+    pos = acct.positions()
+    # A spread's sold leg settles first, then its bought leg (League tier 2): each at intrinsic value, in cash.
+    for s in sorted((x for x in pos if is_option(x)), key=lambda x: (pos[x] > 0, x)):
         u, exp, kind, K = parse(s)
         due = today > exp or (today == exp and (now is None or now.time() >= SETTLE_FROM))
         if due and under.get(u):
             S = under[u]
             intrinsic = max(0.0, S - K) if kind == "C" else max(0.0, K - S)
-            f = acct.expire(s, intrinsic, when)
+            f = acct.expire(s, intrinsic, when) if pos[s] > 0 else acct.expire_short(s, intrinsic, when)
             if f:
                 done.append(f)
+    if hasattr(acct, "prune_spreads"):
+        acct.prune_spreads()
     return done
 
 
@@ -205,7 +209,7 @@ def freeze_held_options(targets: dict, acct, prices: dict) -> dict:
 # kind "call" (strike = price x (1 + otm)) or "put" (strike = price x (1 - otm)); otm below 0 is in the money.
 # roll "expiry" holds each contract until it expires (settled at its value, or worthless), then buys a fresh one at
 # the next decision; a number N sells it N days before expiry and buys the fresh one then (Moonshot rolls at 7).
-# "side" is reserved for selling options later (Tier 2) and must be "buy" (the default) for now.
+# "side" is "buy" (the default) or, from League tier 2 (below), "sell" for the short leg of a defined-risk spread.
 DAYS_PER_MONTH = 30.4
 
 
@@ -227,15 +231,26 @@ def leg_symbol(leg: dict, S: float, today: date) -> str:
                        max(strike_step(S), round_strike(strike, S)))
 
 
-def recipe_options(targets: dict, acct, prices: dict, today: date, legs: list) -> dict:
+def recipe_options(targets: dict, acct, prices: dict, today: date, legs: list, tier2: bool = True) -> dict:
     """Turn a recipe's option legs into today's option targets for THIS account. Per leg (same underlying and
     call/put): a contract it holds that is not yet in its roll window is kept as it is ("_hold", sized to its current
     value by freeze_options, so a winner is not trimmed and a loser not topped up); otherwise it sells what it holds
-    and buys a fresh contract worth `weight` of the account. Used by the backtest and the live tick alike."""
+    and buys a fresh contract worth `weight` of the account. Used by the backtest and the live tick alike.
+
+    League tier 2 (owner, Dec 29): a bought leg paired with a sold leg of the same underlying and type is a spread,
+    traded as one unit outside the rebalance: "_spreads" lists one plan per spread (spread_plans), and a bought leg
+    with "margin": true (LEAPS) sets "_leaps". `tier2` False (live, before tier2_from()) leaves both out: the spread's
+    money and a LEAPS margin stay unused (cash), exactly as tier 1 behaves."""
     out = dict(targets)
-    held = sorted(k for k in acct.positions() if is_option(k))
+    singles, pairs = split_legs(legs)
+    spread_syms = acct.spread_legs() if hasattr(acct, "spread_legs") else set()
+    held = sorted(k for k in acct.positions() if is_option(k) and k not in spread_syms)
     hold = []
-    for leg in legs or []:
+    if tier2 and pairs:
+        out["_spreads"] = spread_plans(acct, pairs, prices, today)
+    if tier2 and any(leg.get("margin") is True for leg in singles):
+        out["_leaps"] = True
+    for leg in singles:
         u, kind = leg["under"], leg_kind(leg)
         mine = [k for k in held if parse(k)[0] == u and parse(k)[2] == kind]
         keep = [k for k in mine if (parse(k)[1] - today).days > leg_roll_days(leg)]
@@ -252,6 +267,131 @@ def recipe_options(targets: dict, acct, prices: dict, today: date, legs: list) -
     if hold:
         out["_hold"] = hold
     return out
+
+
+# ---------------------------------------------------------------- League tier 2: spreads and LEAPS (owner, Dec 29)
+# A League player asked for defined-risk vertical spreads and LEAPS on margin; the owner approved it (Dec 29) for the
+# official League from its first day (tier2_from() in arena/strategies.py: one line to move). The rival arenas'
+# Season 1 rules v5 allow defined-risk multi-leg spreads backed by their maximum loss; naked short options stay
+# forbidden. A spread is two recipe legs on the same underlying, type (call or put) and months: one "buy", one "sell".
+#   bull call spread  (debit):  buy the lower-strike call, sell the higher-strike call
+#   bear put spread   (debit):  buy the higher-strike put, sell the lower-strike put
+#   short put spread  (credit): sell the higher-strike put, buy the lower-strike put (a bull put spread)
+#   bear call spread  (credit): sell the lower-strike call, buy the higher-strike call (the mirror, allowed too)
+# The bought leg's "weight" is the money at risk: the spread's maximum loss as a share of the account. Both legs
+# have the same number of contracts and expiry, so the bought leg always covers the sold one. Margin (Reg T for
+# spreads): a debit spread is paid in full (its net premium is its maximum loss, no loan value); a credit spread
+# keeps the strike width x 100 x contracts in cash (the credit received plus the player's own cash, the spread's
+# maximum loss), never borrowed money. Both open, roll and close as one unit, and only when every leg has a
+# tradable price (live: a real two-sided quote, buying at the ask and selling at the bid). At expiry each leg is
+# settled in cash at its intrinsic value (a simplification: no early assignment, no shares delivered).
+# LEAPS: a bought call or put with more than LEAPS_DAYS (270) days to expiry may be bought on margin when its leg
+# says "margin": true: Reg T loan value 25%, so LEAPS_REQ (75%) of its value must be the account's own money, at
+# the usual margin interest; a margin call when the loan grows past 25% of its current value. With 270 days or
+# fewer left it has no loan value (100%), as at a real broker.
+LEAPS_DAYS = 270
+LEAPS_REQ = 0.75
+SPREAD_NAMES = {"bull_call": "Bull call spread", "bear_put": "Bear put spread", "short_put": "Short put spread",
+                "bear_call": "Bear call spread"}
+
+
+def leg_side(leg: dict) -> str:
+    return "sell" if str(leg.get("side", "buy")).lower() == "sell" else "buy"
+
+
+def split_legs(legs) -> tuple[list, list]:
+    """(single bought legs, [(bought leg, sold leg)] spreads). A sold leg pairs with the bought leg of the same
+    underlying and type (the recipe check refuses one without such a partner; the engine ignores it)."""
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    sells = {(l.get("under"), leg_kind(l)): l for l in legs if leg_side(l) == "sell"}
+    singles, pairs = [], []
+    for l in legs:
+        if leg_side(l) != "buy":
+            continue
+        s = sells.get((l.get("under"), leg_kind(l)))
+        if s is not None:
+            pairs.append((l, s))
+        else:
+            singles.append(l)
+    return singles, pairs
+
+
+def spread_type(kind: str, k_long: float, k_short: float) -> tuple[str, bool]:
+    """(name key, is it a credit spread) from the type and the two strikes."""
+    if kind == "C":
+        return ("bull_call", False) if k_long < k_short else ("bear_call", True)
+    return ("bear_put", False) if k_long > k_short else ("short_put", True)
+
+
+def spread_key(under: str, kind: str) -> str:
+    return f"{under} {kind}"
+
+
+def spread_plans(acct, pairs: list, prices: dict, today: date) -> list[dict]:
+    """Today's plan per spread for THIS account: {"key", "long", "short", "weight", "hold"}. A spread it holds with
+    that key that is not yet in its roll window is kept ("hold": True, with the held contracts); otherwise a fresh
+    one at today's price (trade_spreads closes the held one first)."""
+    out = []
+    held = {sp["key"]: sp for sp in (acct.spreads() if hasattr(acct, "spreads") else [])}
+    for buy, sell in pairs:
+        u, kind = buy["under"], leg_kind(buy)
+        key, roll = spread_key(u, kind), leg_roll_days(buy)
+        sp = held.get(key)
+        if sp and (parse(sp["long"])[1] - today).days > roll:
+            out.append({"key": key, "long": sp["long"], "short": sp["short"], "weight": float(buy["weight"]),
+                        "hold": True})
+            continue
+        S = prices.get(u)
+        if not S:
+            continue
+        long_sym = leg_symbol(buy, S, today)
+        short_sym = leg_symbol({**sell, "under": u, "kind": buy.get("kind", "call"), "months": buy.get("months", 1)},
+                               S, today)
+        if parse(long_sym)[3] == parse(short_sym)[3]:
+            continue   # both strikes rounded to the same one: no spread to open today
+        out.append({"key": key, "long": long_sym, "short": short_sym, "weight": float(buy["weight"]), "hold": False})
+    return out
+
+
+def plan_syms(targets: dict) -> set:
+    """Every option contract a day's targets name, spread legs included."""
+    out = {k for k in targets if not k.startswith("_") and is_option(k)}
+    for sp in targets.get("_spreads") or []:
+        out |= {sp["long"], sp["short"]}
+    return out
+
+
+def trade_spreads(acct, plans: list, px: dict, when: str, meta: dict | None = None, cash_only: bool = True) -> list:
+    """Open, roll and close a recipe's spreads, each as one unit. A held spread its plan keeps is left alone; any
+    other held spread (rolled, or no longer in the recipe) is closed first; then each fresh plan opens, sized so
+    its maximum loss is `weight` of the account. A unit trades only when both legs have a price in `px` (live:
+    only contracts with a real quote this update are in it)."""
+    fills = []
+    keep = {(p["key"], p["long"], p["short"]) for p in plans if p.get("hold")}
+    for sp in list(acct.spreads()):
+        if (sp["key"], sp["long"], sp["short"]) not in keep:
+            fills += acct.close_spread(sp, px, when, "spread rolled" if any(p["key"] == sp["key"] for p in plans)
+                                       else "spread closed")
+    open_keys = {sp["key"] for sp in acct.spreads()}
+    eq = acct.equity(px)
+    for p in plans:
+        if p.get("hold") or p["key"] in open_keys or eq <= 0:
+            continue
+        fills += acct.open_spread(p["key"], p["long"], p["short"], p["weight"] * eq, px, when, meta or {}, cash_only)
+    return [f for f in fills if f]
+
+
+def spread_numbers(sp: dict) -> dict:
+    """A held spread's limits in dollars, from its fills: most it can lose and make, collateral held, strikes."""
+    _, exp, kind, k_long = parse(sp["long"])
+    k_short = parse(sp["short"])[3]
+    q, w, net = sp["qty"], sp["width"], sp["net"]
+    loss = (net + w) * q if sp["credit"] else net * q
+    gain = -net * q if sp["credit"] else (w - net) * q
+    return {"type": sp["type"], "under": parse(sp["long"])[0], "kind": kind, "expiry": exp.isoformat(),
+            "strikes": sorted((k_long, k_short)), "contracts": round(q / 100, 4), "max_loss": round(max(0.0, loss), 2),
+            "max_gain": round(max(0.0, gain), 2), "collateral": round(w * q, 2) if sp["credit"] else 0.0,
+            "credit": sp["credit"]}
 
 
 def freeze_options(targets: dict, acct, prices: dict) -> dict:
@@ -303,6 +443,43 @@ def snap_to_listed(targets: dict, chain: dict, held: set) -> dict:
             if best is None or score < best[0]:
                 best = (score, c)
         out[best[1] if best and best[0][0] < 0.08 else k] = w
+    return out
+
+
+SPREAD_SNAP = 0.03
+
+
+def snap_spreads(plans: list, chain: dict) -> list:
+    """snap_to_listed for spreads: both legs move to contracts that really trade, on ONE listed expiry (within 10
+    days of the pick), each at the closest listed strike (within 3%, tighter than a single option's 8%, so the
+    spread keeps its shape), the two strikes still different. A plan with
+    no such pair stays as it is: unquoted, it opens nothing. Held spreads are left alone."""
+    if not chain:
+        return plans
+    out = []
+    for p in plans:
+        if p.get("hold"):
+            out.append(p)
+            continue
+        u, exp, kind, k_long = parse(p["long"])
+        k_short = parse(p["short"])[3]
+        by_exp: dict = {}
+        for c in chain:
+            cu, cexp, ckind, cK = parse(c)
+            if cu == u and ckind == kind and abs((cexp - exp).days) <= 10:
+                by_exp.setdefault(cexp, []).append(cK)
+        best = None
+        for cexp, strikes in by_exp.items():
+            a = min(strikes, key=lambda k: (abs(k - k_long), k))
+            b = min(strikes, key=lambda k: (abs(k - k_short), k))
+            if a == b or abs(a - k_long) / k_long >= SPREAD_SNAP or abs(b - k_short) / k_short >= SPREAD_SNAP:
+                continue
+            score = (abs(a - k_long) / k_long + abs(b - k_short) / k_short, abs((cexp - exp).days), cexp)
+            if best is None or score < best[0]:
+                best = (score, cexp, a, b)
+        if best:
+            p = {**p, "long": make_symbol(u, best[1], kind, best[2]), "short": make_symbol(u, best[1], kind, best[3])}
+        out.append(p)
     return out
 
 

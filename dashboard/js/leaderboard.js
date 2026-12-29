@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
+import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, tier2Lines, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
@@ -579,7 +579,7 @@ function openPlayer(c) {
   const season = state.summary.seasons.find(s => s.competitors.some(x => x.id === c.id && x.owner === "family") && (!state.familySeason || s.id === state.familySeason))
     || state.summary.seasons.find(s => s.competitors.some(x => x.id === c.id && x.owner === "family"));
   const bench = season && season.competitors.find(x => x.benchmark), gap = bench && bench.started && c.started ? vsSpFair(c, bench) : null;
-  const owns = (c.positions || []).filter(x => !x.short).slice(0, 6);
+  const owns = (c.positions || []).filter(x => !x.short && !x.spread).slice(0, 6);
   const toCard = () => {
     dlg.close(); showTab("family");
     const find = (n = 0) => { const card = document.getElementById("fam-" + c.id);
@@ -598,6 +598,7 @@ function openPlayer(c) {
     c.profile && c.profile.intro ? [el("h3", {}, "Their intro to the family"), el("div", { class: "intro" }, richLines(c.profile.intro))] : null,
     el("h3", {}, "Their portfolio"), el("p", {}, c.recipe ? recipeWords(c.recipe) : "Not shown yet."),
     owns.length ? el("p", {}, el("b", {}, "Owns now: "), owns.map(x => `${((c.profile || {}).labels || {})[x.sym] || symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    tier2Lines(c, "q-tier2"),
     c.profile && c.profile.rule ? el("p", {}, el("b", {}, (c.profile.rule.name || "Rule") + ": "), c.profile.rule.text) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: toCard }, "See their card →"))].flat().filter(Boolean));
   dlg.showModal();

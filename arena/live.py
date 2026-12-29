@@ -198,20 +198,26 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
     opt.settle_expired(acct, quotes, now.date(), t.ts, now=now)
     legs = _legs(p)
     if legs:   # a League recipe's calls and puts (Dec 24): same contracts, chain, prices and settlement as Moonshot
-        opt_tgt = opt.recipe_options(dict(opt_tgt), acct, quotes, now.date(), legs)
+        from .strategies import tier2_on   # spreads and LEAPS on margin from the League's tier 2 date (Dec 29)
+        opt_tgt = opt.recipe_options(dict(opt_tgt), acct, quotes, now.date(), legs, tier2=tier2_on(now.date()))
         o = {"dte": round(max(float(leg.get("months", 1)) for leg in legs) * opt.DAYS_PER_MONTH),
              "otm": legs[0].get("otm", 0.15)}
     else:
         o = p.get("options", {})
         opt_tgt = opt.align_with_held(dict(opt_tgt), acct, quotes, now.date(), o)
     held = {k for k in acct.positions() if opt.is_option(k)}
-    # Real listed contracts and their bid/ask where Alpaca has them; the model fills any gap (Dec 21).
+    # Real listed contracts and their bid/ask where Alpaca has them; the model fills any gap (Dec 21). Calls and puts
+    # are listed separately: each underlying's chain is fetched for every type it holds or wants (Dec 29: before,
+    # only calls were fetched, so a League put never had a quote).
     chain, dte = {}, o.get("dte", 30)
-    for u in sorted({opt.parse(k)[0] for k in set(opt_tgt) | held if opt.is_option(k)}):
+    wanted = {(opt.parse(k)[0], opt.parse(k)[2]) for k in opt.plan_syms(opt_tgt) | held}
+    for u, kind in sorted(wanted):
         if quotes.get(u):
-            chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u]))
+            chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u], kind))
     opt_tgt = opt.snap_to_listed(opt_tgt, chain, held)
-    keys = {k for k in opt_tgt if opt.is_option(k)} | held
+    if opt_tgt.get("_spreads"):
+        opt_tgt["_spreads"] = opt.snap_spreads(opt_tgt["_spreads"], chain)
+    keys = opt.plan_syms(opt_tgt) | held
     # Real quotes only (Season 1 rules with the rival arenas, owner accepted Dec 28): never the model in live trading.
     op_px, real, labels = opt.real_quote_marks(keys, chain, acct.s.setdefault("option_last_real", {}), quotes, now.date())
     acct.quotes_now = {k: chain[k] for k in real}   # this update's bid and ask: Account.trade fills options there

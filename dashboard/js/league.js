@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -268,7 +268,8 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
   const pr = c.profile || {}, labels = pr.labels || {};
   const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
   const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
-  const all = (c.positions || []).slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), held = all.slice(0, 8);
+  // A spread's two legs show as one line (tier2Lines), not as two holdings.
+  const all = (c.positions || []).filter(p => !p.spread).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), held = all.slice(0, 8);
   const gap = bench && bench.started && c.started ? vsSp(c, bench) : null;
   return el("article", { class: "fam-card", id: "fam-" + c.id, tabindex: "-1", style: `--acc:${color(slot)}` },
     el("div", { class: "fam-top" }, el("span", { class: "rank" }, c.started ? `#${i + 1}` : ""),
@@ -291,6 +292,7 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
         el("span", { class: "h-g " + (g == null ? "flat" : tone(g, 0.0005, "flat")), title: "since it was bought" }, g == null ? "" : pct(g)));
     })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
     all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
+    tier2Lines(c),
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
     c.stop_watch ? el("p", { class: "fam-net" + (c.stop_watch.gap < 0.03 ? " near" : "") }, `🪢 ${(pr.rule && pr.rule.name) || "Safety net"}: closest is ${name(c.stop_watch.sym).split(":")[0]}, `,
       el("b", {}, `${(Math.max(0, c.stop_watch.gap) * 100).toFixed(1)}%`), " from its stop.") : null,
@@ -427,7 +429,7 @@ export async function renderFamily() {
     ...[botsCorner(live, players), rankChart(live, players), weeksPanel(live, "🏆 Player of the week"), leagueCompare(live), awardRacePanel(live)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
-      el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless)."),
+      el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless). From Jan 4 they can also trade spreads with a limit on the loss (a bought option that covers a sold one, its most it can lose held in cash) and LEAPS, options more than 9 months out, a quarter on margin."),
       el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();

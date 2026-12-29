@@ -105,6 +105,12 @@ def decide(acct: Account, tgt: dict, px: dict, marks: dict, when: str, day: str,
     """The day's decision: returns the final targets it traded toward. `rules` is the season's rules dict
     (None means no restrictions)."""
     from .backtest import after_tax_value
+    tgt = dict(tgt)
+    spreads = tgt.pop("_spreads", None)   # League tier 2: spreads trade as units, after the season's rules allow them
+    if tgt.pop("_leaps", False):
+        acct.s["leaps_margin"] = True     # LEAPS on margin (75%); the key is only ever on such accounts
+    else:
+        acct.s.pop("leaps_margin", None)
     atv = after_tax_value(acct)[0]
     tgt = apply_bold_sizing(tgt, atv, goal, p)
     locked = apply_lock_in(tgt, atv, goal, p, acct.equity())
@@ -117,5 +123,12 @@ def decide(acct: Account, tgt: dict, px: dict, marks: dict, when: str, day: str,
         from .options import freeze_options
         tgt = freeze_options(tgt, acct, marks)
     tgt = apply_season_rules(tgt, rules)
-    acct.rebalance(tgt, px, when, band, meta, options_cash_only=bool((rules or {}).get("options_paid_in_cash")))
+    cash_only = bool((rules or {}).get("options_paid_in_cash"))
+    if spreads is not None and (rules or {}).get("allow_options") is not False:
+        from .options import trade_spreads   # first, so its maximum loss is set aside before anything else buys
+        trade_spreads(acct, spreads, px, when, meta, cash_only)
+    elif acct.spreads():
+        from .options import trade_spreads   # no spreads in the recipe any more: close the ones it holds
+        trade_spreads(acct, [], px, when, meta, cash_only)
+    acct.rebalance(tgt, px, when, band, meta, options_cash_only=cash_only)
     return tgt

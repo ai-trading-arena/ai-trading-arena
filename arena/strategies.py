@@ -408,6 +408,33 @@ MAX_SHORT = 0.5          # one short at most 50% of the account (a sanity cap fo
 MAX_SHORTS = 1.0         # all shorts together at most 100%
 MAX_OPTIONS = 0.6        # all option bets together at most 60% (Moonshot's biggest bet)
 RESERVED = {"orders": "orders (limit, stop-loss and take-profit orders) are not available yet"}
+# League tier 2 (owner approved Dec 29, "I approve jan 2"): defined-risk spreads (a "sell" leg paired with a "buy"
+# leg) and LEAPS on margin ("margin": true) for recipes entered by the Jan 2 deadline, trading from the official
+# League's first day. The one line to move: before this date recipes using them are refused ("available from ...")
+# and the live tick does not trade them (the practice run, which ends Jan 3, never does). Backtests always may.
+TIER2_FROM = "2027-01-04"
+LEAGUE_START = "2027-01-04"   # when a recipe entered now first trades (config/seasons/family-league.json "start")
+
+
+def tier2_from() -> str:
+    return TIER2_FROM
+
+
+def tier2_on(day) -> bool:
+    """Are spreads and LEAPS on margin switched on for a recipe trading on `day` (a date or YYYY-MM-DD)?"""
+    return str(day)[:10] >= tier2_from()
+
+
+def recipe_start(today=None) -> str:
+    """The first day a recipe entered today trades: the League's opening day, or today once it is under way."""
+    from datetime import date
+    return max(str(today or date.today())[:10], LEAGUE_START)
+
+
+def _tier2_word() -> str:
+    from datetime import date
+    d = date.fromisoformat(tier2_from())
+    return f"{d.strftime('%b')} {d.day}"
 
 
 def league_rules() -> dict:
@@ -438,11 +465,14 @@ def _short_initial(sym: str) -> float:
 def margin_use(p: dict) -> float:
     """Share of the account a recipe needs as margin on day one (Reg T): 50% of each stock or fund bought (more for
     a leveraged fund, 100% for crypto), 50% of each short (more for a leveraged fund), 100% of each option (options
-    have no loan value). Over 100% is more than the broker allows."""
+    have no loan value; a LEAPS bought on margin 75%; a spread its maximum loss, which is its weight). Over 100% is
+    more than the broker allows."""
     from .broker import margin_reqs
+    from .options import LEAPS_REQ
     h = p.get("holdings") or {}
     used = sum(w * margin_reqs(k)[0] if w > 0 else -w * _short_initial(k) for k, w in h.items() if _num(w))
-    return used + sum(float(l.get("weight", 0)) for l in recipe_legs(p) if isinstance(l, dict) and _num(l.get("weight")))
+    return used + sum(float(l["weight"]) * (LEAPS_REQ if l.get("margin") is True else 1.0) for l in recipe_legs(p)
+                      if isinstance(l, dict) and _num(l.get("weight")) and str(l.get("side", "buy")).lower() != "sell")
 
 
 def leg_problems(leg, universe: dict, name: str = "") -> list[str]:
@@ -451,8 +481,10 @@ def leg_problems(leg, universe: dict, name: str = "") -> list[str]:
     if not isinstance(leg, dict):
         return ["each option must be a JSON object"]
     errs = []
-    if leg.get("side", "buy") != "buy":
-        errs.append(f"{who}: selling options is not available yet (only buying calls and puts)")
+    side = leg.get("side", "buy")
+    if side not in ("buy", "sell"):
+        errs.append(f'{who}: side must be "buy" or "sell"')
+    sell = side == "sell"
     u = leg.get("under")
     info = universe.get(u) if isinstance(u, str) else None
     if info is None:
@@ -468,8 +500,18 @@ def leg_problems(leg, universe: dict, name: str = "") -> list[str]:
     if not _num(months) or not 0.5 <= months <= 12:
         errs.append(f"{who}: months must be from 0.5 to 12")
     w = leg.get("weight")
-    if not _num(w) or not 0 < w <= MAX_OPTIONS:
+    if sell:
+        if "weight" in leg:
+            errs.append(f"{who}: a sold leg has no weight of its own (the bought leg's weight is the spread's most it can lose)")
+    elif not _num(w) or not 0 < w <= MAX_OPTIONS:
         errs.append(f"{who}: weight must be above 0 and at most {MAX_OPTIONS:.0%}")
+    if "margin" in leg and not isinstance(leg["margin"], bool):
+        errs.append(f"{who}: margin must be true or false")
+    elif leg.get("margin") is True:
+        if sell:
+            errs.append(f"{who}: only a bought option (a LEAPS) can be bought on margin")
+        elif not _num(months) or months < 9:
+            errs.append(f"{who}: only LEAPS (more than 9 months to expiry: months 9 or more) can be bought on margin")
     roll = leg.get("roll", "expiry")
     if roll != "expiry" and not (isinstance(roll, int) and not isinstance(roll, bool) and 0 < roll <= 30
                                  and _num(months) and roll < months * 30.4):
@@ -477,11 +519,50 @@ def leg_problems(leg, universe: dict, name: str = "") -> list[str]:
     return errs
 
 
-def check_recipe(p: dict, universe: dict, rules: dict | None = None) -> list[str]:
+def spread_problems(legs: list, on: str | None = None, named: bool = True) -> list[str]:
+    """Problems with a recipe's sold legs and LEAPS margin (League tier 2, owner Dec 29), in plain English. A sold
+    leg must be one half of a defined-risk spread: paired with a bought leg of the same type, underlying and months
+    (so the same expiry and number of contracts) that fully covers it; naked short options are refused. `on`: the
+    first day the recipe would trade (before tier2_from() these are refused). `named` False words them without
+    symbols (the roster check's public logs)."""
+    legs = [l for l in legs if isinstance(l, dict)]
+    errs = []
+    who = (lambda l: f"option on {l.get('under', '?')}") if named else (lambda l: "an option")
+    sells = [l for l in legs if l.get("side") == "sell"]
+    margin = [l for l in legs if l.get("margin") is True]
+    if (sells or margin) and on is not None and on < tier2_from():
+        errs.append(f"selling options (spreads) and LEAPS on margin are available from {_tier2_word()}")
+    seen = set()
+    for s in sells:
+        key = (s.get("under"), str(s.get("kind", "call")).lower())
+        if key in seen:
+            errs.append(f"{who(s)}: two sold {key[1]}s on the same stock (a spread has one sold leg)")
+        seen.add(key)
+        buys = [l for l in legs if l.get("side", "buy") == "buy" and (l.get("under"), str(l.get("kind", "call")).lower()) == key]
+        if not buys:
+            errs.append(f"{who(s)}: a sold {key[1]} needs a bought {key[1]} on the same stock and expiry to cover it "
+                        "(selling options on their own, naked, is not allowed)")
+            continue
+        b = buys[0]
+        if b.get("months", 1) != s.get("months", 1):
+            errs.append(f"{who(s)}: the sold and bought {key[1]}s must end on the same date (the same months)")
+        if s.get("roll", b.get("roll", "expiry")) != b.get("roll", "expiry"):
+            errs.append(f"{who(s)}: the sold leg rolls with the bought one (leave out its roll, or make it the same)")
+        if _num(b.get("otm", 0.0)) and _num(s.get("otm", 0.0)) and abs(float(b.get("otm", 0.0)) - float(s.get("otm", 0.0))) < 0.02:
+            errs.append(f"{who(s)}: the two strikes must be at least 2% apart (otm)")
+        if b.get("margin") is True:
+            errs.append(f"{who(s)}: a spread's bought leg can't be on margin (a spread is paid in cash)")
+    return errs
+
+
+def check_recipe(p: dict, universe: dict, rules: dict | None = None, on: str | None = None) -> list[str]:
     """Problems with a recipe, in plain English (empty list = OK). `rules`: the season's rules (The League's by
     default). Owner decision Dec 24: The League allows margin (weights over 100%), shorts (negative weights) and
-    bought calls and puts ("option_legs"), within the same Reg T limit the bots' broker uses."""
+    bought calls and puts ("option_legs"), within the same Reg T limit the bots' broker uses. Tier 2 (Dec 29):
+    defined-risk spreads and LEAPS on margin, refused if `on` (the first day it trades: by default the League's
+    opening day, or today once it is under way) is before tier2_from()."""
     rules = league_rules() if rules is None else rules
+    on = recipe_start() if on is None else on
     errs = []
     h = p.get("holdings") or {}
     legs = recipe_legs(p)
@@ -507,7 +588,8 @@ def check_recipe(p: dict, universe: dict, rules: dict | None = None) -> list[str
     nums = {k: w for k, w in h.items() if _num(w)}
     longs = sum(w for w in nums.values() if w > 0)
     shorts = -sum(w for w in nums.values() if w < 0)
-    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight")))
+    opt_w = sum(float(l["weight"]) for l in legs if isinstance(l, dict) and _num(l.get("weight"))
+                and l.get("side", "buy") != "sell")
     if shorts > MAX_SHORTS + 1e-4:
         errs.append(f"shorts add up to more than {MAX_SHORTS:.0%}")
     if p.get("option_legs") is not None and not isinstance(p.get("option_legs"), list):
@@ -517,11 +599,12 @@ def check_recipe(p: dict, universe: dict, rules: dict | None = None) -> list[str
     seen = set()
     for leg in legs:
         errs += leg_problems(leg, universe, leg.get("under", "?") if isinstance(leg, dict) else "?")
-        if isinstance(leg, dict):
+        if isinstance(leg, dict) and leg.get("side", "buy") == "buy":
             key = (leg.get("under"), str(leg.get("kind", "call")).lower())
             if key in seen:
                 errs.append(f"{key[0]}: two {key[1]} bets on the same stock (make it one, with the weights added)")
             seen.add(key)
+    errs += spread_problems(legs, on)
     if opt_w > MAX_OPTIONS + 1e-4:
         errs.append(f"option bets add up to more than {MAX_OPTIONS:.0%}")
     if rules.get("allow_margin") is False and longs + opt_w > 1.0001:
@@ -596,23 +679,72 @@ def _risk_lines(p: dict) -> list[str]:
                    f"and loses if it rises. A price can rise without limit, so a short can lose more than you put in. "
                    f"It pays a borrow fee ({cfg['short_borrow_rate']:.1%} a year) and pays the lender any dividend. "
                    f"If {sym} rose about {r:.0%}, the broker would buy it back for you (a margin call).")
-    for leg in legs:
-        call = str(leg.get("kind", "call")).lower() != "put"
-        otm = float(leg.get("otm", 0))
-        months = float(leg.get("months", 1))
-        where = ("at today's price" if abs(otm) < 0.005 else
-                 f"{abs(otm):.0%} {'above' if (otm > 0) == call else 'below'} today's price")
+    from .options import split_legs
+    singles, pairs = split_legs(legs)
+
+    def where(leg):
+        call, otm = str(leg.get("kind", "call")).lower() != "put", float(leg.get("otm", 0))
+        return ("at today's price" if abs(otm) < 0.005 else
+                f"{abs(otm):.0%} {'above' if (otm > 0) == call else 'below'} today's price")
+
+    def again(leg, what="it buys new ones"):
         roll = leg.get("roll", "expiry")
-        again = ("when they expire it buys new ones the same way" if roll == "expiry"
-                 else f"{roll} days before they expire it sells them and buys new ones the same way")
+        return (f"when they expire {what} the same way" if roll == "expiry"
+                else f"{roll} days before they expire it closes them and {what.replace('it ', '')} the same way")
+
+    for leg in singles:
+        call = str(leg.get("kind", "call")).lower() != "put"
+        months = float(leg.get("months", 1))
         line = (f"Buys {'calls' if call else 'puts'} on {leg.get('under')} worth {float(leg.get('weight', 0)):.0%} of the "
-                f"account, with a strike {where}, ending about {months:g} month{'s' if months != 1 else ''} out; {again}. "
+                f"account, with a strike {where(leg)}, ending about {months:g} month{'s' if months != 1 else ''} out; {again(leg)}. "
                 f"{'Calls' if call else 'Puts'} pay off only if {leg.get('under')} "
                 f"{'rises above' if call else 'falls below'} the strike: options can expire worthless, and then that money is gone.")
+        if leg.get("margin") is True:
+            loan = float(leg.get("weight", 0)) * 0.25
+            line += (f" They are LEAPS (more than 9 months to go), so it may borrow up to a quarter of their cost on "
+                     f"margin (about ${loan * cash0:,.0f}) at {cfg['annual_rate']:.2%} a year. If the loan grows past a "
+                     "quarter of what they're worth, or once 9 months or fewer are left (then they can't be borrowed "
+                     "against), the broker asks for the money back (a margin call).")
         out.append(line)
+    from .options import SPREAD_NAMES
+    for buy, sell in pairs:
+        u, call = buy.get("under"), str(buy.get("kind", "call")).lower() != "put"
+        word = "call" if call else "put"
+        b_otm, s_otm = float(buy.get("otm", 0)), float(sell.get("otm", 0))
+        b_k = b_otm if call else -b_otm   # strike above today's price, as a share (puts count otm downwards)
+        s_k = s_otm if call else -s_otm
+        typ = ("bull_call" if b_k < s_k else "bear_call") if call else ("bear_put" if b_k > s_k else "short_put")
+        credit = typ in ("short_put", "bear_call")
+        months = float(buy.get("months", 1))
+        w = float(buy.get("weight", 0))
+        first = (f"buys the {word} with a strike {where(buy)} and sells the {word} with a strike {where(sell)}" if not credit
+                 else f"sells the {word} with a strike {where(sell)} and buys the {word} with a strike {where(buy)}")
+        line = (f"{SPREAD_NAMES[typ]} on {u}: it {first}, both ending about {months:g} month{'s' if months != 1 else ''} "
+                f"out, as one bet; {again(buy, 'it opens a new one')}. ")
+        risk = f"{w:.0%} of the account (about ${w * cash0:,.0f})"
+        if credit:
+            good = "stays above" if typ == "short_put" else "stays below"
+            line += (f"It collects cash up front and keeps it if {u} {good} the sold strike: the most it can make is "
+                     f"that cash. The most it can lose, the gap between the strikes less the cash collected, is set at "
+                     f"{risk} and held aside in cash, as collateral, until the spread ends.")
+        else:
+            good = "rises" if typ == "bull_call" else "falls"
+            line += (f"The most it can lose is what it pays, set at {risk}. It makes money if {u} {good} past the "
+                     "strike it bought; the most it can make is the gap between the strikes less what it paid.")
+        line += f" The bought {word} covers the sold one, so the risk has a limit."
+        out.append(line)
+    rr = {buy.get("under") for buy, sell in pairs if str(buy.get("kind", "call")).lower() == "put"
+          and float(sell.get("otm", 0)) < float(buy.get("otm", 0))}
+    calls = {l.get("under") for l in legs if str(l.get("kind", "call")).lower() != "put" and l.get("side", "buy") == "buy"}
+    for u in sorted(x for x in rr & calls if x):
+        out.append(f"Together, the short put spread and the call on {u} make a defined-risk risk reversal: the put "
+                   f"spread's cash helps pay for the call, a rise in {u} pays through the call, and a fall can cost "
+                   "at most the put spread's limit plus what the call cost.")
     if legs:
-        out.append("Options are paid in cash, never with borrowed money: when the cash runs out, it sells a little of "
-                   "its stocks and funds to pay for new ones.")
+        out.append("Options are paid in cash, never with borrowed money" + (" (except LEAPS on margin)" if any(
+            l.get("margin") is True for l in singles) else "") + ": when the cash runs out, it sells a little of "
+                   "its stocks and funds to pay for new ones." + (" At expiry each option is settled in cash at what "
+                   "it is worth then (no shares change hands)." if pairs else ""))
     return out
 
 

@@ -239,10 +239,10 @@ def test_validation_errors_in_plain_words():
     uni = config.universe()
     assert check_recipe(MIX, uni) == []
     bad = {"type": "recipe", "holdings": {"SPY": 1.9, "BTC-USD": -0.1, "TSLA": -0.6},
-           "option_legs": [{**CALLS, "side": "sell"}, {**CALLS, "months": 30}], "orders": []}
+           "option_legs": [{**CALLS, "side": "sell"}, {**CALLS, "months": 30}, {**CALLS}], "orders": []}
     errs = " | ".join(check_recipe(bad, uni))
     for words in ("orders", "crypto can't be sold short", "TSLA: a short can be at most 50%",
-                  "selling options is not available yet", "months must be from 0.5 to 12",
+                  "a sold leg has no weight", "months must be from 0.5 to 12",
                   "two call bets on the same stock", "more than 200% of the account", "as margin"):
         assert words in errs, words
     assert check_recipe({**MIX, "option_legs": [{**CALLS, "under": "BTC-USD"}]}, uni)

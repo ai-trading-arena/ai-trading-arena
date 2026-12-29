@@ -253,6 +253,10 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
             positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
             positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
+    legs = {x: sp["key"] for sp in acct.spreads() for x in (sp["long"], sp["short"])}
+    for p in positions:   # a spread's two legs: the card shows the pair as one line (spread_lines)
+        if p["sym"] in legs:
+            p["spread"] = legs[p["sym"]]
     positions.sort(key=lambda p: -abs(p["value"]))
     if comp.get("owner") == "family":   # each holding's move over about a week, for the card's heat strip (L2, L3)
         moves = week_moves([p["sym"] for p in positions if " " not in p["sym"]], acct.s["last_prices"])
@@ -271,6 +275,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         "payouts": round(sum(r.get("gain", 0.0) for r in acct.s["realized"] if r.get("kind") == "payout"), 2),
         "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
         "borrowed": round(acct.borrowed(), 2),
+        **tier2_summary(acct),
         "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
         "stress": stress(acct),
     }
@@ -362,6 +367,66 @@ def _beta(sym: str) -> tuple[float, float] | None:
     return out
 
 
+def _short_date(d: str, today: str | None = None) -> str:
+    """'2027-02-19' as 'Feb 19' ('Jan 21, 2028' when it is not this year)."""
+    from datetime import date
+    x = date.fromisoformat(d)
+    this = (today or date.today().isoformat())[:4]
+    return f"{x.strftime('%b')} {x.day}" + ("" if d[:4] == this else f", {x.year}")
+
+
+def _money(v: float) -> str:
+    return f"${v:,.0f}"
+
+
+def tier2_summary(acct) -> dict:
+    """League tier 2 on the card (owner, Dec 29): each spread as one plain line, the risk reversal pairing, the cash
+    held as collateral, and the margin loan on LEAPS. Empty for every account without them."""
+    from . import options as opt
+    out: dict = {}
+    today = (acct.s.get("last_interest_date") or "")[:10] or None
+    mv = acct.market_value()
+    lines = []
+    for sp in acct.spreads():
+        n = opt.spread_numbers(sp)
+        k = "/".join(f"{x:g}" for x in n["strikes"])
+        now = mv.get(sp["long"], 0.0) + mv.get(sp["short"], 0.0)
+        text = (f"{opt.SPREAD_NAMES[n['type']]} on {n['under']}, {k}, {_short_date(n['expiry'], today)}: most it can "
+                f"lose {_money(n['max_loss'])}, most it can make {_money(n['max_gain'])}")
+        if n["credit"]:
+            text += f"; {_money(n['max_loss'])} of its cash held aside as collateral"
+        lines.append({"key": sp["key"], "type": n["type"], "text": text + ".", "value": round(now, 2), **n})
+    if lines:
+        out["spreads"] = lines
+        out["collateral"] = round(acct.collateral(), 2)
+        calls = {opt.parse(s)[0] for s, q in acct.positions().items() if q > 0 and opt.is_option(s) and opt.parse(s)[2] == "C"}
+        rr = sorted({x["under"] for x in lines if x["type"] == "short_put"} & calls)
+        if rr:
+            out["risk_reversal"] = [f"With its call on {u}, the short put spread makes a defined-risk risk reversal: "
+                                    "the put spread's cash helps pay for the call, and a fall can cost at most the "
+                                    "put spread's limit." for u in rr]
+    leaps = [(s, v) for s, v in mv.items() if v > 0 and acct.leaps_ok(s)]
+    if leaps:
+        loan = acct.borrowed()
+        total = sum(v for _, v in leaps)
+        rows = []
+        for s, v in sorted(leaps):
+            u, exp, kind, K = opt.parse(s)
+            share = min(loan * v / total, opt_loan_cap(v)) if total else 0.0
+            rows.append({"sym": s, "value": round(v, 2), "loan": round(share, 2),
+                         "text": f"LEAPS {'call' if kind == 'C' else 'put'} on {u}, {K:g}, {_short_date(exp.isoformat(), today)}: "
+                                 f"worth {_money(v)}, {_money(share)} of it on margin"
+                                 + (" (the most allowed: a quarter of its value)." if share >= opt_loan_cap(v) - 1
+                                    else f" (it may borrow up to a quarter of its value, {_money(opt_loan_cap(v))}).")})
+        out["leaps"] = rows
+    return out
+
+
+def opt_loan_cap(value: float) -> float:
+    from .options import LEAPS_REQ
+    return value * (1 - LEAPS_REQ)
+
+
 def stress(acct, market_move: float = -0.10) -> dict | None:
     """What a sudden S&P 500 move would do to this account today (new, Dec 21): each holding moves by its one-year
     beta times the market move; options are repriced (Black-Scholes) at the underlying's moved price. An estimate
@@ -381,7 +446,8 @@ def stress(acct, market_move: float = -0.10) -> dict | None:
                 continue
             T, sig = max(0, (exp - date.today()).days) / 365, opt.implied_vol(b[1], None)
             S2 = S * max(0.01, 1 + b[0] * market_move)   # full repricing: an option can't lose more than it's worth
-            change += max(-q * px, q * (opt.bs_price(S2, K, T, sig, kind) - opt.bs_price(S, K, T, sig, kind)))
+            d = q * (opt.bs_price(S2, K, T, sig, kind) - opt.bs_price(S, K, T, sig, kind))
+            change += max(-q * px, d) if q > 0 else d   # a spread's sold leg: no floor (its bought leg limits it)
         else:
             b = _beta(sym)
             if b:

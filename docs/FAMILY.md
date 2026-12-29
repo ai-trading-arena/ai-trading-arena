@@ -32,6 +32,8 @@ Copy everything in the box into the family group chat.
 > - **Borrowing (margin):** "150% S&P 500" borrows $50,000. Warning: you pay interest, losses grow as fast as gains, and a big drop forces sales (a margin call).
 > - **Shorting:** "Short Tesla 20%" bets that a price falls. Warning: if the price rises instead, there's no limit to the loss, and you pay a borrow fee.
 > - **Calls and puts (options):** "10% in calls on Nvidia, 20% above today's price, about 2 months out, roll when they expire." Warning: options can expire worthless, and then that money is gone.
+> - **Spreads with a limit on the loss (from the League's first day, Jan 4):** "a bull call spread on Nvidia, buy at today's price, sell 10% above, 2 months out, risking 5%." You can lose at most what you risk, and make at most the gap between the two prices. A "short put spread" collects cash up front instead; pair it with a call for a defined-risk risk reversal.
+> - **LEAPS (options more than 9 months out) on margin:** you may borrow up to a quarter of their cost. Warning: interest, and a margin call if they fall a lot.
 >
 > **Don't worry about getting it perfect.** Claude (the AI running the arena) turns your idea into a real
 > portfolio: it finds the right stock symbols, makes the percentages add up, and suggests tweaks if something
@@ -46,7 +48,8 @@ Copy everything in the box into the family group chat.
 - **Translates:** company names to symbols (Nike to NKE, Disney to DIS), themes to 3 to 6 well-known companies
   (and says which), "bonds" to a bond fund, "the market" to the S&P 500.
 - **Fixes:** percentages that add up to less than 100% (leftover stays in cash), duplicates, and anything past the
-  limits below (too much borrowing, a short on crypto, selling options) with a close allowed alternative.
+  limits below (too much borrowing, a short on crypto, selling options on their own) with a close allowed alternative
+  (selling an option is only allowed as half of a spread whose other half covers it).
 - **Translates the grown-up tools** (owner decision Dec 24): "150% S&P 500" to `{"SPY": 1.5}` (borrowing), "short
   Tesla 20%" to `{"TSLA": -0.2}`, and "10% in calls on Nvidia, 20% above today's price, about 2 months out, rolled
   when they expire" to an `option_legs` entry (see "Recipe format" below). Always reads back the warnings.
@@ -89,8 +92,42 @@ entries-close fingerprint).
   (1 - otm)); `otm` from -0.5 to 1.0 (0.9 for puts; below 0 is in the money); `months` from 0.5 to 12 (expiry: the
   Friday on or after that); `weight` above 0, at most 0.6; `roll` "expiry" (hold to expiry, then buy a fresh one at
   the next decision) or a number of days (sell that many days before expiry and buy a fresh one, like Moonshot's 7).
-  Between rolls an option is left alone (no topping up, no trimming). One bet per stock and kind. `side` is reserved
-  for selling options later and must be "buy" (or left out).
+  Between rolls an option is left alone (no topping up, no trimming). One bet per stock and kind. `side` is "buy"
+  (or left out), or "sell" for a spread's sold leg (tier 2, below).
+- **Tier 2 (owner, Dec 29; from Jan 4, the official League's first day):**
+  - A spread is two legs on the same stock, kind and `months`: one bought (it carries the `weight`: the most the
+    spread can lose, as a share of the account) and one `"side": "sell"` with no weight and no roll of its own (it
+    rolls with the bought leg). The strikes must be at least 2% apart. Bull call spread: buy the lower-strike call,
+    sell the higher. Bear put spread: buy the higher-strike put, sell the lower. Short put spread: sell the
+    higher-strike put, buy the lower (it collects cash; the most it can lose is held aside in cash as collateral).
+    Bear call spread: sell the lower-strike call, buy the higher. A sold leg on its own (naked), on another stock,
+    kind or expiry is refused. A spread opens, rolls and closes as one bet, only when both legs have a real quote.
+    At expiry each leg is settled in cash at its value then (no early assignment, no shares).
+  - A short put spread plus a bought call on the same stock is a defined-risk risk reversal.
+  - LEAPS: a bought leg with `"margin": true` and `months` 9 or more may be 25% borrowed (interest 7.25% a year; a
+    margin call if the loan passes a quarter of its value, or once 9 months or fewer are left).
+  - The switch-on date is `TIER2_FROM` in `arena/strategies.py` (2027-01-04). Before it, recipes using these are
+    refused ("available from ...") and the live tick doesn't trade them.
+
+Example (made-up player, artificial tokens only):
+
+```json
+{"type": "recipe",
+ "holdings": {"SPY": 0.5},
+ "option_legs": [
+   {"under": "NVDA", "kind": "call", "otm": 0.0, "months": 2, "weight": 0.05},
+   {"under": "NVDA", "kind": "call", "side": "sell", "otm": 0.10, "months": 2},
+   {"under": "QQQ", "kind": "put", "side": "sell", "otm": 0.03, "months": 1},
+   {"under": "QQQ", "kind": "put", "otm": 0.08, "months": 1, "weight": 0.05},
+   {"under": "QQQ", "kind": "call", "otm": 0.05, "months": 1, "weight": 0.03},
+   {"under": "MSFT", "kind": "call", "otm": 0.10, "months": 12, "weight": 0.20, "margin": true}],
+ "rebalance": "monthly"}
+```
+
+  For "Qxowner A" this reads back as a bull call spread on Nvidia (risking 5%), a short put spread on the Nasdaq-100
+  fund (5% at most, held aside in cash) that with the QQQ call makes a defined-risk risk reversal, and Microsoft
+  LEAPS that may borrow up to a quarter of their cost. The League card then shows each spread as one line, for
+  example "Bull call spread on NVDA, 140/160, Feb 19: most it can lose $5,000, most it can make $6,100."
 - `orders` is reserved for limit, stop-loss and take-profit orders (tier 2) and is refused for now.
 - A trailing stop also covers shorts: it buys a short back once its price rises that much above its low (or above
   where it sold, with `"stop_basis": "purchase"`).
@@ -145,7 +182,9 @@ The League shows on the public **The League** tab under nicknames (owner, Dec 21
     (real quotes where Alpaca has them, the same model otherwise). Paid in cash, never with borrowed money: when the
     cash runs out, the broker sells a little of the player's stocks and funds to pay for new ones. All option bets
     together at most 60% of the account. *Warning: options can expire worthless.*
-  - Not yet (tier 2, can switch on at a monthly change): selling options (covered calls, cash-secured puts), spreads,
+  - **Tier 2 (owner approved Dec 29, from Jan 4):** defined-risk vertical spreads (bull call, bear put, short put
+    and bear call spreads, a risk reversal from a short put spread plus a call) and LEAPS on 75% margin: see
+    "Recipe format". Not yet: naked short options, covered calls and cash-secured puts, straddles and strangles,
     limit and stop orders, prediction-market slices. Tier 3 (only if asked): day-trading buying power, portfolio
     margin, futures, crypto on margin.
 - Taxes: closing a short is a short-term gain or loss; the wash-sale rule is not applied to shorts (a simplification).
