@@ -256,6 +256,9 @@ simulated money; nothing on this page can move real money.
   next green run (it still sees the first crashed run) and a GitHub "run failed" email. Revert, wait for promote,
   then push one more harmless commit so `live-previous` moves off the chaos commit; dispatch a tick and confirm a
   normal save. Dec 28 run: chaos 7141215c, rollback ran 748aef43 at 4:11 PM ET, revert 45e7b2df.
+- **Release check test (section j, done Dec 28 evening, passed):** a commit that breaks only one bot's 9:46 decision,
+  scoped to CI's `live-data-check` job (`GITHUB_JOB`), keeps the unit tests green; the release check's 9:46 and
+  10:05 passes fail with that bot's error and `promote` is skipped, so `live` doesn't move. Revert afterwards.
 
 ## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
 
