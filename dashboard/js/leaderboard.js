@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, kv, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, qtyFmt, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, usdPx, vsSP, vsSpFair, why } from "./ui.js";
+import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
@@ -64,7 +64,6 @@ export function marketDayText(m, now) {
 export async function selectSeason(id) {
   state.season = state.summary.seasons.find(s => s.id === id);
   document.getElementById("season-switch").replaceChildren(raceSwitch(state.races || [state.season], state.season, selectSeason));
-  document.getElementById("detail").hidden = true;
   renderMeta();
   renderRecap();
   renderHero();
@@ -205,50 +204,6 @@ function renderLineup() {
       key(c), el("span", { class: "lu-name" }, `${avatarText(c)} ${shortName(c)}`), el("span", { class: "muted small" }, odds(c))))))));
 }
 
-// ---------------------------------------------------------------- detail
-export function openDetail(c) {
-  const panel = document.getElementById("detail");
-  document.getElementById("detail-title").textContent = c.name;
-  const body = [];
-  if (persona(c)) body.push(el("p", { class: "bio" }, el("span", { class: "big-av" }, persona(c).avatar), " ", persona(c).bio));
-  if (diaryLine(c)) body.push(diaryLine(c));
-  if (!c.started) {
-    const pk0 = state.summary.claude_pick;
-    if (c.strategy === "claude" && pk0) body.push(el("div", { class: "pick" }, el("h3", {}, `Claude's latest call (${pk0.as_of})`), el("p", {}, pk0.reasoning),
-      el("p", { class: "muted" }, Object.entries(pk0.targets).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(" · "))));
-    body.push(el("p", { class: "muted" }, "Not trading yet."));
-  } else {
-    const t = c.tax || {};
-    const pk = state.summary.claude_pick;
-    if (c.strategy === "claude" && pk) body.push(el("div", { class: "pick" }, el("h3", {}, `Claude's latest call (${pk.as_of})`), el("p", {}, pk.reasoning),
-      el("p", { class: "muted" }, Object.entries(pk.targets).map(([s, w]) => `${s} ${Math.round(w * 100)}%`).join(" · "))));
-    body.push(el("div", { class: "kv" },
-      kv("Value after tax", usd(c.after_tax)), kv("Value before tax", usd(c.equity)), kv(term("tax owed", "Tax owed if sold now"), usd(t.total || 0)),
-      kv("Cash", usd(c.cash)), kv("Trades", c.n_trades), kv("Strategy", c.strategy)));
-    const costs = { ...c.costs, "income tax": Math.max(0, t.total || 0) };
-    const maxC = Math.max(1, ...Object.values(costs));
-    body.push(el("h3", {}, "What it has cost so far"),
-      ...Object.entries(costs).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
-        el("div", { class: "hbar" }, el("span", {}, k.replace(/_/g, " ")), el("div", { class: "track" }, el("div", { class: "fill", style: `width:${(v / maxC) * 100}%` })), el("span", {}, usd(v, 2)))));
-    body.push(el("h3", {}, "Positions"), c.positions.length ? el("div", { class: "scroll" }, el("table", {},
-      el("thead", {}, el("tr", {}, ...["Symbol", "Qty", "Price", "Value", "Weight", "Unrealized"].map(h => el("th", {}, h)))),
-      el("tbody", {}, c.positions.map(p => el("tr", {}, el("td", {}, p.sym), el("td", {}, p.qty), el("td", {}, usdPx(p.price)), el("td", {}, usd(p.value)),
-        el("td", {}, (p.weight * 100).toFixed(1) + "%"), el("td", { class: tone(p.unrealized) }, usd(p.unrealized)))))))
-      : el("p", { class: "muted" }, "All cash."));
-    const d = state.details[state.season.id + "/" + c.id];
-    const trades = (d && d.trades) || [];
-    if (trades.length) body.push(el("h3", {}, "Why did it do that?"),
-      el("ul", { class: "why" }, trades.slice(0, 5).map(x => el("li", {}, el("b", {}, fmtDT(x.time) + ": "), why(x, c)))));
-    body.push(el("h3", {}, "Recent trades"), trades.length ? el("div", { class: "scroll" }, el("table", {},
-      el("thead", {}, el("tr", {}, ...["When", "Side", "Symbol", "Qty", "Price", "Fees", "Gain", "Why"].map(h => el("th", {}, h)))),
-      el("tbody", {}, trades.slice(0, 50).map(x => el("tr", {}, el("td", {}, fmtDT(x.time)), el("td", {}, isPayout(x) ? "PAYOUT" : x.side), el("td", {}, x.sym), el("td", {}, qtyFmt(x.qty)),
-        el("td", {}, usdPx(x.price)), el("td", {}, usd(x.fees, 2)), el("td", { class: tone(x.gain || 0) }, x.gain != null ? usd(x.gain) : ""), el("td", {}, why(x, c)))))))
-      : el("p", { class: "muted" }, "No trades yet."));
-  }
-  document.getElementById("detail-body").replaceChildren(...body);
-  panel.hidden = false;
-  panel.scrollIntoView({ behavior: "smooth", block: "start" });
-}
 // ---------------------------------------------------------------- report + health
 export function renderReport() {
   const r = state.summary.report, box = document.getElementById("report");

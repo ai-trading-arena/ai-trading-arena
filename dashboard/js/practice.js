@@ -1,7 +1,7 @@
 /* Practice wrap-up (P-20261223-1): one screen with the practice run's standings, the bugs it caught and what changed
    for each bot. Opened from the About tab (#practice); reads data/practice_wrapup.json, which arena/site.py freezes
    once practice has its final results, so it stays the same after Season 1 starts. */
-import { el, fmtDate, getJSON, pct, state, usd } from "./ui.js";
+import { el, fmtDate, getJSON, pct, state, usd, table } from "./ui.js";
 
 const L = "text-align:left";
 function standings(s) {
@@ -13,9 +13,7 @@ function standings(s) {
     el("td", {}, usd(r.after_tax), el("div", { class: "muted small" }, pct(r.return_pct))),
     el("td", {}, r.benchmark ? "yardstick" : !bench ? "" : Math.abs(r.after_tax - bench.after_tax) < 0.5 ? "even"
       : (r.after_tax > bench.after_tax ? "+" : "-") + usd(Math.abs(r.after_tax - bench.after_tax)))));
-  return el("div", { class: "scroll" }, el("table", {},
-    el("thead", {}, el("tr", {}, ...["#", s.kind === "league" ? "Player" : "Bot", "After tax", "vs S&P 500"].map((h, i) => el("th", i === 1 ? { style: L } : {}, h)))),
-    el("tbody", {}, rows)));
+  return table(["#", el("th", { style: L }, s.kind === "league" ? "Player" : "Bot"), "After tax", "vs S&P 500"], rows);
 }
 
 export async function renderPractice() {

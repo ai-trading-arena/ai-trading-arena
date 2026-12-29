@@ -2,7 +2,7 @@
    tug-of-war rope. Two or more: a podium. Their scoreboards are fetched on our side (arena/rivals.py) into
    data/rivals.json, which has passed the private-words guard; this page never calls another site. Even so, only
    plain fields are read: ids are short tokens, numbers must be finite, names are text (set via textContent). */
-import { tone, el, getJSON, nyToday, pct, persona, state, svg, usd } from "./ui.js";
+import { tone, el, getJSON, nyToday, pct, persona, state, svg, usd, table } from "./ui.js";
 import { loadHistory, loadRivals } from "./cup.js";
 
 const EVEN = 0.0005, MEDALS = ["🥇", "🥈", "🥉"], RANKS = ["1st", "2nd", "3rd", "4th"];
@@ -146,7 +146,7 @@ export async function renderRivals() {
     ...notes,
     report,
     more,
-    table(all, live)].filter(Boolean));
+    allBotsTable(all, live)].filter(Boolean));
 }
 
 // Battle report (backlog R1, Dec 28): Claude's note on the rivalry, written each evening, plus the record from
@@ -240,7 +240,7 @@ function barRow(g, groups) {
   })));
 }
 // Every bot, one leaderboard, with a team filter.
-function table(all, live) {
+function allBotsTable(all, live) {
   const tbody = el("tbody", {}), pick = el("div", { class: "moves-pick", role: "group", "aria-label": "Show bots from" });
   const fill = f => {
     tbody.replaceChildren(...all.filter(c => !f || c.team === f).map((c, i) => el("tr", {}, el("td", {}, i + 1), el("td", {}, c.name),
@@ -250,5 +250,5 @@ function table(all, live) {
   };
   fill("");
   return el("details", { class: "table-view" }, el("summary", {}, `Every bot, one leaderboard (${all.length})`), pick,
-    el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["#", "Bot", "Team", "Value after tax", "Change"].map(h => el("th", {}, h)))), tbody)));
+    table(["#", "Bot", "Team", "Value after tax", "Change"], tbody));
 }

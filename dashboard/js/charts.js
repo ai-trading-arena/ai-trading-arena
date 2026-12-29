@@ -1,7 +1,9 @@
 /* Charts: sparklines, the main value chart, the race track, odds histograms, drawdown, head-to-head,
    a bot's value chart and its holdings donut. */
-import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why } from "./ui.js";
+import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why, table } from "./ui.js";
 import { openQuick, renderCards } from "./leaderboard.js";
+// An SVG path through [x, y] points, scaled by X and Y: "M x y L x y ...".
+const pathD = (pts, X, Y) => pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
 export function sparkline(c) {
   const v = c.spark || [];
   if (v.length < 2) return null;
@@ -90,7 +92,7 @@ export function lineChart(box, series, opts) {
   for (const g of opts.goals || []) if (g.v <= ymax) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(g.v), y2: Y(g.v), stroke: g.col, "stroke-width": 1, "stroke-dasharray": "6 4", opacity: 0.6 }));
   // Context lines first, so the named and highlighted lines sit on top.
   for (const s of [...series].sort((a, b) => isContext(b.c) - isContext(a.c) || (a.c.id === state.highlight) - (b.c.id === state.highlight))) {
-    const d = s.points.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+    const d = pathD(s.points, X, Y);
     const mk = markOf(s.c), col = colorOf(s.c);
     root.append(svg("path", { d, fill: "none", stroke: col, "stroke-width": isFocus(s.c) ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": mk.dash.startsWith("1.5") ? "round" : "butt", "stroke-dasharray": mk.dash }));
     // About 8 markers per line, one at the end, so each bot reads by shape too.
@@ -151,9 +153,8 @@ export function curveTable(series) {
     days.get(d)[s.id] = p[1];
   }
   const rows = [...days.entries()].slice(-30).reverse();
-  document.getElementById("curve-table").replaceChildren(el("div", { class: "scroll" }, el("table", {},
-    el("thead", {}, el("tr", {}, el("th", {}, "Date"), ...series.map(s => el("th", {}, s.name)))),
-    el("tbody", {}, rows.map(([d, v]) => el("tr", {}, el("td", {}, fmtWDay(d)), ...series.map(s => el("td", {}, v[s.id] != null ? usd(v[s.id]) : ""))))))));
+  document.getElementById("curve-table").replaceChildren(table(["Date", ...series.map(s => s.name)],
+    rows.map(([d, v]) => el("tr", {}, el("td", {}, fmtWDay(d)), ...series.map(s => el("td", {}, v[s.id] != null ? usd(v[s.id]) : ""))))));
 }
 
 // Each bot's own dollar scale (the page says so), never below $0.
@@ -289,7 +290,7 @@ export function drawdownBox(curve, start) {
   const W = chartW(), H = 70, l = 52, r = 10, lo = Math.min(worst * 1.15, -0.05);   // at least 5% deep: tiny dips look tiny
   const xs = dd.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
   const X = t => l + (t - x0) / (x1 - x0 || 1) * (W - l - r), Y = v => 4 + (v / lo) * (H - 12);
-  const line = dd.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+  const line = pathD(dd, X, Y);
   const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "ddchart", role: "img", "aria-label": words },
     svg("path", { d: line + `L${X(x1).toFixed(1)} 4L${X(x0).toFixed(1)} 4Z`, class: "dd-area" }),
     svg("path", { d: line, class: "dd-line" }),
@@ -325,7 +326,7 @@ export function compareChart(series, start) {
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": pts.map(([c, p]) => `${c.name} ${pct(p[p.length - 1][1])}`).join(" vs ") });
   for (const v of niceTicks(lo, hi, 4)) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }), svg("text", { x: m.l - 6, y: Y(v) + 4, "text-anchor": "end", class: "axis-t" }, pct(v)));
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: "var(--text-secondary)", "stroke-dasharray": "3 3" }));
-  pts.forEach(([c, p], i) => root.append(svg("path", { d: p.map((q, k) => (k ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join(""), fill: "none", stroke: cols[i], "stroke-width": 2.5, "stroke-dasharray": dash[i] })));
+  pts.forEach(([c, p], i) => root.append(svg("path", { d: pathD(p, X, Y), fill: "none", stroke: cols[i], "stroke-width": 2.5, "stroke-dasharray": dash[i] })));
   const last = pts.map(([, p]) => p[p.length - 1][1]), even = Math.abs(last[0] - last[1]) < 0.0005;   // same when rounded to 0.1%
   const lead = pts[last[0] >= last[1] ? 0 : 1][0];
   return el("div", {}, root, el("p", { class: "small" }, pts.map(([c, p], i) => el("span", { class: "cmp-key" }, el("i", { style: `border-top:3px ${i ? "dashed" : "solid"} ${cols[i]}` }), `${c.name} ${pct(p[p.length - 1][1])}`))),
@@ -341,7 +342,7 @@ export function valueChart(curve, trades, start, goal, c) {
   lo = Math.min(lo, start * 0.98); hi = Math.max(hi, start * 1.02);
   const x0 = xs[0], x1 = xs[xs.length - 1];
   const X = t => m.l + (t - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
-  const line = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+  const line = pathD(pts, X, Y);
   const area = line + `L${X(x1).toFixed(1)} ${H - m.b}L${X(x0).toFixed(1)} ${H - m.b}Z`;
   const col = c ? ownColor(c) : "var(--accent)";
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "vchart", role: "img", "aria-label": `Value from ${usd(ys[0])} to ${usd(ys[ys.length - 1])}` });

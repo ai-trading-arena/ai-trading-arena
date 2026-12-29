@@ -24,7 +24,6 @@ export function svg(tag, attrs = {}, ...kids) {
 export const usd = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 // Ledger prices keep 10 decimals: round here; under $1 show 3 significant digits, not "$0.00".
 export const usdPx = v => !v || Math.abs(v) >= 1 ? usd(v || 0, 2) : (v < 0 ? "-$" : "$") + Math.abs(v).toPrecision(3);
-export const qtyFmt = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
 export const usdK = v => Math.abs(v) >= 1e6 ? usd(v / 1e6, 2) + "M" : Math.abs(v) >= 1e4 ? usd(v / 1e3, 0) + "K" : usd(v);
 export const pct = (v, d = 1) => Math.abs(v) < 0.5 * 10 ** -(d + 2) ? (0).toFixed(d) + "%" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 // Race lanes: one decimal, rounded normally, but $99,984 rounds down to "$99.9K", not "$100K".
@@ -35,6 +34,10 @@ export const laneK = (v, start = 100000) => {
 };
 // A dollar change with its sign; .up/.down add the ▲/▼ (style.css).
 // Up/down color class: "up" at zero or above, "down" below; with `eps`, anything closer to zero than that is `flat`.
+// A scrolling table: `heads` are header texts (or ready <th> elements), `body` is a <tbody> or a list of rows.
+export const table = (heads, body, cls) => el("div", { class: "scroll" }, el("table", cls ? { class: cls } : {},
+  el("thead", {}, el("tr", {}, ...heads.map(h => typeof h === "string" ? el("th", {}, h) : h))),
+  body instanceof Node ? body : el("tbody", {}, body)));
 export const tone = (v, eps = 0, flat = "") => eps && Math.abs(v) < eps ? flat : v >= 0 ? "up" : "down";
 export const chg = (v, d = 0) => el("span", { class: tone(v, 0.5) }, (v >= 0.5 ? "+" : "") + usd(v, d));
 // A gap in dollars against the S&P 500, never "-$0".
@@ -158,7 +161,6 @@ export function stack(table) {
   table.classList.add("stack");
   return table;
 }
-export const kv = (k, v) => el("div", {}, el("small", {}, k), el("b", {}, v));
 
 // ---------------------------------------------------------------- personalities
 export const persona = c => (state.summary.personalities || {})[c.id];

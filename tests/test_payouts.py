@@ -149,7 +149,7 @@ def test_dashboard_words_for_a_payout():
     assert "Fund payout: ${" in ui and "isPayout" in ui
     assert "isPayout(t)" in (ROOT / "dashboard" / "js" / "charts.js").read_text()       # no buy/sell marker
     lb = (ROOT / "dashboard" / "js" / "leaderboard.js").read_text()
-    assert '"PAYOUT"' in lb and "fund payouts from" in lb
+    assert "fund payouts from" in lb   # the "PAYOUT" trade-table label left with the never-shown detail panel (Dec 29)
 
 
 # ---------------------------------------------------------------- live tick, end to end

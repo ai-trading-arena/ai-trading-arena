@@ -34,7 +34,6 @@ async function boot() {
     drawCurve();
   });
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-  document.getElementById("detail-close").onclick = () => (document.getElementById("detail").hidden = true);
   renderHealth();
   renderReport();
   renderHeadline();
