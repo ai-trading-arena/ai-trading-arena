@@ -11,7 +11,8 @@ Reads summary.json, rivals.json and rivals_history.json (what arena.site writes)
   meta.csv    as-of time, season dates, points on offer, leader
 
 Numbers only. The war room's insights, watch list and ideas live in a separate notes file that is not in the repo.
-Zero-Day Alpha has not declared its buckets yet: they are guessed from its bot slots and marked "assumed". Its
+A rival's buckets are the ones it declares (Zero-Day Alpha did on Dec 29); only a bot without one is guessed from
+its slot and marked "assumed". Its
 scoreboard has no daily curve, so its worst drops are unknown; for the Real-Money score they are taken at the 5%
 floor (the best case for them, marked "assumed floor").
 """
@@ -109,7 +110,8 @@ def build(site: Path, out: Path) -> dict:
             tm["bots"].append({"id": b["id"], "name": b["name"], "bucket": bk, "at": b["at"], "max_dd": dd,
                                "benchmark": b.get("benchmark", False)})
             if rival_date:
-                rival_pts.append({"date": rival_date, "team": name, "bot": b["name"], "bucket": bk or "", "value": round(b["at"], 2)})
+                rival_pts.append({"date": rival_date, "team": name, "bot": b["name"], "bucket": bk or "", "value": round(b["at"], 2),
+                                  "id": b["id"]})
         teams.append(tm)
     for n in S.get("rivals_pending", []):
         teams.append({"name": n, "starting_cash": START, "bots": []})
@@ -188,9 +190,15 @@ def build(site: Path, out: Path) -> dict:
         with open(old) as f:
             kept = [r for r in csv.DictReader(f) if r.get("team") and r["team"] != us
                     and r["date"] != rival_date and r["date"] >= season["start"][:10]]
+        # A rival bot that was renamed or moved cups keeps one line: kept rows take its current name and bucket by id.
+        now = {(p["team"], p["id"]): p for p in rival_pts}
+        for r in kept:
+            cur = now.get((r["team"], r.get("id")))
+            if cur:
+                r["bot"], r["bucket"] = cur["bot"], cur["bucket"]
     curve += kept + rival_pts
     curve.sort(key=lambda r: (r["team"] != us, r["team"], r["bot"], r["date"]))
-    _write(out / "curve.csv", curve, ["date", "team", "bot", "bucket", "value"])
+    _write(out / "curve.csv", curve, ["date", "team", "bot", "bucket", "value", "id"])
 
     rec = []
     for h in H:
