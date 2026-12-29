@@ -414,5 +414,51 @@
     "trailing_stop": 0.15,
     "rebalance_band": 0.05,
     "_doc": "Real-money rules (owner asked Dec 28, research/17): never borrows, no leveraged or inverse funds, no options, shorts or crypto, at most 25% in any one stock. Each day it holds the 6 strongest of 13 large, steady companies that are above their 150-day trend line, weighted so calmer ones get more; when the market's trend breaks it moves to the strongest of utilities, health care, gold, long Treasuries or T-bills. Money it doesn't use waits in T-bills. A 15% safety net sells a stock that falls that far from its high."
+  },
+  "crypto_breakout": {
+    "type": "crypto_breakout",
+    "pool": [
+      "BTC-USD",
+      "ETH-USD",
+      "SOL-USD"
+    ],
+    "entry_n": 20,
+    "exit_n": 10,
+    "top_n": 3,
+    "lock_in": true,
+    "lock_in_buffer": 1.01,
+    "trailing_stop": 1.0,
+    "rebalance_band": 0.1,
+    "_doc": "Research 18 (Dec 28), a candidate second Moonshot Cup entry; not in any season (the owner decides). Crypto breakout: buys a coin (Bitcoin, Ether, Solana) the day after it closes above its highest close of the last 20 trading days and sells it after it closes below its lowest close of the last 10. Coins it holds share the book equally; nothing is borrowed, since coins can't be bought on margin. The rest waits in T-bills. Banks a $200K goal like Moonshot."
+  },
+  "rebound": {
+    "type": "rebound",
+    "pool": [
+      "TQQQ",
+      "UPRO",
+      "SOXL",
+      "TECL",
+      "TNA",
+      "FAS",
+      "LABU",
+      "YINN",
+      "ERX",
+      "NUGT",
+      "UDOW",
+      "AGQ"
+    ],
+    "drop_n": 10,
+    "drop": 0.3,
+    "trend_sma": 50,
+    "take_profit": 0.3,
+    "max_hold": 20,
+    "slots": 1,
+    "max_gross": 1.3,
+    "max_margin_use": 0.95,
+    "lock_in": true,
+    "lock_in_buffer": 1.01,
+    "trailing_stop": 1.0,
+    "rebalance_band": 0.1,
+    "_doc": "Research 18 (Dec 28), a candidate second Moonshot Cup entry, rejected; not in any season. Crash rebound: when a leveraged fund has fallen more than 30% in 10 trading days and sits below its 50-day trend line, buy it (1.3x the account, on margin) and sell after a 30% bounce or 20 trading days. Otherwise T-bills."
   }
 }

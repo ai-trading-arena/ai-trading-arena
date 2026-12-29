@@ -204,7 +204,7 @@ def _registry() -> dict:
     on their own simulator in arena/predict.py."""
     return {"momentum": _momentum, "buy_hold": _fixed, "recipe": _fixed, "insider": insider_targets,
             "multi_asset": multi_asset_targets, "swing": swing_targets, "options_momentum": options_targets,
-            "claude_pick": _claude_pick}
+            "crypto_breakout": crypto_breakout_targets, "rebound": rebound_targets, "claude_pick": _claude_pick}
 
 
 def target_series(panel: Panel, p: dict) -> list[dict]:
@@ -937,6 +937,81 @@ def swing_targets(panel: Panel, p: dict) -> list[dict]:
 
 def _swing_latest(panel: Panel, p: dict) -> dict:
     return _swing_rows(panel, p, last_only=True)[-1]
+
+
+# ---------------------------------------------------------------- crypto breakout (research 18, second Moonshot entry)
+# Donchian channel breakout on coins: buy a coin the day after it closes above its highest close of the last
+# `entry_n` days; sell it after it closes below its lowest close of the last `exit_n` days. At most `top_n` coins
+# (the strongest breakouts first, by their `entry_n`-day gain), each sized to `vol_target` (annual volatility, capped
+# at `max_weight`); a fully paid book, since coins can't be bought on margin. The rest waits in T-bills (BIL).
+def crypto_breakout_targets(panel: Panel, p: dict) -> list[dict]:
+    pool = [s for s in p["pool"] if s in panel.close.columns]
+    c = panel.close[pool]
+    hi = c.rolling(p["entry_n"], min_periods=p["entry_n"]).max().shift(1).to_numpy()
+    lo = c.rolling(p["exit_n"], min_periods=p["exit_n"]).min().shift(1).to_numpy()
+    gain = (c / c.shift(p["entry_n"]) - 1).to_numpy()
+    vol = panel.vol(20)[pool].to_numpy()
+    close = c.to_numpy()
+    top_n, vt, cap = p.get("top_n", 1), p.get("vol_target"), p.get("max_weight", 0.99)
+    held: set[int] = set()
+    out = []
+    for i in range(len(panel.dates)):
+        cl = close[i]
+        held = {j for j in held if np.isfinite(cl[j]) and not (np.isfinite(lo[i, j]) and cl[j] < lo[i, j])}
+        new = [j for j in range(len(pool)) if j not in held and np.isfinite(cl[j]) and np.isfinite(hi[i, j])
+               and cl[j] > hi[i, j]]
+        for j in sorted(new, key=lambda j: -gain[i, j])[: max(0, top_n - len(held))]:
+            held.add(j)
+        t = {}
+        for j in sorted(held):
+            w = cap / max(len(held), 1) if not vt else min(cap, vt / max(float(vol[i, j]) if np.isfinite(vol[i, j]) else 1.0, 0.05))
+            t[pool[j]] = float(w)
+        gross = sum(t.values())
+        if gross > 0.99:
+            t = {k: v * 0.99 / gross for k, v in t.items()}
+        spare = 0.99 - sum(t.values())
+        if spare > 0.01:
+            t["BIL"] = spare
+        out.append(t)
+    return out
+
+
+# ---------------------------------------------------------------- crash rebound (research 18, second Moonshot entry)
+# Capitulation buying: when a leveraged fund has fallen more than `drop` over the last `drop_n` days AND sits below
+# its `trend_sma`-day trend line (a crash, not a dip in an uptrend: Aggressive's swing only buys above the 200-day
+# line), buy it the next morning and hold for the rebound: sell once it is up `take_profit` from the signal close,
+# or after `max_hold` days. `slots` funds at most, deepest fall first, `max_gross` split equally, kept under
+# `max_margin_use` of the account's margin. Otherwise the money waits in T-bills (BIL).
+def rebound_targets(panel: Panel, p: dict) -> list[dict]:
+    from .broker import margin_reqs
+    pool = [s for s in p["pool"] if s in panel.close.columns]
+    c = panel.close[pool]
+    close = c.to_numpy()
+    fall = (c / c.shift(p["drop_n"]) - 1).to_numpy()
+    n_sma = p.get("trend_sma", 50)
+    trend = c.rolling(n_sma, min_periods=n_sma).mean().to_numpy()
+    slots, gross, cap = p.get("slots", 1), p.get("max_gross", 1.0), p.get("max_margin_use")
+    held: dict[int, tuple[int, float]] = {}   # column -> (signal day, signal close)
+    req = {s: margin_reqs(s)[0] for s in pool}
+    out = []
+    for i in range(len(panel.dates)):
+        cl = close[i]
+        for j, (d0, px0) in list(held.items()):
+            if not np.isfinite(cl[j]) or cl[j] >= px0 * (1 + p["take_profit"]) or i - d0 >= p["max_hold"]:
+                held.pop(j)
+        cands = [j for j in range(len(pool)) if j not in held and np.isfinite(fall[i, j]) and fall[i, j] < -p["drop"]
+                 and np.isfinite(trend[i, j]) and cl[j] < trend[i, j]]
+        for j in sorted(cands, key=lambda j: fall[i, j])[: max(0, slots - len(held))]:
+            held[j] = (i, float(cl[j]))
+        t = {pool[j]: gross / slots for j in sorted(held)}
+        used = sum(w * req[s] for s, w in t.items())
+        if cap and used > cap:
+            t = {s: w * cap / used for s, w in t.items()}
+        spare = 0.99 - sum(t.values())
+        if spare > 0.01:
+            t["BIL"] = spare
+        out.append(t)
+    return out
 
 
 # ---------------------------------------------------------------- options convexity (Moonshot)
