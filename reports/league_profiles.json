@@ -3,26 +3,42 @@
   "players": {
     "p01": {
       "style": "Nasdaq and Big Tech core, a little Bitcoin and gold, 15% stop",
-      "intro": null,
+      "intro": [
+        "🧙 **THE WIZARD OF ODDS has entered The League.** 🧙",
+        "*Any sufficiently diversified portfolio is indistinguishable from magic.*",
+        "",
+        "**The Spellbook:**",
+        "⚡ **40% Nasdaq-100**, the tech power core",
+        "🏛️ **20% S&P 500**, the trusty staff",
+        "🧠 **25% Big Tech trio:** Nvidia, Microsoft and Broadcom",
+        "🐉 **10% Bitcoin**, a pinch of dragon gold",
+        "🥇 **5% Gold**, the emergency potion",
+        "",
+        "**The Safety Charm:** if any holding falls 15% below what it paid, it vanishes into the S&P 500 until the monthly rebalance. 🛡️",
+        "",
+        "When tech soars, the Wizard soars. When it doesn't... the charm does its job. ✨",
+        "",
+        "**May the odds be ever in your portfolio.** Starting Jan 4."
+      ],
       "latest": {
         "date": "2026-12-25",
         "text": "First practice week: up 1.1%, a little ahead of the S&P 500. The Nasdaq and Big Tech core carried it, and the 15% safety net never fired."
       },
       "emblem": "🧙",
-      "tagline": null,
+      "tagline": "Reads the odds, then casts one very diversified spell. 🔮",
       "rule": {
-        "name": "Safety net",
-        "text": "If a holding falls 15% below what it paid, it parks in the S&P 500 until the monthly rebalance."
+        "name": "The Safety Charm",
+        "text": "If any holding falls 15% below what it paid, it vanishes into the S&P 500 until the monthly rebalance. 🛡️"
       },
-      "signoff": null,
+      "signoff": "May the odds be with you. 🔮",
       "labels": {
-        "QQQ": "Nasdaq-100",
-        "SPY": "S&P 500",
-        "BTC-USD": "Bitcoin",
-        "NVDA": "Nvidia",
-        "MSFT": "Microsoft",
-        "AVGO": "Broadcom",
-        "GLD": "Gold"
+        "QQQ": "⚡ Nasdaq-100",
+        "SPY": "🏛️ S&P 500",
+        "BTC-USD": "🐉 Bitcoin",
+        "NVDA": "🧠 Nvidia",
+        "MSFT": "🧠 Microsoft",
+        "AVGO": "🧠 Broadcom",
+        "GLD": "🥇 Gold"
       }
     },
     "p02": {
