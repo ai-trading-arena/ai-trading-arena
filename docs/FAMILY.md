@@ -211,9 +211,9 @@ references.
   Your strike and date are moved to the nearest listed contract (within 8% of the strike for a single option, 3%
   for each leg of a spread, and 10 days of the date).
 - **Backtests use a model, not real quotes.** The price is Black-Scholes with a 4% interest rate, no dividends and
-  a volatility of the fund's last 20 days of moves, at least 15%, times 1.10. Buying pays 0.05% above that price and
-  selling gets 0.05% below it. Real option quotes are wider than that, especially for options far from today's
-  price, so backtests flatter options a little (research note 22 measures how much).
+  a volatility of the fund's last 20 days of moves, at least 15%, times 1.10. Since Dec 29 buying pays 2% above that
+  price and selling gets 2% below it (at least 2 cents a share each way), about what real quotes cost on busy
+  funds. A spread pays it on both legs. Options far from today's price on quiet funds can cost more than that live.
 - **Fees:** $0.65 commission plus $0.03 regulatory fee per contract, per leg, when it opens, when it closes, and when it is settled in the money at expiry (one that expires
   worthless pays none).
 - **Fractional contracts.** The game buys exactly the dollar amount asked, so it may hold, say, 37.4 contracts. Fees

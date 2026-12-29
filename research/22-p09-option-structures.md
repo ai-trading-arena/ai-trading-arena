@@ -3,6 +3,8 @@
 Research for League player p09, "Convexity Curve". Simulation only: pretend money, no real trades. Nicknames and
 player ids only.
 
+> **Update Dec 29 (owner decision):** backtests now fill options at the documented half-spread (2% of the model price, at least $0.02 a share, each way). The tables below were run before that switch, at the model price +/- 0.05%; the rerun is in "Rerun with the documented half-spread" at the end.
+
 ## Plain summary for the player
 
 - **Over 2014 to 2026, deep-ish in-the-money call spreads on SMH and QQQ had the best balance** of a high typical

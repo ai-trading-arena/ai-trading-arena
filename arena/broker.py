@@ -287,9 +287,18 @@ class Account:
         self.s["costs"]["borrow_fee"] = self.s["costs"].get("borrow_fee", 0.0) + fee
 
     # ------------------------------------------------------------ trading
-    def _slippage(self, sym: str, notional: float, adv: float | None, vol: float | None) -> float:
+    def _slippage(self, sym: str, notional: float, adv: float | None, vol: float | None,
+                  price: float | None = None) -> float:
         f = config.arena()["fees"]
         cls = config.sym_info(sym)["class"]
+        if cls == "option":
+            # An option without a live quote (backtests; live only for a forced sale of a carried mark) crosses the
+            # documented half-spread: max(option_half_spread_pct, option_min_half_spread per share) of the model price
+            # (owner, Dec 29). Live fills with a quote use the real bid and ask instead.
+            half = f["option_half_spread_pct"]
+            if price and price > 0:
+                half = max(half, f["option_min_half_spread"] / price)
+            return min(half, 0.95)
         slip = f["slippage_bps"].get(cls, 5) / 1e4
         if adv and adv > 0 and vol:
             slip += f["impact_coeff"] * (vol / math.sqrt(252)) * math.sqrt(min(1.0, notional / adv))
@@ -313,7 +322,7 @@ class Account:
             if not forced and not self._pdt_ok(sym, when):
                 return None
         if slip is None:
-            slip = self._slippage(sym, abs(qty) * price, adv, vol)
+            slip = self._slippage(sym, abs(qty) * price, adv, vol, price)
         fill = price * (1 + slip) if side == "BUY" else price * (1 - slip)
         ba = (getattr(self, "quotes_now", None) or {}).get(sym) if info["class"] == "option" else None
         if ba and ba[0] and ba[1]:   # live option quote this update (Season 1 rules, Dec 28): buy at the ask, sell at the bid
@@ -382,7 +391,7 @@ class Account:
         if qty < 1e-6 or price <= 0 or self.s["busted"] or " " not in sym or self.long_qty(sym) > EPS:
             return None
         if slip is None:
-            slip = self._slippage(sym, qty * price, None, None)
+            slip = self._slippage(sym, qty * price, None, None, price)
         fill = price * (1 - slip)
         ba = (getattr(self, "quotes_now", None) or {}).get(sym)
         if ba and ba[0] and ba[1]:
@@ -402,7 +411,7 @@ class Account:
         ba = (getattr(self, "quotes_now", None) or {}).get(sym)
         if ba and ba[0] and ba[1]:
             return float(ba[1] if side == "BUY" else ba[0])
-        slip = self._slippage(sym, 0.0, None, None)
+        slip = self._slippage(sym, 0.0, None, None, px[sym])
         return px[sym] * (1 + slip) if side == "BUY" else px[sym] * (1 - slip)
 
     def open_spread(self, key: str, long_sym: str, short_sym: str, budget: float, px: dict, when: str,
@@ -502,7 +511,7 @@ class Account:
         if qty < 1e-6 or price <= 0 or self.s["busted"] or not shortable(sym) or self.long_qty(sym) > EPS:
             return None
         if slip is None:
-            slip = self._slippage(sym, qty * price, adv, vol)
+            slip = self._slippage(sym, qty * price, adv, vol, price)
         fill = price * (1 - slip)
         notional = qty * fill
         fee_total = self._book_fees(self._sale_fees(notional, qty), qty, fill, price)
@@ -528,7 +537,7 @@ class Account:
                 any(l["date"] == when[:10] for l in self.s["shorts"].get(sym, [])):
             return None   # pattern-day-trader rule: under $25k, no buying back a short opened today
         if slip is None:
-            slip = self._slippage(sym, qty * price, adv, vol)
+            slip = self._slippage(sym, qty * price, adv, vol, price)
         fill = price * (1 + slip)
         f = config.arena()["fees"]
         fees = {"commission": f["commission_per_trade"]}
@@ -885,6 +894,19 @@ class Account:
                     cash_room = max(0.0, self.free_cash())
                     room = min(room, cash_room / req0 if cls == "option" and not unlevered else cash_room)
                 spend = min(diff * eq, room * 0.995)
+                if cls == "option" and spend > 50:
+                    # Size an option by what it fills at (the ask live, the model price plus the half-spread in a
+                    # backtest), so the weight is what it pays and a LEAPS loan stays within 25% of its marked value
+                    # after paying the spread (Dec 29). free / (req0 x mid + spread paid) contracts' worth at most.
+                    ba = (getattr(self, "quotes_now", None) or {}).get(sym)
+                    fill = float(ba[1]) if ba and ba[0] and ba[1] else p * (1 + self._slippage(sym, spend, None, None, p))
+                    free = self.equity(prices) - self.buying_power_used(prices)
+                    q = min(diff * eq / fill, free * 0.995 / (req0 * p + max(0.0, fill - p)))
+                    if unlevered:
+                        q = min(q, max(0.0, self.free_cash()) * 0.995 / fill)
+                    elif options_cash_only:
+                        q = min(q, max(0.0, self.free_cash()) * 0.995 / (req0 * fill))
+                    spend = q * p
                 if spend > 50:
                     fills.append(self.trade(sym, spend / p, p, when, "entry" if cw == 0 else "rebalance",
                                             m.get("adv"), m.get("vol")))

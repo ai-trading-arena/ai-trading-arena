@@ -19,7 +19,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] **War room page check.** Dec 29: no failure recorded and the page runs cleanly on the refreshed data in a local harness; the page's own check runs the next time the owner opens it.
 
 ## Owner decisions waiting (from research/22, Dec 29)
-- [ ] **Backtest option fill cost.** Backtests fill options at the model price +/- 5 bp (the broker's option-class slippage, broker.py:293), not the 2% / $0.02 half-spread config/arena.json documents. Using the documented half-spread lowers option results by about 2 to 6 points a quarter (Moonshot's odds and every League option backtest). Cost model: owner's call.
+- [x] **Backtest option fill cost.** (owner, Dec 29: switch to the documented 2% half-spread; done) Backtests fill options at the model price +/- 5 bp (the broker's option-class slippage, broker.py:293), not the 2% / $0.02 half-spread config/arena.json documents. Using the documented half-spread lowers option results by about 2 to 6 points a quarter (Moonshot's odds and every League option backtest). Cost model: owner's call.
 - [ ] **Backtest option volatility.** The model uses max(rv20, 15%) x 1.10; the documented 0.9 x rv60 term is never passed in (options.py:93). Owner's call.
 - [ ] **Option readback: delta, breakeven, max profit/loss** for single options (about half a day with tests, bs_delta / bs_price at the last close).
 
