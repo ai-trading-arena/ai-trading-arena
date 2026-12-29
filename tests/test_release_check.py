@@ -265,3 +265,22 @@ def test_check_sets_up_like_the_tick():
     for step in ("Whale bot data", "Price panel cache", "actions/setup-python"):
         assert step in tick and step in check
     assert "overlay_content.sh" in json.dumps(_jobs("ci.yml")["live-data-check"])
+
+
+def test_a_fresh_account_must_trade_at_the_946_pass(store, tmp_path, capfd):
+    """Backlog (Dec 29): the morning pass can be quiet on the sample data, so also prove the order path end to end:
+    start Cautious from scratch (no state, no ledger) and the 9:46 pass must buy for it."""
+    import shutil as sh
+    (store / "seasons" / "rehearsal" / "state" / "cautious.json").unlink()
+    sh.rmtree(store / "seasons" / "rehearsal" / "ledger" / "cautious", ignore_errors=True)
+    git = ["git", "-C", str(store), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "fresh Cautious"], check=True)
+    keep = tmp_path / "work"
+    keep.mkdir()
+    assert release_check.check(str(store), keep=str(keep), now=_et(NIGHT)) == 0
+    copy = keep / "store-0946"
+    assert release_check._run_lines(copy)[-1]["trades"] > 0
+    led = copy / "seasons" / "rehearsal" / "ledger" / "cautious" / "trades.jsonl"
+    rows = [json.loads(x) for x in led.read_text().splitlines() if x.strip()]
+    assert rows and all(r["time"].startswith("2026-12-24T09:4") for r in rows) and {r["side"] for r in rows} == {"BUY"}
