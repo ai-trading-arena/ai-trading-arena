@@ -126,6 +126,7 @@ def walk(tmp_path, monkeypatch):
         return {s: v for s, v in out.items() if v}, "dry-run"
     monkeypatch.setattr(live, "live_quotes", quotes)
     monkeypatch.setattr(live, "_insider_data_ok", lambda: True)
+    monkeypatch.setattr(live, "option_chain", dry_run.listed_chain)   # live options trade on real (here made-up) quotes only
     pick = claude_pick.load()
     monkeypatch.setattr(claude_pick, "load", lambda: {**pick, "as_of": clock["now"].date().isoformat()})   # a fresh pick every night
 

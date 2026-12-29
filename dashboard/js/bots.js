@@ -287,7 +287,10 @@ export function optionCard(x) {
     svg("text", { x: W - pr, y: H - 8, "text-anchor": "end", class: "pay-axis" }, `${usd(hi, 0)} = price of ${u} on ${expTxt}`));
   return el("div", { class: "optcard" }, words, chart,
     el("p", { class: "muted small" }, "The line shows what the options would be worth on the last day for each possible price. Below the strike they are worth nothing; above it, every extra dollar counts ", contracts.toLocaleString(), " × 100 times. ",
-      x.priced === "market" ? "Its value comes from the real market's bid and ask for this contract." : "Its value is estimated with a pricing model (no live quote right now)."));
+      x.priced === "market" ? "Its value comes from the real market's bid and ask for this contract."
+        : x.priced === "last quote" ? "No live quote right now: its value is the last real quote (kept up to 2 trading days)."
+        : x.priced === "intrinsic" ? "No real quote for over 2 trading days: it's valued at what it would pay if used today."
+        : "Its value is estimated with a pricing model (no live quote right now)."));
 }
 
 export const LEARN_BY_BOT = {

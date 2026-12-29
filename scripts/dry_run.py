@@ -76,7 +76,7 @@ def listed_chain(under: str, exp_from, exp_to, spot: float, kind: str = "C") -> 
     return out
 
 
-def offline_fakes(times: list | None = None, listed_options: bool = False, settled: bool = False) -> dict:
+def offline_fakes(times: list | None = None, listed_options: bool = True, settled: bool = False) -> dict:
     """The stand-ins a rehearsal tick runs with, as {(module, attribute name): stand-in}: quotes from the last daily
     close, a small sample of prediction markets (the --at form also gets listed_chain). `times` sets when the sample
     markets close (after the last of them); `settled`: held markets read as settled YES (the rehearsal's later days)."""
@@ -116,17 +116,18 @@ def _settled(tickers) -> dict:
     return {x: kalshi.normalize({"ticker": x, "title": "", "status": "settled", "result": "yes"}, None) for x in tickers}
 
 
-def stay_offline(monkeypatch, times: list | None = None, listed_options: bool = False, settled: bool = False) -> None:
+def stay_offline(monkeypatch, times: list | None = None, listed_options: bool = True, settled: bool = False) -> None:
     """Install offline_fakes with a pytest monkeypatch, for a test that runs more ticks of its own after run()
     (they are undone when that test ends)."""
     for (m, n), v in offline_fakes(times, listed_options, settled).items():
         monkeypatch.setattr(m, n, v)
 
 
-def run(store: str, days: int = 2, times: list | None = None, listed_options: bool = False,
+def run(store: str, days: int = 2, times: list | None = None, listed_options: bool = True,
         monkeypatch=None) -> list[dict]:
     """Ticks on `days` consecutive days from Dec 21, 2026 10:00 ET, or at the given ET datetimes (opening-day tests).
-    `listed_options`: Moonshot sees listed_chain instead of Alpaca's chain (the --at form; off by default, so the
+    `listed_options`: Moonshot sees listed_chain instead of Alpaca's chain (on by default since Dec 28: live trading
+    uses real quotes only, so an offline rehearsal needs a made-up listed chain to trade options at all; the
     rehearsal's model-only pricing stays as it was).
 
     The offline stand-ins replace arena.live's and arena.kalshi's functions only while these ticks run; the real

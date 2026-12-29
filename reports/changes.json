@@ -154,5 +154,11 @@
     "bot": "bluechip",
     "what": "New bot: Blue Chip plays by real-money rules: six large, steady companies, no borrowing, no leverage, no options, and it steps aside into safer funds when the market's trend breaks.",
     "why": "The owner asked for a bot built for the rivalry's Real-Money Cup. In past markets it beat the S&P 500 in about 55% of 3-month stretches, before and after 2020, with a much smaller worst drop. See research/17-bluechip-real-money.md."
+  },
+  {
+    "date": "2026-12-28",
+    "bot": "moonshot",
+    "what": "Moonshot now trades options only on real market quotes: it buys at the asking price and sells at the bid, and values a contract at the middle of a real quote. With no live quote it waits; a contract it already holds keeps its last real quote for up to 2 trading days, then counts at what it would pay if used today.",
+    "why": "Those are the Season 1 rules agreed with the rival arenas (owner, Dec 28): no theoretical prices in live trading. Real quotes for its picks were about 38% below the old pricing model, and testing showed the switch barely changes its odds (research/16)."
   }
 ]

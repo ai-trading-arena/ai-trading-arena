@@ -99,8 +99,10 @@ def test_market_passes_run_the_next_mornings_decision_and_scan(store, tmp_path, 
     for name, at in (("store-0946", "2026-12-24T09:46"), ("store-1005", "2026-12-24T10:05")):
         copy = keep / name
         row = release_check._run_lines(copy)[-1]
-        assert row["t"].startswith(at) and row["session"] == "regular" and row["trades"] > 0
+        assert row["t"].startswith(at) and row["session"] == "regular"   # a quiet morning may trade nothing (Dec 28)
         assert row["options"]["rehearsal/moonshot"]["listed"] > 0          # the made-up chain, not Alpaca's
+        moon = json.loads((copy / "seasons" / "rehearsal" / "state" / "moonshot.json").read_text())
+        assert set(moon.get("option_prices", {}).values()) <= {"market", "last quote"}   # real quotes only, never the model
         for sid in ("rehearsal", "family-practice"):
             for f in (copy / "seasons" / sid / "state").glob("*.json"):
                 if f.stem != "crystal":

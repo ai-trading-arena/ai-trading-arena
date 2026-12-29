@@ -546,6 +546,8 @@ def rehearse(src: Path, work: Path | None = None, quick: bool = False, sample_pa
         quote = lambda s: hist.last_close(s) or saved_px.get(s)
         p.set(live, "live_quotes", lambda syms: ({s: x for s in syms if (x := quote(s))}, "dry-run"))
         p.set(live, "_insider_data_ok", lambda: True)
+        from dry_run import listed_chain   # live options trade on real quotes only: a made-up listed chain (Dec 28)
+        p.set(live, "option_chain", listed_chain)
         committed = claude_pick.load()
         p.set(claude_pick, "load", lambda: {**committed, "as_of": (clock["now"].date() - timedelta(days=1)).isoformat()})
 

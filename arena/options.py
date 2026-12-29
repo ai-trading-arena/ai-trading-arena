@@ -98,6 +98,42 @@ def price_options(syms, under: dict, vol20: dict, today: date) -> dict:
 SETTLE_FROM = time(9, 30)   # live: on expiry day, settle only once the regular session has opened
 
 
+def _intrinsic(sym: str, under: dict) -> float:
+    u, _, kind, K = parse(sym)
+    S = under.get(u) or 0.0
+    return max(0.0, S - K) if kind == "C" else max(0.0, K - S)
+
+
+def real_quote_marks(keys, chain: dict, last_real: dict, under: dict, today: date) -> tuple[dict, dict, dict]:
+    """Live option prices under the Season 1 rules (owner accepted Dec 28): real listed quotes only, never the model.
+    Returns (marks, tradable, labels) and updates `last_real` in place ({sym: {"mid", "bid", "ask", "day"}}).
+    A contract with a sane two-sided quote now is marked at its mid and can trade (at the ask to buy, the bid to
+    sell: see Account.trade). A held contract without one keeps its last real quote for up to CARRY_DAYS trading days,
+    then its intrinsic value; it can't trade until a quote returns. A contract never quoted can't trade."""
+    from . import calendar as cal
+    real = {k: round(v, 4) for k, v in market_prices(chain, keys).items()}
+    for k, mid in real.items():
+        last_real[k] = {"mid": round(mid, 4), "bid": chain[k][0], "ask": chain[k][1], "day": today.isoformat()}
+    marks, labels = {}, {}
+    for k in sorted(set(keys)):
+        if k in real:
+            marks[k], labels[k] = real[k], "market"
+            continue
+        lr = last_real.get(k)
+        if lr:
+            d, n = date.fromisoformat(lr["day"]), 0
+            while d < today:
+                d += timedelta(days=1)
+                n += cal.is_trading_day(d)
+            if n <= CARRY_DAYS:
+                marks[k], labels[k] = float(lr["mid"]), "last quote"
+                continue
+        marks[k], labels[k] = _intrinsic(k, under), "intrinsic"
+    for k in [k for k in last_real if k not in set(keys)]:
+        last_real.pop(k)   # only what it holds or wants
+    return marks, dict(real), labels
+
+
 def settle_expired(acct, under: dict, today: date, when: str, now: datetime | None = None) -> list:
     """Expire held options on or after their expiry date at intrinsic value.
 
@@ -270,8 +306,12 @@ def snap_to_listed(targets: dict, chain: dict, held: set) -> dict:
     return out
 
 
-def market_prices(chain: dict, syms, max_spread: float = 0.3) -> dict:
-    """Mid of the real bid and ask, only where the quote is two-sided and the spread is under 30% of the mid."""
+MAX_SPREAD = 0.5    # Season 1 rules with the rival arenas (Dec 28): a spread over 50% of the mid counts as no quote
+CARRY_DAYS = 2      # a held contract without a live quote keeps its last real quote this many trading days
+
+
+def market_prices(chain: dict, syms, max_spread: float = MAX_SPREAD) -> dict:
+    """Mid of the real bid and ask, only where the quote is two-sided and the spread is at most 50% of the mid."""
     out = {}
     for s in syms:
         q = chain.get(s)

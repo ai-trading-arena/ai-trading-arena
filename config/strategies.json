@@ -141,7 +141,7 @@
         "max": 0.8
       }
     },
-    "_doc": "Options convexity (Dec 21): a slice of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Bold play (adopted Dec 22, research 02): on each roll the call slice is sized by distance to the goal (premium_frac x (needed gain / 4) ^ 0.5, clipped to 10% to 80%): 75% at the start, 10% near $1M. Backtests price options with Black-Scholes from realized volatility plus spreads and option fees; live ticks snap to a real listed contract and use its bid/ask midpoint (model only when there is no sane quote)."
+    "_doc": "Options convexity (Dec 21): a slice of the book in call options 15% above the price on the momentum leader, about 30 days out, rolled 7 days before expiry; the rest follows the momentum engine. Bold play (adopted Dec 22, research 02): on each roll the call slice is sized by distance to the goal (premium_frac x (needed gain / 4) ^ 0.5, clipped to 10% to 80%): 75% at the start, 10% near $1M. Backtests price options with Black-Scholes from realized volatility plus spreads and option fees; live ticks snap to a real listed contract and trade only on real quotes (Season 1 rules with the rival arenas, Dec 28): buy at the ask, sell at the bid, marked at the midpoint; with no live quote it waits, and a held contract keeps its last real quote up to 2 trading days, then its intrinsic value. Never the model in live trading."
   },
   "cautious": {
     "type": "multi_asset",

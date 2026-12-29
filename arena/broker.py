@@ -261,6 +261,9 @@ class Account:
         if slip is None:
             slip = self._slippage(sym, abs(qty) * price, adv, vol)
         fill = price * (1 + slip) if side == "BUY" else price * (1 - slip)
+        ba = (getattr(self, "quotes_now", None) or {}).get(sym) if info["class"] == "option" else None
+        if ba and ba[0] and ba[1]:   # live option quote this update (Season 1 rules, Dec 28): buy at the ask, sell at the bid
+            fill = float(ba[1]) if side == "BUY" else float(ba[0])
         notional = abs(qty) * fill
         fees = {"crypto_fee": 0.0, "sec_fee": 0.0, "finra_taf": 0.0, "commission": f["commission_per_trade"]}
         if info["class"] == "crypto":

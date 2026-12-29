@@ -1,9 +1,9 @@
 {
   "_doc": "Claude's current read on each bot. The analyst refreshes 'thoughts' weekly (Fridays) and the research sessions refresh 'testing_next'; any strategy change or research result updates its bot's entry (and 'updated') in the same commit. Plain words, kid friendly, no em dashes, no backtest dollar figures (they change nightly; the site shows them from data). tests/test_strategy_text.py checks 'updated' against the changelog.",
   "moonshot": {
-    "updated": "2026-12-26",
+    "updated": "2026-12-28",
     "thoughts": "Down 38% in practice: its gold-miner option, bought on the first day before the live option prices were added, is far below its strike and runs out Jan 8. That is the bold-play trade: most seasons lose a lot, a few win big. Season 1 starts fresh with a new option.",
-    "testing_next": "Live option prices instead of the model, once a week of market-hours quotes is in. A band around its trend line (tested Dec 26) barely changed its trades, so it keeps its rules."
+    "testing_next": "From now on it trades options only on real market quotes, buying at the ask and selling at the bid, as the rules agreed with the rival arenas require. Live option prices instead of the model, once a week of market-hours quotes is in. A band around its trend line (tested Dec 26) barely changed its trades, so it keeps its rules."
   },
   "aggressive": {
     "updated": "2026-12-25",

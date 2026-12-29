@@ -82,6 +82,7 @@ def week(tmp_path, monkeypatch):
     monkeypatch.setattr(site, "_weeks", lambda built, today=None: weeks(built, today or clock["now"].date()))
     monkeypatch.setattr(live, "live_quotes", lambda syms: ({s: v for s in syms if (v := hist.last_close(s))}, "dry-run"))
     monkeypatch.setattr(live, "_insider_data_ok", lambda: True)
+    monkeypatch.setattr(live, "option_chain", dry_run.listed_chain)   # live options trade on real (here made-up) quotes only
     pick = {"now": claude_pick.load()}
     monkeypatch.setattr(claude_pick, "load", lambda: pick["now"])
 

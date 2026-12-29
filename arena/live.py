@@ -188,8 +188,9 @@ def fetch_quotes(syms: list, regular: bool, report: dict) -> tuple[dict, dict]:
 
 def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[dict, dict, dict]:
     """Moonshot's options for this tick: settle expired contracts, align today's pick with what is held, snap new
-    picks to real listed contracts, and price every contract (market mid where listed, the backtest's model
-    otherwise). Records how far the model is from real quotes in the report. Returns (marks, tradable, targets)."""
+    picks to real listed contracts, and price them from real quotes only (options.real_quote_marks: a contract
+    trades only with a live quote, at the ask or bid). Records how far the backtest's model is from real quotes in
+    the report. Returns (marks, tradable, targets)."""
     from . import options as opt
     now, quotes = t.now, t.quotes
     opt_tgt = _strategy_targets(t.panel, p)
@@ -211,8 +212,9 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
             chain.update(option_chain(u, now.date(), now.date() + timedelta(days=dte + 20), quotes[u]))
     opt_tgt = opt.snap_to_listed(opt_tgt, chain, held)
     keys = {k for k in opt_tgt if opt.is_option(k)} | held
-    op_px = opt.price_options(keys, quotes, v20, now.date())
-    real = opt.market_prices(chain, keys)
+    # Real quotes only (Season 1 rules with the rival arenas, owner accepted Dec 28): never the model in live trading.
+    op_px, real, labels = opt.real_quote_marks(keys, chain, acct.s.setdefault("option_last_real", {}), quotes, now.date())
+    acct.quotes_now = {k: chain[k] for k in real}   # this update's bid and ask: Account.trade fills options there
     # Model check: how far the backtest's pricing model is from real quotes, on every listed contract
     # near the pick (the health log keeps it, to calibrate the backtest later).
     otm = o.get("otm", 0.15)
@@ -221,11 +223,11 @@ def option_context(t: Tick, s: dict, cid: str, acct: Account, p: dict) -> tuple[
     ref = opt.market_prices(chain, near)
     mod = opt.price_options(ref, quotes, v20, now.date())
     gaps = sorted(ref[k] / mod[k] - 1 for k in ref if mod.get(k, 0) > 0.05)
-    op_px.update(real)
-    acct.s["option_prices"] = {k: "market" if k in real else "model" for k in sorted(keys)}
-    t.report.setdefault("options", {})[f"{s['id']}/{cid}"] = {"listed": len(chain), "market_priced": len(real), "model_priced": len(keys) - len(real),
+    acct.s["option_prices"] = labels
+    t.report.setdefault("options", {})[f"{s['id']}/{cid}"] = {"listed": len(chain), "market_priced": len(real), "model_priced": 0,
+                                                           "unquoted": len(keys) - len(real),
                                                            "model_gap_median": round(gaps[len(gaps) // 2], 3) if gaps else None, "model_gap_n": len(gaps)}
-    return {**quotes, **op_px}, {**t.tradable, **(op_px if t.regular else {})}, opt_tgt
+    return {**quotes, **op_px}, {**t.tradable, **(real if t.regular else {})}, opt_tgt
 
 
 def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dict,
@@ -248,7 +250,10 @@ def plan_for_today(t: Tick, s: dict, cid: str, comp: dict, acct: Account, p: dic
     if p.get("type") == "insider" and not _insider_data_ok():   # looked up at call time (tests patch it)
         # The insider-data download failed: its fallback (all SPY) would sell every whale pick.
         return None, f"{_who(s, cid, comp)} waited: insider data didn't download"
-    gap = sum(abs(w) for k, w in tgt.items() if not k.startswith("_") and k not in tradable)
+    # An option it already holds but can't trade this update (no real quote: Season 1 rules, Dec 28) is simply held;
+    # only what it would actually need to trade counts, so one unquotable contract can't freeze the whole plan.
+    held_opts = {k for k in acct.positions() if " " in k}
+    gap = sum(abs(w) for k, w in tgt.items() if not k.startswith("_") and k not in tradable and k not in held_opts)
     if gap > 0.25:   # most of the plan has no price: wait for the next tick instead of deciding blind
         return None, f"{_who(s, cid, comp)} waited: no live price for {gap:.0%} of its plan"
     return tgt, None
