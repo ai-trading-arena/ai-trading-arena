@@ -37,7 +37,16 @@ fi
 step "8/8 push"
 for i in 1 2 3 4; do
   if git push -q origin main; then echo "ship: pushed $(git rev-parse --short HEAD)"; exit 0; fi
+  # Refused: usually main moved while the checks ran (other sessions push too). Rebase onto it and test again
+  # before the next try, so what goes out is always what was tested.
   sleep $((2 ** i))
+  git fetch -q origin main
+  if ! git merge-base --is-ancestor origin/main HEAD; then
+    step "main moved during the checks: rebase and test again (try $((i + 1)) of 5)"
+    git rebase -q origin/main
+    tests
+  fi
 done
-echo "ship: push failed after 4 tries"
+git push -q origin main && { echo "ship: pushed $(git rev-parse --short HEAD)"; exit 0; }
+echo "ship: push failed after 5 tries"
 exit 1
