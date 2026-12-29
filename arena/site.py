@@ -637,16 +637,25 @@ def _latest_report() -> dict | None:
     return {"date": files[-1].stem, "markdown": files[-1].read_text()[:20000]}
 
 
+# Errors a piece of the site may hit on odd data; the build warns and leaves that piece out, never stopping the tick.
+_SITE_ERRORS = (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError, IndexError, OSError)
+
+
+def _guarded(warning: str, fn, *args):
+    """fn(*args), or None after a tick warning when it fails on odd data. `warning` names the type as {e}."""
+    try:
+        return fn(*args)
+    except _SITE_ERRORS as e:
+        tickctx.warn(warning.format(e=type(e).__name__))
+        return None
+
+
 def _backtest() -> dict | None:
     p = config.DATA_DIR / "backtest" / "results.json"
     r = _load_optional(p, None)
     if r is None:
         return None
-    try:
-        return _backtest_view(r)
-    except (KeyError, TypeError, AttributeError, ValueError) as e:
-        tickctx.warn(f"data/backtest/results.json could not be read ({type(e).__name__}), so the site skipped it this update")
-        return None
+    return _guarded("data/backtest/results.json could not be read ({e}), so the site skipped it this update", _backtest_view, r)
 
 
 def _backtest_view(r: dict) -> dict:
@@ -1355,18 +1364,10 @@ def build(tick_report: dict | None = None) -> dict:
         if isinstance((s.get("rules") or {}).get("change_days"), list):   # the League's monthly change days (L13, L15)
             entry["change_days"] = [str(d)[:10] for d in s["rules"]["change_days"]][:12]
         if any(c.get("owner") == "family" for c in comps):
-            try:
-                board = league_board(comps, s["starting_cash"])
-            except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError) as e:   # never stops the tick
-                tickctx.warn(f"the League standings board could not be built ({type(e).__name__})")
-                board = None
+            board = _guarded("the League standings board could not be built ({e})", league_board, comps, s["starting_cash"])
             if board:
                 entry["board"] = board
-            try:
-                ahead = coming_up(comps)
-            except (KeyError, TypeError, ValueError, AttributeError) as e:   # never stops the tick
-                tickctx.warn(f"the League's coming-up list could not be built ({type(e).__name__})")
-                ahead = None
+            ahead = _guarded("the League's coming-up list could not be built ({e})", coming_up, comps)
             if ahead and (ahead["players"] or ahead["market"]):
                 entry["coming_up"] = ahead
         if status == "finished":
@@ -1433,11 +1434,7 @@ def build(tick_report: dict | None = None) -> dict:
         out["tick"] = {**out["tick"], "warnings": [*out["tick"].get("warnings", []), *tickctx.peek()]}
     store.write_site("summary.json", out)
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
-    try:
-        pv = preview(s1)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:   # never stops the tick
-        tickctx.warn(f"the Season 1 preview could not be built ({type(e).__name__})")
-        pv = None
+    pv = _guarded("the Season 1 preview could not be built ({e})", preview, s1)
     if pv:
         store.write_site("preview.json", pv)   # the Season 1 preview screen (#preview) and the family card read it
     bt = _backtest()

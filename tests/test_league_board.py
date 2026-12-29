@@ -103,3 +103,13 @@ def test_recipe_change_and_since(tmp_path, monkeypatch):
     row = site.league_board(c, 100000)["changes"]["p01"]
     # since the Dec 22 close (the last before the change day): 102,000 / 100,500; the S&P 500 100,500 / 100,100
     assert row["since"] == round(102000 / 100500 - 1, 4) and row["sp"] == round(100500 / 100100 - 1, 4)
+
+
+def test_a_failing_site_piece_warns_and_is_left_out(monkeypatch):
+    """site._guarded (Dec 29 cleanup): odd data in one piece warns and returns None instead of stopping the tick."""
+    from arena import site, tickctx
+    warned = []
+    monkeypatch.setattr(tickctx, "warn", warned.append)
+    assert site._guarded("the thing could not be built ({e})", lambda: {}["missing"]) is None
+    assert warned == ["the thing could not be built (KeyError)"]
+    assert site._guarded("never used ({e})", lambda a, b: a + b, 2, 3) == 5 and len(warned) == 1
