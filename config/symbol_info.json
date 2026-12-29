@@ -363,5 +363,13 @@
   "ETSY": [
     "Etsy",
     "Online market for handmade and vintage things."
+  ],
+  "USD": [
+    "2x chip makers",
+    "Moves about 2 times the daily move of semiconductor stocks."
+  ],
+  "QLD": [
+    "2x Nasdaq-100",
+    "Moves about 2 times the daily move of the Nasdaq-100, up or down."
   ]
 }

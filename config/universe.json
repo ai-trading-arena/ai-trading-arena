@@ -367,6 +367,14 @@
     "ETSY": {
       "class": "stock",
       "leverage": 1
+    },
+    "USD": {
+      "class": "lev_etf",
+      "leverage": 2
+    },
+    "QLD": {
+      "class": "lev_etf",
+      "leverage": 2
     }
   },
   "reference": [
