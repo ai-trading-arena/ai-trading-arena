@@ -255,3 +255,29 @@ def test_main_uses_alpaca_recent_and_yahoo_payouts(fh, monkeypatch, tmp_path):
     assert spy.at[pd.Timestamp("2026-12-23"), "Close"] == 42.0 and spy.at[pd.Timestamp("2026-12-09"), "Close"] == 1.0
     assert (tmp_path / "history" / "_VIX.csv").exists() and (tmp_path / "history" / "BTC-USD.csv").exists()
     assert set(saved) == {"SPY"} and list(saved["SPY"].index.strftime("%Y-%m-%d")) == ["2026-12-18"]   # Yahoo's
+
+
+def test_yahoo_fully_down_keeps_saved_history_and_alpaca_adds_the_day(fh, monkeypatch, tmp_path):
+    """Backlog (Dec 29): a Yahoo outage must leave the nightly green: saved files stay, Alpaca adds what it has."""
+    import json as _json
+    root, out = tmp_path / "root", tmp_path / "history"
+    (root / "config").mkdir(parents=True)
+    out.mkdir()
+    syms = ["SPY", "QQQ", "XLV", "XLU", "GLD"]
+    (root / "config" / "universe.json").write_text(_json.dumps({"symbols": syms}))
+    for s in syms:
+        _bars(["2026-12-23", "2026-12-24"]).rename_axis("Date").to_csv(out / f"{s}.csv")
+    monkeypatch.setattr(fh, "ROOT", root)
+    monkeypatch.setattr(fh, "OUT", out)
+    monkeypatch.setattr(fh.yf, "download", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr(fh, "save_payouts", lambda p: None)
+
+    def alpaca(frames, now=None, n=None):
+        frames["SPY"] = pd.concat([frames["SPY"], _bars(["2026-12-28"])])
+        return frames
+    monkeypatch.setattr(fh, "use_alpaca_recent", alpaca)
+    monkeypatch.setattr(fh, "fill_recent", lambda s, df, now=None: df)
+    monkeypatch.setattr(fh, "fill_from_alpaca", lambda frames, now=None: None)
+    fh.main(now=datetime(2026, 12, 29, 4, 0, tzinfo=fh.cal.ET))      # no SystemExit: the nightly stays green
+    spy = pd.read_csv(out / "SPY.csv", index_col=0)
+    assert list(spy.index)[-1] == "2026-12-28" and len(pd.read_csv(out / "QQQ.csv")) == 2

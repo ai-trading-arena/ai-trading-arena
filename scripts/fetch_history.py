@@ -269,15 +269,36 @@ def save_payouts(new: dict[str, pd.Series], path: Path = DIV_FILE) -> None:
     print(f"payouts: {len(out)} rows for {out['symbol'].nunique()} symbols, latest {out['date'].max()}")
 
 
+def saved_history(s: str) -> pd.DataFrame | None:
+    """The history already saved for s (data/history), or None. Used when Yahoo returns nothing."""
+    f = OUT / f"{s.replace('^', '_')}.csv"
+    if not f.exists():
+        return None
+    try:
+        df = pd.read_csv(f, index_col=0, parse_dates=True)
+    except (OSError, ValueError, pd.errors.EmptyDataError):
+        return None
+    df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]) if len(df) else df
+    return df if len(df) else None
+
+
 def main(start: str = "2014-01-01", now: datetime | None = None) -> None:
     uni = json.loads((ROOT / "config" / "universe.json").read_text())
     syms = list(uni["symbols"]) + uni.get("reference", [])
     OUT.mkdir(parents=True, exist_ok=True)
-    failed, frames, payouts = [], {}, {}
+    failed, frames, payouts, kept = [], {}, {}, []
     for s in syms:
-        df = yf.download(s, start=start, progress=False, auto_adjust=False, multi_level_index=False, actions=True)
+        try:
+            df = yf.download(s, start=start, progress=False, auto_adjust=False, multi_level_index=False, actions=True)
+        except Exception:   # a Yahoo outage can raise instead of returning nothing
+            df = None
         if df is None or df.empty:
-            failed.append(s)
+            saved = saved_history(s)
+            if saved is None:
+                failed.append(s)
+            else:   # Yahoo down (backlog, Dec 29): keep the saved history; Alpaca adds the latest days below
+                frames[s] = saved
+                kept.append(s)
             continue
         if not s.endswith("-USD") and not s.startswith("^"):   # crypto and the VIX index pay nothing
             payouts[s] = payouts_in(df)
@@ -307,6 +328,8 @@ def main(start: str = "2014-01-01", now: datetime | None = None) -> None:
         df.index.name = "Date"
         df.round(6).to_csv(OUT / f"{s.replace('^', '_')}.csv")
         print(f"{s}: {len(df)} rows {df.index[0].date()} -> {df.index[-1].date()}")
+    if kept:
+        print(f"::warning::Yahoo returned nothing for {len(kept)} symbols; kept their saved history (Alpaca filled recent days where it could)")
     if failed:
         print("FAILED:", failed)
         sys.exit(1 if len(failed) > 3 else 0)

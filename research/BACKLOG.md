@@ -140,7 +140,7 @@ Owner, Dec 23: a second friend may join with his own arena, alongside Team Gemin
 ## Architecture review (Dec 24, research/ARCH-REVIEW-2026-12-24.md): ungated paths and outside calls
 
 - [x] **Insider asset upload without a gap** (Dec 28): `scripts/swap_release_asset.sh` uploads prices.tar.gz under a temporary name, then deletes the old asset and renames the new one back to back (a sub-second gap instead of the whole upload). Used by nightly.yml and insiders.yml; the download retry stays. Check the first nightly after this lands: the asset is still called prices.tar.gz and no `.next-` copy is left.
-- [ ] **Nightly with Yahoo fully down:** being handled in `scripts/fetch_history.py` (Alpaca first for recent daily bars, separate change). Check after it lands that a Yahoo outage leaves the nightly green.
+- [x] **Nightly with Yahoo fully down:** (done Dec 29: fetch_history.py keeps each symbol's saved history when Yahoo returns nothing or errors, Alpaca still adds the latest days, and the step stays green; tests/test_fetch_history.py) being handled in `scripts/fetch_history.py` (Alpaca first for recent daily bars, separate change). Check after it lands that a Yahoo outage leaves the nightly green.
 
 ## Scans, Dec 24 (security, efficiency, performance; owner asked for them)
 
