@@ -19,7 +19,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [x] **War room page check.** Dec 29: no failure recorded and the page runs cleanly on the refreshed data in a local harness; the page's own check runs the next time the owner opens it.
 
 ## After Jan 4: from the Dec 29 code-economy review
-- [ ] **Split each bot's site file** into a small curve file (first screen: value chart, race replay, moves) and the full detail (trades, holdings) loaded when a bot page opens: about 190 KB less on first load.
+- [x] **Split each bot's site file.** Built Dec 29, ships after Jan 4: each race has one `curves.json` (every bot's curve, the trades of its 5 newest days and the days of the rest); a bot's full file loads when its page opens or someone asks for older moves. Practice-run data: first load 14 to 5 data requests, 321 to 272 KB (72 to 58 KB gzipped); the League tab 9 requests to 1; every tab's page unchanged.
 - [ ] **Moonshot's option logic in one place** (live fast path and full backtest each build the leader, strike and margin cap); test_fast_latest_equals_full_history guards it.
 - [ ] **Dated history out of code comments** (336 lines like "(Dec 23)"): keep the rule each comment states, move the history to CHANGELOG.
 - [ ] **One shared practice store for the 6 slow tests** that each build the same dry-run store (about 30 s of the suite), if test isolation can be kept.

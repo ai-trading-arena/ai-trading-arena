@@ -1,6 +1,6 @@
 /* Charts: sparklines, the main value chart, the race track, odds histograms, drawdown, head-to-head,
    a bot's value chart and its holdings donut. */
-import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why, table } from "./ui.js";
+import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why, table, loadCurves } from "./ui.js";
 import { openQuick, renderCards } from "./leaderboard.js";
 // An SVG path through [x, y] points, scaled by X and Y: "M x y L x y ...".
 const pathD = (pts, X, Y) => pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
@@ -309,7 +309,7 @@ export function compareBox(season, c, bots) {
       const o = others.find(x => x.id === e.target.value);
       if (!o) { out.replaceChildren(); return; }
       const key = season.id + "/" + o.id;
-      if (!state.details[key]) { try { state.details[key] = await getJSON(`data/${o.detail || key + ".json"}`); } catch { state.details[key] = { curve: [] }; } }
+      await loadCurves(season);
       out.replaceChildren(compareChart([[c, state.details[season.id + "/" + c.id].curve], [o, state.details[key].curve]], season.starting_cash));
     } }, el("option", { value: "" }, "Pick a bot"), others.map(o => el("option", { value: o.id }, o.name.replace(" (buy & hold)", ""))));
   return el("div", { class: "cmp" }, el("label", { for: "cmp-pick", class: "small" }, "Compare with "), sel, out);

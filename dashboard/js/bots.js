@@ -1,5 +1,5 @@
 /* The Bots tab: bot profiles, options explained, goal odds, holdings tables. */
-import { tone, SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, fmtWDay, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why } from "./ui.js";
+import { tone, SEG, avatar, chartW, chg, diaryLine, el, fmtDT, fmtDate, fmtWDay, getJSON, key, nyDate, optName, optShort, pct, pctFine, persona, stack, state, svg, symInfo, term, usd, usdK, why, loadDetail } from "./ui.js";
 import { allocationBar, compareBox, drawdownBox, histogram, valueChart } from "./charts.js";
 import { setHash, showTab } from "./router.js";
 import { renderMoves } from "./leaderboard.js";
@@ -101,9 +101,7 @@ export async function renderBots() {
   if (on) pickRow.scrollLeft = on.offsetLeft - pickRow.offsetLeft - (pickRow.clientWidth - on.offsetWidth) / 2;
   const c = bots.find(x => x.id === state.botPick), info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {}, notes = info.notes || {};
   const key_ = s.id + "/" + c.id;
-  if (c.started && !state.details[key_]) {
-    try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { curve: [], trades: [], holdings: [] }; }
-  }
+  if (c.started && (state.details[key_] || { part: 1 }).part) await loadDetail(s, c);   // no wait once loaded, as before
   const d = state.details[key_] || { trades: [], holdings: [] };
   const p = persona(c) || {};
   const bench = bots.find(x => x.benchmark && x.started);

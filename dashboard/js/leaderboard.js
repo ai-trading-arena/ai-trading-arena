@@ -1,6 +1,6 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
+import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, usd, usdK, vsSP, vsSpFair, why, loadCurves, loadDetail } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
@@ -75,14 +75,9 @@ export async function selectSeason(id) {
   renderMoves();
   renderReport();
   const comps = state.season.competitors.filter(c => c.started);
-  await Promise.all(comps.map(async c => {
-    const key = id + "/" + c.id;
-    if (!state.details[key]) {
-      try { state.details[key] = await getJSON(`data/${c.detail || id + "/" + c.id + ".json"}`); } catch { state.details[key] = { curve: [], trades: [] }; }
-    }
-  }));
+  await loadCurves(state.season);
   renderRace();   // now that curves are loaded, the replay slider can appear
-  if (state.season.id === id) renderMoves();   // each bot's own file goes further back than the summary
+  if (state.season.id === id) renderMoves();   // curves.json goes further back than the summary
   // Phones: lines bunch together on a small chart, so open focused on the leader (the S&P 500 always stays in color).
   // The Focus on menu switches to anyone, or back to everyone; a visitor's own choice is kept.
   if (narrow() && !state.userFocus) {
@@ -448,7 +443,8 @@ export function awardRacePanel(season) {
 // Latest moves (rethought Dec 22, owner: "only has Crystal Ball, doesn't scroll, doesn't let me filter by bot").
 // Chips pick everyone or one bot. "All" folds each bot's moves in one tick into one line and shows at most two lines
 // per bot per day ("and N more" opens the rest), so a bot that bets all day can't drown the others. Moves come from
-// the summary first (a few per bot), then from each bot's own file (up to 250) once those load.
+// the summary first (a few per bot), then from the race's curves.json (each bot's newest 5 days), then from each bot's
+// own file (up to 250) when someone asks for older days.
 const MOVES_KEY = "arena-moves-bot", PER_BOT_DAY = 2;
 const nyTime = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: NY }) + " ET";
 function dayLabel(day) {
@@ -507,7 +503,7 @@ export function renderMoves() {
   let pick = "";
   try { pick = sessionStorage.getItem(MOVES_KEY) || ""; } catch { /* private mode */ }
   if (!byId[pick] || !byId[pick].started) pick = "";
-  const all = seasonMoves(season), list = pick ? all.filter(x => x.bot === pick) : all;
+  const all = seasonMoves(season), list = pick ? all.filter(x => x.bot === pick) : all, extra = new Set();
   if (!all.length) return box.replaceChildren(el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
   const choose = id => { try { sessionStorage.setItem(MOVES_KEY, id); } catch { /* ignore */ } state.movesDays = 0; renderMoves(); };
   const count = id => all.filter(x => x.bot === id).length;
@@ -518,6 +514,10 @@ export function renderMoves() {
   const days = [];
   for (const x of list) { const d = nyDay(x.ms); if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, moves: [] }); days[days.length - 1].moves.push(x); }
   const shown = days.slice(0, (pick ? 5 : 3) + (state.movesDays || 0));
+  // Until each bot's full file loads, curves.json has only its newest days of moves, plus the days of the rest.
+  for (const c of comps) { const d = state.details[season.id + "/" + c.id]; if (d && d.part && (!pick || c.id === pick)) (d.days || []).forEach(x => extra.add(x)); }
+  days.forEach(d => extra.delete(d.day));
+  const nDays = days.length + extra.size;
   const ul = el("ul", { class: "feed" });
   for (const d of shown) {
     ul.append(el("li", { class: "moves-day" }, el("span", {}, dayLabel(d.day)), pick ? el("span", { class: "small muted" }, dayTally(d.moves)) : null));
@@ -541,7 +541,7 @@ export function renderMoves() {
       lastShown[bot].after(more);
     }
   }
-  const older = days.length > shown.length ? el("button", { class: "pill moves-older", onclick: () => { state.movesDays = (state.movesDays || 0) + 5; renderMoves(); } }, `Show older days (${days.length - shown.length} more)`) : null;
+  const older = nDays > shown.length ? el("button", { class: "pill moves-older", onclick: async () => { state.movesDays = (state.movesDays || 0) + 5; await Promise.all(comps.map(c => loadDetail(season, c))); renderMoves(); } }, `Show older days (${nDays - shown.length} more)`) : null;
   const c = pick && byId[pick];
   box.replaceChildren(...[chips,
     c ? el("p", { class: "small" }, el("button", { class: "linkbtn", onclick: () => feedOpen(c) }, `See ${shortName(c)}'s full profile →`)) : null,

@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, usd, visibleRaces, vsSpFair, loadCurves } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -315,7 +315,7 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
 }
 
 // Head-to-head (new, Dec 22): any two players, or a player and the S&P 500, as % change on one chart.
-// Curves come from the per-player detail files renderFamily already loaded for the race replay.
+// Curves come from the race's curves.json, which renderFamily already loaded for the race replay.
 export function leagueCompare(season) {
   const short = c => ({ ...c, name: c.benchmark ? "S&P 500" : c.name });
   const pool = season.competitors.filter(c => c.started && (state.details[season.id + "/" + c.id] || {}).curve?.length > 1).map(short);
@@ -400,10 +400,9 @@ export async function renderFamily() {
   // The AI bots' race that matches this one: the practice run while League practice runs, else Season 1 (UX review P2-13).
   const off = state.summary.seasons.find(s => s.mode === (live.mode === "rehearsal" ? "rehearsal" : "official") && !s.id.startsWith("family"));
   const bestBot = off ? off.competitors.filter(c => c.started && !c.benchmark).sort((a, b) => b.after_tax - a.after_tax)[0] : null;
-  for (const c of live.competitors.filter(c => c.started)) {   // the S&P 500 too, for the race replay's gray tick
-    const k = live.id + "/" + c.id;
-    if (!state.details[k]) { try { state.details[k] = await getJSON(`data/${c.detail || k + ".json"}`); } catch { state.details[k] = { curve: [], trades: [] }; } }
-  }
+  // The S&P 500 too, for the race replay's gray tick. Once loaded, render without waiting: "See their card" looks for
+  // the new card right after this runs.
+  if (live.competitors.some(c => c.started && !state.details[live.id + "/" + c.id])) await loadCurves(live);
   // Rank only players who have traded; anyone still waiting for their first trade goes last, unnumbered.
   const ranked = [...players.filter(c => c.started).sort((a, b) => b.after_tax - a.after_tax), ...players.filter(c => !c.started)];
   const lead = ranked.find(c => c.started);

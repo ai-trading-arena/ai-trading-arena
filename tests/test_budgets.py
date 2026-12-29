@@ -37,3 +37,14 @@ def test_site_data_budget(tmp_path, monkeypatch):
     if rp.exists():
         assert rp.stat().st_size < 600 * KB
     json.loads((site / "summary.json").read_text())
+    # First screen (Dec 29): one curves.json per race with each bot's curve and newest moves, smaller than the full files.
+    for race in (d for d in site.iterdir() if d.is_dir() and (d / "curves.json").exists()):
+        curves = json.loads((race / "curves.json").read_text())
+        full = {f.stem: json.loads(f.read_text()) for f in race.glob("*.json") if f.name != "curves.json"}
+        assert set(curves) == set(full), race.name
+        for cid, c in curves.items():
+            assert c["curve"] == full[cid]["curve"], cid
+            newest = set(c["days"][:5])   # ledger times carry New York's offset, so time[:10] is the New York day
+            assert c["trades"] == [t for t in full[cid]["trades"] if t["time"][:10] in newest], cid
+            assert set(c["days"]) == {t["time"][:10] for t in full[cid]["trades"]}, cid
+        assert (race / "curves.json").stat().st_size <= sum(f.stat().st_size for f in race.glob("*.json") if f.name != "curves.json")

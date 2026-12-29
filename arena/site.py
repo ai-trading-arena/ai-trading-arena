@@ -1,7 +1,8 @@
 """Builds the small JSON files the dashboard reads.
 
-summary.json (always < ~50 KB) loads first; per-competitor detail and the
-backtest file load only when opened.
+summary.json (always < ~50 KB) loads first, then each race's curves.json (every bot's value curve and its newest
+moves, for the value chart, race replay and Latest moves). Each bot's full detail file (all trades, holdings,
+insights) and the backtest file load only when opened.
 """
 from __future__ import annotations
 
@@ -62,6 +63,28 @@ def _downsample(points: list[dict], recent_days: int = 5) -> list[list]:
             by_day[d] = p  # keep the last point of each older day
     pts = list(by_day.values()) + out
     return [[p["t"], p["equity"], p["after_tax"]] for p in pts]
+
+
+CURVE_DAYS = 5   # Latest moves shows a bot's 5 newest days when it is picked (3 days across all bots otherwise)
+
+
+def _curve_entry(detail: dict) -> dict:
+    """The first screen's part of a bot's detail file: its curve, the trades of its newest CURVE_DAYS New York
+    days, and every New York day its shown trades fall on (so "Show older days" counts right before the full file
+    loads)."""
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    day = lambda t: datetime.fromisoformat(t["time"]).astimezone(ny).date().isoformat()   # noqa: E731
+    days, recent = [], []
+    for t in detail.get("trades") or []:   # newest first
+        if not isinstance(t, dict) or not t.get("time"):
+            continue
+        d = day(t)
+        if d not in days:
+            days.append(d)
+        if days.index(d) < CURVE_DAYS:
+            recent.append(t)
+    return {"curve": detail.get("curve") or [], "trades": recent, "days": days}
 
 
 def _league_rivalries() -> list:
@@ -1383,7 +1406,8 @@ def build(tick_report: dict | None = None) -> dict:
         if not seasons.is_public(s):
             continue  # private leagues are never published
         status = "upcoming" if now < s["start_dt"] else "finished" if now > s["end_dt"] else "live"
-        comps = []
+        comps, curves = [], {}
+        assert "curves" not in s["competitors"], "a competitor id can't be 'curves' (that is the race's curves.json)"
         for cid, comp in s["competitors"].items():
             if comp.get("pending"):
                 start = s["starting_cash"]
@@ -1396,6 +1420,9 @@ def build(tick_report: dict | None = None) -> dict:
             comps.append(summary)
             if detail:
                 store.write_site(f"{s['id']}/{cid}.json", detail)
+                curves[cid] = _curve_entry(detail)
+        if curves:
+            store.write_site(f"{s['id']}/curves.json", curves)
         _add_sp_base(s, comps)
         entry = {"id": s["id"], "name": s["name"], "mode": s["mode"], "start": s["start"],
                  "end": s["end"], "status": status, "starting_cash": s["starting_cash"], "competitors": comps}

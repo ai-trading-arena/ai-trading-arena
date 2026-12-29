@@ -69,7 +69,7 @@ async function fairStart(teams) {
         continue;
       }
       if (b.length > 15 || b.some(c => !c.detail)) return differ;
-      const curves = await Promise.all(b.map(c => getJSON("data/" + c.detail)));
+      const all = await getJSON("data/" + b[0].detail.replace(/[^/]+$/, "curves.json")), curves = b.map(c => all[c.id]);
       b.forEach((c, k) => {
         const pts_ = (curves[k] && Array.isArray(curves[k].curve) ? curves[k].curve : []).filter(p => Array.isArray(p) && day(p[0]) && num(p[2], 0) > 0);
         const before = pts_.filter(p => day(p[0]) < common).pop();

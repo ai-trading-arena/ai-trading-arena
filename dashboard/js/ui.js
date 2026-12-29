@@ -120,6 +120,20 @@ export async function getJSON(path) {
   if (!r.ok) throw new Error(path + " " + r.status);
   return r.json();
 }
+// A bot's site data. First screen: its race's curves.json (each bot's curve and newest moves; part: true). The full
+// file (all trades, holdings, insights) loads when its page opens. A missing curves.json falls back to the full files.
+const curveFiles = {};
+export const loadCurves = s => Promise.all(s.competitors.filter(c => c.started).map(async c => {
+  const k = s.id + "/" + c.id, f = (c.detail || k + ".json").replace(/[^/]+$/, "curves.json");
+  if (state.details[k]) return;
+  const one = ((await (curveFiles[f] ||= getJSON("data/" + f).catch(() => ({})))) || {})[c.id];
+  if (one) state.details[k] ||= { ...one, part: true }; else await loadDetail(s, c);
+}));
+export async function loadDetail(s, c) {
+  const k = s.id + "/" + c.id, d = state.details[k];
+  if (!d || d.part) { try { state.details[k] = await getJSON(`data/${c.detail || k + ".json"}`); } catch { state.details[k] = d || { curve: [], trades: [], holdings: [] }; } }
+  return state.details[k];
+}
 
 
 // ---------------------------------------------------------------- which race am I looking at?

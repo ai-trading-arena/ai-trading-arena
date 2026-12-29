@@ -319,7 +319,8 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 | Tick without network (dry run) | about 25 s: 13 s loading price history, 9 s strategy targets | | |
 | Whole tick workflow | about 3 min (pip 10 s, checkouts 3 s, deploy 7 s) | 8 min hard limit | workflow timeout |
 | `summary.json` | 55 KB (14 KB gzipped) | 150 KB | tests/test_budgets.py |
-| Per-bot detail files | 1 to 5 KB | 400 KB | tests/test_budgets.py |
+| Per-bot detail files | 2 to 57 KB (Dec 29 practice run) | 400 KB | tests/test_budgets.py |
+| Each race's `curves.json` (first screen) | 125 KB for the 10-bot practice run (28 KB gzipped), one request | 400 KB | tests/test_budgets.py |
 | `recipe_prices.json` | 312 KB (111 KB gzipped), loaded only when "Try it" is opened | 600 KB | tests/test_budgets.py |
 | `app.js` + `js/*.js` / `style.css` | about 173 KB / 45 KB (Dec 23), ES modules, no framework | 180 KB / 60 KB (little headroom left) | tests/test_budgets.py |
 | Nightly workflow | 11 to 13 min | | |
@@ -328,7 +329,7 @@ Measured Dec 21 (performance review), with budgets the tests or the weekly healt
 - **Fix shipped:** Crystal Ball now asks Kalshi once for every open market closing in its 7-day window (about 45 s at most) instead of walking thousands of topic series one by one for 2 minutes; the old scan stays as the fallback.
 - **Tried and dropped:** aligning each price file to the calendar before merging saved only 2 s of the 13 s load and changed some column types, so it was reverted.
 - **Price cache (done):** the merged price panel is saved once in `data/cache/` (plain arrays, keyed by the price files' content, never pickle) and kept between ticks with the Actions cache, so most ticks skip re-reading every CSV file.
-- **Dashboard:** loads `summary.json` first, then each competitor's detail on demand. Static files on GitHub's CDN.
+- **Dashboard:** loads `summary.json` first, then one `curves.json` per race (every bot's value curve and the trades of its 5 newest days, for the value chart, race replay, League compare and Latest moves). A bot's full detail file (all trades, holdings, insights) loads when its page opens or someone asks for older moves. Static files on GitHub's CDN.
 - **Backtests:** windows run in parallel processes (about 4x faster on 4 cores).
 
 ## 6. Realism model
