@@ -112,3 +112,5 @@
 {"time":"2026-12-29T12:01:17-05:00","side":"settle","sym":"KXEGYPLTOTAL-26DEC29DEGASY-3:no","qty":13346,"price":1.0,"fees":0.0,"gain":6439.44,"reason":"settled: won","title":"Will over 2.5 goals be scored? (Over 2.5 goals scored)"}
 {"time":"2026-12-29T12:01:17-05:00","side":"buy","sym":"KXNCAAMBSPREAD-26DEC29UVACLEM-UVA11:yes","qty":20777,"price":0.49,"fees":363.46,"reason":"bold play","title":"Virginia wins by over 10.5 points"}
 {"time":"2026-12-29T12:01:17-05:00","side":"buy","sym":"KXUAEPLTOTAL-26DEC29AINAJM-3:yes","qty":10428,"price":0.52,"fees":182.2,"reason":"bold play","title":"Will over 2.5 goals be scored? (Over 2.5 goals scored)"}
+{"time":"2026-12-29T12:46:12-05:00","side":"settle","sym":"KXUAEPLTOTAL-26DEC29AINAJM-3:yes","qty":10428,"price":1.0,"fees":0.0,"gain":4823.24,"reason":"settled: won","title":"Will over 2.5 goals be scored? (Over 2.5 goals scored)"}
+{"time":"2026-12-29T12:46:12-05:00","side":"buy","sym":"KXWT20MATCH-26DEC291100INDRSA-IND:no","qty":48236,"price":0.45,"fees":835.69,"reason":"bold play","title":"India wins"}
