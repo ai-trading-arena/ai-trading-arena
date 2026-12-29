@@ -603,8 +603,11 @@ def _clusters(p: dict, picks: list[str]) -> list[str]:
 def _claude(p: dict, st: dict, pos: dict) -> list[str]:
     try:
         from . import claude_pick
-        pk = claude_pick.load()
+        # "_pick": the plan the public site may show (the rivalry rule's delayed copy of the account carries it)
+        pk = st["_pick"] if "_pick" in st else claude_pick.load()
     except (OSError, ValueError, KeyError, TypeError):
+        return []
+    if not isinstance(pk, dict):
         return []
     tg = pk.get("targets") or {}
     out = []

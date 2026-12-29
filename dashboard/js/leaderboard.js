@@ -566,7 +566,8 @@ export function openQuick(c) {
       el("div", {}, el("small", {}, "Goal"), el("b", {}, c.goal ? usdK(c.goal) : "Beat the S&P"))),
     // Plain words first (UX review P2-11): the short bio, not the charter text or the change log (those are on the profile).
     el("h3", {}, "How it plays"), el("p", {}, p.bio || ch.core || ""),
-    top.length ? el("p", {}, el("b", {}, "Owns most of: "), top.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · ")) : null,
+    top.length ? el("p", {}, el("b", {}, c.public_delay ? "Owned most of at the close: " : "Owns most of: "), top.map(x => `${symName(x.sym)} ${Math.round(x.weight * 100)}%`).join(" · "),
+      c.public_delay ? el("span", { class: "muted small" }, ` (${c.public_delay.short}, rivalry rule)`) : null) : null,
     el("div", { class: "q-actions" }, el("button", { class: "btn-primary", onclick: () => { dlg.close(); state.botPick = c.id; showTab("bots"); window.scrollTo({ top: 0, behavior: "smooth" }); } }, "Full profile →"))].filter(Boolean));
   dlg.showModal();
 }

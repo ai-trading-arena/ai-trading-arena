@@ -164,8 +164,11 @@ def _check_day(store, tmp_path, label, now):
                 if c.get("n_trades") and not c.get("benchmark"):
                     assert d.get("insights"), (label, c["detail"])
         if s["mode"] != "combined":
-            traded = {c["id"] for c in s["competitors"] if c.get("n_trades")}
+            # A cup bot under the rivalry rule (config/rivals.json "public_delay") shows its moves a trading day late.
+            traded = {c["id"] for c in s["competitors"] if c.get("n_trades") and not c.get("public_delay")}
             assert traded <= {m["bot"] for m in summary["moves"].get(s["id"], [])}, (label, s["id"])   # nobody crowded out
+            late = {c["id"]: c["public_delay"]["as_of"] for c in s["competitors"] if c.get("public_delay")}
+            assert all(m["time"][:10] <= late[m["bot"]] for m in summary["moves"].get(s["id"], []) if m["bot"] in late), label
     assert replay.check() == {}, label
     assert health.summary(1, now)["ledger_mismatches"] == [], label
     cp = tmp_path / "guard" / label

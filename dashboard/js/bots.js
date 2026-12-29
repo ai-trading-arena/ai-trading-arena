@@ -148,10 +148,13 @@ export async function renderBots() {
   // holdings now
   const isEvent = c.strategy === "crystal";
   const pos = c.positions || [];
-  const nowBox = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Open predictions" : "What it owns now"),
+  // Rivalry rule (config/rivals.json "public_delay"): a cup bot's holdings and trades are a trading day late.
+  const late = c.started && c.public_delay ? c.public_delay : null;
+  const nowBox = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Open predictions" : late ? "What it owned at the close" : "What it owns now"),
+    late ? el("p", { class: "muted small delay-note" }, late.text) : null,
     !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell. Here's what it is set up to buy:") : null,
     !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
-    c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
+    c.started && !pos.length ? el("p", { class: "muted" }, late ? "All cash at that close." : "All cash right now.") : null,
     c.started && pos.length && isEvent ? betSummary(c, pos) : c.started && pos.length ? allocationBar(pos) : null,
     c.started && pos.length ? (isEvent ? el("div", { class: "pgrid" }, pos.map(betCard)) : holdTable(pos)) : null,
     isEvent ? el("details", { class: "more" }, el("summary", {}, "How to read a prediction market"), ...[...betLesson().childNodes].slice(1)) : null);

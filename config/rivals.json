@@ -18,6 +18,11 @@
   "claude": "real_money",
   "crypto_breakout": "moonshot"
  },
+ "_public_delay": "Rivalry rule (Dec 29, built for the owner to review): rival arenas read our public site, so for these bots the site shows holdings and trades as of the close \"days\" trading days ago (New York time): positions, cash, trades, realized gains, holdings history, the options bet, the stress test, the Insights box and Claude's Pick's plan. Values, returns, the value chart, daily closes, cup data and the rivals panel stay live. \"bots\": \"cup\" (every bot in buckets) or a list of ids; \"days\": 1 to 5. Remove it (or set days to 0) to show everything live. House bots, League players and the S&P 500 are never delayed. arena/public_delay.py.",
+ "public_delay": {
+  "bots": "cup",
+  "days": 1
+ },
  "_our_name": "Our team's name in the rivalry (owner, Dec 28).",
  "our_name": "Opus Capital",
  "_pending_rivals": "Teams signed up without a public scoreboard yet (owner, Dec 28). Shown on the Rivals panel as waiting; move one into rivals with its https://<name>.github.io/<repo>/ address once it exists.",

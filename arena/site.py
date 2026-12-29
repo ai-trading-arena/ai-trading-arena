@@ -9,7 +9,7 @@ import json
 import re
 from datetime import datetime
 
-from . import config, insights, rivals, season as seasons, store, tickctx
+from . import config, insights, public_delay, rivals, season as seasons, store, tickctx
 from .backtest import after_tax_value, n_trades
 from .broker import Account
 
@@ -207,6 +207,44 @@ def _league_profile(cid: str) -> dict | None:
     return out if any(out.values()) else None
 
 
+def _delay_cut(cid: str, comp: dict, equity: list | None = None) -> str | None:
+    """The cutoff day when the rivalry rule delays this bot on the public site, else None. Counted back from the
+    site's clock, or from the bot's newest ledger point when that is later (a dress rehearsal's dated ticks)."""
+    rule = public_delay.settings()
+    if not public_delay.applies(rule, cid, comp):
+        return None
+    now = datetime.now().astimezone()
+    try:
+        last = datetime.fromisoformat(str(equity[-1]["t"])) if equity else None
+    except (KeyError, TypeError, ValueError):
+        last = None
+    if last is not None and last.tzinfo is not None and last > now:
+        now = last
+    return public_delay.cutoff(rule["days"], now)
+
+
+def _stock_positions(acct) -> list[dict]:
+    """Each holding of a stock-style account, biggest first: quantity, price, value, weight, cost and gain."""
+    eq = acct.equity()
+    mv = acct.market_value()
+    positions = []
+    for sym, q in acct.positions().items():
+        if q < 0:   # a League short (Dec 24): owes shares; cost = what it sold them for (negative), value negative
+            cost = -sum(l["qty"] * l["price"] for l in acct.s["shorts"][sym])
+        else:
+            cost = sum(l["qty"] * l["cost"] for l in acct.s["lots"][sym])
+        positions.append({"sym": sym, "qty": round(q, 4), "price": round(acct.s["last_prices"].get(sym, 0), 4),
+                          "value": round(mv.get(sym, 0), 2), "weight": round(mv.get(sym, 0) / eq, 4) if eq else 0,
+                          "unrealized": round(mv.get(sym, 0) - cost, 2), "cost": round(cost, 2)})
+        if q < 0:
+            positions[-1]["short"] = True
+        if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
+            positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
+            positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
+    positions.sort(key=lambda p: -abs(p["value"]))
+    return positions
+
+
 def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     st = store.load_state(season["id"], cid)
     if comp.get("owner") == "family" and comp.get("params"):
@@ -238,22 +276,20 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     at, tax = after_tax_value(acct)
     eq = acct.equity()
     start = st.get("start_cash", season["starting_cash"])
-    mv = acct.market_value()
-    positions = []
-    for sym, q in acct.positions().items():
-        if q < 0:   # a League short (Dec 24): owes shares; cost = what it sold them for (negative), value negative
-            cost = -sum(l["qty"] * l["price"] for l in acct.s["shorts"][sym])
-        else:
-            cost = sum(l["qty"] * l["cost"] for l in acct.s["lots"][sym])
-        positions.append({"sym": sym, "qty": round(q, 4), "price": round(acct.s["last_prices"].get(sym, 0), 4),
-                          "value": round(mv.get(sym, 0), 2), "weight": round(mv.get(sym, 0) / eq, 4) if eq else 0,
-                          "unrealized": round(mv.get(sym, 0) - cost, 2), "cost": round(cost, 2)})
-        if q < 0:
-            positions[-1]["short"] = True
-        if " " in sym:   # an option: also give the price of the stock or fund it is based on, for the payoff picture
-            positions[-1]["under"] = round(acct.s["last_prices"].get(sym.split(" ")[0], 0), 4)
-            positions[-1]["priced"] = (acct.s.get("option_prices") or {}).get(sym, "model")
-    positions.sort(key=lambda p: -abs(p["value"]))
+    all_trades = store.read_jsonl(season["id"], cid, "trades")
+    equity = store.read_jsonl(season["id"], cid, "equity")
+    held = store.read_jsonl(season["id"], cid, "holdings")
+    cut = _delay_cut(cid, comp, equity)
+    if cut:   # rivalry rule (config/rivals.json "public_delay"): holdings and trades as of an earlier close
+        pst = public_delay.stock_state(st, all_trades, equity, held, cut, season["starting_cash"])
+        if comp["strategy"] == "claude":
+            pst["_pick"] = _pick_until(cut)
+        pacct = Account(state=pst)
+        trades_pub, equity_pub, held = (public_delay.until(all_trades, cut), public_delay.equity_until(equity, cut),
+                                        public_delay.until(held, cut, "d"))
+    else:
+        pst, pacct, trades_pub, equity_pub = st, acct, all_trades, equity
+    positions = _stock_positions(pacct)
     if comp.get("owner") == "family":   # each holding's move over about a week, for the card's heat strip (L2, L3)
         moves = week_moves([p["sym"] for p in positions if " " not in p["sym"]], acct.s["last_prices"])
         for p in positions:
@@ -263,37 +299,35 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
         base["stop_watch"] = stop_watch(acct, comp.get("params") or {})
     goal = comp.get("goal")
     summary = {
-        **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
+        **base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(pacct.cash, 2),
         "return_pct": round(at / start - 1, 4), "pretax_return_pct": round(eq / start - 1, 4),
         "progress": round(max(0.0, (at - start) / (goal - start)), 4) if goal and goal > start else None,
         "tax": tax, "costs": {k: round(v, 2) for k, v in acct.s["costs"].items()},
-        "positions": positions, "n_trades": n_trades(store.read_jsonl(season["id"], cid, "trades")),
-        "payouts": round(sum(r.get("gain", 0.0) for r in acct.s["realized"] if r.get("kind") == "payout"), 2),
-        "last_targets": acct.s.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
-        "borrowed": round(acct.borrowed(), 2),
+        "positions": positions, "n_trades": n_trades(all_trades),
+        "payouts": round(sum(r.get("gain", 0.0) for r in pst["realized"] if r.get("kind") == "payout"), 2),
+        "last_targets": pst.get("last_targets", {}), "margin_calls": acct.s.get("margin_calls", 0),
+        "borrowed": round(pacct.borrowed(), 2),
         "locked_in": bool(acct.s.get("locked_in")), "final": acct.s.get("final"),
-        "stress": stress(acct),
+        "stress": stress(pacct),
     }
+    if cut:
+        summary["public_delay"] = public_delay.note(cut)
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
     summary["daily"] = daily_closes_cup(store.read_jsonl(season["id"], cid, "equity"))
     summary["streak"] = _streak(season["id"], cid)
-    all_trades = store.read_jsonl(season["id"], cid, "trades")
-    equity = store.read_jsonl(season["id"], cid, "equity")
     params = seasons.strategy_params(comp)
-    shown = all_trades[-250:][::-1]
+    shown = trades_pub[-250:][::-1]
     if comp["strategy"] == "moonshot":
-        shown = _note_bets(season["id"], cid, params, all_trades, equity, start, goal, shown, summary)
-    detail = {"curve": curve, "trades": shown,
-              "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:],
-              "realized": acct.s["realized"][-250:][::-1]}
-    ins = insights.build(comp["strategy"], params, acct.s, all_trades, equity, start, goal)
+        shown = _note_bets(season["id"], cid, params, trades_pub, equity_pub, start, goal, shown, summary)
+    detail = {"curve": curve, "trades": shown, "holdings": held[-130:], "realized": pst["realized"][-250:][::-1]}
+    ins = insights.build(comp["strategy"], params, pst, trades_pub, equity_pub, start, goal)
     if ins:
         detail["insights"] = ins
     if comp["strategy"] == "claude":
-        diary = _pick_diary(season, equity, start)
+        diary = _pick_diary(season, equity, start, cut)
         if diary:
             detail["diary"] = diary
     return summary, detail
@@ -319,11 +353,23 @@ def _note_bets(sid: str, cid: str, params: dict, trades: list, equity: list, sta
     return [{**t, "note": notes[(t["time"], t["sym"])]} if (t["time"], t["sym"]) in notes else t for t in shown]
 
 
-def _pick_diary(season: dict, equity: list, start: float) -> list:
-    """Claude's Pick diary (P-20261222-1), from the pick history Claude keeps in config/claude_pick.json."""
+def _pick_until(cut: str | None):
+    """Claude's Pick as the site may show it: the live file, or with the rivalry rule only the plans it had traded
+    by the cutoff close (None when there is none; then the page shows no plan)."""
     try:
         from . import claude_pick
         pk = claude_pick.load()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return public_delay.pick_until(pk, cut) if cut and isinstance(pk, dict) else pk
+
+
+def _pick_diary(season: dict, equity: list, start: float, cut: str | None = None) -> list:
+    """Claude's Pick diary (P-20261222-1), from the pick history Claude keeps in config/claude_pick.json."""
+    try:
+        pk = _pick_until(cut)
+        if pk is None:
+            return []
         bench = next((k for k, c in season["competitors"].items() if c.get("benchmark")), None)
         return insights.pick_diary(pk, equity, start, store.read_jsonl(season["id"], bench, "equity") if bench else None)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -414,28 +460,39 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
     acct = EventAccount(state=st)
     at, tax = acct.after_tax()
     eq, start = acct.equity(), st.get("start_cash", season["starting_cash"])
-    shares = insights.game_shares(st, eq)
+    all_trades = store.read_jsonl(season["id"], cid, "trades")
+    equity = store.read_jsonl(season["id"], cid, "equity")
+    held = store.read_jsonl(season["id"], cid, "holdings")
+    cut = _delay_cut(cid, base, equity)
+    n_live = len(all_trades)
+    if cut:   # rivalry rule (config/rivals.json "public_delay"): bets as of an earlier close
+        st = public_delay.event_state(st, all_trades, equity, cut, season["starting_cash"])
+        all_trades, held = public_delay.until(all_trades, cut), public_delay.until(held, cut, "d")
+    pacct = EventAccount(state=st)
+    peq = pacct.equity()
+    shares = insights.game_shares(st, peq)
     positions = sorted(({"sym": p["title"][:70] + (" (No)" if p["side"] == "no" else " (Yes)"), "qty": p["qty"],
-                         "price": round(acct.s["last_prices"].get(k, 0), 4), "value": round(acct.value_of(k, p), 2),
-                         "weight": round(acct.value_of(k, p) / eq, 4) if eq else 0,
-                         "unrealized": round(acct.value_of(k, p) - p["cost"], 2), "close_time": p.get("close_time"),
+                         "price": round(pacct.s["last_prices"].get(k, 0), 4), "value": round(pacct.value_of(k, p), 2),
+                         "weight": round(pacct.value_of(k, p) / peq, 4) if peq else 0,
+                         "unrealized": round(pacct.value_of(k, p) - p["cost"], 2), "close_time": p.get("close_time"),
                          "side": p["side"], "question": p["title"][:120],
                          **({"game_share": shares[k]["share"], "game_bets": shares[k]["bets"], "is_game": shares[k]["is_game"]}
                             if k in shares else {})} for k, p in st["positions"].items()),
                        key=lambda p: -p["value"])
     goal = base.get("goal")
-    summary = {**base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(acct.cash, 2),
+    summary = {**base, "started": True, "equity": round(eq, 2), "after_tax": round(at, 2), "cash": round(pacct.cash, 2),
                "return_pct": round(at / start - 1, 4), "pretax_return_pct": round(eq / start - 1, 4),
                "progress": round(max(0.0, (at - start) / (goal - start)), 4) if goal and goal > start else None,
                "tax": tax, "costs": {k: round(v, 2) for k, v in st["costs"].items()}, "positions": positions,
-               "n_trades": len(store.read_jsonl(season["id"], cid, "trades")), "last_targets": {},
+               "n_trades": n_live, "last_targets": {},
                "margin_calls": 0, "locked_in": at >= (goal or 1e18), "final": st.get("final")}
+    if cut:
+        summary["public_delay"] = public_delay.note(cut)
     curve = _downsample(store.read_jsonl(season["id"], cid, "equity"))
     summary["spark"] = [round(c[2], 2) for c in curve[-60:]]
     summary["day_change"] = _day_change(curve, summary["after_tax"])
     summary["max_dd"] = max_drawdown_daily(store.read_jsonl(season["id"], cid, "equity"), season["starting_cash"])
     summary["daily"] = daily_closes_cup(store.read_jsonl(season["id"], cid, "equity"))
-    all_trades = store.read_jsonl(season["id"], cid, "trades")
     ins = insights.build(base["strategy"], {}, st, all_trades, [], start, goal)
     trades = [dict(t) for t in all_trades[-250:][::-1]]
     for t in trades:
@@ -443,8 +500,7 @@ def _event_competitor(season: dict, cid: str, base: dict, st: dict) -> tuple[dic
         if side in ("yes", "no"):
             t["bet"] = side          # which side it took: "no" means it bet the question would NOT happen
         t["sym"] = (t.get("title") or t["sym"]).replace("**", "")[:60]
-    detail = {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1],
-              "holdings": store.read_jsonl(season["id"], cid, "holdings")[-130:]}
+    detail = {"curve": curve, "trades": trades, "realized": st["realized"][-250:][::-1], "holdings": held[-130:]}
     if ins:
         detail["insights"] = ins
     return summary, detail
@@ -547,8 +603,10 @@ def _moves(built: list[dict], per_bot: int = 15, days: int = 14, total: int = 12
     out = {}
     for s in built:
         ids = [c["id"] for c in s["competitors"] if c.get("started")]
+        cuts = {c["id"]: c["public_delay"]["as_of"] for c in s["competitors"] if c.get("started") and c.get("public_delay")}
         keep = max(5, min(per_bot, total // max(1, len(ids))))
-        per = {cid: store.read_jsonl(s["id"], cid, "trades")[-keep:] for cid in ids}
+        per = {cid: (public_delay.until(store.read_jsonl(s["id"], cid, "trades"), cuts[cid]) if cid in cuts
+                     else store.read_jsonl(s["id"], cid, "trades"))[-keep:] for cid in ids}
         when = {id(t): datetime.fromisoformat(t["time"]) for ts in per.values() for t in ts}
         cut = max(when.values()) - timedelta(days=days) if when else None
         notes = {cid: _BET_NOTES.get((s["id"], cid), {}) for cid in ids}
@@ -737,6 +795,8 @@ def awards(season: dict, comps: list[dict], live: bool = False) -> list[dict]:
     gains, comeback = [], []
     for c in players:
         st = store.load_state(season["id"], c["id"]) or {}
+        if c.get("public_delay"):   # the rivalry rule: only sales up to its cutoff close
+            st = {**st, "realized": public_delay.until(st.get("realized") or [], c["public_delay"]["as_of"], "date")}
         # "realized" is the complete record (the state's trade list keeps only the newest rows); a bet is named by its
         # side and question, looked up from the trade history, never by its raw market code.
         titles = {t.get("sym"): t.get("title") for t in store.read_jsonl(season["id"], c["id"], "trades") if t.get("title")}
@@ -1465,9 +1525,11 @@ def build(tick_report: dict | None = None) -> dict:
         if lines is not None:
             out["diary"] = {"date": diaries[-1].stem, "lines": lines}
     try:
-        from . import claude_pick
-        pk = claude_pick.load()
-        out["claude_pick"] = {"as_of": pk["as_of"], "reasoning": pk["reasoning"], "targets": pk["targets"]}
+        cuts = [c["public_delay"]["as_of"] for x in out["seasons"] if x.get("mode") != "combined"
+                for c in x["competitors"] if c["id"] == "claude" and c.get("public_delay")]
+        pk = _pick_until(max(cuts) if cuts else _delay_cut("claude", {"owner": "claude"}))
+        if pk is not None:
+            out["claude_pick"] = {"as_of": pk["as_of"], "reasoning": pk["reasoning"], "targets": pk["targets"]}
     except (OSError, ValueError, KeyError, TypeError):
         pass
     if out["tick"] is not None and tickctx.peek():   # unreadable content files, on the site's health line too
