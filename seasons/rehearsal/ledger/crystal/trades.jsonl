@@ -97,3 +97,4 @@
 {"time":"2026-12-28T20:51:10-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC28DUKEARIZ-ARIZ10:no","qty":3827,"price":0.0,"fees":0.0,"gain":-1903.83,"reason":"settled: lost","title":"Arizona wins by over 9.5 points"}
 {"time":"2026-12-28T22:21:17-05:00","side":"settle","sym":"KXNBAGAME-26DEC28NOPTOR-NOP:yes","qty":5176,"price":0.0,"fees":0.0,"gain":-2157.36,"reason":"settled: lost","title":"New Orleans wins"}
 {"time":"2026-12-28T23:36:13-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC28NYGDET-DET6:no","qty":67798,"price":0.0,"fees":0.0,"gain":-32365.96,"reason":"settled: lost","title":"Detroit wins by over 5.5 points?"}
+{"time":"2026-12-29T08:21:32-05:00","side":"settle","sym":"KXTESTMATCH-26DEC260300ENGSA-ENG:no","qty":5184,"price":1.0,"fees":0.0,"gain":2449.47,"reason":"settled: won","title":"England wins"}
