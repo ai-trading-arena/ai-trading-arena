@@ -460,5 +460,39 @@
     "trailing_stop": 1.0,
     "rebalance_band": 0.1,
     "_doc": "Research 18 (Dec 28), a candidate second Moonshot Cup entry, rejected; not in any season. Crash rebound: when a leveraged fund has fallen more than 30% in 10 trading days and sits below its 50-day trend line, buy it (1.3x the account, on margin) and sell after a 30% bounce or 20 trading days. Otherwise T-bills."
+  },
+  "portable_alpha": {
+    "type": "portable_alpha",
+    "beta": {
+      "UPRO": 0.33
+    },
+    "sleeve": {
+      "type": "multi_asset",
+      "signal": "tsmom",
+      "assets": [
+        "TLT",
+        "GLD",
+        "SLV",
+        "USO",
+        "PPLT",
+        "PALL"
+      ],
+      "lookbacks": [
+        63,
+        126,
+        252
+      ],
+      "vol_window": 60,
+      "vol_target": 0.15,
+      "max_gross": 1.0,
+      "refresh": "weekly",
+      "cash_to_bil": true
+    },
+    "refresh": "monthly",
+    "rebalance_band": 0.02,
+    "drift_band": 0.15,
+    "trailing_stop": 1.0,
+    "lock_in": false,
+    "_doc": "Research 21 (Dec 29), a candidate Active Alpha Cup entry in place of Steady, not recommended; not in any season (owner decides). Portable alpha: 33% of the account in the 3x S&P 500 fund (UPRO) gives about the same market exposure as 100% in the S&P 500, and the other two thirds run a trend-following sleeve on bonds, gold, silver, platinum, palladium and oil (each held while its own 3, 6 and 12-month return is positive, sized to 15% yearly swings, the rest in T-bills). Set once a month and traded back to its targets on the first trading day of the next."
   }
 }
