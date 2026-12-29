@@ -34,7 +34,7 @@ description: Write the AI Trading Arena daily report after the US market close f
    Format: the site's renderer only knows `#` headings, `- ` bullets, paragraphs and `**bold**`: no tables, no links,
    and no `**` inside quoted market titles. Name League players by nickname only.
 3. Tuning follows the one rule in CLAUDE.md ("Strategy autonomy" and "Cadence", owner reconfirmed Dec 21): only on Fridays (see below), never the benchmark, and every change logged in `reports/CHANGELOG.md` with the reason. Big and structural changes to Claude-owned bots are Claude's call when a backtest supports them and they stay inside the bot's charter; they don't need a proposal. Changes to season rules, fees, margin, taxes or scoring always do (the season freeze test enforces that).
-4. Commit, run `bash scripts/security_check.sh`, and push to `main` only if it passes (never push to `live`: CI
+4. Commit, then push with `scripts/ship.sh` (all checks, rebase, push; nothing goes out if one fails; never push to `live`: CI
    promotes it). The website redeploys within a few minutes.
 
 ## Practice run (before Jan 4)

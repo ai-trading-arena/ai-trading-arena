@@ -11,7 +11,7 @@ description: Implement AI Trading Arena strategy changes (autonomous within each
 3. Strategy changes for Claude-owned bots need no approval (owner, Dec 20) but must stay in the bot's charter (`config/charters.json`), keep bots distinct (`python -m arena.overlap`), be backtested (2014-2019 build, 2020+ check, see `arena-backtest`) and respect `_limits` and the weekly cadence in `config/strategies.json`. Update the words users read in the same commit (checklist below). A change past 25% of a setting, or a setting added or removed, is structural: write its CHANGELOG line, then `python -m arena.tuning structural <bot> '<that CHANGELOG text>'`, and run `python -m arena.tuning check` (otherwise `tests/test_tuning.py` fails and CI blocks the release).
 4. Never edit season rules, cash, fees, margin, taxes, scoring, the benchmark, safety guards, or anything owner-only (see CLAUDE.md).
 5. One commit per item. Release notes: add a dated section to `reports/CHANGELOG.md` (that is the release record; no
-   tags). Run `bash scripts/security_check.sh` and push to `main` only if it passes; never push to `live` (CI promotes it).
+   tags). Push with `scripts/ship.sh` (tests, website check, security check, freeze, roster check, rebase, push: all or nothing); never push to `live` (CI promotes it).
 6. Mark items done (`[x]`) with the commit id.
 
 ## Update the words users read (same commit as the strategy change)

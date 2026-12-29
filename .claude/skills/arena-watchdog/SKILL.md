@@ -32,7 +32,7 @@ what was fixed. Simulated trading only. Follow CLAUDE.md for every change.
 ## 3. Fix
 - Missing tick or heartbeat: dispatch it (`gh api -X POST .../actions/workflows/<tick.yml|heartbeat.yml>/dispatches -f ref=main`)
   and confirm the next run succeeds.
-- Code bug: fix on main with a test; run the full `python -m pytest -q` and `bash scripts/security_check.sh`; push
+- Code bug: fix on main with a test; commit and push with `scripts/ship.sh` (all checks first); push only that way,
   to main (never to live; never weaken a guard or test; never change season rules, fees, taxes or scoring); watch
   CI's live-data-check and promote move live; dispatch a tick and confirm the status file turns OK.
 - Outside the code (GitHub or data-provider outage, a secret or setting only the owner can change, a line with

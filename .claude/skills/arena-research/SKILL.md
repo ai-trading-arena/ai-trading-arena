@@ -18,6 +18,6 @@ description: Research, implement and backtest one trading-algorithm family for t
    `python -m arena.tuning structural <bot> '<that CHANGELOG text>'`, and run `python -m arena.tuning check`
    (otherwise `tests/test_tuning.py` fails and CI blocks the release).
 7. Update the words users read for that bot (the checklist "Update the words users read" in `arena-builder`), in the same commit, whatever the verdict.
-8. Tick the topic in `research/PLAN.md` and commit. Run `bash scripts/security_check.sh` and push to `main` only if it
-   passes; never push to `live` (CI promotes it).
+8. Tick the topic in `research/PLAN.md` and commit. Push with `scripts/ship.sh` (all checks, then push only if they
+   pass); never push to `live` (CI promotes it).
 

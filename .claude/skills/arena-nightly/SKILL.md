@@ -33,5 +33,5 @@ Budget: the owner is on the Claude Pro plan. Read summaries, not raw ledgers or 
 updates what visitors read about it (the checklist "Update the words users read" in `arena-builder`;
 `tests/test_strategy_text.py` fails if a bot named in a CHANGELOG line has older notes).
 9. End by appending one line per thing you did to `reports/CHANGELOG.md` (date, what, why). Then run
-   `bash scripts/security_check.sh` and push to `main` only if it passes (owner rule: the site and repo are public).
+   push with `scripts/ship.sh`, which runs every check (security check included) and pushes `main` only if all pass (owner rule: the site and repo are public).
    Never push to `live`: CI promotes it after every check passes.
