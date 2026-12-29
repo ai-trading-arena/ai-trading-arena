@@ -348,3 +348,18 @@ def test_website_data_near_its_size_budget_warns(arena):
     _w(store / "site" / "summary.json", json.dumps({"tick": {"time": t}, "pad": "x" * (monitor.SUMMARY_WARN_BYTES + 10)}))
     res = _run(root)
     assert _levels(res)["site_size"] == "WARN" and "KB" in next(c["text"] for c in res["checks"] if c["key"] == "site_size")
+
+
+def test_a_real_money_bot_with_negative_cash_fails_in_an_official_season(arena, monkeypatch):
+    """Rivals' rules v5: a Real-Money Cup bot never borrows. Practice seasons are left out (pre-Dec 28 margin)."""
+    from arena import config
+    store, root = arena
+    cfgdir = root / "config"
+    _w(cfgdir / "rivals.json", {"buckets": {"qxbot": "real_money"}})
+    _w(cfgdir / "seasons" / "qxseason.json", {"id": "qxseason", "mode": "official", "start": "2026-12-01", "end": "2027-04-02"})
+    monkeypatch.setattr(config, "CONFIG_DIR", cfgdir)
+    _w(store / "seasons" / "qxseason" / "state" / "qxbot.json", {"cash": 12.5})
+    assert "real_money_cash" not in _levels(_run(root))
+    _w(store / "seasons" / "qxseason" / "state" / "qxbot.json", {"cash": -17.53})
+    res = _run(root)
+    assert _levels(res)["real_money_cash"] == "FAIL" and "qxseason/qxbot" in next(c["text"] for c in res["checks"] if c["key"] == "real_money_cash")

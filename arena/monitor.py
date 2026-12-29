@@ -262,6 +262,25 @@ class Checks:
                 out.append({"id": s.get("id", p.stem), "start": start.astimezone(cal.ET), "end": end})
         return out
 
+    def real_money_cash(self) -> None:
+        """Our Real-Money Cup bots must never borrow (rivals' rules v5: cash >= $0 at order time). Official seasons
+        only: the practice run still carries a few dollars of margin from before the Dec 28 no-borrowing fix."""
+        buckets = config.doc("rivals.json").get("buckets") or {}
+        rm = [cid for cid, b in buckets.items() if b == "real_money"]
+        bad = []
+        for p in sorted((config.CONFIG_DIR / "seasons").glob("*.json")):
+            sj = _read_json(p) or {}
+            if sj.get("mode") != "official":
+                continue
+            sid = sj.get("id", p.stem)
+            for cid in rm:
+                st = _read_json(self.store / "seasons" / sid / "state" / f"{cid}.json")
+                if isinstance(st, dict) and isinstance(st.get("cash"), (int, float)) and st["cash"] < -0.005:
+                    bad.append(f"{sid}/{cid} (cash ${st['cash']:,.2f})")
+        if bad:
+            self.add(FAIL, "real_money_cash", "Real-Money rules: a Real-Money Cup bot borrowed, which the rival arenas' rules "
+                     "forbid: " + "; ".join(bad) + ". Find the trade that did it and fix it today.")
+
     def decisions(self) -> None:
         """Every live, non-pending account's daily decision. Stock bots: due at the first regular-hours tick after
         9:45 AM ET; missing at 10:05 is a WARN, at 10:30 a FAIL the same day. Crystal Ball: a scan from 10 AM ET every
@@ -607,7 +626,7 @@ class Checks:
     def run(self) -> list[dict]:
         for p in schedule.problems():
             self.add(WARN, "schedule", "Monitor: " + p + ".")
-        for step in (self.ticks, self.skips, self.data_branch, self.health, self.decisions, self.finals, self.website, self.nightly,
+        for step in (self.ticks, self.skips, self.data_branch, self.health, self.decisions, self.real_money_cash, self.finals, self.website, self.nightly,
                      self.content, self.actions, self.live_vs_main, self.data_releases):
             try:
                 step()

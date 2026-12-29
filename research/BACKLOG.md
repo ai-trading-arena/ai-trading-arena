@@ -190,7 +190,7 @@ Ideas and decisions
   in one sentence, a "what if" backtest line next to the player's current recipe, and a countdown to the change
   window. A short "Players considering a change" line if the owner marks one.
 - [x] **L12 done Dec 28: what's coming for your holdings.** `scripts/fetch_earnings.py` (nightly, yfinance's public calendar, dates only) writes data/earnings.json; `site.coming_up` lists each League player's holdings reporting in the next 7 days plus Fed and CPI days; the League tab shows a "Coming up this week" panel and a line on each card. Check the first nightly: data/earnings.json has dates for most stocks and its problems list is short.
-- [ ] **Small bug: "Borrowing $58 on margin" on a 100% recipe (p01, practice).** The unlevered rule should keep cash at or above zero; trading costs likely push it a few dollars under. Keep a small cash buffer for costs in unlevered accounts, or skip the line under a threshold.
+- [x] **Small bug: "Borrowing $58 on margin" on a 100% recipe (p01, practice).** Checked Dec 29: every negative cash balance (8 practice accounts, Whale Watcher's $11,542 GLXY buy included) comes from buys on Dec 21 to 23, before the Dec 28 no-borrowing rule; none since. They stay until the Jan 4 reset because those accounts sit inside their rebalance band. New guard: the monitor FAILs if a Real-Money Cup bot's cash goes below $0 in an official season (rivals' rules: no borrowing).
 
 Bots corner
 
