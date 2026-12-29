@@ -10,8 +10,8 @@ trading days (arena.backtest.window_starts).
     python scripts/research_p09_structures.py --quick    # a few configs, for a smoke test
 Results go to data/cache/p09-results.json (git-ignored); scripts/research_p09_tables.py prints the tables.
 
-The "doc" cost variant (sensitivity only) swaps the engine's 5 bp option fill for the half-spread that
-config/arena.json documents (2% of the mid, at least $0.02 a share), which the engine does not use today.
+Since Dec 29 (owner) the engine itself fills options at the half-spread config/arena.json documents (2% of the
+mid, at least $0.02 a share), so the old "doc" sensitivity pass is gone: every run already uses that cost.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from arena import backtest as bt  # noqa: E402
-from arena import broker, config  # noqa: E402
+from arena import config  # noqa: E402
 from arena import options as opt  # noqa: E402
 from arena.data import load_panel  # noqa: E402
 from arena.strategies import league_rules  # noqa: E402
@@ -44,36 +44,6 @@ TLT_STRUCTS = [("call 10% ITM", -0.10, None), ("call ATM", 0.0, None), ("spread 
 DTES = [120, 90, 150, 180]
 
 _SIM = None
-_MID: dict = {}
-
-
-# ---------------------------------------------------------------- the documented half-spread (sensitivity only)
-def _patch_doc_costs() -> None:
-    f = config.arena()["fees"]
-    pct, floor = f["option_half_spread_pct"], f["option_min_half_spread"]
-    orig_price, orig_slip, orig_trade = opt.price_options, broker.Account._slippage, broker.Account.trade
-
-    def price_options(syms, under, vol20, today):
-        out = orig_price(syms, under, vol20, today)
-        _MID.update(out)
-        return out
-
-    def slippage(self, sym, notional, adv, vol):
-        if " " in sym and _MID.get(sym):
-            return max(pct, floor / _MID[sym])
-        return orig_slip(self, sym, notional, adv, vol)
-
-    def trade(self, sym, qty, price, when, reason="", adv=None, vol=None, forced=False, slip=None):
-        # A single option is sized in dollars at the mid by Account.rebalance; a real order for that many dollars
-        # at the ask buys fewer contracts. Without this the documented spread overspends the cash (spread legs are
-        # already sized at their fill prices by open_spread, so they are left alone).
-        if " " in sym and qty > 0 and slip is None and reason != "spread: bought leg" and _MID.get(sym):
-            qty = qty / (1 + max(pct, floor / _MID[sym]))
-        return orig_trade(self, sym, qty, price, when, reason, adv, vol, forced, slip)
-
-    opt.price_options = price_options
-    broker.Account._slippage = slippage
-    broker.Account.trade = trade
 
 
 def recipe(under: str, k1: float, k2: float | None, dte: int, weight: float, bil: float = 0.0) -> dict:
@@ -169,12 +139,8 @@ def main(argv: list[str]) -> None:
         res["league"][pid] = run(c["params"], starts, panel, rules, workers)
         print(pid, round(float(np.median([r["after_tax"] for r in res["league"][pid]])) / CASH - 1, 3), flush=True)
 
-    if not quick:
-        _patch_doc_costs()
-        res["doc"] = {}
-        for key, params in jobs:
-            if key.split("|")[2] == "120":
-                res["doc"][key] = run(params, starts, panel, rules, workers)
+    if "--old-costs" in argv:   # the pre-Dec 29 engine cost is gone; the doc variant is now the engine itself
+        sys.exit("--old-costs: the engine has charged the documented half-spread since Dec 29")
     out = OUT if not quick else OUT.with_name("p09-quick.json")
     out.write_text(json.dumps(res, separators=(",", ":")))
     print("wrote", out)
