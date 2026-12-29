@@ -701,7 +701,8 @@ def test_tick_retries_its_pip_install_once():
 def test_yfinance_is_used_only_where_documented():
     """yfinance has its own HTTP stack, so it doesn't pass through safe_get's allowlist (SECURITY.md). It only
     reads Yahoo prices; keep it to the files that say so, so a new use gets a second look."""
-    allowed = {"arena/data.py", "scripts/fetch_history.py", "scripts/fetch_insiders.py", "scripts/reset_rehearsal.py"}
+    allowed = {"arena/data.py", "scripts/fetch_history.py", "scripts/fetch_insiders.py", "scripts/reset_rehearsal.py",
+               "scripts/fetch_earnings.py"}   # L12 (Dec 28): Yahoo's public earnings calendar, a date per stock only
     found = set()
     for f in [*ROOT.glob("arena/*.py"), *ROOT.glob("scripts/*.py")]:
         if re.search(r"^\s*(import yfinance|from yfinance)", f.read_text(), re.M):

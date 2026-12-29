@@ -9,7 +9,7 @@
 # If main can't be fetched at all (GitHub hiccup), the update goes on with the live copies and a warning instead
 # of failing: the bots still mark, check stops and save.
 set -euo pipefail
-paths=(data/history data/backtest data/events.json config/claude_pick.json reports)
+paths=(data/history data/backtest data/events.json data/earnings.json config/claude_pick.json reports)
 fetched=0
 for i in 1 2 3; do
   if git fetch -q --depth=1 origin main; then fetched=1; break; fi

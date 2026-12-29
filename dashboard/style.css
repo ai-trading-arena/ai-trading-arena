@@ -699,11 +699,17 @@ details.allhist > div { margin-top: 12px; }
 .lg-crowns ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .lg-crowns li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 16px; }
 .lg-crowns li > :not(.lg-ic) { grid-column: 2; } .lg-ic { font-size: 30px; line-height: 1; grid-row: 1 / 5; } .lg-win { font-weight: 800; font-size: 17px; }
-.fam-change, .fam-net { margin: 0; font-size: 15px; } .fam-net.near { color: var(--down); }
+.fam-change, .fam-net, .fam-coming { margin: 0; font-size: 15px; } .fam-net.near { color: var(--down); }
+.coming-list { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; font-size: 16px; line-height: 1.45; }
 #family .fam-card .value { font-size: 30px; } #family .fam-card .chg { font-size: 16px; }
 #family .fam-holdings, #family .fam-rule, #family .fam-stops, #family .fam-latest { font-size: 15px; } #family .fam-holdings .h-g { font-size: 15px; }
 #family .fam-badge { font-size: 15px; padding: 4px 12px; } #family .fam-badge > summary { min-height: 44px; }
-#family .heat-strip { height: 44px; } #family .heat-tile { font-size: 16px; font-weight: 700; }
+#family .heat-strip { height: 52px; } #family .heat-tile { font-size: 15px; font-weight: 700; flex-direction: column; line-height: 1.15; }
+.heat-tile .ht-n { overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 3px; } .heat-tile .ht-p { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.heat-key { margin: 2px 0 0; }
+.heat-tile { container-type: inline-size; }
+@container (max-width: 47px) { .heat-tile .ht-p { display: none; } }
+@container (max-width: 21px) { .heat-tile .ht-n { display: none; } }
 #family .progress-strip { font-size: 15px; } #family .progress-strip .pbar { height: 10px; }
 #family .podium li, #family .week-facts { font-size: 16px; } #family .fam-top .rank { font-size: 20px; font-weight: 800; }
 #family .ideas summary { font-size: 15px; min-height: 44px; } #family .lane-name { font-size: 15px; } .lg-table { max-width: 860px; } #family .rank-label { font-size: 15px; }

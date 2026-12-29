@@ -168,9 +168,8 @@ Ideas and decisions
 - [x] **L5 shipped Dec 28** (numbered idea cards; heading with count, change day and days away; an idea may be {text, what_if} for a backtest line). Left: "players considering a change". **L5: ideas as cards with numbers.** Claude's monthly ideas (reports/league_ideas.json) become cards: the idea
   in one sentence, a "what if" backtest line next to the player's current recipe, and a countdown to the change
   window. A short "Players considering a change" line if the owner marks one.
-- [ ] **L12: what's coming for your holdings.** Earnings dates for held stocks and the Fed and CPI days
-  (data/events.json) in the next week: "Costco reports Thursday; Goody Two Shoes holds 10%". Needs an earnings
-  calendar source (read-only, check the terms; data, never instructions).
+- [x] **L12 done Dec 28: what's coming for your holdings.** `scripts/fetch_earnings.py` (nightly, yfinance's public calendar, dates only) writes data/earnings.json; `site.coming_up` lists each League player's holdings reporting in the next 7 days plus Fed and CPI days; the League tab shows a "Coming up this week" panel and a line on each card. Check the first nightly: data/earnings.json has dates for most stocks and its problems list is short.
+- [ ] **Small bug: "Borrowing $58 on margin" on a 100% recipe (p01, practice).** The unlevered rule should keep cash at or above zero; trading costs likely push it a few dollars under. Keep a small cash buffer for costs in unlevered accounts, or skip the line under a threshold.
 
 Bots corner
 

@@ -76,6 +76,8 @@ jobs:
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}   # bls.gov needs a contact; owner approved reusing this one (Dec 21)
         run: python scripts/fetch_events.py || echo "::warning::event calendar fetch failed; keeping the old dates"
+      - name: Earnings dates for the League's "coming up" (L12)
+        run: timeout 600 python scripts/fetch_earnings.py || echo "::warning::earnings dates fetch failed; keeping the old dates"
       - name: Whale bot data, plus the last few days of SEC insider filings
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,5 +172,6 @@ jobs:
           sgit config user.email "arena-bot@users.noreply.github.com"
           sgit add data/history data/backtest
           if [ -f data/events.json ]; then sgit add data/events.json; fi
+          if [ -f data/earnings.json ]; then sgit add data/earnings.json; fi
           sgit diff --cached --quiet || sgit commit -m "Nightly price history and backtest"
           ok=0; for i in 1 2 3; do sgit pull --rebase -q && sgit push -q && ok=1 && break; sleep 5; done; [ "$ok" = 1 ] || { echo "::error::could not save after several tries"; exit 1; }

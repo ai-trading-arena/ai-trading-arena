@@ -171,17 +171,28 @@ function ideasTitle(ideas) {
 // Heat strip (backlog L2, L3, Dec 28): every holding as a tile, as wide as its share and colored by its move over about
 // a week (green up, red down, stronger for bigger moves), tap a tile for the numbers; plus the week's best and worst.
 function heatStrip(all, name) {
-  const wk = all.filter(p => typeof p.week === "number" && Math.abs(p.weight) > 0.005);
+  // A short gains when its stock falls (Dec 28: The Kneecapper's shorts showed green when they cost it), so every
+  // tile, color and best/worst uses the move for the player: the stock's week, flipped for a short.
+  const wk = all.filter(p => typeof p.week === "number" && Math.abs(p.weight) > 0.005).map(p => ({ ...p, week: p.short ? -p.week : p.week }));
   if (wk.length < 2) return null;
-  const tone = v => { const a = Math.min(1, Math.abs(v) / 0.08); return `color-mix(in srgb, ${v >= 0 ? "var(--up)" : "var(--down)"} ${Math.round(18 + a * 62)}%, var(--surface-2))`; };
-  const short = p => { const n = name(p.sym), m = n.match(/^(\p{Extended_Pictographic}\uFE0F?)/u); return m ? m[1] : p.sym.replace("-USD", ""); };
-  const pc = v => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+  // Color = this week's move (owner, Dec 28: small moves all looked alike): full strength at +/-5%, square-root curve
+  // so a 0.5% week and a 2% week differ. Width = share of the portfolio.
+  const tone = v => Math.abs(v) < 0.0005 ? "var(--surface-2)" : toneOf(v);
+  const toneOf = v => { const a = Math.sqrt(Math.min(1, Math.abs(v) / 0.05)); return `color-mix(in srgb, ${v >= 0 ? "var(--up)" : "var(--down)"} ${Math.round(14 + a * 74)}%, var(--surface-2))`; };
+  // A label's leading symbol: an emoji, or any other sign such as ₿ (Dec 28: "₿ MicroStrategy" showed its ticker).
+  const icon = p => { const m = name(p.sym).match(/^([^\p{L}\p{N}\s]+)\s/u); return m ? m[1] : ""; };
+  // Each tile: its emoji (the holdings list below pairs it with the name) or ticker, and the week's move when it fits.
+  const label = p => { const w = Math.abs(p.weight), tag = icon(p) || p.sym.replace("-USD", "");
+    if (w >= 0.05) return [el("span", { class: "ht-n" }, tag), el("span", { class: "ht-p" }, pc(p.week))];   // % hides when narrow (CSS)
+    return w >= 0.05 ? el("span", { class: "ht-n" }, tag) : ""; };
+  const pc = v => Math.abs(v) < 0.0005 ? "0.0%" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
   const sorted = [...wk].sort((a, b) => b.week - a.week), best = sorted[0], worst = sorted[sorted.length - 1];
   return el("div", { class: "heat" },
     el("div", { class: "heat-strip", role: "img", "aria-label": "This week, holding by holding: " + wk.map(p => `${name(p.sym).split(":")[0]} ${pc(p.week)}`).join(", ") },
-      wk.map(p => el("span", { class: "heat-tile", style: `flex:${Math.abs(p.weight)} 1 0;background:${tone(p.week)}`, title: `${name(p.sym).split(":")[0]}: ${pc(p.week)} this week` }, Math.abs(p.weight) >= 0.09 ? short(p) : ""))),
-    el("p", { class: "heat-note small" }, "This week: best ", el("b", {}, name(best.sym).split(":")[0]), ` ${pc(best.week)}`,
-      worst.week < best.week ? [" · worst ", el("b", {}, name(worst.sym).split(":")[0]), ` ${pc(worst.week)}`] : null));
+      wk.map(p => el("span", { class: "heat-tile", style: `flex:${Math.abs(p.weight)} 1 0;background:${tone(p.week)}`, title: `${name(p.sym).split(":")[0]}: ${pc(p.week)} this week` }, label(p)))),
+    el("p", { class: "heat-note small" }, "This week: best ", el("b", {}, name(best.sym).split(":")[0]), best.short ? " (short)" : "", ` ${pc(best.week)}`,
+      worst.week < best.week ? [" · worst ", el("b", {}, name(worst.sym).split(":")[0]), worst.short ? " (short)" : "", ` ${pc(worst.week)}`] : null),
+    el("p", { class: "heat-key muted small" }, "Width: share of the money. Color: this week's gain or loss, deeper for bigger", wk.some(p => p.short) ? " (a short gains when its stock falls)." : "."));
 }
 
 // A League player's card, built from their own intro (L0, owner Dec 28: "use the info to jazz up the entries"):
@@ -234,6 +245,26 @@ function badges(live, players, bench) {
   return out;
 }
 
+// What's coming (L12, Dec 28): earnings dates for stocks players hold and the Fed and CPI days, next 7 days.
+const dayName = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+const stockName = s => (symInfo(s) || [s])[0];
+function comingPanel(live, players) {
+  const cu = live.coming_up;
+  if (!cu) return null;
+  const who = Object.fromEntries(players.map(c => [c.id, c]));
+  const bySym = {};
+  for (const [id, rows] of Object.entries(cu.players || {})) for (const r of rows) (bySym[r.sym] = bySym[r.sym] || { date: r.date, holders: [] }).holders.push([who[id], r.weight]);
+  const items = [
+    ...(cu.market || []).map(e => ({ date: e.date, node: [el("b", {}, e.kind === "fed" ? "🏛️ Fed rate decision" : "🧾 Inflation report (CPI)"), ` ${dayName(e.date)}. ${e.kind === "fed" ? "Interest-rate news can swing everyone." : "Inflation news can move stocks and bonds."}`] })),
+    ...Object.entries(bySym).map(([s, v]) => ({ date: v.date, node: [el("b", {}, `📣 ${stockName(s)} reports earnings`), ` ${dayName(v.date)}. Held by `,
+      ...v.holders.filter(h => h[0]).sort((a, b) => b[1] - a[1]).flatMap((h, i) => [i ? ", " : "", el("span", {}, `${(h[0].profile || {}).emblem || ""} ${h[0].name}`), ` (${Math.round(h[1] * 100)}%)`]), "."] })),
+  ].sort((a, b) => a.date < b.date ? -1 : 1);
+  if (!items.length) return null;
+  return el("section", { class: "panel coming" }, el("h3", {}, "📅 Coming up this week"),
+    el("ul", { class: "coming-list" }, items.map(x => el("li", {}, ...x.node))),
+    el("p", { class: "muted small" }, "Earnings days can move a stock 5 to 10% in a day, up or down. Dates come from public calendars and can shift."));
+}
+
 function playerCard(c, i, live, bench, players, earned = [], bd) {
   const pr = c.profile || {}, labels = pr.labels || {};
   const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
@@ -264,6 +295,8 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,
     c.stop_watch ? el("p", { class: "fam-net" + (c.stop_watch.gap < 0.03 ? " near" : "") }, `🪢 ${(pr.rule && pr.rule.name) || "Safety net"}: closest is ${name(c.stop_watch.sym).split(":")[0]}, `,
       el("b", {}, `${(Math.max(0, c.stop_watch.gap) * 100).toFixed(1)}%`), " from its stop.") : null,
+    ((live.coming_up || {}).players || {})[c.id] ? el("p", { class: "fam-coming" }, "📅 Coming up: ",
+      live.coming_up.players[c.id].map((r, k) => [k ? "; " : "", el("b", {}, name(r.sym)), ` reports ${dayName(r.date).split(",")[0]} (${Math.round(r.weight * 100)}% of it)`]).flat(), ".") : null,
     // Stop tracker (L10): what each stop that fired did, in the player's own rule name.
     (c.stops || []).length ? el("ul", { class: "fam-stops" }, c.stops.slice().reverse().map(x => {
       const nm = name(x.sym).split(":")[0], when = fmtDate(x.day + "T12:00:00"), px = v => usd(v, v < 10 ? 2 : 0);
@@ -387,6 +420,7 @@ export async function renderFamily() {
         el("p", {}, `🤖 Best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""}: ${bestBot ? `${bestBot.name} ${pct(bestBot.return_pct)}` : "starts " + nyDate(off ? off.start : live.start)}`))),
     progressStrip(live),
     weekCard(live, players, bench),
+    comingPanel(live, players),
     raceBox,
     ...rivalryPanels(live), bd && crowns(live, bd),
     // The players' own cards come right after the race (UX review Dec 28, backlog L14): they are why people visit.

@@ -13,7 +13,8 @@ rather than a public issue. Don't include personal information in a report.
   a timeout, and CI lints every workflow with actionlint (pinned by version and SHA-256) before `live` moves.
 - Outside calls: our code reads the network only through `arena/safety.py`'s `safe_get` (host allowlist, https,
   redirects checked). One exception, stated plainly: yfinance uses its own HTTP stack, so its reads of Yahoo
-  prices don't pass the allowlist in code. It is used only for Yahoo prices, in the files `tests/test_external_calls.py`
+  prices don't pass the allowlist in code. It is used only for Yahoo prices (and, since Dec 28, the next earnings date
+  per stock for the League's coming-up list), in the files `tests/test_external_calls.py`
   lists, and sends no keys.
 - Known gap: workflow files run from `main` as soon as they are pushed (the heartbeat dispatches ticks with
   `ref=main`, and schedules always use main), before CI has passed. The bots' code still comes from `live`; the

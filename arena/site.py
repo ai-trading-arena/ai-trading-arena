@@ -14,6 +14,7 @@ from .backtest import after_tax_value, n_trades
 from .broker import Account
 
 REPORTS_DIR = config.ROOT / "reports"
+EARNINGS_FILE = None   # data/earnings.json under config.ROOT (L12), looked up at call time
 EVENTS_FILE = None   # data/events.json under config.ROOT, looked up at call time (tests point either one elsewhere)
 
 
@@ -1141,6 +1142,35 @@ def _crown(key, icon, title, how, scores: dict, best, text) -> dict | None:
     return {"key": key, "icon": icon, "title": title, "how": how, "ids": ids, "text": text(ids[0], top)}
 
 
+def _earnings() -> dict:
+    """data/earnings.json's {symbol: next earnings date} (nightly job, scripts/fetch_earnings.py); {} when missing."""
+    ev = _load_optional(EARNINGS_FILE or config.ROOT / "data" / "earnings.json", {}, lambda v: isinstance(v, dict))
+    e = ev.get("earnings") if isinstance(ev.get("earnings"), dict) else {}
+    return {s: d for s, d in e.items() if isinstance(s, str) and isinstance(d, str) and len(d) == 10}
+
+
+def coming_up(comps: list, today: str | None = None, days: int = 7) -> dict:
+    """What's coming for each League player's holdings in the next `days` days (backlog L12, Dec 28): earnings dates
+    for stocks it holds (data/earnings.json) and the Fed and CPI days (data/events.json), soonest first.
+    {"market": [events], "players": {id: [{"date", "kind": "earnings", "sym", "weight"}]}}. Holdings come from the
+    player's positions; a stock under 1% of the account is left out. Never names a person."""
+    from datetime import date, timedelta
+    t = date.fromisoformat(today) if today else date.today()
+    lo, hi = t.isoformat(), (t + timedelta(days=days)).isoformat()
+    earn = {s: d for s, d in _earnings().items() if lo <= d <= hi}
+    market = [{"date": e["date"], "kind": e["kind"], "label": str(e.get("label", ""))[:60]}
+              for e in _event_list() if lo <= e["date"] <= hi and e["kind"] in ("fed", "cpi")]
+    players = {}
+    for c in comps:
+        if c.get("owner") != "family" or not c.get("started"):
+            continue
+        rows = [{"date": earn[p["sym"]], "kind": "earnings", "sym": p["sym"], "weight": round(float(p.get("weight") or 0), 4)}
+                for p in c.get("positions") or [] if p.get("sym") in earn and float(p.get("weight") or 0) >= 0.01]
+        if rows:
+            players[c["id"]] = sorted(rows, key=lambda r: (r["date"], -r["weight"]))[:6]
+    return {"from": lo, "to": hi, "market": sorted(market, key=lambda e: e["date"])[:4], "players": players}
+
+
 def league_board(comps: list, start: float, today: str | None = None) -> dict | None:
     """The League board for one season's built competitors (see the section comment). None before two players have
     traded. Text names players by nickname only; the page fills nothing in but picks one line from each pool."""
@@ -1335,6 +1365,13 @@ def build(tick_report: dict | None = None) -> dict:
                 board = None
             if board:
                 entry["board"] = board
+            try:
+                ahead = coming_up(comps)
+            except (KeyError, TypeError, ValueError, AttributeError) as e:   # never stops the tick
+                tickctx.warn(f"the League's coming-up list could not be built ({type(e).__name__})")
+                ahead = None
+            if ahead and (ahead["players"] or ahead["market"]):
+                entry["coming_up"] = ahead
         if status == "finished":
             entry["awards"] = awards(s, comps)
         elif status == "live":   # award race (Dec 22): who is leading each award right now
