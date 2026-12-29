@@ -41,9 +41,9 @@
     "testing_next": "Never changes."
   },
   "bluechip": {
-    "updated": "2026-12-28",
+    "updated": "2026-12-29",
     "thoughts": "New for Season 1: built to win the real-money part of the rivalry cup. In past 3-month stretches it beat the S&P 500 a bit more than half the time, and its worst stretch lost much less than the S&P 500's worst.",
-    "testing_next": "Whether adding unleveraged tech funds to its list helps, and how often its safety net fires in practice."
+    "testing_next": "Its first trade found the market below its trend line, so it holds one safe fund and keeps most of its money in T-bills. Next: whether holding several safe funds in that mode keeps more of it working."
   },
   "crypto_breakout": {
     "updated": "2026-12-28",
