@@ -1,3 +1,5 @@
 {"time":"2026-12-21T09:52:45-05:00","sym":"XLV","side":"BUY","qty":1102.224232,"price":176.9524,"ref":176.915,"fees":0.0,"reason":"entry"}
 {"time":"2026-12-22T09:45:47-05:00","sym":"XLV","side":"SELL","qty":758.4631767638,"price":179.5623648681,"ref":179.6,"fees":3.92,"reason":"rebalance","dp":10,"gain":1975.67}
 {"time":"2026-12-22T09:45:47-05:00","sym":"BIL","side":"BUY","qty":439.667659112,"price":91.2841275,"ref":91.275,"fees":0.0,"reason":"entry","dp":10}
+{"time":"2026-12-29T09:45:51-05:00","sym":"BIL","side":"SELL","qty":439.667659112,"price":91.3358104022,"ref":91.345,"fees":1.2,"reason":"exit","dp":10,"gain":21.52}
+{"time":"2026-12-29T09:45:51-05:00","sym":"XLU","side":"BUY","qty":1430.5944324945,"price":43.414061317,"ref":43.405,"fees":0.0,"reason":"entry","dp":10}
