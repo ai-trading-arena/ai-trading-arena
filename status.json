@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-29T16:16:24-05:00",
+ "generated": "2026-12-29T16:31:22-05:00",
  "overall": "OK",
  "overall_since": "2026-12-29T13:32:13-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "trading day",
  "mode": "market",
  "next": "Tue 04:50 PM ET: off-hours: a tick every 30 minutes",
- "stale_warn_after": "2026-12-29T16:47-05:00",
- "stale_fail_after": "2026-12-29T20:02-05:00",
+ "stale_warn_after": "2026-12-29T18:24-05:00",
+ "stale_fail_after": "2026-12-29T20:17-05:00",
  "needs_owner": false,
  "code": "f30a3b9797cd",
  "content": "f30a3b9797cd",
