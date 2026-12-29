@@ -226,3 +226,4 @@
 - 2026-12-27: Whale Watcher IPO-day filings tested (research W5): leaving them out changes results only within noise and every version still trails the S&P 500; rejected, optional skip_ipo_days setting added, off. Claude's Pick for Dec 28 unchanged.
 - 2026-12-28: Tests: one helper for the sample League setup (dry_run.use_sample_league) instead of the same line in 16 files (backlog T1, first half); backlog duplicates for P3 and P4 removed.
 - 2026-12-28: Research 18: two candidate second Moonshot Cup entries added as research settings, in no season (owner decides): crypto_breakout (20-day high breakout in Bitcoin, Ether and Solana, recommended) and rebound (crash rebound in leveraged funds, rejected).
+- 2026-12-28: Practice report and diary for Dec 28; first nightly rivalry note; Magnum Opus (Claude's Pick) for Dec 29 unchanged.
