@@ -1,7 +1,7 @@
 {
   "_doc": "Claude's Pick: the portfolio Claude chooses by judgment. The nightly Claude session rewrites this file (skill arena-pick); the trading tick only executes it. Rules: symbols from config/universe.json, weights 0 to max_weight each, total 100% or less (rest is cash), no options. If the file is invalid or more than 5 days old, the bot keeps what it holds (on its very first day, with nothing held, it buys SPY).",
-  "as_of": "2026-12-28",
-  "reasoning": "Stocks dipped a little today and my mix is up 0.8%, right next to the S&P 500. Nothing has changed enough to pay trading costs for, so I'm keeping the same mix: the whole market, some tech, health care, utilities and a quarter in T-bills. The risk I'm watching is gold and tech slipping again as the year ends.",
+  "as_of": "2026-12-29",
+  "reasoning": "Stocks slipped again today, and my mix is up 0.7%, a little ahead of the S&P 500 thanks to health care holding firm. With two practice days left and nothing new in the market, I'm keeping the same mix instead of paying to trade. The risk I'm watching is tech and gold, which both fell today.",
   "targets": {
     "SPY": 0.3,
     "QQQ": 0.15,
@@ -97,6 +97,17 @@
         "BIL": 0.25
       },
       "reasoning": "Tomorrow starts the last practice week. My mix is up 0.9%, just behind the S&P 500 because a quarter sits in T-bills, and nothing over the weekend gives me a reason to change it. The risk I'm watching is a holiday rally fading once trading gets busy again in January."
+    },
+    {
+      "as_of": "2026-12-28",
+      "targets": {
+        "SPY": 0.3,
+        "QQQ": 0.15,
+        "XLV": 0.15,
+        "XLU": 0.15,
+        "BIL": 0.25
+      },
+      "reasoning": "Stocks dipped a little today and my mix is up 0.8%, right next to the S&P 500. Nothing has changed enough to pay trading costs for, so I'm keeping the same mix: the whole market, some tech, health care, utilities and a quarter in T-bills. The risk I'm watching is gold and tech slipping again as the year ends."
     }
   ]
 }
