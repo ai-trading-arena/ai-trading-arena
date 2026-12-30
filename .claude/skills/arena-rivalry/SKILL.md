@@ -25,6 +25,11 @@ trimmed and passes the private-words guard before it reaches our site (`arena/ri
   `tests/test_fair_play.py` proves no trading code reads rival data; Magnum Opus's pick skill states the rule. Never
   base a bot decision, a pick or a tuning change on what a rival holds or trades.
 
+## When a team joins, leaves or renames
+Update every place in docs/MAP.md ("When X changes"): `config/rivals.json`, this skill's description and Teams,
+the map, the war room page (team order, emoji, scouting text) and its notes, the same day. `tests/test_map.py`
+fails if the config, this skill and the map disagree.
+
 ## Each day (the nightly session, arena-nightly steps 3b and 7b)
 1. **Read the scoreboards as fetched** (`../store/site/rivals.json`): every team has bots, a cup block, no `error`.
    Check renames (a bot's id stays, its name changes: the war room keys history by id), buckets as declared (a guess

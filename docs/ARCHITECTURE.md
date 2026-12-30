@@ -19,7 +19,9 @@ money and no real orders, ever.
 | Cautious   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund) |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings), monthly; spare money in SPY |
 | Crystal Ball | $200,000 (stops betting there; practice run $500,000) | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, one per game (at most 25% of the account on one game, owner rule Dec 23), scanned 10 AM to 4 PM (public market data, simulated fills) |
-| Claude's Pick | none | Portfolio chosen nightly by Claude's judgment, traded by plain code |
+| Magnum Opus | none | Portfolio chosen nightly by Claude's judgment (formerly Claude's Pick), traded by plain code under real-money rules: no borrowing, leverage, options or crypto |
+| Blue Chip | none | Real-money quality: the 6 strongest of 13 large, steady companies above their trend line; defensive funds and T-bills when the market's trend breaks; never borrows |
+| HODL My Beer | $200,000 | Crypto breakout: waits in T-bills, buys Bitcoin, Ether or Solana on a breakout to a new high, steps off when it fades |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
 Whale Watcher and Crystal Ball were built during the research phase and **join on

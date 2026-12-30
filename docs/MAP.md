@@ -1,0 +1,67 @@
+# Map: what is where
+
+Every place the arena shows something, where its facts come from, and who keeps it current. When something
+changes, the table "When X changes, update all of these" says every place it must reach, so the owner never has to
+check consistency by hand. `tests/test_map.py` checks the parts a test can reach; the nightly session checks the
+private pages (arena-nightly, step 7b).
+
+Private pages are found by title among the owner's own claude.ai artifacts. Their links never go in this repo.
+
+## Public: anyone can see
+
+| Where | What it shows | Built from | Kept current by |
+|---|---|---|---|
+| Website, Leaderboard tab | The Championship Cup (points per team, each cup's race), the live light, today's headline, standings, latest moves | `data/summary.json`, `data/rivals.json`, `data/rivals_history.json` | Every trading update (`arena/site.py`), Pages redeploys |
+| Website, Bots tab | Each bot's page: chart, holdings, trades, rules in plain words (Insights box), notes, change log | `data/<season>/<bot>.json`, `data/bot_changes.json`, `config/personalities.json`, `reports/bot_notes.json`, `config/charters.json` | Trading updates; text changes ship with each strategy change |
+| Website, The League tab | Family players' standings, cards, race replay, "This week in The League" | `data/summary.json` (League seasons), `config/league_roster.json`, `reports/league_profiles.json` | Trading updates; roster commits |
+| Website, Learn tab | Lessons (bold bets, prediction markets), glossary, the Season 1 preview | `data/summary.json`, `data/preview.json`, `data/backtest.json` | Nightly backtest, site build |
+| Website, About tab | How it works, system status, practice wrap-up | `data/status.json`, `data/practice_wrapup.json` | Every update's self-check (`arena/monitor.py`) |
+| Our scoreboard file | What the rivals read: values, buckets, daily curves, `cup_entry` (team Opus Capital, roster, fill model) | `data/summary.json` | Every trading update |
+| Family card (Saturdays) | The week's standings picture and caption | `data/family/latest.png`, `latest.txt` (`scripts/family_card.py`) | Family card workflow |
+| Monthly work card | What Claude built that month | `data/work/latest.*` | First-Saturday workflow |
+| GitHub repo | Code, `reports/CHANGELOG.md`, `research/`, daily reports, docs | `main` branch | Every commit (`scripts/ship.sh`) |
+
+The rivals can read everything public, our changelog included. Game plans go only in the private war room.
+
+## Private: the owner only (claude.ai pages, found by title)
+
+| Page | What it holds | Fed by | Kept current by |
+|---|---|---|---|
+| "Opus Capital war room" (Data dashboard; its artifact title currently reads "Season facts") | Cup score by team, head to head per cup, our roster, scouting on every rival bot, insights, threats, ideas, decisions | `scripts/warroom_data.py` on the data branch (six CSVs) plus `.warroom/notes.csv` written by Claude | Nightly step 7b (skill arena-rivalry); also after any rivalry change |
+| "The League" | League roster with nicknames, standings, the family-chat message (`messages/latest`), report cards, family picks and results | Data branch standings joined with its own roster | Nightly step 8; League picker session |
+| "Control room" | Proposals for the owner to approve, the weekly health check | Reviewer and nightly sessions | Daily review; Fridays |
+| "Mix lab" | Try-a-mix tool with monthly prices | `site.recipe_prices` | Monthly (1st) |
+| "Arena setup checklist" | One-time setup steps from Dec 20 | Static | Not updated |
+
+Other private places: the League picker session (a separate Claude session that turns family wishes into entries;
+skill league-picker), GitHub Secrets (keys, private words; never shown), scheduled tasks (watchdog, nightly worker,
+backlog worker).
+
+## Outside: other people's sites we read
+
+| Where | What we take | How |
+|---|---|---|
+| Zero-Day Alpha's scoreboard | Bots, values, buckets, drops | `config/rivals.json` `rivals`; fetched server-side by `arena/rivals.py` |
+| Osprey's scoreboard | Bots, values, buckets, daily curves | Same; sign-up buckets in `config/rivals.json` as a fallback |
+| Yahoo, Alpaca, SEC, Kalshi, Fed/CPI calendars | Prices, quotes, insider buys, prediction markets, event dates | Data fetchers in `scripts/` and `arena/` (read-only) |
+
+## When X changes, update all of these
+
+| Change | Every place it must reach |
+|---|---|
+| A rival team joins, leaves or renames | `config/rivals.json`; arena-rivalry skill (its description and "Teams"); this map; war room page (team order, team emoji, scouting text) and its notes; nightly battle note. The public Rivals panel and cup follow the config. |
+| A bot's goal, name or bucket | `config/seasons/season-1.json`; `config/charters.json`; `config/personalities.json`; `reports/bot_notes.json`; `docs/ARCHITECTURE.md` Season 1 table; strategy `_doc` text; `config/rivals.json` buckets (bucket changes only before Jan 3); war room notes; The League page's family picks list; `reports/CHANGELOG.md` |
+| A bot's strategy | The strategy config and code; personalities, bot notes, Insights sentences, Learn cards (skill arena-builder, "Update the words users read"); CHANGELOG; war room notes if it changes a cup |
+| A League player joins or changes recipe | arena-season step 4b checklist (symbols, roster, profile, colors, The League page, family card, reply to the picker session) |
+| A cost, fee, margin or tax rule (owner only) | `config/arena.json`; `arena.freeze`; docs/FAMILY.md "the fine print"; docs/ARCHITECTURE.md; the rivals' config pin (needs all teams' agreement); research notes that quote costs |
+| A season's dates or rules (owner only) | `config/seasons/*.json`; `arena.freeze --approve`; docs; family text; scheduled tasks dated to it |
+| A new private page | This map (title, purpose, who updates it); the skill that updates it |
+
+## Checks that keep it honest
+
+- `tests/test_map.py`: charter goals match Season 1; the ARCHITECTURE table lists every bot with its goal; the
+  rivalry skill and this map name exactly the current teams; this map lists every private page the skills use and
+  holds no private links.
+- `tests/test_strategy_text.py`: bot text has no stale dollar figures and is updated with strategy changes.
+- `arena.roster_check`, `arena.freeze`, `arena.overlap`: the League roster, season rules and bot distinctness.
+- Nightly step 7b: the war room's team list matches `config/rivals.json`, and every rival bot has a scouting note.

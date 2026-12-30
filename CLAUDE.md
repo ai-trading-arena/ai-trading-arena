@@ -22,6 +22,9 @@ Simulated trading competition. Read `docs/ARCHITECTURE.md` first.
 - Keep every dependency pinned (`requirements*.txt`); `pip-audit` in CI must pass. Keep workflow permissions least-privilege, never add `pull_request_target`, and never echo a secret.
 - See `SECURITY.md`.
 
+## Keeping everything consistent (owner, Dec 30)
+- `docs/MAP.md` lists every public and private place the arena shows something and, for each kind of change, every place it must reach. Read it before any change users can see and update all of those places in the same piece of work; the owner should never have to spot drift. `tests/test_map.py` guards the repo side, nightly step 7b the private pages.
+
 ## Layout
 - `arena/` engine: broker, taxes, options, data, strategies, backtest, live tick, the trading step both share (`step.py`), site JSON, each bot page's Insights box with its plain-English rule sentences, Moonshot's options bet line and Claude's Pick's diary (`insights.py`; the bet size comes from `strategies.bold_fraction`, the formula the bot trades with), rival arenas' scoreboards fetched server-side (`rivals.py`), safety, plus checks (`freeze`, `tuning`, `health`, `replay`, `final`, `roster_check`).
 - `config/` universe, fees/margin/tax rules (`arena.json`), strategy params (`strategies.json`), seasons (`seasons/*.json`).
