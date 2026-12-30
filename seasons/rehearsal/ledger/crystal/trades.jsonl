@@ -123,3 +123,4 @@
 {"time":"2026-12-29T17:51:06-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC29ECUSCAR-SCAR15:yes","qty":15731,"price":0.0,"fees":0.0,"gain":-7825.74,"reason":"settled: lost","title":"South Carolina wins by over 14.5 points"}
 {"time":"2026-12-29T21:21:30-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC29OKSTCLEM-CLEM:no","qty":15315,"price":1.0,"fees":0.0,"gain":8466.79,"reason":"settled: won","title":"Clemson wins"}
 {"time":"2026-12-30T01:06:28-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.0,"fees":0.0,"gain":-3464.5,"reason":"settled: lost","title":"Oregon wins"}
+{"time":"2026-12-30T01:36:28-05:00","side":"settle","sym":"KXNBAGAME-26DEC29HOULAL-LAL:yes","qty":12451,"price":1.0,"fees":0.0,"gain":6632.33,"reason":"settled: won","title":"Los Angeles L wins"}
