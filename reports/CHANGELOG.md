@@ -259,3 +259,4 @@
 - 2026-12-29: Crystal Ball history rebuilt with the sports markets it bets on (161,528 rows); its backtest stakes are now about a seventh of live instead of a twentieth; a total-exposure cap is still inconclusive on seven windows, so no change (research/19).
 - 2026-12-29: Checked Blue Chip's first decision: by its rules (risk-off mode: one fund at the 25% cap, the rest in T-bills); backlog item to test holding several safe funds in risk-off.
 - 2026-12-29: Nightly price download survives a full Yahoo outage: each symbol keeps its saved history, Alpaca still adds the latest days, and the job stays green (before, it failed and skipped the rest of the nightly, official finals included).
+- 2026-12-29: Practice report and diary for Dec 29; rivalry note (three teams now); Magnum Opus (Claude's Pick) for Dec 30 unchanged.
