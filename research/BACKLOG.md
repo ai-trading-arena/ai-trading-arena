@@ -22,7 +22,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 ## Owner decisions waiting (from research/22, Dec 29)
 - [x] **Backtest option fill cost.** (owner, Dec 29: switch to the documented 2% half-spread; done) Backtests fill options at the model price +/- 5 bp (the broker's option-class slippage, broker.py:293), not the 2% / $0.02 half-spread config/arena.json documents. Using the documented half-spread lowers option results by about 2 to 6 points a quarter (Moonshot's odds and every League option backtest). Cost model: owner's call.
 - [ ] **Backtest option volatility.** The model uses max(rv20, 15%) x 1.10; the documented 0.9 x rv60 term is never passed in (options.py:93). Owner's call.
-- [ ] **Option readback: delta, breakeven, max profit/loss** for single options (about half a day with tests, bs_delta / bs_price at the last close).
+- [x] **Option readback: delta, breakeven, max profit/loss** (done Dec 30: `arena.recipe` prints an OPTION line per single option; tests/test_option_readback.py) for single options (about half a day with tests, bs_delta / bs_price at the last close).
 
 ## Parked (owner, Dec 29)
 - **S&P lock for the depth bonus: declined (owner, Dec 30).** Idea: once a Real-Money or Active Alpha bot is 1% ahead of the S&P 500, it holds the S&P for the rest of the season. Quick check from daily closes (Steady, Aggressive, Blue Chip, every 63-day window): the share beating the S&P rose from 53% / 59% to 86% / 88% (2014-19 / 2020 on), average value unchanged, but the best Active Alpha bot's good case (1 in 10, 2020 on) fell from $130K to $115K, and it would put two bots on the same holding. Don't propose it again unless the owner asks.

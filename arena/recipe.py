@@ -36,6 +36,45 @@ def symbols(p: dict) -> list[str]:
     return sorted(set(p.get("holdings") or {}) | {l["under"] for l in recipe_legs(p) if isinstance(l, dict)})
 
 
+def option_readback(p: dict, panel: Panel, cash: float) -> list[str]:
+    """One plain sentence per single option bet (backlog, Dec 30): what it costs, how much it moves with the stock
+    (delta), where it breaks even at expiry, and the most it can lose and make on the starting money. Priced at the
+    last close with the backtest's model (implied_vol from 20- and 60-day realized volatility, Black-Scholes), so it
+    is a guide, not a quote. Spreads already state their limits elsewhere."""
+    from . import options as opt
+    singles, _ = opt.split_legs(recipe_legs(p))
+    if not singles:
+        return []
+    day = panel.dates[-1].date()
+    v20, v60 = panel.vol(20).iloc[-1], panel.vol(60).iloc[-1]
+    out = []
+    for leg in singles:
+        u = leg.get("under")
+        if u not in panel.close.columns:
+            continue
+        S = float(panel.close[u].dropna().iloc[-1])
+        sym = opt.leg_symbol(leg, S, day)
+        _, exp, kind, K = opt.parse(sym)
+        T = max(1, (exp - day).days) / 365
+        sigma = opt.implied_vol(float(v20.get(u, 0) or 0), float(v60.get(u, 0) or 0))
+        prem = opt.bs_price(S, K, T, sigma, kind)
+        if prem <= 0:
+            continue
+        delta = opt.bs_delta(S, K, T, sigma, kind)
+        stake = float(leg.get("weight", 0)) * cash
+        shares = stake / prem
+        name = "call" if kind == "C" else "put"
+        be = K + prem if kind == "C" else K - prem
+        best = "no limit" if kind == "C" else f"about ${max(0.0, be) * shares:,.0f} if {u} went to zero"
+        out.append(f"{name.capitalize()} on {u}, strike ${K:,.2f} (today ${S:,.2f}), expires {exp.isoformat()}: "
+                   f"about ${prem:,.2f} a share, so ${stake:,.0f} buys about {shares / 100:,.1f} contracts. It moves about "
+                   f"${abs(delta):.2f} for each $1 {u} moves{'' if kind == 'C' else ', the other way'} (delta {delta:+.2f}). It breaks even at expiry if {u} is "
+                   f"{'above' if kind == 'C' else 'below'} ${be:,.2f} ({(be / S - 1):+.0%}). Most it can lose: the ${stake:,.0f} "
+                   f"paid (if {u} is {'at or below' if kind == 'C' else 'at or above'} ${K:,.2f} at expiry). "
+                   f"Most it can make: {best}.")
+    return out
+
+
 def report(p: dict) -> dict:
     uni = config.universe()
     rules = league_rules()
@@ -49,6 +88,7 @@ def report(p: dict) -> dict:
         out["note"] = f"No price history yet for {', '.join(no_hist)}: the nightly job fetches it, then rerun this check."
         return out
     cash = config.arena()["starting_cash"]
+    out["options"] = option_readback(p, panel, cash)
     # Only count windows once every holding had a price (young stocks and coins start later).
     since = max(panel.close[s].first_valid_index() for s in symbols(p)).strftime("%Y-%m-%d")
     rows = {}
@@ -197,6 +237,8 @@ def main(argv: list[str]) -> None:
         print("READBACK:", r["readback"])
     for e in r["problems"]:
         print("PROBLEM:", e)
+    for line in r.get("options") or []:
+        print("OPTION:", line)
     if r.get("note"):
         print("NOTE:", r["note"])
     if r.get("since"):
