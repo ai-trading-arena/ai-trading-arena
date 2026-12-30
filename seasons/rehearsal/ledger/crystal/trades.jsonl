@@ -132,3 +132,5 @@
 {"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXNFLSPREAD-27JAN03DETCHI-CHI5:no","qty":15391,"price":0.49,"fees":269.24,"reason":"bold play","title":"Chicago wins by over 4.5 points?"}
 {"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXSIXKINGSMATCH-26DEC29MUSDJO-DJO:no","qty":10410,"price":0.45,"fees":180.36,"reason":"bold play","title":"Novak Djokovic wins"}
 {"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXEPLGAME-26DEC30IPSCFC-CFC:no","qty":6812,"price":0.43,"fees":116.88,"reason":"bold play","title":"Chelsea wins"}
+{"time":"2026-12-30T15:11:33-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC30LOUAUB-AUB15:yes","qty":39305,"price":1.0,"fees":0.0,"gain":18571.88,"reason":"settled: won","title":"Auburn wins by over 14.5 points"}
+{"time":"2026-12-30T15:11:33-05:00","side":"buy","sym":"KXNFLGAME-27JAN03NOATL-ATL:yes","qty":38413,"price":0.45,"fees":665.51,"reason":"bold play","title":"Atlanta wins"}
