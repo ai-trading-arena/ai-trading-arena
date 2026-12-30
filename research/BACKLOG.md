@@ -25,6 +25,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] **Option readback: delta, breakeven, max profit/loss** for single options (about half a day with tests, bs_delta / bs_price at the last close).
 
 ## Parked (owner, Dec 29)
+- **S&P lock for the depth bonus: declined (owner, Dec 30).** Idea: once a Real-Money or Active Alpha bot is 1% ahead of the S&P 500, it holds the S&P for the rest of the season. Quick check from daily closes (Steady, Aggressive, Blue Chip, every 63-day window): the share beating the S&P rose from 53% / 59% to 86% / 88% (2014-19 / 2020 on), average value unchanged, but the best Active Alpha bot's good case (1 in 10, 2020 on) fell from $130K to $115K, and it would put two bots on the same holding. Don't propose it again unless the owner asks.
 - **Anti-copying delay for cup bots on the public site**: built on branch `parked/anti-copy-delay` (commit 95f194f4): holdings and trades of cup bots shown as of the previous close; values, curves and the cup stay live. Parked because the public repo's data branch and config/claude_pick.json show live holdings anyway; the owner proposed a fair-play rule to the rivals instead ("no bot may use another arena's holdings or trades"; our side enforced by tests/test_fair_play.py). Revisit only if the rivals reject the rule.
 - **Lighter first load** (after Jan 4): branch `parked/lighter-first-load` (commit db9dbcc9): per-season curves.json, full bot files on demand; 32 -> 23 requests, ~49 KB less; 30 of 30 views identical. Merge after opening day.
 
