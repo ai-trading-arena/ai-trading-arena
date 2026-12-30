@@ -1,11 +1,24 @@
 {
- "_doc": "Other arenas built from this code by a different AI (for example a friend's Gemini-built fork), up to 3. Add {\"name\": \"<team nickname>\", \"scoreboard_url\": \"https://<their-org>.github.io/<repo>/\"} to rivals; nicknames only, never real names. Only https GitHub Pages addresses (*.github.io) are read. The tick and Pages workflows fetch each scoreboard on our side (arena/rivals.py: timeout, size cap, plain fields only) into data/rivals.json, which passes the private-words guard like all published data; visitors' browsers never call the rival's site. One rival shows the head-to-head (VS and tug-of-war rope); two or more show a podium. Optional per rival: \"slots\": {\"their_bot_id\": \"our_bot_id\"} pairs bots that a team named differently (bots without a match are listed under 'Only on Team X').",
+ "_doc": "Other arenas built from this code by a different AI (for example a friend's Gemini-built fork), up to 3. Add {\"name\": \"<team nickname>\", \"scoreboard_url\": \"https://<their-org>.github.io/<repo>/\"} to rivals; nicknames only, never real names. Only https GitHub Pages addresses (*.github.io) are read. The tick and Pages workflows fetch each scoreboard on our side (arena/rivals.py: timeout, size cap, plain fields only) into data/rivals.json, which passes the private-words guard like all published data; visitors' browsers never call the rival's site. One rival shows the head-to-head (VS and tug-of-war rope); two or more show a podium. Optional per rival: \"slots\": {\"their_bot_id\": \"our_bot_id\"} pairs bots that a team named differently (bots without a match are listed under 'Only on Team X'). Optional \"buckets\": {\"their_bot_id\": \"moonshot\" | \"real_money\" | \"active_alpha\" | \"prediction\"}, the buckets the team declared at sign-up, used for a bot whose own summary.json has no bucket.",
  "_team_score": "How a team scores: \"average\" (default, the average of its bots' returns), \"best\" (its best bot's return) or \"total\" (all its bots' money added up, so a team with more bots has more money). \"cup\" (Season 1 rules agreed with the rival arenas, Dec 28): the 10-point cup. Moonshot Cup 2 points (best bot in the bucket), Real-Money Cup 3 (best return divided by its worst daily-close drop, at least 5%, among bots beating the S&P 500 after tax; not awarded if none does), Active Alpha Cup 3 (best bot), and 1 point each for the highest share of non-Moonshot bots beating the S&P 500 and the highest average non-Moonshot value (teams with at least 3 non-Moonshot bots). Ties split the points. Computed by arena/cup.py.",
  "team_score": "cup",
  "rivals": [
   {
    "name": "Zero-Day Alpha",
    "scoreboard_url": "https://security-dude.github.io/ai-trading-arena/"
+  },
+  {
+   "name": "Osprey",
+   "scoreboard_url": "https://aphelpsa010.github.io/scoreboard/",
+   "buckets": {
+    "b4": "moonshot",
+    "b18": "moonshot",
+    "b22": "real_money",
+    "b33": "real_money",
+    "b31": "active_alpha",
+    "b32": "active_alpha",
+    "b34": "prediction"
+   }
   }
  ],
  "_buckets": "Owner, Dec 28 (rules v5): our bots entered in the cup and their buckets: moonshot, real_money, active_alpha (at most 2 each) and prediction (at most 1). A bot not listed races on our site only. Rival arenas publish a bucket on each bot in their summary.json.",
@@ -21,9 +34,5 @@
  "_our_name": "Our team's name in the rivalry (owner, Dec 28).",
  "our_name": "Opus Capital",
  "_pending_rivals": "Teams signed up without a public scoreboard yet (owner, Dec 28). Shown on the Rivals panel as waiting; move one into rivals with its https://<name>.github.io/<repo>/ address once it exists.",
- "pending_rivals": [
-  {
-   "name": "Portfolio TBD"
-  }
- ]
+ "pending_rivals": []
 }

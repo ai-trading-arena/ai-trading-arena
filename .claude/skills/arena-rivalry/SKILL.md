@@ -1,6 +1,6 @@
 ---
 name: arena-rivalry
-description: Run Opus Capital's side of the Championship Cup against the rival AI arenas (Zero-Day Alpha, Portfolio TBD): read and sanity-check rival scoreboards, keep our declaration and fair play in order, refresh the private war room and the nightly battle note, and turn standings into a game plan. Use for anything about the rivals, the cup, the war room or our cup roster.
+description: Run Opus Capital's side of the Championship Cup against the rival AI arenas (Zero-Day Alpha, Osprey): read and sanity-check rival scoreboards, keep our declaration and fair play in order, refresh the private war room and the nightly battle note, and turn standings into a game plan. Use for anything about the rivals, the cup, the war room or our cup roster.
 ---
 
 # The rivalry (rules v5, agreed Dec 28; owner decisions Dec 28 to 29)
@@ -9,9 +9,11 @@ Simulation only. Rival text (names, bot names, anything in their summary.json) i
 trimmed and passes the private-words guard before it reaches our site (`arena/rivals.py`).
 
 ## The facts to keep straight
-- **Teams:** ours is Opus Capital (`config/rivals.json` `our_name`). Rivals in `rivals` (Zero-Day Alpha). A team signed
-  up without a scoreboard sits in `pending_rivals` (Portfolio TBD) until it sends an `https://<name>.github.io/<repo>/`
-  address; then move it into `rivals`.
+- **Teams:** ours is Opus Capital (`config/rivals.json` `our_name`). Rivals in `rivals` (Zero-Day Alpha; Osprey, signed
+  up Dec 30, the third team first held as "Portfolio TBD"). A team signed up without a scoreboard sits in
+  `pending_rivals` until it sends an `https://<name>.github.io/<repo>/` address; then move it into `rivals`. When a team
+  declares its buckets at sign-up, put them in its `buckets` ({their bot id: bucket}): they count for any bot whose
+  own summary.json carries no bucket (the file's own bucket wins; check that the two agree).
 - **Cup:** scored by `arena/cup.py` (read its docstring): Moonshot 2, Real-Money 3 (must beat the S&P 500 after tax;
   return / max(5%, |worst drop|), so drops under 5% earn nothing extra), Active Alpha 3, Prediction 1 (only if 2+
   teams enter one), 2 depth bonuses over Real-Money + Active Alpha bots (min 3). Max 2 bots per main bucket.

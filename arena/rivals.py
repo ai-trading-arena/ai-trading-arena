@@ -27,6 +27,7 @@ from . import calendar as cal, config, safety, tickctx
 MAX_RIVALS, MAX_BOTS, MAX_BYTES, TIMEOUT = 3, 30, 400 * 1024, 10
 FRESH_MINUTES, BUDGET_S = 60, 20
 RULES = ("average", "best", "total", "cup")
+BUCKETS = ("moonshot", "real_money", "active_alpha", "prediction")
 ID = re.compile(r"[a-z0-9_-]{1,30}", re.I)
 DETAIL = re.compile(r"[\w-]{1,40}/[\w-]{1,40}\.json")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
@@ -43,7 +44,11 @@ def load_config(path) -> tuple[list[dict], str]:
             continue
         raw = r.get("slots") if isinstance(r.get("slots"), dict) else {}
         slots = {str(k): str(v) for k, v in raw.items() if ID.fullmatch(str(k)) and ID.fullmatch(str(v))}
-        out.append({"name": _text(r.get("name"), 20) or "Rival", "scoreboard_url": url.rstrip("/") + "/", **({"slots": slots} if slots else {})})
+        # The buckets a team declared when it signed up (owner pastes them in), used for any bot whose own file has none.
+        rawb = r.get("buckets") if isinstance(r.get("buckets"), dict) else {}
+        buckets = {str(k): v for k, v in rawb.items() if ID.fullmatch(str(k)) and v in BUCKETS}
+        out.append({"name": _text(r.get("name"), 20) or "Rival", "scoreboard_url": url.rstrip("/") + "/", **({"slots": slots} if slots else {}),
+                    **({"buckets": buckets} if buckets else {})})
     rule = cfg.get("team_score", "average")
     return out, rule if rule in RULES else "average"
 
@@ -72,7 +77,7 @@ def pick_season(seasons, official: bool | None = None):
     return off_started or reh or off or (ok[0] if ok else None)
 
 
-def sanitize(summary, slots: dict | None = None, official: bool | None = None) -> dict | None:
+def sanitize(summary, slots: dict | None = None, official: bool | None = None, declared: dict | None = None) -> dict | None:
     """One rival's summary.json down to the plain fields the panel uses. None if its shape isn't one we can read."""
     s = pick_season(summary.get("seasons") if isinstance(summary, dict) else None, official)
     if not s:
@@ -101,8 +106,10 @@ def sanitize(summary, slots: dict | None = None, official: bool | None = None) -
                "r": round(r, 6), "at": round(at, 2), "benchmark": c.get("benchmark") is True}
         if isinstance(c.get("detail"), str) and DETAIL.fullmatch(c["detail"]):
             bot["detail"] = c["detail"]
-        if c.get("bucket") in ("moonshot", "real_money", "active_alpha", "prediction"):   # the cup: known values only
+        if c.get("bucket") in BUCKETS:   # the cup: known values only
             bot["bucket"] = c["bucket"]
+        elif (declared or {}).get(cid) in BUCKETS:   # its sign-up declaration, when its file carries no bucket
+            bot["bucket"] = declared[cid]
         daily = c.get("daily")
         if isinstance(daily, list):   # rules v5: [[date, pretax, after_tax], ...]; the cup's drawdown comes from it
             rows = [(r[0][:10], _num(r[1])) for r in daily[-300:]
@@ -194,7 +201,7 @@ def fetch_team(rival: dict, get=None, official: bool | None = None) -> dict:
         summary = get(base + "summary.json", host)
     except Exception:   # noqa: BLE001 - any failure (network, size, JSON, safety refusal) means "couldn't reach"
         return {"name": rival["name"], "fetched_at": now, "error": "down"}
-    team = sanitize(summary, rival.get("slots"), official)
+    team = sanitize(summary, rival.get("slots"), official, rival.get("buckets"))
     if team is None:
         return {"name": rival["name"], "fetched_at": now, "error": "shape"}
     team.update(name=rival["name"], fetched_at=now, _base=base, _host=host)

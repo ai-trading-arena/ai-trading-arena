@@ -29,9 +29,10 @@ def test_config(tmp_path):
     assert rivals.load_config(tmp_path / "missing.json") == ([], "average")
 
 
-def test_real_config_keeps_one_rival():
+def test_real_config_keeps_the_two_rivals():
     got, rule = rivals.load_config(config.CONFIG_DIR / "rivals.json")
-    assert [r["name"] for r in got] == ["Zero-Day Alpha"] and rule == "cup"   # renamed Dec 28 (owner)   # owner, Dec 28: the 10-point cup
+    assert [r["name"] for r in got] == ["Zero-Day Alpha", "Osprey"] and rule == "cup"   # owner: Dec 28 the 10-point cup; Osprey signed up Dec 30
+    assert sorted(got[1]["buckets"].values()).count("moonshot") == 2 and got[1]["buckets"]["b34"] == "prediction"
 
 
 def test_sanitize_keeps_plain_fields_only():
@@ -185,3 +186,19 @@ def test_config_doc_reads_once_and_again_after_a_change(tmp_path, monkeypatch):
     assert rivals.our_name() == "Qxother"
     f.unlink()
     assert config.doc("rivals.json") == {} and rivals.our_name() == "Claude"
+
+
+def test_sign_up_buckets_fill_in_where_a_rival_file_has_none(tmp_path):
+    """Dec 30: a team's declared buckets (config) count for bots whose own file carries no bucket; the file wins."""
+    cfg = tmp_path / "rivals.json"
+    cfg.write_text(json.dumps({"rivals": [{"name": "Qxteam", "scoreboard_url": "https://qxteam.github.io/board/",
+                                           "buckets": {"q1": "moonshot", "q2": "real_money", "q3": "bogus"}}]}))
+    (r,), _ = rivals.load_config(cfg)
+    assert r["buckets"] == {"q1": "moonshot", "q2": "real_money"}          # unknown bucket names are dropped
+    summary = {"seasons": [{"mode": "official", "start": "2027-01-04", "starting_cash": 100000, "competitors": [
+        {"id": "q1", "name": "Qx one", "after_tax": 101000},
+        {"id": "q2", "name": "Qx two", "after_tax": 99000, "bucket": "active_alpha"},
+        {"id": "q3", "name": "Qx three", "after_tax": 100000}]}]}
+    team = rivals.sanitize(summary, None, None, r["buckets"])
+    by = {b["id"]: b.get("bucket") for b in team["bots"]}
+    assert by == {"q1": "moonshot", "q2": "active_alpha", "q3": None}
