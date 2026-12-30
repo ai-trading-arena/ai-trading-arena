@@ -124,3 +124,4 @@
 {"time":"2026-12-29T21:21:30-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC29OKSTCLEM-CLEM:no","qty":15315,"price":1.0,"fees":0.0,"gain":8466.79,"reason":"settled: won","title":"Clemson wins"}
 {"time":"2026-12-30T01:06:28-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.0,"fees":0.0,"gain":-3464.5,"reason":"settled: lost","title":"Oregon wins"}
 {"time":"2026-12-30T01:36:28-05:00","side":"settle","sym":"KXNBAGAME-26DEC29HOULAL-LAL:yes","qty":12451,"price":1.0,"fees":0.0,"gain":6632.33,"reason":"settled: won","title":"Los Angeles L wins"}
+{"time":"2026-12-30T02:36:56-05:00","side":"settle","sym":"KXTESTMATCH-26DEC251830NZAUS-TIE:yes","qty":13076,"price":1.0,"fees":0.0,"gain":6833.67,"reason":"settled: won","title":"Draw/Tie wins"}
