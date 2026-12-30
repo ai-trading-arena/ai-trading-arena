@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-30T09:00:50-05:00",
+ "generated": "2026-12-30T09:15:59-05:00",
  "overall": "OK",
  "overall_since": "2026-12-29T13:32:13-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "trading day",
  "mode": "market",
  "next": "Wed 09:45 AM ET: every live stock bot decides (done by 09:50; FAIL at 10:30)",
- "stale_warn_after": "2026-12-30T09:31-05:00",
- "stale_fail_after": "2026-12-30T10:01-05:00",
+ "stale_warn_after": "2026-12-30T09:46-05:00",
+ "stale_fail_after": "2026-12-30T10:16-05:00",
  "needs_owner": false,
  "code": "f513845d7e37",
  "content": "f513845d7e37",
