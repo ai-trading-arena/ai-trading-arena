@@ -125,3 +125,10 @@
 {"time":"2026-12-30T01:06:28-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC29HOUORE-ORE:no","qty":8968,"price":0.0,"fees":0.0,"gain":-3464.5,"reason":"settled: lost","title":"Oregon wins"}
 {"time":"2026-12-30T01:36:28-05:00","side":"settle","sym":"KXNBAGAME-26DEC29HOULAL-LAL:yes","qty":12451,"price":1.0,"fees":0.0,"gain":6632.33,"reason":"settled: won","title":"Los Angeles L wins"}
 {"time":"2026-12-30T02:36:56-05:00","side":"settle","sym":"KXTESTMATCH-26DEC251830NZAUS-TIE:yes","qty":13076,"price":1.0,"fees":0.0,"gain":6833.67,"reason":"settled: won","title":"Draw/Tie wins"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXNCAAFSPREAD-26DEC30LOUAUB-AUB15:yes","qty":39305,"price":0.51,"fees":687.57,"reason":"bold play","title":"Auburn wins by over 14.5 points"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXNFLTOTAL-27JAN02WASJAC-46:yes","qty":30037,"price":0.45,"fees":520.4,"reason":"bold play","title":"Full Game: over 45.5 points scored? (Over 45.5 points)"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXEPLGAME-26DEC30FULARS-ARS:no","qty":19134,"price":0.37,"fees":312.21,"reason":"bold play","title":"Arsenal wins"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXNBAGAME-26DEC30PHIPHX-PHI:yes","qty":16007,"price":0.45,"fees":277.33,"reason":"bold play","title":"Philadelphia wins"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXNFLSPREAD-27JAN03DETCHI-CHI5:no","qty":15391,"price":0.49,"fees":269.24,"reason":"bold play","title":"Chicago wins by over 4.5 points?"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXSIXKINGSMATCH-26DEC29MUSDJO-DJO:no","qty":10410,"price":0.45,"fees":180.36,"reason":"bold play","title":"Novak Djokovic wins"}
+{"time":"2026-12-30T10:00:48-05:00","side":"buy","sym":"KXEPLGAME-26DEC30IPSCFC-CFC:no","qty":6812,"price":0.43,"fees":116.88,"reason":"bold play","title":"Chelsea wins"}
