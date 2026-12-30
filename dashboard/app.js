@@ -6,7 +6,7 @@
 import { el, getJSON, state, visibleRaces } from "./js/ui.js";
 import { drawCurve } from "./js/charts.js";
 import { route, showTab, tabHints, tabsA11y } from "./js/router.js";
-import { renderHeadline, renderHealth, renderIntro, renderMarketDay, renderReport, selectSeason } from "./js/leaderboard.js";
+import { renderHeadline, renderHealth, renderIntro, renderLiveLight, renderMarketDay, renderReport, selectSeason } from "./js/leaderboard.js";
 import { renderRivals } from "./js/rivals.js";
 import { renderAboutBots, renderGlossary } from "./js/learn.js";
 import { renderStatus } from "./js/status.js";
@@ -38,6 +38,7 @@ async function boot() {
   });
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
   renderHealth();
+  renderLiveLight();
   renderReport();
   renderHeadline();
   renderGlossary();

@@ -289,6 +289,14 @@ CB_CASES = (
 )
 
 
+# The header's live light (js/leaderboard.js liveLight, Dec 30): (visitor clock, lateBy's answer, wanted text).
+LIVE_CASES = [("2027-01-05T15:10:00Z", None, "Live · updated 5 min ago"),
+              ("2027-01-05T22:05:00Z", None, "Market closed · updated 7 hr ago"),
+              ("2027-01-05T20:05:00Z", "5 hours", "Updates late · last 5 hr ago"),
+              ("2027-01-18T15:10:00Z", None, "Market closed · updated 5 min ago"),      # a market holiday
+              ("2027-04-05T15:10:00Z", None, "Between races · updated 90 days ago")]
+
+
 def market_day_problems(browser, url: str) -> list[str]:
     out = []
     for tz in ("Asia/Tokyo", "America/Los_Angeles"):
@@ -306,6 +314,13 @@ def market_day_problems(browser, url: str) -> list[str]:
             return cases.map(([t]) => m.crystalClosedLine(cal, moves, new Date(t)));
         }""", [MARKET_CAL, CB_MOVES, [list(c) for c in CB_CASES]])
         out += [f"Crystal Ball closed-day line in {tz} at {t}: got {g!r}, wanted {w!r}" for (t, w), g in zip(CB_CASES, got) if g != w]
+        got = page.evaluate("""async (cases) => {
+            const m = await import("./js/leaderboard.js");
+            const sum = { tick: { time: "2027-01-05T10:05:00-05:00" }, market_day: { closed: { "2027-01-18": "Martin Luther King Jr. Day" } },
+                          seasons: [{ mode: "official", start: "2027-01-04T09:30:00-05:00", end: "2027-04-02T16:00:00-04:00" }] };
+            return cases.map(([t, late]) => m.liveLight(t.startsWith("2027-01-18") ? { ...sum, tick: { time: "2027-01-18T10:05:00-05:00" } } : sum, late, new Date(t)).text);
+        }""", [list(c) for c in LIVE_CASES])
+        out += [f"live light in {tz} at {c[0]}: got {g!r}, wanted {c[2]!r}" for c, g in zip(LIVE_CASES, got) if g != c[2]]
         ctx.close()
     return out
 

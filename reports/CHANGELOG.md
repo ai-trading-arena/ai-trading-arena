@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2026-12-30: Website: a live light in the header (owner). Green and pulsing "Live · updated 5 min ago" while the market is open, gray "Market closed" or "Between races" otherwise, amber "Updates late" when the late banner would show. Refreshes every minute on the visitor's clock; the website check tests it from two time zones.
 - 2026-12-30: Rivals: Osprey signs up for Season 1 (owner pasted its entry; the third team, first held as "Portfolio TBD"). It approves the v5 final rules; 7 bots declared (2 Moonshot, 2 Real-Money, 2 Active Alpha, 1 Prediction) with the same fill model as ours (live option quotes, the shared slippage model for stocks and ETFs). A team's sign-up buckets now count for any bot whose own scoreboard file has none (`buckets` in config/rivals.json).
 - 2026-12-29: Research 23 (Blue Chip): holding the strongest 2 to 4 defensive funds in risk-off instead of one did better in 2014-2019 but worse from 2020 (windows that made money 72% to 65%); no change, it keeps one fund and T-bills.
 - 2026-12-29: Website data: once Season 1 and the League start, the finished practice runs keep only their standings in summary.json (they are hidden on the site then). On the live data 134 KB becomes 74 KB, so the file stays under its budget when the real seasons fill in. Same pages, checked with a Jan 4 clock.

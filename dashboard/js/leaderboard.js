@@ -634,7 +634,38 @@ export function renderHeadline() {
   box.replaceChildren(el("span", { class: "hl-tag" }, tag), el("span", {}, text));
 }
 
-// ---------------------------------------------------------------- missed updates
+// ---------------------------------------------------------------- missed updates and the live light
+// True on a weekday between `from` (minutes after midnight, New York) and 4 PM.
+const etMins = (now, from) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", hour: "numeric", minute: "numeric", hour12: false })
+    .formatToParts(now).map(x => [x.type, x.value])), m = (+p.hour % 24) * 60 + +p.minute;
+  return !["Sat", "Sun"].includes(p.weekday) && m >= from && m <= 960;
+};
+const ago = m => m < 2 ? "just now" : m < 60 ? `${Math.round(m)} min ago` : m < 2880 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`;
+
+// The header's live light (owner, Dec 30): green while the market is open and updates are on time, gray otherwise,
+// amber when lateBy() would show the late banner. late: lateBy's answer. Judged by the visitor's clock.
+export function liveLight(sum, late, now = new Date()) {
+  const last = (sum.tick || {}).time || sum.generated;
+  if (!last) return { level: "idle", text: "Waiting for the first update" };
+  const age = ago((now - new Date(last)) / 6e4);
+  if (late) return { level: "late", text: `Updates late · last ${age}` };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: NY }).format(now);
+  const racing = (sum.seasons || []).some(s => s.mode !== "combined" && new Date(s.start) <= now && now <= new Date(s.end));
+  if (racing && etMins(now, 570) && !((sum.market_day || {}).closed || {})[today]) return { level: "live", text: `Live · updated ${age}` };
+  return { level: "idle", text: `${racing ? "Market closed" : "Between races"} · updated ${age}` };
+}
+export function renderLiveLight() {
+  const box = document.getElementById("live-light");
+  const paint = () => {
+    const l = liveLight(state.summary, lateBy());
+    box.dataset.level = l.level;
+    box.lastChild.textContent = l.text;
+  };
+  paint();
+  setInterval(paint, 60000);
+}
+
 export function lateBy() {
   // Judge by the visitor's clock and the last TRADING tick (a dashboard redeploy refreshes "generated" but trades nothing).
   const now = new Date();
@@ -642,10 +673,7 @@ export function lateBy() {
   if (!live) return null;
   const last = (state.summary.tick || {}).time || state.summary.generated;
   const age = (now - new Date(last)) / 6e4;
-  const et = new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(now);
-  const p = Object.fromEntries(et.map(x => [x.type, x.value])), mins = (+p.hour % 24) * 60 + +p.minute;
-  const marketOpen = !["Sat", "Sun"].includes(p.weekday) && mins >= 9 * 60 + 45 && mins <= 16 * 60;
-  const limit = marketOpen ? 45 : 12 * 60;  // every 15 min in market hours; overnight ticks (crypto only) are sparse
+  const limit = etMins(now, 9 * 60 + 45) ? 45 : 12 * 60;  // every 15 min in market hours; overnight ticks (crypto only) are sparse
   if (age <= limit) return null;
   return age < 120 ? `${Math.round(age)} minutes` : `${Math.round(age / 60)} hours`;
 }
