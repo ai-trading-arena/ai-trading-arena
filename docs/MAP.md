@@ -61,7 +61,9 @@ backlog worker).
 
 - `tests/test_map.py`: charter goals match Season 1; the ARCHITECTURE table lists every bot with its goal; the
   rivalry skill and this map name exactly the current teams; this map lists every private page the skills use and
-  holds no private links.
+  holds no private links; no retired bot name (Aggressive, Steady, Cautious, Claude's Pick) shows in what users
+  read except as history.
 - `tests/test_strategy_text.py`: bot text has no stale dollar figures and is updated with strategy changes.
 - `arena.roster_check`, `arena.freeze`, `arena.overlap`: the League roster, season rules and bot distinctness.
 - Nightly step 7b: the war room's team list matches `config/rivals.json`, and every rival bot has a scouting note.
+- Nightly step 8: The League page's bot list (names and goals for the family picks) matches the Season 1 file.

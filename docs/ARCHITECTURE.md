@@ -14,9 +14,9 @@ money and no real orders, ever.
 | Competitor | Goal (after tax) | Personality |
 |---|---|---|
 | Moonshot   | $200,000 (Season 1; $1M in practice) | Real listed call options on its momentum leader, sized by "bold play" (more while far from the goal), plus leveraged momentum |
-| Aggressive | $250,000   | Swing trades 3x ETFs: buys sharp dips in an uptrend, sells on the bounce |
-| Steady     | $125,000   | Momentum: the top 3 climbing ETFs, up to 2x, gold, bonds or T-bills when the market trend turns down |
-| Cautious   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund) |
+| Staccato | $250,000   | Swing trades 3x ETFs: buys sharp dips in an uptrend, sells on the bounce |
+| Tempo     | $125,000   | Momentum: the top 3 climbing ETFs, up to 2x, gold, bonds or T-bills when the market trend turns down |
+| Harmony   | $110,000   | Risk parity across stocks, bonds, gold and steady sectors (only what is above its trend line, at most 60% in one fund) |
 | Whale Watcher | none yet | Buys stocks with big insider-buying clusters (SEC Form 4 filings), monthly; spare money in SPY |
 | Crystal Ball | $200,000 (stops betting there; practice run $500,000) | Prediction markets on every topic except violence, crime and death: bold-play bets on near coin-flip Kalshi event contracts, up to 12 open, one per game (at most 25% of the account on one game, owner rule Dec 23), scanned 10 AM to 4 PM (public market data, simulated fills) |
 | Magnum Opus | none | Portfolio chosen nightly by Claude's judgment (formerly Claude's Pick), traded by plain code under real-money rules: no borrowing, leverage, options or crypto |
@@ -106,7 +106,7 @@ flowchart LR
 | `season.py` | Seasons and competitors from `config/seasons/`, plus The League roster (`config/league_roster.json`, a season's `roster_file`) |
 | `site.py` | Builds compact JSON for the dashboard |
 | `rivals.py` | Rival arenas' public scoreboards (`config/rivals.json`, up to 3, `*.github.io` only), fetched by the tick and Pages into the site's `rivals.json`; visitors' browsers never call another site |
-| `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding, Moonshot's options bet size and why; Crystal Ball's bet stats, latest market scan and bet timeline) and Claude's Pick's diary (each night's pick with the next trading day's result), written into the bot's own detail file. `coinflip.py`: exact coin-flip odds for the Learn card on bold bets |
+| `insights.py` | Each bot page's Insights box (what moved it, best and worst holdings, how it is deciding, Moonshot's options bet size and why; Crystal Ball's bet stats, latest market scan and bet timeline) and Magnum Opus's diary (each night's pick with the next trading day's result), written into the bot's own detail file. `coinflip.py`: exact coin-flip odds for the Learn card on bold bets |
 | Checks and tools | `final.py` (official finals), `freeze.py` (season freeze), `tuning.py` (25%-a-week rule), `health.py` (run-log summary), `monitor.py` (is everything OK right now), `replay.py` (state vs ledgers), `privacy.py` (private-words guard), `safety.py` (simulation only), `odds.py`, `overlap.py`, `recipe.py`, `roster_check.py` (League roster), `entries.py` (entries close: the record of who is in, by id and recipe fingerprint), `calendar.py` (NYSE days), `config.py` (config loader) |
 | Other bots | `claude_pick.py` (Claude's Pick), `predict.py`, `kalshi.py` and `predict_backtest.py` (Crystal Ball) |
 
@@ -214,7 +214,7 @@ contacted only for what only the owner can do. Each layer watches the one below 
   calendar-aware (trading day, half day, holiday, weekend, season start and end): tick cadence and gap limits in and
   out of market mode, the first tick by 9:05, every live non-pending bot decided by 9:50 (FAIL the same day at
   10:30), Crystal Ball's daily scan, consecutive bot skips, Yahoo-backup limits, the nightly, official finals, the
-  family card, Claude's Pick, content and data-release freshness, `live` against CI's newest green commit, the
+  family card, Magnum Opus's pick, content and data-release freshness, `live` against CI's newest green commit, the
   website's lag and status.json's own age. `arena/schedule.py` loads it (built-in defaults with the same numbers if it
   is broken); `arena/monitor.py`, `arena/health.py` and `scripts/heartbeat_mode.py` read their limits from it, so the
   alarms and the clock always agree. `python -m arena.schedule [date]` prints a day's plan.
@@ -238,7 +238,7 @@ same written playbook:
 | Skill | Cadence | Output |
 |---|---|---|
 | `arena-nightly` | Every night (11:43 PM ET) | Entry point: picks the skills to run from the date, plus a nightly health check |
-| `arena-pick` | Nightly | Claude's Pick: chooses the portfolio, explains it, writes `config/claude_pick.json` |
+| `arena-pick` | Nightly | Magnum Opus (formerly Claude's Pick): chooses the portfolio, explains it, writes `config/claude_pick.json` |
 | `arena-research` | Daily, Dec 21 to Jan 3 | Implements and backtests one algorithm family per day; writes `research/<topic>.md` |
 | `arena-analyst` | Every trading day after the close (the practice run too, before Jan 4) | Market + portfolio report on the dashboard; on Fridays, tunes the rule-based bots inside their charters and limits |
 | `arena-reviewer` | Daily, same session as analyst | 3 to 6 proposals (UX, reporting, algorithms, data, infra), each with evidence, effort and risk |
@@ -249,7 +249,7 @@ same written playbook:
 **Guardrails on self-improvement:**
 - **Charters** (`config/charters.json`): each bot has its own goal and strategy family (convexity, swing trading, trend following, diversified allocation, smart money, prediction markets, judgment). Bots must stay distinct; a weekly overlap check flags any two that drift together.
 - **Autonomy (owner, Dec 20):** Claude may make any strategy change, big or small, inside a bot's charter without asking, as long as it chases that bot's goal and stays simulation-only. Every change is backtested (2014-2019 to build, 2020+ to check) and logged with its reason in `reports/CHANGELOG.md`.
-- **Cadence:** rule-based bots are tuned weekly (Friday night), at most 25% per setting per week, inside written limits; structural changes ship when evidence supports them, not after one bad day. Claude's Pick is decided nightly.
+- **Cadence:** rule-based bots are tuned weekly (Friday night), at most 25% per setting per week, inside written limits; structural changes ship when evidence supports them, not after one bad day. Magnum Opus is decided nightly.
 - The builder can't change season rules, money, fees, taxes or the scoring formula. Those need your direct ask.
 - Every release is a commit on `main` (the release record is `reports/CHANGELOG.md`; there are no release tags), and the bots only run commits that passed CI (the `live` branch), so any release can be reverted.
 
@@ -362,13 +362,13 @@ window is a different problem from "make good returns". The probability-optimal
 answer (Dubins and Savage, "bold play") is to take enough risk that the goal
 becomes reachable, and to stop taking risk the moment it is reached. So every
 competitor gets:
-1. An engine sized to its goal: options and max leverage for Moonshot, swing trades for Aggressive, momentum for Steady, risk parity for Cautious.
+1. An engine sized to its goal: options and max leverage for Moonshot, swing trades for Staccato (formerly Aggressive), momentum for Tempo (formerly Steady), risk parity for Harmony (formerly Cautious).
 2. A **bank-the-goal rule** (owner's change, Dec 20): once after-tax value clears the goal, the goal amount moves to T-bills and stays there, and only the extra above the goal keeps trading with the bot's normal strategy. Crystal Ball stops betting at its goal instead (owner, Dec 29: `stop_at_goal` in config/prediction_markets.json); open bets ride to settlement.
 
 **Baseline result vs. the S&P 500 (prototype, no options, no lock-in):** the
 plain buy-and-hold benchmark had the best median 90-day outcome and made money
 in 73% of windows, more often than any bot. Over the full 2014 to 2026 run it
-compounded 11.1%/yr with a 34% worst drop; the Aggressive bot matched its
+compounded 11.1%/yr with a 34% worst drop; Staccato (then Aggressive) matched its
 return only by suffering an 80% drop, and Moonshot lost nearly everything.
 In addition, over 600+
 historical 63-day windows, no competitor reached its goal more than 2% of the
@@ -494,7 +494,7 @@ Owner's ask: "clean yet robust, with the right logs and automations." Two days o
 - A dress rehearsal (`scripts/dry_run.py`) runs every bot through real ticks with no network on every change; the opening-day and outage tests build on it.
 
 **Findings, most important first**
-1. **Live and backtest decide in two places.** `live.tick` and `backtest.Sim.run` each sequence options alignment, lock-in, stops, margin, exits and rebalancing. The stale-option bug (Dec 21) was exactly this drift. Fix: `arena/step.py` (`guard()` then `decide()`), called by both. Status: done Dec 21. The one real difference it removed: the backtest applied the goal lock-in before the morning's prices and stops, the live tick after; both now do it after. Backtest effect: Moonshot $1M hits 2.0% to 2.2%, Steady goal hits 8.0% to 8.4%, everything else unchanged.
+1. **Live and backtest decide in two places.** `live.tick` and `backtest.Sim.run` each sequence options alignment, lock-in, stops, margin, exits and rebalancing. The stale-option bug (Dec 21) was exactly this drift. Fix: `arena/step.py` (`guard()` then `decide()`), called by both. Status: done Dec 21. The one real difference it removed: the backtest applied the goal lock-in before the morning's prices and stops, the live tick after; both now do it after. Backtest effect: Moonshot $1M hits 2.0% to 2.2%, Tempo (then Steady) goal hits 8.0% to 8.4%, everything else unchanged.
 2. **Strategy types are dispatched in three places** (`strategies.targets_at`, `strategies.target_series`, `live._strategy_targets`). Fix: one registry in `strategies.py` (`_registry()`: type name to a function that returns one target dict per day) and `latest_targets()` for the live tick; a new bot type is one function plus one line. Status: done Dec 21, with identical targets for every bot before and after. Moving each type into its own file is optional now.
 3. **Silent price gaps.** A tick with missing prices let Moonshot sell at stale and model prices. Status: fixed Dec 21 (bots sit out when a held price is missing; decisions wait; Yahoo fills Alpaca's gaps; backup source warns). Tests: `tests/test_price_feed.py`.
 4. **No run history.** Tick reports lived only in Action logs (kept 90 days, not searchable). Status: fixed Dec 21: every tick appends a line to `runs/<YYYY-MM>.jsonl` on the data branch; `python -m arena.health` summarizes a week (coverage of market-hour updates, missed days, price sources, slowest tick, top warnings) and the nightly session posts it to the Control room on Fridays.

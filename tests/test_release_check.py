@@ -140,7 +140,7 @@ def test_a_bot_crashing_at_its_946_decision_blocks_the_release(store, tmp_path, 
     out = capfd.readouterr().out
     errors = [x for x in out.splitlines() if x.startswith("::error::")]
     assert errors and all("(offline)" in x for x in errors)
-    assert any("9:46 ET decision" in x and "Cautious skipped this update: KeyError" in x for x in errors)
+    assert any("9:46 ET decision" in x and "Harmony skipped this update: KeyError" in x for x in errors)
     assert "Release check FAILED" in out
 
 

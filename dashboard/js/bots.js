@@ -75,7 +75,7 @@ export const SETTING_NAMES = {
   lock_in: ["Banks its goal when reached", v => v ? "yes" : "no"], lookback_days: ["Looks back for insider buying", v => v + " days"],
   min_insiders: ["Insiders needed", v => v + " or more"], min_usd: ["Insider buying needed", v => usdK(v)], max_weight: ["Biggest single holding", v => Math.round(v * 100) + "%"],
   stale_days: ["Holds its positions after", v => v + " days without a fresh pick"],
-  // Swing trading (Aggressive), insider filler (Whale Watcher), risk parity (Cautious).
+  // Swing trading (Staccato), insider filler (Whale Watcher), risk parity (Harmony).
   slots: ["Swing trades at once", v => "up to " + v], max_hold: ["Longest swing trade", v => v + " trading days"],
   idle: ["Waits between trades in", v => v], fallback: ["Spare money waits in", v => v], refresh: ["Re-checks its mix", v => v === "weekly" ? "every week" : "every month"],
   // Options and prediction bets: built by arena/site.py from the real settings.
@@ -297,9 +297,9 @@ export function optionCard(x) {
 
 export const LEARN_BY_BOT = {
   moonshot: ["Moonshot shows what ", ["leverage"], " and ", ["option", "options"], " do: they make big goals possible and big losses likely. Watch how often it ends up near zero."],
-  aggressive: ["Aggressive trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
-  steady: ["Steady follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
-  cautious: ["Cautious spreads its bets and parks what doesn't qualify in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
+  aggressive: ["Staccato trades ", ["leveraged ETF", "leveraged ETFs"], ". A 3x fund doesn't give 3x over months: in a choppy market it slowly leaks value."],
+  steady: ["Tempo follows trends. Its ", ["safety net"], " sells losers early, so it rarely crashes but can get whipsawed in sideways markets."],
+  cautious: ["Harmony spreads its bets and parks what doesn't qualify in ", ["T-bills"], ". It shows how lowering ", ["volatility"], " trades upside for a smoother ride."],
   whale: ["Whale Watcher copies ", ["insider buying"], " and parks the rest in the ", ["S&P 500"], ". The test: do company bosses know something the market doesn't?"],
   crystal: ["Crystal Ball shows how a ", ["prediction market"], " works: a 40 cent price means the crowd thinks 40%. If the crowd's odds are fair, fees make betting a losing game on average. Watch whether its wins beat the odds it paid."],
   claude: ["Magnum Opus (Claude's own pick) is pure judgment, no fixed rules. Its diary puts each night's reasoning next to what happened the next day: does good-sounding reasoning win?"],

@@ -10,21 +10,21 @@
       "color_slot": 1
     },
     "aggressive": {
-      "name": "Aggressive",
+      "name": "Staccato",
       "goal": 250000,
       "strategy": "aggressive",
       "owner": "claude",
       "color_slot": 2
     },
     "steady": {
-      "name": "Steady",
+      "name": "Tempo",
       "goal": 125000,
       "strategy": "steady",
       "owner": "claude",
       "color_slot": 3
     },
     "cautious": {
-      "name": "Cautious",
+      "name": "Harmony",
       "goal": 110000,
       "strategy": "cautious",
       "owner": "claude",

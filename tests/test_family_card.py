@@ -19,7 +19,7 @@ def test_card_week_winners(tmp_path, monkeypatch):
     sm["events"] = [{"date": (date.today() + timedelta(days=2)).isoformat(), "kind": "fed", "label": "Fed rate decision"}]
     page, caption, _ = family_card.build(sm, tmp_path / "site", "example.org")
     assert "Coming up</b><p>Fed rate decision on" in page
-    assert "Bot of the week: Steady +2.1%" in page and "Player of the week: Test Pilot +1.2%" in page
+    assert "Bot of the week: Tempo +2.1%" in page and "Player of the week: Test Pilot +1.2%" in page
     assert "null" not in page and "None" not in page
 
 

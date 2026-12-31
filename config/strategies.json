@@ -275,7 +275,7 @@
     "rebalance_band": 0.05,
     "lock_in": true,
     "lock_in_buffer": 1.01,
-    "_doc": "Retired Dec 21: Cautious's old momentum engine (79% overlap with Steady). Kept for the record."
+    "_doc": "Retired Dec 21: Harmony's (then Cautious's) old momentum engine (79% overlap with Tempo, then Steady). Kept for the record."
   },
   "aggressive_momentum_v1": {
     "risk_on_pool": [
@@ -321,7 +321,7 @@
     "rebalance_band": 0.08,
     "lock_in": true,
     "lock_in_buffer": 1.01,
-    "_doc": "Retired Dec 21: Aggressive's old momentum engine (overlapped Moonshot on 23% of days). Kept for the record."
+    "_doc": "Retired Dec 21: Staccato's (then Aggressive's) old momentum engine (overlapped Moonshot on 23% of days). Kept for the record."
   },
   "moonshot_momentum_v1": {
     "risk_on_pool": [
@@ -493,6 +493,6 @@
     "drift_band": 0.15,
     "trailing_stop": 1.0,
     "lock_in": false,
-    "_doc": "Research 21 (Dec 29), a candidate Active Alpha Cup entry in place of Steady, not recommended; not in any season (owner decides). Portable alpha: 33% of the account in the 3x S&P 500 fund (UPRO) gives about the same market exposure as 100% in the S&P 500, and the other two thirds run a trend-following sleeve on bonds, gold, silver, platinum, palladium and oil (each held while its own 3, 6 and 12-month return is positive, sized to 15% yearly swings, the rest in T-bills). Set once a month and traded back to its targets on the first trading day of the next."
+    "_doc": "Research 21 (Dec 29), a candidate Active Alpha Cup entry in place of Tempo (then Steady), not recommended; not in any season (owner decides). Portable alpha: 33% of the account in the 3x S&P 500 fund (UPRO) gives about the same market exposure as 100% in the S&P 500, and the other two thirds run a trend-following sleeve on bonds, gold, silver, platinum, palladium and oil (each held while its own 3, 6 and 12-month return is positive, sized to 15% yearly swings, the rest in T-bills). Set once a month and traded back to its targets on the first trading day of the next."
   }
 }

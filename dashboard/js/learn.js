@@ -5,7 +5,7 @@ import { openQuick } from "./leaderboard.js";
 export const LESSONS = [
   ["📈", "The yardstick", "S&P 500", "Most professional investors fail to beat simply owning the whole market. Every bot here is measured against it.", "sp500"],
   ["🧮", "After-tax is what counts", "after tax", "Quick gains are taxed like a paycheck. A 10% win can shrink to about 8% after tax, so the arena scores what you'd keep.", "cautious"],
-  ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Aggressive: big swings both ways.", "moonshot"],
+  ["⚡", "Leverage cuts both ways", "leverage", "Borrowing doubles your gains and your losses. Watch Moonshot and Staccato: big swings both ways.", "moonshot"],
   ["🎢", "3x funds leak in choppy markets", "leveraged ETF", "A fund that moves 3x a day doesn't give 3x over a month. Up 10%, down 10% loses money, and 3x makes it worse.", "aggressive"],
   ["🪂", "Safety nets", "safety net", "A stop-loss sells after a set drop. It prevents disasters but can sell right before a bounce.", "steady"],
   ["🐋", "Do insiders know more?", "insider buying", "Company bosses must report their own trades. When several buy at once, is it a signal? Whale Watcher tests it.", "whale"],

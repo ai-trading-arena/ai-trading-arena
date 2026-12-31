@@ -300,7 +300,7 @@ def _panel(syms: list[str]):
 
 
 def _momentum_lines(p: dict, label: str) -> list[str]:
-    """Steady and Moonshot: the trend signal and the momentum ranking it is reading, from the last close."""
+    """Tempo and Moonshot: the trend signal and the momentum ranking it is reading, from the last close."""
     import numpy as np
     from .strategies import features
     panel = _panel(list(set(p["risk_on_pool"]) | set(p["risk_off_pool"]) | {"QQQ", "SPY", "^VIX"}))

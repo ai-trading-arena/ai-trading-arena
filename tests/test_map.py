@@ -58,3 +58,26 @@ def test_map_names_every_private_page_the_skills_use():
 def test_map_has_no_private_links():
     doc = (ROOT / "docs" / "MAP.md").read_text()
     assert "claude.ai/artifact" not in doc and not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-", doc)
+
+
+# Old bot names (renamed by the owner): Dec 28 Claude's Pick to Magnum Opus; Dec 31 Aggressive to Staccato, Steady to
+# Tempo, Cautious to Harmony. A user-facing file may mention one only as history ("formerly", "then called").
+RETIRED = ("Aggressive", "Steady", "Cautious", "Claude's Pick")
+HISTORY = re.compile(r"(formerly|then called|then |Formerly)[^.]{0,20}$")
+
+
+def test_no_retired_bot_name_in_what_users_read():
+    files = [ROOT / "config" / f for f in ("personalities.json", "charters.json")] + \
+            [ROOT / "reports" / f for f in ("bot_notes.json", "changes.json", "practice_wrapup.json")] + \
+            [ROOT / "config" / "seasons" / "season-1.json", ROOT / "docs" / "ARCHITECTURE.md"] + \
+            sorted((ROOT / "dashboard" / "js").glob("*.js")) + [ROOT / "dashboard" / "index.html"]
+    bad = []
+    for f in files:
+        for i, line in enumerate(f.read_text().splitlines(), 1):
+            if line.lstrip().startswith("//"):
+                continue   # code comments may keep history
+            for name in RETIRED:
+                for m in re.finditer(r"\b" + re.escape(name) + r"(?! hands| and slow| is now)\b", line):
+                    if not HISTORY.search(line[:m.start()]) and "(" + name not in line[max(0, m.start() - 1):m.start() + len(name)]:
+                        bad.append(f"{f.relative_to(ROOT)}:{i}: {name}")
+    assert not bad, "retired bot names still shown: " + "; ".join(bad[:10])

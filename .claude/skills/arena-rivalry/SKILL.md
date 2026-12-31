@@ -45,7 +45,7 @@ fails if the config, this skill and the map disagree.
 ## Turning standings into a game plan (when the owner asks "can we win?")
 Go cup by cup: our entries, theirs, the measure that decides it, and what would flip it. Then sort changes into:
 - **Roster changes** (deadline: Jan 3, 11:59 PM ET; bots can't switch buckets after): only with a backtest that beats
-  the current entry on the cup's own measure (example: portable alpha lost to Steady, research/21).
+  the current entry on the cup's own measure (example: portable alpha lost to Tempo, then called Steady, research/21).
 - **Strategy changes** (any time, private): within each bot's charter, backtested where the bot is rule-based
   (CLAUDE.md strategy autonomy, cadence rules), logged in reports/CHANGELOG.md with the bot text updated.
 - **Owner calls:** goals, season names, cost-model changes, anything public about the rivals.

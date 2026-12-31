@@ -45,7 +45,7 @@
     "date": "2026-12-21",
     "bot": "cautious",
     "what": "New engine: risk parity across stocks, bonds, gold and steady sectors, holding only what's above its trend line, at up to 1.95x leverage.",
-    "why": "It was running the same engine as Steady (79% the same holdings). The new one is truly different, makes money more often (67% vs 59% of past windows) and still reaches $110,000 in about 1 in 6 windows since 2020."
+    "why": "It was running the same engine as Tempo (79% the same holdings). The new one is truly different, makes money more often (67% vs 59% of past windows) and still reaches $110,000 in about 1 in 6 windows since 2020."
   },
   {
     "date": "2026-12-21",
@@ -170,7 +170,7 @@
   {
     "date": "2026-12-28",
     "bot": "steady, aggressive, cautious",
-    "what": "Steady, Aggressive and Cautious no longer bank their goal in T-bills when they reach it; they keep competing past it.",
+    "what": "Tempo, Staccato and Harmony no longer bank their goal in T-bills when they reach it; they keep competing past it.",
     "why": "In the cup every dollar counts, and backtests showed banking made no measurable difference for these three. Owner's call, Dec 28."
   },
   {

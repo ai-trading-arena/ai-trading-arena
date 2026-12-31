@@ -66,13 +66,13 @@ def test_one_bot_error_skips_only_that_bot(day1, monkeypatch):
         real(sid, cid, st)
     monkeypatch.setattr(store, "save_state", save_state)
     rep = live.tick(_day2())
-    assert "Steady skipped this update: RuntimeError: boom in the test" in rep["warnings"]
+    assert "Tempo skipped this update: RuntimeError: boom in the test" in rep["warnings"]
     assert next(r for r in rep["seasons"] if r["id"] == "rehearsal")["competitors"]["steady"] == "skipped (error)" and not rep["nothing_saved"]
     assert _state(day1, "steady") == before                                   # its last saved state stays
     assert _lines(day1, "steady", "equity") == eq_before["steady"]             # and its half-written ledger lines are undone
     assert _state(day1, "aggressive")["last_decision"] == "2026-12-22"         # everyone else traded and saved
     assert _lines(day1, "aggressive", "equity") == eq_before["aggressive"] + 1
-    assert any("Steady skipped this update" in w for w in _runs(day1)[-1]["warnings"])
+    assert any("Tempo skipped this update" in w for w in _runs(day1)[-1]["warnings"])
 
 
 def test_private_league_error_shows_type_only(day1, monkeypatch):

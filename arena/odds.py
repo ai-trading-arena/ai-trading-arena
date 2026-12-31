@@ -7,7 +7,7 @@ Writes data/backtest/odds.json for the dashboard.
 
 Bots with a trailing stop are replayed with stops also checked against each day's low (the backtest's
 --intraday-stops variant), because the live tick checks stops every 15 minutes, not just at the open: checking only
-at the open made Steady's odds about a point too high (research/11-intraday-stops.md, Dec 22). The official
+at the open made Tempo's (then Steady's) odds about a point too high (research/11-intraday-stops.md, Dec 22). The official
 backtest (results.json) still checks stops at the open only; only these odds use the day low.
 
     STORE_DIR=store python -m arena.odds

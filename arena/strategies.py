@@ -200,7 +200,7 @@ def _claude_pick(panel: Panel, p: dict) -> list[dict]:
 def _registry() -> dict:
     """Strategy types (architecture review, Dec 21): one function per type, panel and params in, one target dict
     per trading day out. A new kind of bot is one new function and one line here; nothing else in the engine
-    changes. A params dict without a type is the momentum engine (Steady). Prediction markets (Crystal Ball) run
+    changes. A params dict without a type is the momentum engine (Tempo). Prediction markets (Crystal Ball) run
     on their own simulator in arena/predict.py."""
     return {"momentum": _momentum, "buy_hold": _fixed, "recipe": _fixed, "insider": insider_targets,
             "multi_asset": multi_asset_targets, "swing": swing_targets, "options_momentum": options_targets,
@@ -907,12 +907,12 @@ def insider_targets(panel: Panel, p: dict) -> list[dict]:
     return out
 
 
-# ---------------------------------------------------------------- multi-asset engines (Cautious, Steady)
+# ---------------------------------------------------------------- multi-asset engines (Harmony, Tempo)
 # Two different engines that share plumbing but not ideas:
 #   signal "sma":    risk parity. Hold every asset trading above its long trend line, sized so each adds the
-#                    same risk (inverse volatility), then scale the whole book to a volatility target. (Cautious)
+#                    same risk (inverse volatility), then scale the whole book to a volatility target. (Harmony)
 #   signal "tsmom":  time-series momentum (trend following). Hold every asset whose own blended 3/6/12-month
-#                    return is positive, across stocks, sectors, bonds, gold and commodities. (Steady)
+#                    return is positive, across stocks, sectors, bonds, gold and commodities. (Tempo)
 # Targets refresh weekly or monthly; spare money goes to T-bills (BIL).
 def _multi_asset_signals(panel: Panel, p: dict):
     assets = [a for a in p["assets"] if a in panel.close.columns]
@@ -1000,7 +1000,7 @@ def _tom_tilt(book: dict, p: dict) -> dict:
     return out
 
 
-# ---------------------------------------------------------------- swing trading (Aggressive)
+# ---------------------------------------------------------------- swing trading (Staccato)
 # Buy sharp pullbacks in leveraged index funds that are still in long uptrends, hold for days, sell into the bounce.
 # Entry: the fund is above its long trend line and its 2-day RSI is deeply oversold. Exit: RSI recovers, the price
 # closes back above its short average, or the holding period runs out. Several slots, equal weight, leverage capped.
@@ -1012,7 +1012,7 @@ def _rsi(c, n: int):
 
 
 def _swing_rows(panel: Panel, p: dict, last_only: bool = False) -> list[dict]:
-    """Aggressive's target for every day (or only the last day, for the live tick). The slots held on a day depend
+    """Staccato's target for every day (or only the last day, for the live tick). The slots held on a day depend
     on every earlier day, so the loop walks the whole history either way; it reads plain numpy arrays instead of a
     pandas row per day (performance scan P6, Dec 24: 1.85 s a tick in Actions). Same comparisons in the same order
     as the row-by-row version it replaced, so the same targets (tests/test_latest_targets.py proves it on the full
@@ -1117,7 +1117,7 @@ def crypto_breakout_targets(panel: Panel, p: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- crash rebound (research 18, second Moonshot entry)
 # Capitulation buying: when a leveraged fund has fallen more than `drop` over the last `drop_n` days AND sits below
-# its `trend_sma`-day trend line (a crash, not a dip in an uptrend: Aggressive's swing only buys above the 200-day
+# its `trend_sma`-day trend line (a crash, not a dip in an uptrend: Staccato's swing only buys above the 200-day
 # line), buy it the next morning and hold for the rebound: sell once it is up `take_profit` from the signal close,
 # or after `max_hold` days. `slots` funds at most, deepest fall first, `max_gross` split equally, kept under
 # `max_margin_use` of the account's margin. Otherwise the money waits in T-bills (BIL).

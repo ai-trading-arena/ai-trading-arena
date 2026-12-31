@@ -360,7 +360,7 @@ def preview_problems(page, where: str, out: Path, full: bool) -> list[str]:
         page.wait_for_timeout(700)
         text = page.inner_text("#tab-preview") if page.is_visible("#tab-preview") else ""
         bad = re.search(r"\b(undefined|NaN|null)\b", text)
-        need = ["Moonshot", "Cautious", "Crystal Ball", "S&P 500", "Goal:", "Chance:", "aren't a promise", "pretend money"]
+        need = ["Moonshot", "Harmony", "Crystal Ball", "S&P 500", "Goal:", "Chance:", "aren't a promise", "pretend money"]
         miss = [w for w in need if w not in text]
         if len(text.strip()) < 400 or bad or miss:
             problems.append(f"{where}/preview via {how}: looks empty or broken"
