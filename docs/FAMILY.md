@@ -238,7 +238,8 @@ references.
   a new id sits out (no account, no trades), and a player whose recipe changed outside the monthly change window sits
   out too (keeps its account, does not trade) until the recipe is put back. A monthly change is done the normal way:
   the new recipe goes in `"next"` with `"effective"` set to one of the season's change days (`rules.change_days`:
-  2027-02-01, 2027-03-01); it can be added any time up to that day. Players already in are never affected.
+  2027-02-01, 2027-03-01); it can be added any time up to that day. A recipe staged before entries close for the
+  League's first day (2027-01-04) is the player's opening recipe and is fine too. Players already in are never affected.
   The Roster check says the same thing, by id, before any tick does.
 - **Owner override (on purpose only):** to let in a late player or accept an off-window change, add the line the
   Roster check prints, `{"id": "p07", "recipe": "<fingerprint>"}`, to `"entries_overrides"` in
