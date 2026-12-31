@@ -33,7 +33,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - [ ] **Split each bot's site file** (built, branch db9dbcc9, see Parked) into a small curve file (first screen: value chart, race replay, moves) and the full detail (trades, holdings) loaded when a bot page opens: about 190 KB less on first load.
 - [ ] **Moonshot's option logic in one place** (live fast path and full backtest each build the leader, strike and margin cap); test_fast_latest_equals_full_history guards it.
 - [ ] **Dated history out of code comments** (336 lines like "(Dec 23)"): keep the rule each comment states, move the history to CHANGELOG.
-- [ ] **One shared practice store for the 6 slow tests** that each build the same dry-run store (about 30 s of the suite), if test isolation can be kept.
+- [x] **(Dropped Dec 31: measured, not worth it. The suite runs in parallel in about 50 s, bounded by its single slowest test, test_reset_rehearsal at 30 s; sharing setup wouldn't shorten the wall time.) One shared practice store for the 6 slow tests** that each build the same dry-run store (about 30 s of the suite), if test isolation can be kept.
 
 ## Open, most important first (updated Dec 21)
 
