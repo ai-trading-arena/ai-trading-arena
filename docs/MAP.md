@@ -50,12 +50,18 @@ backlog worker).
 | Change | Every place it must reach |
 |---|---|
 | A rival team joins, leaves or renames | `config/rivals.json`; arena-rivalry skill (its description and "Teams"); this map; war room page (team order, team emoji, scouting text) and its notes; nightly battle note. The public Rivals panel and cup follow the config. |
-| A bot's goal, name or bucket | `config/seasons/season-1.json`; `config/charters.json`; `config/personalities.json`; `reports/bot_notes.json`; `docs/ARCHITECTURE.md` Season 1 table; strategy `_doc` text; `config/rivals.json` buckets (bucket changes only before Jan 3); war room notes; The League page's family picks list; `reports/CHANGELOG.md` |
+| A bot's goal, name or bucket | `config/seasons/season-1.json`; `config/charters.json`; `config/personalities.json`; `reports/bot_notes.json`; `docs/ARCHITECTURE.md` Season 1 table; strategy `_doc` text; `config/rivals.json` buckets (bucket changes only before Jan 3); war room notes and data; The League page's bot list (names and goals); the League picker session (tell it); the latest daily report and diary the site shows; `data/backtest/*.json` names (rebuilt nightly); `reports/CHANGELOG.md` |
 | A bot's strategy | The strategy config and code; personalities, bot notes, Insights sentences, Learn cards (skill arena-builder, "Update the words users read"); CHANGELOG; war room notes if it changes a cup |
 | A League player joins or changes recipe | arena-season step 4b checklist (symbols, roster, profile, colors, The League page, family card, reply to the picker session) |
 | A cost, fee, margin or tax rule (owner only) | `config/arena.json`; `arena.freeze`; docs/FAMILY.md "the fine print"; docs/ARCHITECTURE.md; the rivals' config pin (needs all teams' agreement); research notes that quote costs |
 | A season's dates or rules (owner only) | `config/seasons/*.json`; `arena.freeze --approve`; docs; family text; scheduled tasks dated to it |
 | A new private page | This map (title, purpose, who updates it); the skill that updates it |
+
+## Done means seen live
+A visible change is finished only when the live site shows it: after CI promotes `live` and the next website
+build or trading update runs, read `https://ai-trading-arena.github.io/ai-trading-arena/data/summary.json` and
+`data/rivals.json` (or screenshot the page) and confirm. Until then, tell the owner when it will show, not that it
+is done. (Dec 31: the renames were on main but the cup showed old names for an hour.)
 
 ## Checks that keep it honest
 
