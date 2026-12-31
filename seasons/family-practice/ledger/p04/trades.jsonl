@@ -4,3 +4,4 @@
 {"time":"2026-12-28T09:45:58-05:00","sym":"SMCI","side":"BUY","qty":374.531835206,"price":26.71068,"ref":26.7,"fees":0.0,"reason":"entry","dp":10}
 {"time":"2026-12-28T09:45:58-05:00","sym":"TSLA","side":"BUY","qty":26.2891544093,"price":380.537154,"ref":380.385,"fees":0.0,"reason":"entry","dp":10}
 {"time":"2026-12-28T09:45:58-05:00","sym":"FAS","side":"BUY","qty":320.6361421059,"price":156.01797,"ref":155.94,"fees":0.0,"reason":"entry","dp":10}
+{"time":"2026-12-30T21:36:36-05:00","sym":"FAS","side":"DIVIDEND","qty":320.6361421059,"price":0.25,"ref":0.25,"fees":0.0,"reason":"fund payout","amount":80.16,"ex_date":"2026-12-29","dp":10}
