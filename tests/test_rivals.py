@@ -202,3 +202,26 @@ def test_sign_up_buckets_fill_in_where_a_rival_file_has_none(tmp_path):
     team = rivals.sanitize(summary, None, None, r["buckets"])
     by = {b["id"]: b.get("bucket") for b in team["bots"]}
     assert by == {"q1": "moonshot", "q2": "active_alpha", "q3": None}
+
+
+def test_our_cup_side_is_rescored_while_their_scoreboards_are_reused(monkeypatch, tmp_path):
+    """Dec 31: a bot renamed on our side showed on the bot list but not in the cup until the next fetch (up to an hour).
+    Their scoreboards are reused for FRESH_MINUTES; our side of the cup is scored every update."""
+    cfg = tmp_path / "rivals.json"
+    cfg.write_text(json.dumps({"team_score": "cup", "rivals": [{"name": "Qxteam", "scoreboard_url": QX}]}))
+    calls = []
+    def get(url, host):
+        calls.append(url)
+        return _summary([{"id": "rocket", "name": "Qx Rocket", "after_tax": 101000, "return_pct": 0.01, "bucket": "active_alpha"}])
+    monkeypatch.setattr(rivals, "_get_json", get)
+    monkeypatch.setenv("RIVALS_FETCH", "1")
+    def ours(name, at):
+        return {"id": "rehearsal", "mode": "rehearsal", "start": "2026-12-21T09:30:00-05:00", "starting_cash": 100000, "competitors": [
+            {"id": "qxbot", "name": name, "bucket": "active_alpha", "after_tax": at, "started": True}]}
+    first = rivals.publish(tmp_path / "site", ours("Qx Old", 100500), cfg)
+    n = len(calls)
+    again = rivals.publish(tmp_path / "site", ours("Qx New", 102000), cfg)
+    assert len(calls) == n                                                     # their scoreboard was not fetched again
+    assert again["fetched_at"] == first["fetched_at"] and again["teams"] == first["teams"]
+    names = json.dumps(json.loads((tmp_path / "site" / "rivals.json").read_text())["cup"])
+    assert "Qx New" in names and "Qx Old" not in names

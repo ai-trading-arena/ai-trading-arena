@@ -230,7 +230,10 @@ function cupRow(key, cup, teams, s, started) {
   const all = ent.flat().filter(e => val(e) !== null), top = Math.max(rm ? 0.1 : 0.01, ...all.map(e => Math.abs(val(e))));
   const best = ent.map(es => es.find(e => val(e) !== null)), win = started ? winnersOf(cup, key) : [];
   const order = teams.map((t, i) => ({ t, e: best[i] })).filter(x => x.e).sort((a, b) => val(b.e) - val(a.e));
-  const gap = order.length > 1 ? (rm ? `${order[0].t.name} ahead, score ${val(order[0].e).toFixed(2)} to ${val(order[1].e).toFixed(2)}.`
+  // A Real-Money score is return / worst drop when the return is positive, else the return itself (shown as a %).
+  const rmv = v => (v > 0 ? `score ${v.toFixed(2)}` : `${pct(v)} return`);
+  const gap = order.length > 1 ? (rm ? (val(order[0].e) > 0 ? `${order[0].t.name} ahead, ${rmv(val(order[0].e))} to ${val(order[1].e) > 0 ? val(order[1].e).toFixed(2) : rmv(val(order[1].e))}.`
+      : `${order[0].t.name} ahead: no Real-Money bot is up yet, so the smaller loss leads (${pct(val(order[0].e))} vs ${pct(val(order[1].e))}).`)
     : `${order[0].t.name} ahead by ${usd(Math.abs(order[0].e.at - order[1].e.at))}.`) : "";
   const call = !started ? "Scored from the opening bell." : !cup ? "Scored at the next scoreboard update."
     : win.length > 1 ? `Tied: ${win.join(" and ")} split it.` : win.length ? gap || `${win[0]} unopposed so far.` : rm ? "Up for grabs: the first Real-Money bot to pass the S&P 500 takes the lead." : "Not awarded yet.";
@@ -239,7 +242,7 @@ function cupRow(key, cup, teams, s, started) {
     if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
     if (!ent[i].length) return cell(t, false, 0, el("span", { class: "small muted" }, "No bot entered"));
     return cell(t, lead, pts, el("ul", { class: "cg-bots" }, ent[i].map(e => {
-      const v = val(e), label = !started ? "not started" : rm ? (v !== null ? `score ${v.toFixed(2)}` : e.beats_sp ? "no daily curve yet" : "behind S&P 500") : pct(e.r);
+      const v = val(e), label = !started ? "not started" : rm ? (v !== null ? rmv(v) : e.beats_sp ? "no daily curve yet" : "behind S&P 500") : pct(e.r);
       const bar = rm ? el("span", { class: "cb rm" + (v === null ? " out" : ""), role: "img", "aria-label": `${e.bot}: ${label}` },
           v === null ? null : el("i", { style: `width:${Math.max(2, v / top * 100)}%;background:var(--series-${t.i + 1})` }))
         : el("span", { class: "cb", role: "img", "aria-label": `${e.bot}: ${label}` },

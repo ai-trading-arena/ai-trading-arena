@@ -293,6 +293,13 @@ def _publish(site_dir, our_season: dict | None, cfg_path) -> dict | None:
     except (OSError, ValueError):
         prev = None
     if _fresh(prev, rivals):
+        # The rivals' scoreboards are reused for up to FRESH_MINUTES, but our own side of the cup is scored again
+        # every update, so our numbers and bot names are never older than the rest of the page (Dec 31: a rename
+        # showed on the bot list but not in the cup until the next fetch).
+        if rule == "cup" and our_season:
+            out = {**prev, "rule": rule, "cup": cup_standings(our_season, prev["teams"])}
+            (site_dir / "rivals.json").write_text(json.dumps(out, separators=(",", ":")))
+            return out
         return None
     if tickctx.left() < 30:
         tickctx.warn("rival scoreboards were not refreshed this update: it was running low on time")
