@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-30T20:09:02-05:00",
+ "generated": "2026-12-30T20:21:06-05:00",
  "overall": "OK",
  "overall_since": "2026-12-29T13:32:13-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "trading day",
  "mode": "offhours",
  "next": "Wed 08:37 PM ET: nightly data and backtest (done by 22:00; FAIL if not by 04:00 next day)",
- "stale_warn_after": "2026-12-30T22:02-05:00",
- "stale_fail_after": "2026-12-30T23:55-05:00",
+ "stale_warn_after": "2026-12-30T22:14-05:00",
+ "stale_fail_after": "2026-12-31T00:07-05:00",
  "needs_owner": false,
  "code": "f513845d7e37",
  "content": "f513845d7e37",
