@@ -261,3 +261,4 @@
 - 2026-12-29: Nightly price download survives a full Yahoo outage: each symbol keeps its saved history, Alpaca still adds the latest days, and the job stays green (before, it failed and skipped the rest of the nightly, official finals included).
 - 2026-12-29: Practice report and diary for Dec 29; rivalry note (three teams now); Magnum Opus (Claude's Pick) for Dec 30 unchanged.
 - 2026-12-30: League recipe check: each single option now gets a plain OPTION line (cost a share, contracts bought, delta, breakeven at expiry, most it can lose and make), priced at the last close with the backtest's model.
+- 2026-12-30: Practice report and diary for Dec 30; rivalry note; Magnum Opus (Claude's Pick) for Dec 31 unchanged.
