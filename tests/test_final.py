@@ -224,3 +224,30 @@ def test_crypto_close_date_marked_per_symbol(tmp_path, history, monkeypatch):
     final.finalize("rehearsal", datetime(2027, 1, 4, 20, 37, tzinfo=final.cal.ET))
     p = _state(tmp_path, "rehearsal", "crypto_fan")["final"]
     assert p["crypto_close_dates"] == {"BTC-USD": "2027-01-03", "ETH-USD": "2026-12-31"}
+
+
+# ---- Season 1 rules with the rival arenas (v5): options at the real bid, crypto at the closing update's quote ----
+
+def test_options_valued_at_the_real_bid_else_intrinsic():
+    from arena import final
+    from arena.broker import Account
+    a = Account(100_000)
+    call, put, spread_leg = "QQQ 2027-04-16 C 610", "SPY 2027-04-16 P 700", "SMH 2027-04-16 C 480"
+    a.s["lots"] = {call: [{"qty": 100.0, "cost": 80.0, "date": "2027-01-04"}], put: [{"qty": 50.0, "cost": 9.0, "date": "2027-01-04"}]}
+    a.s["shorts"] = {spread_leg: [{"qty": 100.0, "price": 20.0, "date": "2027-01-04"}]}
+    a.s["option_last_real"] = {call: {"mid": 74.0, "bid": 73.5, "ask": 74.5, "day": "2027-04-02"},
+                               put: {"mid": 5.0, "bid": 4.8, "ask": 5.2, "day": "2027-03-31"},       # no quote on the last day
+                               spread_leg: {"mid": 11.0, "bid": 10.5, "ask": 11.5, "day": "2027-04-02"}}
+    px, how = final.option_marks(a, [call, put, spread_leg], {"QQQ": 680.0, "SPY": 690.0, "SMH": 470.0}, date(2027, 4, 2))
+    assert px == {call: 73.5, put: 10.0, spread_leg: 11.5}                      # bid; intrinsic 700 - 690; a sold leg's ask
+    assert how == {call: "bid", put: "intrinsic", spread_leg: "ask"}
+
+
+def test_crypto_quote_only_from_an_update_right_after_the_end():
+    from arena import final
+    end = final.cal.ET.localize(datetime(2027, 4, 2, 16, 0)) if hasattr(final.cal.ET, "localize") else datetime(2027, 4, 2, 16, 0, tzinfo=final.cal.ET)
+    st = {"close_quotes": {"t": "2027-04-02T16:04:10-04:00", "px": {"BTC-USD": 51000.5, "ETH-USD": -1}}}
+    assert final.close_quotes(st, end) == ({"BTC-USD": 51000.5}, "2027-04-02T16:04:10-04:00")
+    late = {"close_quotes": {"t": "2027-04-02T17:11:00-04:00", "px": {"BTC-USD": 50000.0}}}
+    assert final.close_quotes(late, end) == ({}, None)                        # an hour late: the daily close instead
+    assert final.close_quotes({}, end) == ({}, None) and final.close_quotes({"close_quotes": {"t": "x", "px": {}}}, end) == ({}, None)

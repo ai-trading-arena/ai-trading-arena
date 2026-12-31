@@ -235,11 +235,14 @@ def test_season_walk(walk):
                 assert f["source"] == "live", (sid, cid)
                 continue
             assert f["source"] == "official_close" and f["close_date"] == "2026-12-31" and not f.get("unpriced"), (sid, cid, f)
-            for sym in (k for k in st["lots"] if " " not in k):   # options are repriced by the model
-                want = hist.close(sym, date(2027, 1, 3) if _crypto(sym) else date(2026, 12, 31))
+            for sym in (k for k in st["lots"] if " " not in k):   # options: real bid or intrinsic (test_final)
+                # v5: crypto at the quote of the first update after the end (23:59:30, inside 30 minutes)
+                want = st["close_quotes"]["px"][sym] if _crypto(sym) else hist.close(sym, date(2026, 12, 31))
                 assert st["last_prices"][sym] == pytest.approx(want), (sid, cid, sym)
-    assert any(_crypto(s) for s in _state(store, "family-practice", "p01")["lots"])
-    assert _state(store, "family-practice", "p01")["final"]["crypto_close_date"] == "2027-01-03"
+    p01 = _state(store, "family-practice", "p01")
+    assert any(_crypto(s) for s in p01["lots"])
+    qt = datetime.fromisoformat(p01["final"]["crypto_quote_t"]).astimezone(final.cal.ET)
+    assert (qt.date(), qt.hour) == (date(2027, 1, 3), 23) and p01["final"]["crypto_quoted"] == ["BTC-USD"]
 
     # ---- ordinary days: Friday of week 1, the MLK holiday and the day after
     run(_et(2027, 1, 8, 10, 0))
@@ -277,7 +280,7 @@ def test_season_walk(walk):
             assert _state(store, sid, cid)["final"]["source"] == "live", (sid, cid)
             assert not [t for t in _trades(store, sid, cid) if t["time"] >= "2027-04-02T16:00"], (sid, cid)
 
-    # Official finals from Apr 2's closes (crypto at its own Apr 2 close: the season ends before that bar does).
+    # Official finals from Apr 2's closes (crypto at the quote of the first update after the 4:00 PM bell, v5).
     hist.extend_to(END)
     tick.at(_et(2027, 4, 2, 21, 37))
     res = final.finalize_all(_et(2027, 4, 2, 21, 37))
@@ -293,8 +296,13 @@ def test_season_walk(walk):
             assert f["source"] == "official_close" and f["close_date"] == "2027-04-02", (sid, cid, f)
             assert f["t"] == "2027-04-02T16:00:00-04:00" and not f.get("unpriced"), (sid, cid, f)
             for sym in st["lots"]:
-                if " " not in sym:
-                    assert st["last_prices"][sym] == pytest.approx(hist.close(sym, END)), (sid, cid, sym)
+                if " " not in sym:   # v5: crypto at the 4:05 PM update's quote, everything else at the Apr 2 close
+                    want = st["close_quotes"]["px"][sym] if _crypto(sym) and f.get("crypto_quote_t") else hist.close(sym, END)
+                    assert st["last_prices"][sym] == pytest.approx(want), (sid, cid, sym)
+    hodl = _state(store, "season-1", "crypto_breakout")
+    if any(_crypto(s) for s in hodl["lots"]):   # held a coin at the bell: priced at the 4:05 PM quote
+        qt = datetime.fromisoformat(hodl["final"]["crypto_quote_t"]).astimezone(final.cal.ET)
+        assert (qt.date(), qt.hour, qt.minute // 30) == (END, 16, 0), hodl["final"]
     snap = {p: p.read_bytes() for p in sorted((store / "seasons").rglob("*.json"))}
     final.finalize_all(_et(2027, 4, 3, 21, 37))
     assert {p: p.read_bytes() for p in sorted((store / "seasons").rglob("*.json"))} == snap   # idempotent

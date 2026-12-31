@@ -11,6 +11,12 @@ bell, but that update runs on after-hours quotes, and if no update lands in the 
     bar finished by the end (Sunday Jan 3 for the practice runs), when data/history has it; otherwise the last
     trading day's close as above. The point then carries "crypto_close_date", and "crypto_close_dates" says which
     day priced each coin (a coin missing that day's row keeps the last trading day's close).
+  - Season 1 rules with the rival arenas (v5, Dec 28): a held option is valued at its real bid on the last trading
+    day (the ask for a sold leg), from the live quotes the ticks record (`option_last_real`), or at its intrinsic
+    value at the official close when it had no quote that day; never the model. A crypto holding is valued at the
+    quote the first update after the final bell recorded (`close_quotes`, about 4:00 PM ET for Season 1) when that
+    update ran within CLOSE_QUOTE_WINDOW of the end; otherwise at the daily close as above. The point says which
+    ("option_marks", "crypto_quote_t").
   - prediction-market accounts keep the final their own settlement logic wrote; one with no final yet gets one from
     its last update ("source": "last_update").
 
@@ -32,6 +38,7 @@ from .backtest import after_tax_value
 from .broker import Account
 
 OFFICIAL = "official_close"
+CLOSE_QUOTE_WINDOW = timedelta(minutes=30)
 
 
 def last_trading_day(end: datetime) -> date:
@@ -83,20 +90,59 @@ def _closes(day: date) -> tuple[dict, dict] | None:
     return ({k: float(v) for k, v in row.items() if ok(v)}, {k: float(v) for k, v in vol.items() if ok(v)})
 
 
-def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None = None) -> tuple[dict, dict]:
-    """The account's state with last prices at the day's closes (crypto at its own close on `cday` where data/history
-    has it), and its official final point."""
+def close_quotes(st: dict, end: datetime | None) -> tuple[dict, str | None]:
+    """The crypto quotes the first update after the final bell recorded, if it ran within CLOSE_QUOTE_WINDOW of the
+    end: ({symbol: price}, its time), else ({}, None)."""
+    cq = st.get("close_quotes")
+    if not end or not isinstance(cq, dict) or not isinstance(cq.get("px"), dict):
+        return {}, None
+    try:
+        at = datetime.fromisoformat(cq["t"])
+    except (KeyError, TypeError, ValueError):
+        return {}, None
+    if not (end <= at <= end + CLOSE_QUOTE_WINDOW):
+        return {}, None
+    px = {k: float(v) for k, v in cq["px"].items() if isinstance(v, (int, float)) and math.isfinite(v) and v > 0}
+    return px, cq["t"]
+
+
+def option_marks(acct: Account, keys, closes: dict, day: date) -> tuple[dict, dict]:
+    """v5 option values: the real bid on `day` for a bought contract (the ask for a sold leg), else intrinsic value at
+    the official close of its underlying. Returns ({symbol: price}, {symbol: "bid" | "ask" | "intrinsic"})."""
+    from . import options as opt
+    pos, last = acct.positions(), acct.s.get("option_last_real") or {}
+    px, how = {}, {}
+    for k in sorted(keys):
+        lr, side = last.get(k) or {}, "bid" if pos.get(k, 0) > 0 else "ask"
+        v = lr.get(side)
+        if lr.get("day") == day.isoformat() and isinstance(v, (int, float)) and math.isfinite(v) and v > 0:
+            px[k], how[k] = float(v), side
+        else:
+            px[k], how[k] = opt._intrinsic(k, closes), "intrinsic"
+    return px, how
+
+
+def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None = None,
+              end: datetime | None = None) -> tuple[dict, dict]:
+    """The account's state with last prices at the day's closes (crypto at the closing update's quote, else at its own
+    close on `cday` where data/history has it; options at their real bid or intrinsic value), and its official final
+    point."""
     from . import config, options as opt
     acct = Account(state=json.loads(json.dumps(st)))
     held = acct.positions()
     px = {k: closes[k] for k in held if not opt.is_option(k) and k in closes}
     crypto, held_crypto = {}, [k for k in held if not opt.is_option(k) and config.sym_info(k)["class"] == "crypto"]
+    quoted, quote_t = close_quotes(st, end)
+    quoted = {k: v for k, v in quoted.items() if k in held_crypto}
     if cday and cday != day:
-        crypto = _crypto_closes(held_crypto, cday)
+        crypto = _crypto_closes([k for k in held_crypto if k not in quoted], cday)
         px.update(crypto)
+    px.update(quoted)
     keys = [k for k in held if opt.is_option(k)]
+    how = {}
     if keys:
-        px.update(opt.price_options(keys, closes, vol20, day))
+        marks, how = option_marks(acct, keys, closes, day)
+        px.update(marks)
     # Prices only: no interest accrual or stop bookkeeping (the season is over; the last live update did those).
     acct.s["last_prices"].update(px)
     at, tax = after_tax_value(acct)
@@ -106,6 +152,11 @@ def _official(st: dict, day: date, closes: dict, vol20: dict, cday: date | None 
              "priced": len(px), "unpriced": sorted(k for k in held if k not in px)}
     if not point["unpriced"]:
         del point["unpriced"]
+    if how:
+        point["option_marks"] = how
+    if quoted:
+        point["crypto_quote_t"] = quote_t
+        point["crypto_quoted"] = sorted(quoted)
     if crypto:
         point["crypto_close_date"] = cday.isoformat()
         # Per symbol: a coin missing its last-day row keeps the last trading day's close (review, Dec 22).
@@ -153,7 +204,7 @@ def finalize(season_id: str, when: datetime | None = None) -> dict:
             px = _closes(day)
             if px is None:
                 return {"_waiting": f"no closes for {day} in data/history yet"}
-        new, point = _official(st, day, *px, crypto_day(s["end_dt"]))
+        new, point = _official(st, day, *px, crypto_day(s["end_dt"]), s["end_dt"])
         store.save_state(season_id, cid, new)
         out[cid] = {"after_tax": point["after_tax"], "was": old.get("after_tax")}
     return out

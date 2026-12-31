@@ -322,6 +322,14 @@ def record(s: dict, cid: str, acct, after_tax: tuple, n_trades: int, ended: bool
              "cash": round(acct.cash, 2), "tax": tax["total"]}
     if ended:
         acct.s["final"] = {**point, "source": "live"}
+        # The crypto prices at this first update after the final bell (about 4:00 PM ET on a weekday end): the Season 1
+        # rules value crypto then (v5), and arena.final uses them when this ran within 30 minutes of the end.
+        from . import config
+        held = acct.positions() if hasattr(acct, "positions") else {}   # prediction accounts hold no coins
+        crypto = {k: round(float(v), 6) for k, v in acct.s.get("last_prices", {}).items()
+                  if k in held and config.sym_info(k)["class"] == "crypto" and v}
+        if crypto:
+            acct.s["close_quotes"] = {"t": ts, "px": crypto}
     new_trades = acct.s["trades"][n_trades:]
     store.append(s["id"], cid, "trades", new_trades)
     store.append(s["id"], cid, "equity", [point])
