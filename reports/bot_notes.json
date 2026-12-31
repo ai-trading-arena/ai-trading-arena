@@ -46,8 +46,8 @@
   "testing_next": "Its first trade found the market below its trend line, so it holds one safe fund and keeps most of its money in T-bills. Next: whether holding several safe funds in that mode keeps more of it working."
  },
  "crypto_breakout": {
-  "updated": "2026-12-28",
+  "updated": "2026-12-31",
   "thoughts": "New for Season 1: our second shot at the Moonshot Cup. In past 3-month stretches it almost never lost half its money, and it rarely moves with Moonshot, so when one stumbles the other can still carry the cup.",
-  "testing_next": "How often a breakout fades within days (false starts), and whether weekend moves, which it can't trade on, cost it much."
+  "testing_next": "Checked whether deciding on weekends too would help (crypto trades every day): it made money a bit more often but didn't raise the odds of a big win, so it stays on stock-market days. Next: watch how often a real breakout comes along in Season 1."
  }
 }
