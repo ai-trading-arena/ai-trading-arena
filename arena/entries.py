@@ -85,6 +85,14 @@ def change_days(season: dict) -> list[str]:
     return sorted(str(d) for d in (season.get("rules") or {}).get("change_days", []))
 
 
+def switch_days(season: dict) -> list[str]:
+    """The days a staged "next" recipe may take effect: the monthly change days, plus the season's first day (a
+    recipe staged before entries close for the opening bell is the player's opening recipe; Dec 31: p09's Jan 4
+    recipe was about to be benched as an unapproved change)."""
+    first = str(season.get("start") or "")[:10]
+    return sorted(set(change_days(season)) | ({first} if first else set()))
+
+
 def overrides(season: dict) -> dict[str, set]:
     """{player id: {accepted recipe fingerprints}} from the season file's entries_overrides."""
     out: dict[str, set] = {}
@@ -127,7 +135,7 @@ def evaluate(season: dict, comps: dict, lock: dict | None, day: str) -> tuple[di
     close = closes(season)
     if not close or day <= close:
         return {}, lock, []
-    days = change_days(season)
+    days = switch_days(season)
     accepted = overrides(season)
     comps = {k: v for k, v in (comps or {}).items() if _valid_id(k) and isinstance(v, dict)}
     notes: list[str] = []

@@ -180,3 +180,20 @@ def test_unset_or_broken_roster_records_nothing(store, monkeypatch):
     assert tick_record("2027-01-03") == [] and entries.read_lock("family-league") is None
     monkeypatch.setenv("ARENA_ROSTER_FILE", dry_run.roster_file("{not json"))
     assert tick_record("2027-01-03") == [] and entries.read_lock("family-league") is None
+
+
+def test_a_recipe_staged_for_the_opening_day_is_the_opening_recipe():
+    """Dec 31 (reset rehearsal): p09's competition recipe was staged in "next" for Jan 4, the League's first day. The
+    lock taken after entries closed held the practice recipe, so on Jan 4 the switch looked like an unapproved change
+    and the player sat out. The season's first day counts as a switch day."""
+    from arena import entries
+    season = {"id": "family-league", "mode": "family", "start": "2027-01-04T09:30:00-05:00",
+              "rules": {"entries_close": "2027-01-02", "change_days": ["2027-02-01", "2027-03-01"]}}
+    practice, comp = {"type": "recipe", "holdings": {"SPY": 1.0}}, {"type": "recipe", "holdings": {"QQQ": 1.0}}
+    roster = {"p01": {"params": practice, "next": {"effective": "2027-01-04", "params": comp}}}
+    refused, lock, _ = entries.evaluate(season, roster, None, "2027-01-03")
+    assert refused == {} and lock["players"]["p01"]["next"][0] == "2027-01-04"
+    refused, lock, _ = entries.evaluate(season, roster, lock, "2027-01-04")
+    assert refused == {} and lock["players"]["p01"]["now"] == entries.fingerprint(comp)
+    other = {"p01": {"params": practice, "next": {"effective": "2027-01-11", "params": comp}}}   # not a switch day
+    assert "p01" in entries.evaluate(season, other, None, "2027-01-03")[0]

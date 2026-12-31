@@ -262,6 +262,8 @@ simulated money; nothing on this page can move real money.
 
 ## Reset rehearsal (run Dec 30, and again after any risky change before Jan 4)
 
+(It can run any time before the switch, Dec 31 evening and the holiday weekend included: the walk starts after the copy's last update. Dec 31 run: caught p09's Jan 4 recipe being benched; fixed, then ready.)
+
 - **What it is:** a practice run of the switch from practice to Season 1 (Dec 31 close, the Jan 1-3 holiday and
   weekend, Jan 4 opening day and that night's official finals, Jan 5 morning) on a **copy** of the real data branch,
   with today's code and a fake clock. Nothing is published, nothing is pushed, and the real data is never written.

@@ -598,9 +598,10 @@ def rehearse(src: Path, work: Path | None = None, quick: bool = False, sample_pa
         p.set(kalshi, "now_utc", lambda: clock["now"].astimezone(UTC))
 
         last = _last_run(store)
-        if last and last >= _et(*WALK_START):
-            raise SystemExit(f"the copy's last update ({last.isoformat()}) is already past Dec 31 9:33; run this before the switch")
-        steps = _moments(last, quick)
+        if last and last >= _et(2027, 1, 4, 0, 0):
+            raise SystemExit(f"the copy's last update ({last.isoformat()}) is already past the switch; nothing to rehearse")
+        # Run late on Dec 31 or over the holiday (Dec 31 evening): the walk starts after the copy's last update.
+        steps = [(k, t) for k, t in _moments(last, quick) if not last or t > last]
         ctx = {"work": work, "warnings": [], "failed_ticks": [], "roster": roster, "first_quotes": {}, "src": src,
                "first_decision": next(t for k, t in steps if k == "tick" and t >= _et(2027, 1, 4, 9, 45))}
         echo(f"walking {sum(k == 'tick' for k, _ in steps)} updates from {steps[0][1]:%b %d %H:%M} to {steps[-1][1]:%b %d %H:%M} ET "
