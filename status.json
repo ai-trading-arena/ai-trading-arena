@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-31T09:15:56-05:00",
+ "generated": "2026-12-31T09:31:18-05:00",
  "overall": "OK",
  "overall_since": "2026-12-29T13:32:13-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "trading day",
  "mode": "market",
  "next": "Thu 09:45 AM ET: every live stock bot decides (done by 09:50; FAIL at 10:30)",
- "stale_warn_after": "2026-12-31T09:46-05:00",
- "stale_fail_after": "2026-12-31T10:16-05:00",
+ "stale_warn_after": "2026-12-31T10:02-05:00",
+ "stale_fail_after": "2026-12-31T10:32-05:00",
  "needs_owner": false,
  "code": "e47104c0eb10",
  "content": "e47104c0eb10",
@@ -20,7 +20,7 @@
   {
    "id": "tick_age",
    "level": "OK",
-   "text": "Trading updates: the last one ran 0 minutes ago (one should run every 30 minutes in market hours).",
+   "text": "Trading updates: the last one ran 0 minutes ago (one should run every 15 minutes in market hours).",
    "since": "2026-12-24T11:16:43-05:00",
    "needs_owner": false
   },
