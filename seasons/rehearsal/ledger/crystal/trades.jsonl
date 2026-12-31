@@ -141,3 +141,10 @@
 {"time":"2026-12-30T19:20:52-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC30PSUUK-PSU:yes","qty":18112,"price":1.0,"fees":0.0,"gain":10379.38,"reason":"settled: won","title":"Penn St. wins"}
 {"time":"2026-12-30T23:36:30-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC30MIAUTAH-UTAH:yes","qty":10056,"price":1.0,"fees":0.0,"gain":4751.53,"reason":"settled: won","title":"Utah wins"}
 {"time":"2026-12-31T00:06:21-05:00","side":"settle","sym":"KXNBAGAME-26DEC30PHIPHX-PHI:yes","qty":16007,"price":0.0,"fees":0.0,"gain":-7480.48,"reason":"settled: lost","title":"Philadelphia wins"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNFLTOTAL-27JAN04HOUGB-42:yes","qty":29753,"price":0.51,"fees":520.47,"reason":"bold play","title":"Full Game: over 41.5 points scored? (Over 41.5 points)"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNCAAFGAME-26DEC31USCMISS-USC:yes","qty":14767,"price":0.39,"fees":245.92,"reason":"bold play","title":"USC wins"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNCAAFSPREAD-26DEC31SMUUCLA-UCLA11:yes","qty":14115,"price":0.51,"fees":246.92,"reason":"bold play","title":"UCLA wins by over 10.5 points"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNCAAFGAME-27JAN01TEXWAKE-WAKE:yes","qty":9657,"price":0.4,"fees":162.24,"reason":"bold play","title":"Wake Forest wins"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNCAAFTOTAL-26DEC31FLANEB-48:yes","qty":8580,"price":0.51,"fees":150.09,"reason":"bold play","title":"Full Game: Over 47.5 points scored"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNFLGAME-27JAN03NYGDAL-DAL:no","qty":8019,"price":0.43,"fees":137.59,"reason":"bold play","title":"Dallas wins"}
+{"time":"2026-12-31T10:00:53-05:00","side":"buy","sym":"KXNCAAFSPREAD-27JAN01IOWAND-ND10:no","qty":5888,"price":0.47,"fees":102.67,"reason":"bold play","title":"Notre Dame wins by over 9.5 points"}
