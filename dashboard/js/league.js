@@ -53,31 +53,6 @@ function weekCard(live, players, bench) {
         .map(r => el("li", {}, "🔁 New recipe: ", el("b", {}, who(r.c)), ` switched on ${fmtDate(live.board.changes[r.c.id].effective + "T12:00:00")}`))));
 }
 
-// Bots corner (backlog L6, Dec 28): how the AI bots handled the same week, from their own race (the practice run
-// while League practice runs, Season 1 after), each with its diary line from last night, and the best bot against the
-// best player. Uses the bots' curves the Leaderboard already loaded; without them, results since the start.
-function botsCorner(live, players) {
-  const off = state.summary.seasons.find(s => s.mode === (live.mode === "rehearsal" ? "rehearsal" : "official") && !s.id.startsWith("family"));
-  const bots = off ? off.competitors.filter(c => c.started && !c.benchmark && !c.pending) : [];
-  if (!bots.length) return null;
-  const loaded = bots.every(c => state.details[off.id + "/" + c.id]), wb = loaded ? weekBase(off) : null;
-  const pw = live.starting_cash && weekBase(live);
-  const wk = (c, s, w) => w ? c.after_tax / w.then(c) - 1 : c.after_tax / s.starting_cash - 1;
-  const rows = bots.map(c => ({ c, r: wk(c, off, wb) })).sort((a, b) => b.r - a.r);
-  const bestP = players.filter(c => c.started).map(c => ({ c, r: wk(c, live, pw) })).sort((a, b) => b.r - a.r)[0];
-  const span = wb ? "this week" : "so far", diary = state.summary.diary;
-  const soon = newForSeason1(off);   // Season 1 bots not in the practice run (Jan 1: Distortion)
-  return el("section", { class: "panel bots-corner" }, el("h3", {}, "🤖 Bots corner"),
-    el("p", { class: "muted small" }, `How the AI bots handled the same market ${span}${diary ? `, in their own words from ${fmtDate(diary.date + "T12:00:00")}` : ""}.`),
-    bestP ? el("p", { class: "bc-duel" }, "Best bot ", el("b", {}, rows[0].c.name), ` ${pctFine(rows[0].r)} vs best player `, el("b", {}, bestP.c.name), ` ${pctFine(bestP.r)}: `,
-      el("b", {}, bestP.r > rows[0].r ? "the family wins this round." : "the bots win this round.")) : null,
-    el("ul", { class: "bc-list" }, rows.map(({ c, r }) => el("li", {},
-      el("span", { class: "bc-name" }, avatar(c), " ", c.name), el("span", { class: tone(r) }, pctFine(r)),
-      diary && diary.lines && diary.lines[c.id] ? el("span", { class: "bc-say muted" }, `"${diary.lines[c.id]}"`) : null)),
-      ...soon.map(c => el("li", { class: "bc-soon" }, el("span", { class: "bc-name" }, avatar(c), " ", c.name),
-        el("span", { class: "muted" }, "new, joins Jan 4")))));
-}
-
 // When a player who hasn't traded yet starts: the next market open, unless this race ends first (Jan 1: Tech Check
 // joined after the practice run's last trading day), then The League's own start.
 function startsText(live) {
@@ -420,7 +395,6 @@ export async function renderFamily() {
     ...[comingPanel(live, players)].filter(Boolean),
     (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || [], bd))))(badges(live, players, bench)),
     ...[awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
-    ...[botsCorner(live, players)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless). From Jan 4 they can also trade spreads with a limit on the loss (a bought option that covers a sold one, its most it can lose held in cash) and LEAPS, options more than 9 months out, a quarter on margin."),

@@ -47,7 +47,7 @@ backlog worker).
 
 ## On the site: where every bot and player appears
 Check all of these after adding, renaming or re-bucketing a bot or a player (owner, Jan 1). `scripts/ui_smoke.py`
-fails if a Season 1 bot is missing from the cup cards, the value chart legend, the bot picker or the Bots corner, or a
+fails if a Season 1 bot is missing from the cup cards, the value chart legend or the bot picker, or a
 League player from the standings.
 - **Leaderboard:** the Cup scoreboard (since-yesterday chips; on the right, Claude's take: the daily report's headline
   and key points) and the cup board (one summary line per cup with leader, margin, our best vs theirs and our status,
@@ -57,7 +57,7 @@ League player from the standings.
   daily report (folded, at the bottom).
 - **Bots tab:** the bot picker and each bot's page (Insights box, holdings or planned mix, backtest, change log).
 - **The League tab:** the standings (players who haven't traded yet listed, unranked), player cards (profile intro,
-  labels, rule, latest, planned mix), "Everyone's money over time" (line chart and legend), the Bots corner, category
+  labels, rule, latest, planned mix), "Everyone's money over time" (line chart and legend), category
   crowns, the hit list, the award race, "This week in The League".
 - **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
   backtest and odds).

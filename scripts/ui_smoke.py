@@ -88,7 +88,7 @@ LAYOUT = """(sel) => {
 
 def roster_problems(page, tab: str) -> list[str]:
     """Every bot and player is listed where people look for them (owner, Jan 1: Distortion was missing from the Bots
-    tab, the cup and the Bots corner, and Tech Check from the League standings, after they were added). Names come
+    tab and the cup, and Tech Check from the League standings, after they were added). Names come
     from the site's own summary.json, so a new bot or player is checked without editing this test."""
     js = r"""async ([tab]) => {
       const sum = await fetch("data/summary.json").then(r => r.json()).catch(() => ({}));
@@ -99,7 +99,7 @@ def roster_problems(page, tab: str) -> list[str]:
       const txt = sel => [...document.querySelectorAll(sel)].map(e => e.innerText).join("\n");
       const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#legend, #highlight", bots, "the value chart legend or its focus menu"]]
         : tab === "bots" ? [["#bot-pick", bots, "the bot picker"]]
-        : tab === "family" ? [[".lg-stand", players, "the League standings"], [".bots-corner", bots, "the Bots corner"]] : [];
+        : tab === "family" ? [[".lg-stand", players, "the League standings"]] : [];
       const out = [];
       for (const [sel, names, where] of need) {
         if (!document.querySelector(sel)) continue;
