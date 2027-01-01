@@ -162,3 +162,5 @@
 {"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNCAAFGAME-27JAN02OKLAWIS-OKLA:no","qty":3974,"price":0.48,"fees":69.44,"reason":"bold play","title":"Oklahoma wins"}
 {"time":"2027-01-01T10:36:28-05:00","side":"settle","sym":"KXITFMATCH-27JAN01OMASAH-OMA:no","qty":80737,"price":1.0,"fees":0.0,"gain":46267.71,"reason":"settled: won","title":"Amir Omarkhanov wins"}
 {"time":"2027-01-01T10:36:28-05:00","side":"buy","sym":"KXITFDOUBLES-27JAN01KNAZICMAUNGI-MAUNGI:yes","qty":8998,"price":0.38,"fees":148.4,"reason":"bold play","title":"Hugo Maurice / Pierre Ngijol Carre wins"}
+{"time":"2027-01-01T11:06:07-05:00","side":"settle","sym":"KXITFDOUBLES-27JAN01KNAZICMAUNGI-MAUNGI:yes","qty":8998,"price":0.0,"fees":0.0,"gain":-3567.64,"reason":"settled: lost","title":"Hugo Maurice / Pierre Ngijol Carre wins"}
+{"time":"2027-01-01T11:06:07-05:00","side":"buy","sym":"KXAAAGASW-27JAN04-3.3400:no","qty":4850,"price":0.38,"fees":79.99,"reason":"bold play","title":"Will average **gas prices** be above $3.3400? (Above 3.3400)"}
