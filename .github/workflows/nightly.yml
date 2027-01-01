@@ -60,8 +60,10 @@ jobs:
     steps:
       # No saved token in either checkout (security scan M1, Dec 24): this job reads Yahoo, Alpaca, SEC, BLS and
       # Kalshi data, so only the two steps that push ("Save final results", "Commit") get the token, for git alone.
+      # ref: main, not the commit the run was queued on: two dispatched runs wait in line (concurrency), and the
+      # second must start from the first one's saved prices or its commit can't rebase (Jan 1: "could not save").
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { ref: main, persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: data, path: store, persist-credentials: false }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

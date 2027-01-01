@@ -30,7 +30,7 @@ Worked top to bottom by the builder whenever there is spare capacity. One commit
 - **Lighter first load** (after Jan 4): branch `parked/lighter-first-load` (commit db9dbcc9): per-season curves.json, full bot files on demand; 32 -> 23 requests, ~49 KB less; 30 of 30 views identical. Merge after opening day.
 
 ## Infra (found Jan 1)
-- [ ] **Two nightly runs can collide.** Jan 1: a second dispatched nightly checked out the commit it was dispatched on, then could not rebase its price files onto the first run's commit and failed to save ("could not save after several tries"). Fix: check out the latest `main` at the start of the job (or regenerate on conflict), and test it with two back-to-back dispatches.
+- [x] **Two nightly runs can collide.** Fixed Jan 1: the nightly now checks out the latest `main` (`ref: main`), so a run queued behind another starts from its saved prices; confirm at the next back-to-back dispatch. Jan 1: a second dispatched nightly checked out the commit it was dispatched on, then could not rebase its price files onto the first run's commit and failed to save ("could not save after several tries"). Fix: check out the latest `main` at the start of the job (or regenerate on conflict), and test it with two back-to-back dispatches.
 
 ## After Jan 4: strategy
 - [ ] **Staccato waits in QLD (research/25, Jan 1).** Adopt `idle: QLD` (and consider 2 slots, RSI < 10) after opening day if `arena.overlap` stays under 50% against Tempo and Distortion: above $115K 24% to 40% since 2020, bad case $84K to $73K. Update Staccato's bot text and CHANGELOG in the same commit.
