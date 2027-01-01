@@ -152,3 +152,5 @@
 {"time":"2026-12-31T15:45:53-05:00","side":"buy","sym":"KXNBAGAME-26DEC31NYKPHX-PHX:no","qty":25547,"price":0.47,"fees":445.47,"reason":"bold play","title":"Phoenix wins"}
 {"time":"2026-12-31T17:50:59-05:00","side":"settle","sym":"KXNCAAFSPREAD-26DEC31SMUUCLA-UCLA11:yes","qty":14115,"price":1.0,"fees":0.0,"gain":6669.43,"reason":"settled: won","title":"UCLA wins by over 10.5 points"}
 {"time":"2026-12-31T19:50:51-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC31USCMISS-USC:yes","qty":14767,"price":0.0,"fees":0.0,"gain":-6005.05,"reason":"settled: lost","title":"USC wins"}
+{"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC31BALCIN-CIN8:no","qty":31492,"price":1.0,"fees":0.0,"gain":16458.09,"reason":"settled: won","title":"Cincinnati wins by over 7.5 points?"}
+{"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNBAGAME-26DEC31NYKPHX-PHX:no","qty":25547,"price":0.0,"fees":0.0,"gain":-12452.56,"reason":"settled: lost","title":"Phoenix wins"}
