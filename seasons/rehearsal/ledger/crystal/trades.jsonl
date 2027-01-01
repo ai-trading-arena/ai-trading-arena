@@ -155,3 +155,8 @@
 {"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC31BALCIN-CIN8:no","qty":31492,"price":1.0,"fees":0.0,"gain":16458.09,"reason":"settled: won","title":"Cincinnati wins by over 7.5 points?"}
 {"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNBAGAME-26DEC31NYKPHX-PHX:no","qty":25547,"price":0.0,"fees":0.0,"gain":-12452.56,"reason":"settled: lost","title":"Phoenix wins"}
 {"time":"2027-01-01T00:36:00-05:00","side":"settle","sym":"KXBTCY-27JAN0100-B52500:yes","qty":17168,"price":0.0,"fees":0.0,"gain":-7016.29,"reason":"settled: lost","title":"BTC price on Jan 1, 2027? (50,000 to 54,999.99)"}
+{"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXITFMATCH-27JAN01OMASAH-OMA:no","qty":80737,"price":0.41,"fees":1367.12,"reason":"bold play","title":"Amir Omarkhanov wins"}
+{"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNFLSPREAD-27JAN03INDCLE-CLE6:no","qty":29753,"price":0.46,"fees":517.35,"reason":"bold play","title":"Cleveland wins by over 5.5 points?"}
+{"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNFLTOTAL-27JAN03PHISF-40:yes","qty":25627,"price":0.48,"fees":447.76,"reason":"bold play","title":"Full Game: over 39.5 points scored? (Over 39.5 points)"}
+{"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNFLGAME-27JAN03PITTEN-TEN:yes","qty":15718,"price":0.44,"fees":271.11,"reason":"bold play","title":"Tennessee wins"}
+{"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNCAAFGAME-27JAN02OKLAWIS-OKLA:no","qty":3974,"price":0.48,"fees":69.44,"reason":"bold play","title":"Oklahoma wins"}
