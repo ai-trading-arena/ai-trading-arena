@@ -131,7 +131,7 @@ export async function renderRivals() {
   const two = live.length === 2;
   const report = two ? await battleReport(mine, live[1].label, rule) : null;
   // Jan 1 (owner review: "mostly disclaimers"): one line of context and every bot on one leaderboard; the battle
-  // report, unreachable teams and the average-return comparisons are folded away. The cup board above is the score.
+  // report, unreachable teams and the average-return comparisons are folded away. The cup grid above is the score.
   const more = el("details", { class: "rv-more" }, el("summary", {}, two ? "Bot vs bot, slot by slot, and the battle report (average return, not the cup score)" : "Team standings and bot vs bot (average return, not the cup score)"),
     ...[...notes, report, two ? faceOff(live, groups, { rule, label, season, started, even, gap, show }) : podium(live, { rule, label, season, started, even, gap, show }),
       groups.length ? el("p", { class: "muted small" }, two ? "Each bot faces the rival bot in the same slot. Whoever is ahead has pulled more of the rope to their side."

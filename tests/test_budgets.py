@@ -22,7 +22,7 @@ def test_dashboard_code_budget():
     # cup grid, commentary lines), after trimming what it replaced.
     # Jan 1, 2027: 95 to 100 KB for the owner's review fixes (every Season 1 bot and League player in every view,
     # planned mixes on cards, even cup cards), after folding the duplicate helpers together.
-    # Jan 1 (later): 100 to 105 KB for the owner's Leaderboard review (Cup points over time, since-yesterday chips,
+    # Jan 1 (later): 100 to 105 KB for the owner's Leaderboard review (cup board, since-yesterday chips,
     # chart zoom); the rivals panel cut that follows should bring it back down.
     assert packed < 105 * KB, f"dashboard code is {packed // KB} KB compressed, over the 105 KB budget"
     assert total < 300 * KB, f"dashboard code is {total // KB} KB raw, over the 300 KB ceiling"
