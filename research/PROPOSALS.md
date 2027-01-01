@@ -31,7 +31,7 @@ Status is one of: open, approved, rejected, done.
 | P-20261225-2 | Season 1 preview: each bot's honest odds before Jan 4 | done | 2026-12-25 | #preview screen (Leaderboard link until Jan 4, then About), site/preview.json from the nightly backtest, preview box on the Jan 2-3 family card |
 | P-20261226-1 | Quieter health warnings: count missing prices only when the market is open | done | 2026-12-28 | health.expected_offhours: an off-hours missing stock/fund/option price is tallied as `expected_offhours`, not ranked in top_warnings; the monitor's 'sitting out' WARN skips them; crypto counts around the clock |
 | P-20261226-2 | Explain Crystal Ball's holiday and weekend jumps | done | 2026-12-28 | Crystal Ball's card on closed stock-market days (holidays, weekends; New York date, visitor's clock): 'Markets closed today; Crystal Ball's bets on games still settle.' plus its biggest settled win or loss of that day (leaderboard.crystalClosedLine, tested in ui_smoke) |
-| P-20261226-3 | A one-week practice report card for The League | built | 2026-12-28 | arena/report_card.py (numbers by id) and a 'Practice report cards' section on the private League page (report_cards collection); cards with Claude's tips are written Jan 2-3 (BACKLOG) |
+| P-20261226-3 | A one-week practice report card for The League | done | 2027-01-01 | arena/report_card.py (numbers by id) and a 'Practice report cards' section on the private League page (report_cards collection); cards with Claude's tips are written Jan 2-3 (BACKLOG) |
 
 ## Waiting for a decision (used only when no page tool was available)
 
