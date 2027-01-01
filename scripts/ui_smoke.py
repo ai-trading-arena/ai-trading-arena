@@ -75,7 +75,7 @@ LAYOUT = """(sel) => {
   const scroller = e => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
   const desc = e => e.tagName.toLowerCase() + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\\s+/)[0] : "") + ' "' + (e.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 24) + '"';
   for (const e of root.querySelectorAll("*")) {
-    if (!e.offsetParent || e.closest("details:not([open])")) continue;
+    if (!e.offsetParent || e.closest("details:not([open]), .vh")) continue;   // .vh: text for screen readers only
     if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     if (r.width && r.right > W + 1 && !scroller(e)) out.add("runs past the screen edge: " + desc(e));
