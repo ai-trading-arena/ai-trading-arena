@@ -59,5 +59,11 @@
     "tagline": "Watch this",
     "bio": "Waits quietly in T-bills, then jumps on Bitcoin, Ether or Solana the moment one breaks out to a new high, and steps off when the tune fades. Our second shot at the Moonshot Cup, aiming for $200,000.",
     "strategy": "Buys a coin (Bitcoin, Ether or Solana) the day after it closes above its highest close of the last 20 trading days, and sells it after it closes below its lowest close of the last 10. Coins it holds share its money equally; nothing is borrowed. The rest waits in T-bills. Once it reaches $200,000 it banks that and keeps playing with the extra."
+  },
+  "distortion": {
+    "avatar": "🎸",
+    "tagline": "Loud, raw and all in",
+    "bio": "Turns the volume all the way up: Bitcoin, a fund that swings three times as hard as chip stocks, and gold to keep it in tune. Opus Capital's second shot at the Active Alpha Cup.",
+    "strategy": "Starts with 35% in Bitcoin, 35% in a 3x chip-stock fund (SOXL) and 30% in gold, and puts the mix back to those shares every week. Claude can tune it within its rules as the season goes."
   }
 }

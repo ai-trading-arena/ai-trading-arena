@@ -431,6 +431,16 @@
     "rebalance_band": 0.1,
     "_doc": "Research 18 (Dec 28), our second Moonshot Cup entry as HODL My Beer (owner, Dec 28). Crypto breakout: buys a coin (Bitcoin, Ether, Solana) the day after it closes above its highest close of the last 20 trading days and sells it after it closes below its lowest close of the last 10. Coins it holds share the book equally; nothing is borrowed, since coins can't be bought on margin. The rest waits in T-bills. Banks a $200K goal like Moonshot."
   },
+  "distortion": {
+    "type": "recipe",
+    "holdings": {
+      "BTC-USD": 0.35,
+      "GLD": 0.30,
+      "SOXL": 0.35
+    },
+    "rebalance": "weekly",
+    "_doc": "Distortion (owner decision Jan 1, 2027): started from the owner's Volatility Vampire recipe, 35% Bitcoin, 35% 3x chip stocks (SOXL), 30% gold, rebalanced weekly; a Claude-owned bot, tuned within its charter. Opus Capital's second Active Alpha Cup entry, in place of Tempo."
+  },
   "rebound": {
     "type": "rebound",
     "pool": [
