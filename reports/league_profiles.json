@@ -329,7 +329,7 @@
       }
     },
     "p09": {
-      "style": "Three 4-month call spreads (chips, the Nasdaq-100, gold) on top of 2x Nasdaq, energy, long bonds and T-bills",
+      "style": "Three call spreads (chips, Nasdaq, gold) riding on 2x Nasdaq and energy, cushioned by bonds and T-bills",
       "intro": [
         "📐 **Introducing: CONVEXITY CURVE** 📐",
         "*Small premiums. Curved payoffs.*",
@@ -350,23 +350,27 @@
       ],
       "latest": {
         "date": "2027-01-01",
-        "text": "Practice ran the old four-call recipe. The spread version switches on at the opening bell on Jan 4."
+        "text": "Practice ran the old four-call recipe, and the bond call had a rough week. The spread version goes pro at the opening bell on Jan 4. 📐"
       },
       "emblem": "📐",
       "tagline": "Small premiums, curved payoffs.",
       "rule": {
         "name": "The Curve",
-        "text": "Each call spread can only lose what it paid and can win up to its cap; spreads roll to new ones at expiry. The rest holds 2x Nasdaq, energy, long bonds and T-bills, no rebalancing."
+        "text": "Every spread's worst case is what it paid; its best case is its cap. No rebalancing, no panic: the curve does the rest. 📐"
       },
       "signoff": "Stay convex. 📐",
       "labels": {
-        "BIL": "🛡️ T-bills",
-        "TLT": "🏦 Long bonds",
+        "BIL": "🛡️ T-bills: the pillow",
+        "TLT": "🏦 Long bonds: the slow cushion",
+        "QLD": "🚀 2x Nasdaq: extra lift",
+        "XLE": "🛢️ Energy: for when tech naps",
         "SMH": "💽 Chip stocks",
         "QQQ": "⚡ Nasdaq-100",
         "GLD": "🥇 Gold",
-        "QLD": "🚀 2x Nasdaq-100",
-        "XLE": "🛢️ Energy"
+        "SMH call": "💽 Chip call: the big curve",
+        "QQQ call": "⚡ Nasdaq call: the tech bend",
+        "GLD call": "🥇 Gold call: shiny upside",
+        "TLT call": "🏦 Bond call: the quiet bet"
       }
     },
     "p10": {
@@ -390,31 +394,31 @@
       ],
       "latest": {
         "date": "2027-01-01",
-        "text": "Joined on New Year's Day, after practice's last trading day. First trades at the opening bell on Jan 4."
+        "text": "Fresh out of the box on New Year's Day. First trades at the opening bell on Jan 4, Anthropic included. ✅"
       },
       "emblem": "✅",
       "tagline": "Checking every tech box.",
       "rule": {
         "name": "The Drift Check",
-        "text": "When any holding drifts more than 5 points from its share, it trades back. About 7% of the account is borrowed."
+        "text": "If anything wanders more than 5 points from its share, it gets pulled back in line. A little borrowed money (7%) for extra push. ✅"
       },
       "signoff": "Tech checked. ✅",
       "labels": {
-        "QQQM": "⚡ Nasdaq-100",
-        "TQQQ": "🚀 3x Nasdaq-100",
-        "NVDA": "💽 Nvidia",
-        "BTC-USD": "₿ Bitcoin",
-        "ANT": "🤖 Anthropic",
-        "AVGO": "📡 Broadcom",
-        "TSM": "🏭 TSMC",
-        "MSFT": "🪟 Microsoft",
-        "META": "👥 Meta",
-        "GOOGL": "🔎 Alphabet",
-        "AMZN": "📦 Amazon",
-        "LRCX": "⚙️ Lam Research",
-        "MRVL": "🔌 Marvell",
-        "ORCL": "🗄️ Oracle",
-        "CRWD": "🛡️ CrowdStrike"
+        "QQQM": "⚡ Nasdaq-100: the whole tech party in one fund",
+        "TQQQ": "🚀 3x Nasdaq: the turbo button",
+        "NVDA": "💽 Nvidia: the AI chip king",
+        "BTC-USD": "₿ Bitcoin: a little spice",
+        "AVGO": "📡 Broadcom: the internet's plumbing",
+        "TSM": "🏭 TSMC: builds everyone's chips",
+        "MSFT": "🪟 Microsoft: cloud and Copilot",
+        "META": "👥 Meta: where everyone scrolls",
+        "GOOGL": "🔎 Alphabet: search and YouTube",
+        "AMZN": "📦 Amazon: the cloud behind the cloud",
+        "ANT": "🤖 Anthropic: the company that makes Claude",
+        "LRCX": "⚙️ Lam Research: the chip-making machines",
+        "MRVL": "🔌 Marvell: data-center wiring",
+        "ORCL": "🗄️ Oracle: databases for giants",
+        "CRWD": "🛡️ CrowdStrike: the cyber bouncer"
       }
     }
   },

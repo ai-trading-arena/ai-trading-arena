@@ -38,8 +38,10 @@ export function drawCurve() {
     return;
   }
   const goalLines = state.season.competitors.filter(c => c.goal && c.started && !isContext(c)).map(c => ({ v: c.goal, col: colorOf(c) }));
+  const zb = document.getElementById("zoom-btn");
+  if (zb) { zb.textContent = state.chartAll ? "Zoom to the pack" : "Show everyone"; zb.onclick = () => { state.chartAll = !state.chartAll; drawCurve(); }; }
   box.classList.remove("is-empty");
-  lineChart(box, series, { start: state.season.starting_cash, goals: goalLines });
+  lineChart(box, series, { start: state.season.starting_cash, goals: goalLines, zoom: !state.chartAll });
   curveTable(series);
 }
 
@@ -69,13 +71,21 @@ export function niceTicks(min, max, n = 5) {
 
 export function lineChart(box, series, opts) {
   const W = box.clientWidth || 600, H = box.clientHeight || 300, m = { l: 56, r: 92, t: 10, b: 26 };
-  const xs = series.flatMap(s => s.points.map(p => p[0])), ys = series.flatMap(s => s.points.map(p => p[1]));
+  // Zoom (owner review, Jan 1): two far-out bots squashed everyone else into a flat line at $100K. The scale fits the
+  // bots near the pack; a line more than 3x the typical move away is drawn to the edge and labelled there.
+  const ext = s => Math.max(...s.points.map(p => Math.abs(p[1] / opts.start - 1)));
+  const sorted = series.map(ext).sort((a, b) => a - b), lim = Math.max(0.03, 3 * (sorted[Math.floor(sorted.length / 2)] || 0));
+  // A focused bot always stays on the scale (the phone focuses one bot by default).
+  const core = opts.zoom && series.length > 3 ? series.filter(s => ext(s) <= lim || isFocus(s.c)) : series, off = series.filter(s => !core.includes(s));
+  const xs = series.flatMap(s => s.points.map(p => p[0])), ys = core.flatMap(s => s.points.map(p => p[1]));
   let ymin = Math.min(...ys, opts.start), ymax = Math.max(...ys, opts.start);
   const padY = (ymax - ymin) * 0.08 || ymax * 0.02; ymin -= padY; ymax += padY;
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const X = t => m.l + ((t - x0) / (x1 - x0 || 1)) * (W - m.l - m.r);
   const Y = v => m.t + (1 - (v - ymin) / (ymax - ymin)) * (H - m.t - m.b);
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Portfolio value over time" });
+  const clipId = "clip" + Math.round(Math.random() * 1e9);
+  root.append(svg("defs", {}, svg("clipPath", { id: clipId }, svg("rect", { x: m.l, y: m.t - 2, width: W - m.l - m.r + 4, height: H - m.t - m.b + 4 }))));
   const grid = svg("g", { class: "grid" }), axis = svg("g", { class: "axis" });
   for (const v of niceTicks(ymin, ymax)) {
     grid.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }));
@@ -92,19 +102,25 @@ export function lineChart(box, series, opts) {
   root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(opts.start), y2: Y(opts.start), stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "2 3", opacity: 0.7 }));
   for (const g of opts.goals || []) if (g.v <= ymax) root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(g.v), y2: Y(g.v), stroke: g.col, "stroke-width": 1, "stroke-dasharray": "6 4", opacity: 0.6 }));
   // Context lines first, so the named and highlighted lines sit on top.
-  for (const s of [...series].sort((a, b) => isContext(b.c) - isContext(a.c) || (a.c.id === state.highlight) - (b.c.id === state.highlight))) {
+  for (const s of [...series].filter(s => !off.includes(s)).sort((a, b) => isContext(b.c) - isContext(a.c) || (a.c.id === state.highlight) - (b.c.id === state.highlight))) {
     const d = pathD(s.points, X, Y);
     const mk = markOf(s.c), col = colorOf(s.c);
-    root.append(svg("path", { d, fill: "none", stroke: col, "stroke-width": isFocus(s.c) ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": mk.dash.startsWith("1.5") ? "round" : "butt", "stroke-dasharray": mk.dash }));
+    root.append(svg("path", { d, fill: "none", stroke: col, "stroke-width": isFocus(s.c) ? 3 : isContext(s.c) ? 1.5 : 2, "stroke-linejoin": "round", "stroke-linecap": mk.dash.startsWith("1.5") ? "round" : "butt", "stroke-dasharray": mk.dash, "clip-path": `url(#${clipId})` }));
     // About 8 markers per line, one at the end, so each bot reads by shape too.
-    if (mk.shape) {
+    if (mk.shape && !off.includes(s)) {
       const n = s.points.length, k = Math.max(1, Math.ceil(n / 8));
       for (let i = n - 1; i >= 0; i -= k) root.append(shape(mk.shape, X(s.points[i][0]), Y(s.points[i][1]), isFocus(s.c) ? 5 : 4, col));
     }
   }
   // Line-end labels: focus, S&P 500 and leaders first; one that would overlap is left out (the tooltip names all).
   const lastV = s => s.points[s.points.length - 1][1];
-  const ends = series.filter(s => !isContext(s.c)).map(s => ({ s, y: Y(lastV(s)) }))
+  // Lines off the zoomed scale: named inside the plot at the edge they left by, with where they are now.
+  let up = 0, down = 0;
+  for (const s of off) {
+    const hi = lastV(s) > ymax, y = hi ? m.t + 12 + 14 * up++ : H - m.b - 6 - 14 * down++;
+    root.append(svg("text", { x: W - m.r - 6, y, "text-anchor": "end", "font-size": 11, "font-weight": 600, fill: colorOf(s.c) }, `${hi ? "↑" : "↓"} ${s.name} ${usdK(lastV(s))}, off the chart`));
+  }
+  const ends = series.filter(s => !isContext(s.c) && !off.includes(s)).map(s => ({ s, y: Y(lastV(s)) }))
     .sort((a, b) => isFocus(b.s.c) - isFocus(a.s.c) || b.s.c.benchmark - a.s.c.benchmark || lastV(b.s) - lastV(a.s));
   const placed = [], bottom = H - m.b;
   for (const e of ends) if (e.y <= bottom && placed.every(p => Math.abs(p.y - e.y) >= 13)) placed.push(e);

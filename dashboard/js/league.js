@@ -290,10 +290,16 @@ function comingPanel(live, players) {
     el("p", { class: "muted small" }, "Earnings days can move a stock 5 to 10% in a day, up or down. Dates come from public calendars and can shift."));
 }
 
+// An option under the player's own label for it (Jan 1: "GLD call option, $310, ends Apr 16" read like a contract):
+// labels["GLD call"] plus the strike and end date, short.
+function optLabel(sym, labels) {
+  const m = /^(\S+) \d{4}-(\d{2})-(\d{2}) ([CP]) ([\d.]+)$/.exec(sym), lab = m && labels[`${m[1]} ${m[4] === "C" ? "call" : "put"}`];
+  return lab ? `${lab} ($${m[5]}, ${fmtDate(`2000-${m[2]}-${m[3]}T12:00:00`)})` : null;
+}
 function playerCard(c, i, live, bench, players, earned = [], bd) {
   const pr = c.profile || {}, labels = pr.labels || {};
   const ids = players.map(x => x.id).sort(), slot = LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
-  const name = sym => labels[sym] || optName(sym) || (symInfo(sym) || [sym])[0];
+  const name = sym => labels[sym] || optLabel(sym, labels) || optName(sym) || (symInfo(sym) || [sym])[0];
   // A spread's two legs show as one line (tier2Lines), not as two holdings.
   const all = (c.positions || []).filter(p => !p.spread).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), held = all.slice(0, 8);
   const gap = bench && bench.started && c.started ? vsSp(c, bench) : null;
