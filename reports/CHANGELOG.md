@@ -281,3 +281,4 @@
 - 2026-12-30: League recipe check: each single option now gets a plain OPTION line (cost a share, contracts bought, delta, breakeven at expiry, most it can lose and make), priced at the last close with the backtest's model.
 - 2026-12-30: Practice report and diary for Dec 30; rivalry note; Magnum Opus (Claude's Pick) for Dec 31 unchanged.
 - 2026-12-30: War room refreshed (numbers, notes for the new Cup standings, a scouting note for every rival bot) and The League page standings refreshed.
+- 2026-12-31: Final practice report and diary (what practice caught and fixed), rivalry note; Magnum Opus opens Season 1 defensive (health care, S&P 500, KO, COST, MCD, T-bills) because the market is below its trend line. Practice review: books match, all 170 market-hour updates ran.
