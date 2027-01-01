@@ -196,3 +196,27 @@ def test_big_game_note_only_above_a_quarter_of_its_money():
     x = insights.crystal_insights(st(380.0), [], predict.rules(), 500_000)
     assert x["big_game"]["share"] == 0.38
     assert "big_game" not in insights.crystal_insights(st(100.0), [], predict.rules(), 500_000)
+
+
+def test_a_house_bot_on_a_recipe_reads_its_recipe_back_and_its_drift():
+    """Distortion (Jan 1) trades a recipe under its own name: its Insights box says the recipe and how far prices moved
+    the mix; League players' recipe lines (only borrowing, shorts, options) stay as they were."""
+    p = {"type": "recipe", "holdings": {"BTC-USD": 0.35, "GLD": 0.30, "SOXL": 0.35}, "rebalance": "weekly"}
+    lot = lambda q: [{"qty": q, "price": 1.0, "time": "2027-01-04T09:46:00-05:00"}]
+    st = {"cash": 0.0, "lots": {"BTC-USD": lot(1.0), "GLD": lot(10.0), "SOXL": lot(100.0)},
+          "last_prices": {"BTC-USD": 40_000.0, "GLD": 3_000.0, "SOXL": 300.0}}
+    lines = insights.decides("distortion", p, st, [])
+    assert lines[0] == "Its recipe: 35% BTC-USD, 35% SOXL, 30% GLD. Every week it trades back to those percentages."
+    assert lines[1].startswith("Right now the mix is 40% BTC-USD, 30% GLD, 30% SOXL: prices moved it")
+    st["last_prices"] = {"BTC-USD": 35_000.0, "GLD": 3_000.0, "SOXL": 350.0}
+    assert insights.decides("distortion", p, st, [])[1] == "Right now it sits on its recipe."
+    assert insights.decides("recipe", p, st, []) == []   # a League player: no change
+    assert insights.decides("distortion", {}, st, []) == []
+
+
+def test_a_house_bot_on_a_recipe_shows_its_mix_before_its_first_trade():
+    """Before its first tick (Jan 1 to 3) Distortion's page lists the mix it will buy; other bots get no plan."""
+    from arena import site
+    assert site._house_plan({"strategy": "distortion", "owner": "claude"}) == {"BTC-USD": 0.35, "SOXL": 0.35, "GLD": 0.30}
+    assert site._house_plan({"strategy": "steady", "owner": "claude"}) is None
+    assert site._house_plan({"strategy": "distortion", "owner": "family"}) is None

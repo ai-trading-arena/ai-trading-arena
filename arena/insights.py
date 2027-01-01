@@ -666,10 +666,29 @@ def _recipe(p: dict, st: dict, pos: dict) -> list[str]:
     return out
 
 
+def _house_recipe(p: dict, st: dict, pos: dict) -> list[str]:
+    """A Claude-owned bot that trades a fixed mix (Distortion, Jan 1): the recipe read back, and how far the mix has
+    drifted from it since the last rebalance. Then the League lines (borrowing, shorts, options) if any apply."""
+    from .strategies import describe_recipe
+    out = [describe_recipe(p).replace("Buys at the opening bell: ", "Its recipe: ", 1)]
+    lp = st.get("last_prices") or {}
+    vals = {s: q * float(lp.get(s, 0)) for s, q in pos.items() if q > 0 and " " not in s}
+    total = sum(vals.values()) + float(st.get("cash", 0))
+    if total > 0 and vals:
+        now = ", ".join(f"{v / total:.0%} {s}" for s, v in sorted(vals.items(), key=lambda kv: -kv[1]))
+        h = p["holdings"]
+        moved = any(abs(vals.get(s, 0) / total - w) >= 0.01 for s, w in h.items() if w > 0)
+        out.append(f"Right now the mix is {now}: prices moved it since the last rebalance." if moved
+                   else "Right now it sits on its recipe.")
+    return out + _recipe(p, st, pos)
+
+
 def decides(strategy: str, p: dict, st: dict, trades: list[dict], bet: str | None = None) -> list[str]:
     pos = {s: q for s, q in held_qty(st).items() if abs(q) > 1e-9}
     fn = {"steady": _steady, "aggressive": _aggressive, "cautious": _cautious,
           "whale": _whale, "claude": _claude, "recipe": _recipe}.get(strategy)
+    if fn is None and (p or {}).get("type") == "recipe" and (p or {}).get("holdings"):
+        fn = _house_recipe   # a Claude-owned bot under its own name that trades a recipe
     try:
         if strategy == "sp500":
             return _sp500(p, st, pos, trades)
