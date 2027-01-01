@@ -375,6 +375,34 @@
     "QLD": {
       "class": "lev_etf",
       "leverage": 2
+    },
+    "QQQM": {
+      "class": "etf",
+      "leverage": 1
+    },
+    "TSM": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "LRCX": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "MRVL": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "ORCL": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "CRWD": {
+      "class": "stock",
+      "leverage": 1
+    },
+    "ANT": {
+      "class": "stock",
+      "leverage": 1
     }
   },
   "reference": [
