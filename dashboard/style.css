@@ -724,3 +724,16 @@ details.allhist > div { margin-top: 12px; }
   70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 @media (prefers-reduced-motion: reduce) { .live-light[data-level="live"] .ll-dot { animation: none; } }
 @media (max-width: 600px) { .live-light { font-size: 12px; padding: 4px 10px; } }
+
+/* The race bar (owner review, Jan 1): race switch, day count and preview link on one line. */
+.race-bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; max-width: 1100px; margin: 0 auto 12px; }
+.race-bar #season-switch { flex: 1 1 420px; min-width: 0; }
+.race-bar .race-switch { margin: 0; }
+.race-bar .race-switch .seg { max-width: 460px; }
+.race-bar .race-switch .seg button { flex-direction: row; align-items: baseline; gap: 8px; padding: 6px 12px; }
+.race-bar .rs-about { margin: 4px 0 0; font-size: 13px; }
+.race-side { display: grid; gap: 2px; justify-items: end; text-align: right; }
+.race-side .season-meta { margin: 0; }
+.race-side .preview-cta { margin: 0; font-size: 13px; }
+@media (max-width: 600px) { .race-side { justify-items: start; text-align: left; } }
+.race-side .preview-cta { border: 0; padding: 0; background: none; border-radius: 0; }

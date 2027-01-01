@@ -152,7 +152,7 @@ export function renderCards() {
   const cup = cupFor(data, s), groups = [], soon = joining(s);
   for (const k of ["moonshot", "real_money", "active_alpha", "prediction"]) {
     const list = comps.filter(c => !c.benchmark && c.bucket && cupKey(c, cup) === k), later = soon.filter(c => c.bucket === k);
-    if (list.length || later.length) groups.push([`${CUPS[k].emoji} ${CUPS[k].title} (${CUPS[k].pts} pt${CUPS[k].pts > 1 ? "s" : ""})`, "Racing in it. " + CUPS[k].how, list,
+    if (list.length || later.length) groups.push([`${CUPS[k].emoji} ${CUPS[k].title} (${CUPS[k].pts} pt${CUPS[k].pts > 1 ? "s" : ""})`, CUPS[k].how, list,
       later.map(c => el("div", { class: "card pending soon" }, el("div", { class: "name" }, key(c), avatar(c), el("span", { class: "nm" }, shortName(c))),
         persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
         el("div", { class: "chips" }, el("span", { class: "chip" }, `Joins at the opening bell, ${c.joins}`)),
@@ -368,7 +368,12 @@ export function renderInsights() {
     const bench = bots.find(c => c.benchmark);
     const holders = {};
     for (const c of live) for (const p of c.positions) if (p.weight > 0.02 && p.sym !== "BIL") (holders[p.sym] = holders[p.sym] || []).push(c);
-    const today = bots.filter(c => c.day_change != null && !c.benchmark).sort((a, b) => b.day_change - a.day_change);
+    // Best and worst today only on a trading day once the market has opened (owner review, Jan 1: "Best today: Tempo
+    // 0.0%" on a holiday said nothing).
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", hour: "numeric", minute: "numeric", hour12: false })
+      .formatToParts(new Date()).map(x => [x.type, x.value]));
+    const traded = !["Sat", "Sun"].includes(p.weekday) && (+p.hour % 24) * 60 + +p.minute >= 570 && !((state.summary.market_day || {}).closed || {})[nyToday()];
+    const today = traded ? bots.filter(c => c.day_change != null && !c.benchmark).sort((a, b) => b.day_change - a.day_change) : [];
     if (today.length && today[0] !== leader) add("🔥", "Best today", `${name(today[0])} ${pct(today[0].day_change)}`, today[0]);
     if (today.length > 1) add("🧊", "Worst today", `${name(today[today.length - 1])} ${pct(today[today.length - 1].day_change)}`, today[today.length - 1]);
     const mk = (state.summary.market || []).filter(m => holders[m.sym] && m.sym !== "SPY").sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
