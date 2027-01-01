@@ -91,6 +91,12 @@ def report(p: dict) -> dict:
     out["options"] = option_readback(p, panel, cash)
     # Only count windows once every holding had a price (young stocks and coins start later).
     since = max(panel.close[s].first_valid_index() for s in symbols(p)).strftime("%Y-%m-%d")
+    if int((panel.dates >= since).sum()) <= WINDOW:
+        # Jan 1: a stock listed weeks ago (ANT, Nov 19 2026) leaves no whole three-month window: say so, don't crash.
+        young = [s for s in symbols(p) if panel.close[s].first_valid_index().strftime("%Y-%m-%d") == since]
+        out["note"] = (f"Not enough history for a three-month backtest: {', '.join(young)} only has prices from {since}. "
+                       "Check it with that holding swapped for a similar one with a longer history.")
+        return out
     rows = {}
     for name, params in (("recipe", p),) + COMPARE:
         # The League's season rules, the same broker and the same option model as the bots' backtests.

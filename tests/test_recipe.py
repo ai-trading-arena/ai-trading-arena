@@ -281,3 +281,18 @@ def test_recipe_reads_roster_and_recipe_from_files(tmp_path, monkeypatch, capsys
     assert "SIMILAR: Ma's \"Wild\" Pick'; rm -rf / overlaps 90%" in out and "READBACK: ok" in out
     recipe.main(["--json", rec.read_text(), "--roster", roster.read_text()])   # the inline form still works
     assert "overlaps 90%" in capsys.readouterr().out
+
+
+def test_a_holding_with_weeks_of_history_gives_a_note_not_a_crash(monkeypatch):
+    """Jan 1: a stock listed in late 2026 (ANT) left no whole three-month window and the backtest crashed."""
+    import copy
+    from arena import recipe
+    from arena.data import load_panel
+    panel = copy.copy(load_panel())     # a copy: the cached panel other tests use stays untouched
+    panel.close = panel.close.copy()
+    young = panel.close["QQQ"].copy()
+    young[young.index < panel.dates[-20]] = float("nan")
+    panel.close["QQQ"] = young          # pretend QQQ only started trading 20 days ago
+    monkeypatch.setattr(recipe, "load_panel", lambda *a, **k: panel)
+    r = recipe.report({"type": "recipe", "holdings": {"QQQ": 0.5, "SPY": 0.5}, "rebalance": "never"})
+    assert "backtest" not in r and "Not enough history" in r["note"] and "QQQ" in r["note"]

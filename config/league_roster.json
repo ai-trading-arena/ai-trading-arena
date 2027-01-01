@@ -248,6 +248,32 @@
           "rebalance": "never"
         }
       }
+    },
+    "p10": {
+      "name": "Tech Check",
+      "goal": null,
+      "params": {
+        "type": "recipe",
+        "holdings": {
+          "QQQM": 0.3,
+          "TQQQ": 0.25,
+          "BTC-USD": 0.05,
+          "NVDA": 0.06,
+          "AVGO": 0.05,
+          "TSM": 0.05,
+          "MSFT": 0.05,
+          "META": 0.05,
+          "GOOGL": 0.04,
+          "AMZN": 0.04,
+          "ANT": 0.04,
+          "LRCX": 0.03,
+          "MRVL": 0.02,
+          "ORCL": 0.02,
+          "CRWD": 0.02
+        },
+        "rebalance": "drift",
+        "rebalance_band": 0.05
+      }
     }
   }
 }
