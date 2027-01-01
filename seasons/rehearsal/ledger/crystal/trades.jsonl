@@ -154,3 +154,4 @@
 {"time":"2026-12-31T19:50:51-05:00","side":"settle","sym":"KXNCAAFGAME-26DEC31USCMISS-USC:yes","qty":14767,"price":0.0,"fees":0.0,"gain":-6005.05,"reason":"settled: lost","title":"USC wins"}
 {"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNFLSPREAD-26DEC31BALCIN-CIN8:no","qty":31492,"price":1.0,"fees":0.0,"gain":16458.09,"reason":"settled: won","title":"Cincinnati wins by over 7.5 points?"}
 {"time":"2027-01-01T00:05:50-05:00","side":"settle","sym":"KXNBAGAME-26DEC31NYKPHX-PHX:no","qty":25547,"price":0.0,"fees":0.0,"gain":-12452.56,"reason":"settled: lost","title":"Phoenix wins"}
+{"time":"2027-01-01T00:36:00-05:00","side":"settle","sym":"KXBTCY-27JAN0100-B52500:yes","qty":17168,"price":0.0,"fees":0.0,"gain":-7016.29,"reason":"settled: lost","title":"BTC price on Jan 1, 2027? (50,000 to 54,999.99)"}
