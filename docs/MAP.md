@@ -11,7 +11,7 @@ Private pages are found by title among the owner's own claude.ai artifacts. Thei
 
 | Where | What it shows | Built from | Kept current by |
 |---|---|---|---|
-| Website, Leaderboard tab | The Championship Cup (points per team, each cup's race), the live light, today's headline, standings, latest moves | `data/summary.json`, `data/rivals.json`, `data/rivals_history.json` | Every trading update (`arena/site.py`), Pages redeploys |
+| Website, Leaderboard tab | The Championship Cup (points per team, since-yesterday chips, each cup's race, cup points over time), the live light, today's headline, standings, latest moves | `data/summary.json`, `data/rivals.json`, `data/rivals_history.json` | Every trading update (`arena/site.py`), Pages redeploys |
 | Website, Bots tab | Each bot's page: chart, holdings, trades, rules in plain words (Insights box), notes, change log | `data/<season>/<bot>.json`, `data/bot_changes.json`, `config/personalities.json`, `reports/bot_notes.json`, `config/charters.json` | Trading updates; text changes ship with each strategy change |
 | Website, The League tab | Family players' standings, cards, race replay, "This week in The League" | `data/summary.json` (League seasons), `config/league_roster.json`, `reports/league_profiles.json` | Trading updates; roster commits |
 | Website, Learn tab | Lessons (bold bets, prediction markets), glossary, the Season 1 preview | `data/summary.json`, `data/preview.json`, `data/backtest.json` | Nightly backtest, site build |

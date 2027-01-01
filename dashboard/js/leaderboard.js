@@ -3,6 +3,7 @@
 import { tone, NY, REASONS, avatar, newForSeason1, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, tier2Lines, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
+import { renderCupTrend } from "./cuptrend.js";
 import { CUPS, cupFor, cupKey, cupSeason, joining, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
 export function renderIntro() {
@@ -321,6 +322,7 @@ export function oddsBar(c) {
 }
 export function renderHero() {
   const box = document.getElementById("hero"), s = state.season, strip = document.getElementById("cup-strip");
+  renderCupTrend(document.getElementById("cup-trend"), cupSeason(s) && s);
   if (cupSeason(s)) {
     renderCupHero(box, s).then(() => { if (state.season === s) renderCards(); });   // cards add each rival's best once rivals.json is in
     return;
