@@ -196,3 +196,15 @@ def test_big_game_note_only_above_a_quarter_of_its_money():
     x = insights.crystal_insights(st(380.0), [], predict.rules(), 500_000)
     assert x["big_game"]["share"] == 0.38
     assert "big_game" not in insights.crystal_insights(st(100.0), [], predict.rules(), 500_000)
+
+
+def test_a_claude_owned_mix_says_its_mix_schedule_and_drift():
+    """Distortion (Jan 1): a Claude-owned bot holding a set mix gets rule sentences, not the League's empty list."""
+    p = {"type": "recipe", "holdings": {"QXA": 0.5, "QXB": 0.3, "QXC": 0.2}, "rebalance": "weekly"}
+    st = {"cash": 0.0, "last_prices": {"QXA": 60.0, "QXB": 25.0, "QXC": 20.0},
+          "lots": {"QXA": [{"qty": 10, "cost": 50.0}], "QXB": [{"qty": 10, "cost": 30.0}], "QXC": [{"qty": 10, "cost": 20.0}]}}
+    lines = insights.decides("qxmix", p, st, [])
+    assert lines[0].startswith("It keeps a set mix (50% QXA, 30% QXB, 20% QXC) and puts it back to those shares every week")
+    assert "QXA is 7 points over its share" in lines[1] and "QXB is 6 points under its share" in lines[1]
+    assert insights.decides("recipe", p, st, []) == []      # a League recipe keeps its own lines (none without shorts)
+    assert all("\u2014" not in t for t in lines)

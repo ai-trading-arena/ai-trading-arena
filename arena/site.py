@@ -945,7 +945,8 @@ def practice_wrapup(built: list[dict]) -> dict | None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(record, separators=(",", ":")))
     text = _load_optional(REPORTS_DIR / "practice_wrapup.json", {}, _wrapup_text_ok)
-    names = {r["id"]: r["name"] for x in record["seasons"] if x.get("kind") == "bots" for r in x.get("standings", [])}
+    names = {c["id"]: c["name"] for s in built for c in s.get("competitors", []) if isinstance(c, dict) and c.get("id")}
+    names |= {r["id"]: r["name"] for x in record["seasons"] if x.get("kind") == "bots" for r in x.get("standings", [])}
     bots = [{"id": k, "name": names.get(k, k), "line": v} for k, v in (text.get("bots") or {}).items()
             if not k.startswith("_") and isinstance(v, str)]
     bugs = [b for b in text.get("bugs", []) if isinstance(b, dict) and isinstance(b.get("what"), str)]

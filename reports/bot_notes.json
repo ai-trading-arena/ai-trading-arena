@@ -49,5 +49,10 @@
   "updated": "2026-12-31",
   "thoughts": "New for Season 1: our second shot at the Moonshot Cup. In past 3-month stretches it almost never lost half its money, and it rarely moves with Moonshot, so when one stumbles the other can still carry the cup.",
   "testing_next": "Checked whether deciding on weekends too would help (crypto trades every day): it made money a bit more often but didn't raise the odds of a big win, so it stays on stock-market days. Next: watch how often a real breakout comes along in Season 1."
+ },
+ "distortion": {
+  "updated": "2027-01-01",
+  "thoughts": "New for Season 1, starting from the owner's own recipe. In past 3-month stretches, paired with Staccato, it gave Opus Capital a better shot at the Active Alpha Cup than Tempo did, both before and after 2020. Bitcoin, chip stocks and gold often move at different times, and the weekly tune-up turns those swings into gains.",
+  "testing_next": "Next: test whether a different rebalance schedule or a smaller share of 3x chips raises its cup odds without moving it onto another bot's approach. Until a backtest says so, it keeps the starting mix."
  }
 }
