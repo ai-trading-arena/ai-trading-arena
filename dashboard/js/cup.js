@@ -201,7 +201,16 @@ function renderGrid(data, s) {
   box.setAttribute("aria-label", "The cups at a glance");
   const rows = [...["moonshot", "real_money", "active_alpha", "prediction"].map(k => cupRow(k, cup, live, s, started)), depthRow(cup, live, s, started)];
   box.replaceChildren(el("div", { class: "cb-head", "aria-hidden": "true" }, ["Cup", "Leading", "Margin", "Our best vs their best", us].map(x => el("span", {}, x))), ...rows,
+    started ? el("p", { class: "small muted cb-foot" }, pctNote(data, s, live, us)) : "",
     waiting.length ? el("p", { class: "small muted cb-foot" }, `${waiting.map(t => t.name).join(" and ")} signed up; entries show here once ${waiting.length > 1 ? "their scoreboards are" : "its scoreboard is"} live.`) : "");
+}
+// Owner asked (Jan 1) whether the percentages are today's or the total: the total, since each team's own start.
+function pctNote(data, s, teams, us) {
+  const day = d => fmtDate(new Date(d.length === 10 ? d + "T12:00:00" : d)).replace(/, \d{4}$/, "");
+  const starts = teams.map(t => {
+    const d = t.name === us ? s.start : ((Array.isArray(data.teams) ? data.teams : []).find(x => x && txt(x.name, 30) === t.name) || {}).start;
+    return typeof d === "string" && d ? `${t.name} ${day(d)}` : null; }).filter(Boolean);
+  return `Percentages are each bot's total change since its team started at $100,000, after tax, not today's move. The cups go to the value that adds up to.${starts.length ? ` Started: ${starts.join(", ")}.` : ""}`;
 }
 const winnersOf = (cup, key) => ((cupOf(cup, key) || {}).winners || []).map(w => txt(w.team, 30));
 // The leading cell: the team (dot and name), a tie, or nothing yet.
