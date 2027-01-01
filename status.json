@@ -1,26 +1,26 @@
 {
  "schema": 1,
- "generated": "2026-12-31T23:06:00-05:00",
+ "generated": "2026-12-31T23:36:09-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-31T22:21:09-05:00",
- "summary": "Website: data/summary.json is 145 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
+ "summary": "Website: data/summary.json is 146 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
  "verdict": "0 problems, 1 to watch",
  "fail_key": "",
  "day": "trading day",
  "mode": "offhours",
  "next": "Fri 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2027-01-01T00:59-05:00",
- "stale_fail_after": "2027-01-01T02:52-05:00",
+ "stale_warn_after": "2027-01-01T01:29-05:00",
+ "stale_fail_after": "2027-01-01T03:22-05:00",
  "needs_owner": false,
- "code": "e4f032c61a30",
- "content": "c6db55da2729",
+ "code": "5368976fa352",
+ "content": "5368976fa352",
  "rolled_back": false,
  "rollback": null,
  "checks": [
   {
    "id": "site_size",
    "level": "WARN",
-   "text": "Website: data/summary.json is 145 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
+   "text": "Website: data/summary.json is 146 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
    "since": "2026-12-31T22:21:09-05:00",
    "needs_owner": false
   },
@@ -55,7 +55,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run e4f032c, the newest commit that passed CI.",
+   "text": "Release: the bots run 5368976, the newest commit that passed CI.",
    "since": "2026-12-31T18:50:57-05:00",
    "needs_owner": false
   }
