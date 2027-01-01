@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-01T11:06:40-05:00",
+ "generated": "2027-01-01T11:36:38-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-31T22:21:09-05:00",
  "summary": "Website: data/summary.json is 149 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
@@ -9,8 +9,8 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 08:37 PM ET: nightly data and backtest (done by 22:00; FAIL if not by 04:00 next day)",
- "stale_warn_after": "2027-01-01T12:59-05:00",
- "stale_fail_after": "2027-01-01T14:52-05:00",
+ "stale_warn_after": "2027-01-01T13:29-05:00",
+ "stale_fail_after": "2027-01-01T15:22-05:00",
  "needs_owner": false,
  "code": "f631aaef6c5b",
  "content": "f631aaef6c5b",
