@@ -22,6 +22,7 @@ money and no real orders, ever.
 | Magnum Opus | none | Portfolio chosen nightly by Claude's judgment (formerly Claude's Pick), traded by plain code under real-money rules: no borrowing, leverage, options or crypto |
 | Blue Chip | none | Real-money quality: the 6 strongest of 13 large, steady companies above their trend line; defensive funds and T-bills when the market's trend breaks; never borrows |
 | HODL My Beer | $200,000 | Crypto breakout: waits in T-bills, buys Bitcoin, Ether or Solana on a breakout to a new high, steps off when it fades |
+| Distortion | none | Started from the owner's Volatility Vampire recipe: 35% Bitcoin, 35% 3x chip stocks (SOXL), 30% gold, rebalanced weekly; tuned by Claude within its charter from there |
 | **S&P 500 (benchmark)** | none | Buys SPY at the first open and never trades. The yardstick. |
 
 Whale Watcher and Crystal Ball were built during the research phase and **join on

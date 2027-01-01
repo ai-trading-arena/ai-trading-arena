@@ -99,7 +99,7 @@ def test_cup_entry_declares_our_roster_and_fill_model():
     e = rivals.cup_entry()
     assert e["team"] == "Opus Capital" and e["season"] == "season-1"
     assert e["roster"] == {"moonshot": "moonshot", "crypto_breakout": "moonshot", "bluechip": "real_money", "claude": "real_money",
-                           "aggressive": "active_alpha", "steady": "active_alpha", "crystal": "prediction"}
+                           "aggressive": "active_alpha", "distortion": "active_alpha", "crystal": "prediction"}
     assert sum(b == "prediction" for b in e["roster"].values()) <= 1
     assert all(sum(b == k for b in e["roster"].values()) <= 2 for k in ("moonshot", "real_money", "active_alpha"))
     assert set(e["fill_model"]) == {"stocks_etfs_crypto", "options", "prediction_markets"}

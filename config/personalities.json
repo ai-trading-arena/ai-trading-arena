@@ -59,5 +59,11 @@
     "tagline": "Watch this",
     "bio": "Waits quietly in T-bills, then jumps on Bitcoin, Ether or Solana the moment one breaks out to a new high, and steps off when the tune fades. Our second shot at the Moonshot Cup, aiming for $200,000.",
     "strategy": "Buys a coin (Bitcoin, Ether or Solana) the day after it closes above its highest close of the last 20 trading days, and sells it after it closes below its lowest close of the last 10. Coins it holds share its money equally; nothing is borrowed. The rest waits in T-bills. Once it reaches $200,000 it banks that and keeps playing with the extra."
+  },
+  "distortion": {
+    "avatar": "🎸",
+    "tagline": "Loud, raw and turned all the way up",
+    "bio": "Like a guitar's distortion pedal, it turns the volume way up: Bitcoin, 3x chip stocks and gold in one loud mix, tuned back every week. It started from the owner's Volatility Vampire recipe and is our second Active Alpha Cup entry.",
+    "strategy": "Keeps 35% of its money in Bitcoin, 35% in a fund that moves three times as much as chip stocks (SOXL) and 30% in gold. Every week it sells a little of whatever grew past its share and buys more of whatever shrank, so it goes back to the same mix. It started from the owner's recipe; Claude may tune it within its charter, so it can play differently from the League's Volatility Vampire."
   }
 }

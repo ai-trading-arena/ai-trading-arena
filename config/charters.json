@@ -132,5 +132,19 @@
     "research": [
       "research/18-second-moonshot.md"
     ]
+  },
+  "distortion": {
+    "family": "Volatility harvesting mix",
+    "goal": null,
+    "core": "A set mix of wild assets that often move at different times, put back to its shares on a schedule so their swings pay. Started from the owner's Volatility Vampire recipe (35% Bitcoin, 35% 3x chip stocks, 30% gold, weekly). Our second Active Alpha Cup entry, in place of Tempo (owner, Jan 1).",
+    "may_use": [
+      "crypto",
+      "3x funds",
+      "gold ETF",
+      "T-bills and cash"
+    ],
+    "research": [
+      "owner decision, Jan 1"
+    ]
   }
 }
