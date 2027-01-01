@@ -31,6 +31,7 @@ export function sinceChips(past, s, teams) {
   if (!chg.length) return [];
   const a = top(cur.cup), b = top(prev.cup), day = new Date(prev.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
   const chip = (cls, ...k) => el("span", { class: "chip " + cls }, ...k);
+  if (chg.every(([, d]) => Math.abs(d) < 0.005)) return [el("span", { class: "since-h" }, `No cup points changed since ${day}'s close.`)];
   return [el("span", { class: "since-h" }, `Since ${day}'s close`),
     ...chg.map(([t, d]) => chip(d > 0.004 ? "gain" : d < -0.004 ? "loss" : "flat", dot(t), t.name, el("b", {}, Math.abs(d) < 0.005 ? "±0" : (d > 0 ? "+" : "−") + fmtPts(Math.abs(d))))),
     a && b && a !== b ? chip("swap", "👑 ", el("b", {}, a), " takes the lead from ", b) : null];

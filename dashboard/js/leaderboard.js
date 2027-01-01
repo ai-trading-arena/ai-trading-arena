@@ -227,12 +227,13 @@ export function renderReport() {
     return;
   }
   const take = document.getElementById("hero-take"), panel = box.closest(".daily");
-  if (!take) { panel.classList.remove("folded"); box.replaceChildren(...reportCard(r)); return; }
+  if (!take) { delete document.body.dataset.take; panel.classList.remove("folded"); box.replaceChildren(...reportCard(r)); return; }
   // Claude's take sits in the cup hero; the full report folds into one line further down (owner review, Jan 1).
   const card = reportCard(r), full = card.find(n => n.classList && n.classList.contains("rep-full"));
   const day = new Date(r.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   full.querySelector("summary").textContent = `📝 Claude's full report for ${day}`;
   panel.classList.add("folded");
+  document.body.dataset.take = "1";
   box.replaceChildren(full);
   const head = card.find(n => n.classList && n.classList.contains("rep-head")), keys = card.find(n => n.classList && n.classList.contains("rep-key"));
   if (keys) [...keys.children].slice(3).forEach(li => li.remove());

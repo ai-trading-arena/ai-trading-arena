@@ -128,7 +128,12 @@
 .house-row.hl { background: var(--surface-2); }
 .hr-name { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; flex-wrap: wrap; }
 .hr-v, .hr-c { font-variant-numeric: tabular-nums; text-align: right; }
-@media (max-width: 600px) { .house-row { grid-template-columns: auto minmax(0, 1fr) auto auto; } .hr-s { grid-column: 2 / -1; } }
+@media (max-width: 600px) {
+  /* Phones (Jan 1): the name stays on one line (emoji included); the yardstick chip and the note go on the line below. */
+  .house-row { grid-template-columns: minmax(0, 1fr) auto auto; } .hr-s { grid-column: 1 / -1; }
+  .hr-name { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hr-name .chip, .house-row > .key { display: none; }
+}
 /* A little celebration for whoever leads (Dec 29): a glow on the leading cell, a crown on the scoreboard, a one-time pop. */
 .cg-cell.lead { box-shadow: inset 0 0 0 2px color-mix(in srgb, #f2a600 55%, transparent), inset 0 0 18px color-mix(in srgb, #f2a600 22%, transparent); }
 .crown { margin-left: 6px; }
@@ -157,3 +162,5 @@
 .daily.folded .rep-full > summary { font-size: 15px; }
 .moves-out { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
 .moves-out > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+/* Claude's take carries the day's headline on the Leaderboard, so the header's "Today" line would say it twice. */
+body[data-tab="board"][data-take] .headline { display: none; }

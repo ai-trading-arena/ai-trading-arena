@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-01: Phone review: the header's Today line hides on the Leaderboard while Claude's take shows the same headline; the since-last-close chips become one line when no cup points moved; the house-bot rows keep names on one line on phones.
 - 2027-01-01: Cleanup: the race lanes' code and styles are removed (no page shows them now); the Saturday family card keeps its own lanes.
 - 2027-01-01: League "Everyone's money over time" is now small multiples: one row per player, best first, its line against the S&P 500's dashed line on one shared scale, with value and gap to the S&P 500 (owner: the ten-line chart was a jumble on a phone).
 - 2027-01-01: Cup board: a line under it says the percentages are each bot's total change since its team's start (after tax, not today's move), with each team's start day (owner asked).

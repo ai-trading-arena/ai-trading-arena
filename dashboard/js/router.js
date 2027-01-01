@@ -33,6 +33,7 @@ export function route() {
 export function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === name); b.tabIndex = b.dataset.tab === name ? 0 : -1; });
   document.querySelectorAll(".tab").forEach(t => (t.hidden = t.id !== "tab-" + name));
+  document.body.dataset.tab = name;   // the Leaderboard hides the "Today" line while Claude's take shows it (style.css)
   const btn = document.querySelector(`.tabs button[data-tab="${name}"]`);
   if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   if (!state.routing) setHash(name === "bots" ? state.botPick || "bots" : name);
