@@ -253,6 +253,9 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
                 **({"plan": plan} if plan else {})}, {}
     if comp.get("owner") == "family":
         base["stops"] = stop_tracker(st.get("trades") or [])
+        plan = _house_plan(comp, season)   # its card lists this, with the player's own labels, while it holds nothing
+        if plan:
+            base["plan"] = plan
         base["change"] = recipe_change(season, cid)
     if st.get("kind") == "event":
         return _event_competitor(season, cid, base, st)
