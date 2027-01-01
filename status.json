@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-01T05:51:53-05:00",
+ "generated": "2027-01-01T05:57:48-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-31T22:21:09-05:00",
  "summary": "Website: data/summary.json is 147 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
@@ -9,8 +9,8 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2027-01-01T07:44-05:00",
- "stale_fail_after": "2027-01-01T09:37-05:00",
+ "stale_warn_after": "2027-01-01T07:50-05:00",
+ "stale_fail_after": "2027-01-01T09:43-05:00",
  "needs_owner": false,
  "code": "797f4e88897d",
  "content": "797f4e88897d",
