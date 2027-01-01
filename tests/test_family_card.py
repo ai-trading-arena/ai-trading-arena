@@ -60,7 +60,7 @@ def test_halfway_card(tmp_path, monkeypatch):
 
 
 def test_card_lanes_use_the_sites_shared_scale():
-    """Review L7 (Dec 23): the card draws lanes like the site's race (lanePos in dashboard/js/charts.js): one shared
+    """Review L7 (Dec 23): the card draws lanes like the site's old race did: one shared
     scale, each lane as long as its goal, so a bot near a small goal is not drawn as far along as one near a big goal."""
     import family_card
     cs = [{"id": "qxbig", "goal": 250_000, "after_tax": 125_000}, {"id": "qxsmall", "goal": 110_000, "after_tax": 105_000},

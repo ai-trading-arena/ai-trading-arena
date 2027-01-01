@@ -204,10 +204,6 @@ export function histogram(c, p) {
 // One shared dollar scale; each lane ends at its bot's goal (owner, Dec 22). The left quarter is $0 to the start;
 // past it the scale is a square root, so a $110K lane still shows a move. The triangle marks the S&P 500's pace.
 export const RACE_START = 25;
-export function lanePos(v, start, top) {        // % of the longest lane; top = the biggest goal in the race
-  if (v <= start) return Math.max(0, (v / start) * RACE_START);
-  return RACE_START + (100 - RACE_START) * Math.sqrt(Math.min(1, (v - start) / Math.max(1, top - start)));
-}
 // Both take the season being drawn: the League tab draws its own season, not the bots' one in state.season.
 export function replayDays(s = state.season) {
   const days = new Set();
@@ -223,71 +219,6 @@ export function valueOn(c, day, s = state.season) {
   let v = c.started ? s.starting_cash : c.after_tax;
   for (const p of pts) { if (p[0].slice(0, 10) <= day) v = p[2]; else break; }
   return v;
-}
-export function renderRace(s = state.season, box = document.getElementById("race")) {
-  const anyStarted = s.competitors.some(c => c.started);
-  const days = anyStarted ? replayDays(s) : [];
-  if (state.replay && state.replay.season !== s.id) state.replay = null;
-  const lanesBox = el("div", { class: "lanes" });
-  const start = s.starting_cash, bench = s.competitors.find(c => c.benchmark && c.started);
-  // No dollar goals (The League): race the S&P 500, the line mid-lane, zoomed to the gaps (P2-1).
-  const vs = !!bench && !s.competitors.some(c => !c.benchmark && !c.pending && c.goal);
-  const drawLanes = day => {
-    const spV = bench ? valueOn(bench, day, s) : start;
-    const lanes = [...s.competitors, ...newForSeason1(s)].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
-    const vals = lanes.map(c => valueOn(c, day, s));
-    // One scale for every lane (owner, Dec 28: the dots weren't in proportion): the middle is the $100,000 start, a dot
-    // sits at its gain or loss since then, and each lane's gray tick is the S&P 500 over that player's own days.
-    // Zoomed so the biggest move, a dot or a tick, reaches the lane's edge (never less than half a percent).
-    const spFairOf = c => c.sp_base ? start * spV / c.sp_base : spV;
-    const span = Math.max(0.005, ...lanes.filter(c => c.started).flatMap(c => [Math.abs(valueOn(c, day, s) / start - 1), Math.abs(spFairOf(c) / start - 1)]));
-    const vsAt = v => `${50 + 45 * (v / start - 1) / span}%`;
-    // The gray ▼ only for a player who joined after the start (owner, Dec 28): when everyone starts together, as in the
-    // League from Jan 4, the S&P 500's own lane is the yardstick and a ▼ in every lane would just repeat it.
-    const lateJoiner = c => c.started && !c.benchmark && c.sp_base && Math.abs(c.sp_base - start) > start * 0.001;
-    const top = Math.max(start * 1.5, ...lanes.map(c => c.goal || 0), ...vals);
-    // No goal: a lane as long as the race so far (the leader, or $150K), never a made-up finish line.
-    const open = Math.max(lanePos(start * 1.5, start, top), ...vals.map(v => lanePos(v, start, top) + 4));
-    lanesBox.replaceChildren(...lanes.map(c => {
-      // Against the S&P 500 since this player's own first day (sp_base, Dec 25), not since the S&P 500's first day.
-      const v = valueOn(c, day, s), spFair = c.sp_base ? start * spV / c.sp_base : spV;
-      const r = vs ? (c.started ? v - spFair : 0) : v / start - 1;
-      const len = vs ? 100 : Math.min(100, c.goal ? lanePos(c.goal, start, top) : open), at = P => `${Math.min(100, (P / len) * 100)}%`;
-      const marker = svg("svg", { class: "racer", viewBox: "-8 -8 16 16", width: 18, height: 18, style: `left:${vs ? vsAt(v) : at(lanePos(v, start, top))}` }, shape(ownMark(c).shape || "circle", 0, 0, 6, ownColor(c)));
-      const ghost = bench && !c.benchmark ? el("span", { class: "ghost", title: "Where the S&P 500 would have it", style: `left:${at(lanePos(spV, start, top))}` }) : null;
-      const tiny = Math.abs(r) < (vs ? 0.5 : 5e-5), note = vs ? (c.benchmark ? pctFine(v / start - 1) + " since start" : !c.started ? "" : tiny ? "even" : (r > 0 ? "+" : "-") + usdK(Math.abs(r)) + " vs S&P") : pctFine(r);
-      return el("button", { class: "lane" + (vs ? " lane-vs" : "") + (c.pending ? " pending" : ""), onclick: () => openQuick(c), "aria-label": `${c.name}: ${usd(v)} after tax${vs && !c.benchmark ? ", " + note.replace(" vs S&P", "") + " vs the S&P 500" : ""}` },
-        el("span", { class: "lane-name" }, key(c), avatar(c), el("span", { class: "lane-who" }, c.name.replace(" (buy & hold)", ""),
-          vs ? null : el("span", { class: "lane-goal" }, c.goal ? "goal " + usdK(c.goal) : c.benchmark ? "the yardstick" : "no goal"))),
-        vs ? el("span", { class: "track vs" }, el("span", { class: "spline", style: "left:50%" }),
-          lateJoiner(c) ? el("span", { class: "ghost", title: "Where the S&P 500 would have it since it joined", style: `left:${vsAt(spFair)}` }) : null, marker)
-          : el("span", { class: "track" + (c.goal ? "" : " nogoal"), style: `width:${len}%` }, el("span", { class: "danger", style: `width:${at(RACE_START)}` }), el("span", { class: "startline", style: `left:${at(RACE_START)}` }), c.goal ? el("span", { class: "flag", "aria-hidden": "true" }, "🏁") : null, ghost, marker),
-        el("span", { class: "lane-val" }, c.pending ? "Jan 4" : laneK(v, start), c.started && !c.pending ? el("small", { class: tiny ? "" : r > 0 ? "up" : "down" }, note) : null));
-    }));
-  };
-  let controls = null;
-  if (days.length > 1) {
-    const label = el("span", { class: "muted replay-day" });
-    const slider = el("input", { type: "range", min: 0, max: days.length - 1, value: days.length - 1, "aria-label": "Replay the season day by day" });
-    const show = i => { const day = days[i]; label.textContent = i == days.length - 1 ? "Today" : fmtDate(day + "T12:00:00"); drawLanes(i == days.length - 1 ? null : day); };
-    let timer = null;
-    const play = el("button", { class: "replay-btn", type: "button", onclick: () => {
-      if (timer) { clearInterval(timer); timer = null; play.textContent = "▶ Replay"; return; }
-      let i = +slider.value >= days.length - 1 ? 0 : +slider.value;
-      play.textContent = "❚❚ Pause";
-      timer = setInterval(() => { slider.value = i; show(i); if (++i >= days.length) { clearInterval(timer); timer = null; play.textContent = "▶ Replay"; } }, Math.max(60, 4000 / days.length));
-    } }, "▶ Replay");
-    slider.addEventListener("input", () => show(+slider.value));
-    controls = el("div", { class: "replay" }, play, slider, label);
-    label.textContent = "Today";
-  }
-  box.replaceChildren(
-    el("div", { class: "race-head" }, el("h2", {}, "The race"),
-      el("p", { class: "muted" }, vs ? "The middle line is the $100,000 start: right is up, left is down. Compare each dot with the S&P 500's lane." + (s.competitors.some(c => c.started && !c.benchmark && c.sp_base && Math.abs(c.sp_base - start) > start * 0.001) ? " A gray ▼ marks where the S&P 500 would have a player who joined late, since their first day." : "")
-        : anyStarted ? "Each lane ends at that bot's goal, on one shared scale: a short lane is a small goal. Left of the start line means it's losing money. The small gray triangle is where the S&P 500 would have it."
-        : "Everyone is on the starting line. Each lane ends at that bot's own goal: a short lane is a small goal.")),
-    ...[controls, lanesBox].filter(Boolean));
-  drawLanes(null);
 }
 
 // Worst drop (drawdown): how far below its own best so far, as a sentence and a small chart hanging below zero.

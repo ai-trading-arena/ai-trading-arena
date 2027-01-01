@@ -166,23 +166,6 @@ svg.key { width: 30px !important; height: 12px !important; flex: none; }
 .headline .hl-tag { flex: none; font-size: 12px; font-weight: 700; color: var(--surface-1); background: var(--text-primary); border-radius: 999px; padding: 2px 9px; }
 .banner.alert { border-left: 4px solid var(--series-8); }
 /* race track */
-.race h2 { margin: 0; }
-.race-head p { margin: 4px 0 10px; font-size: 13px; }
-.lane { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 64px; gap: 10px; align-items: center; width: 100%; background: none; border: 0; padding: 7px 0; border-top: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.lane:hover .track { background: var(--grid); }
-.lane.pending { cursor: default; opacity: 0.6; }
-.lane-name { display: flex; align-items: center; font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lane-val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.track { position: relative; height: 26px; background: var(--surface-2); border-radius: 13px; }
-.track .danger { position: absolute; left: 0; top: 0; bottom: 0; width: 25%; border-radius: 13px 0 0 13px; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--grid) 5px 8px); }
-.track .startline { position: absolute; left: 25%; top: 3px; bottom: 3px; border-left: 2px solid var(--text-secondary); }
-.track.nogoal { background: repeating-linear-gradient(90deg, var(--surface-2) 0 10px, transparent 10px 14px); }
-.lane-who { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lane-goal { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
-.track .flag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
-.track .ghost { position: absolute; top: -3px; width: 0; height: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 8px solid var(--series-0); border-bottom: 0; }   /* a small triangle, not a second start line */
-.track .racer { position: absolute; top: 50%; transform: translate(-50%, -50%); overflow: visible; transition: left .6s ease; }
-@media (prefers-reduced-motion: reduce) { .track .racer { transition: none; } }
 /* glossary */
 .term { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .term.chip { border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
@@ -213,19 +196,11 @@ ul.why li { margin: 4px 0; }
   .card .goal, .card .odds { grid-column: 1 / -1; margin-top: 4px; }   /* the goal is the point of each bot: keep it, short */
   .card .chips { grid-column: 1 / -1; }
   .card .rank { position: static; grid-column: 1 / -1; order: -1; font-size: 11px; }
-  .lane { grid-template-columns: 96px minmax(0, 1fr) 52px; gap: 6px; }
-  .lane-name { font-size: 12px; }
-  .lane-name .key { width: 18px !important; margin-right: 4px; }
-  .track .flag { right: 5px; font-size: 10px; }   /* compact, but each lane still says where it finishes */
   .headline { font-size: 14px; }
 }
 .chart.is-empty .empty { padding: 16px 0; margin: 0; }
 @media (max-width: 600px) {
-  .lane-name .key { display: none; }
-  .lane { grid-template-columns: 96px minmax(0, 1fr) 58px; }   /* wide enough for "$101.9K" and "-20.0%", so no value pokes out to the right */
   /* Names wrap to a second line instead of being cut ("Claude's Pic"). */
-  .lane-name { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
-  .lane-val { font-size: 13px; }
 }
 .pending-row td { opacity: .75; font-style: italic; }
 section.pick, div.pick { display: block; font-size: inherit; color: inherit; background: var(--surface-2); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
@@ -236,10 +211,6 @@ section.pick, div.pick { display: block; font-size: inherit; color: inherit; bac
 .diary { font-size: 13px; font-style: italic; margin: 6px 0 0; }
 .bio { margin: 0 0 8px; }
 @media (max-width: 600px) { .card .tagline, .card .diary { display: none; } }
-.replay { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
-.replay input[type=range] { flex: 1; accent-color: var(--text-primary); }
-.replay-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 13px; min-height: 32px; }
-.replay-day { width: 54px; font-size: 12px; text-align: right; }
 .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 14px; }
 .team { background: var(--surface-2); border-radius: 12px; padding: 10px 14px; }
 .team h3 { margin: 0 0 6px; }
@@ -289,7 +260,6 @@ table.holds td { vertical-align: top; }
   .banner { font-size: 12px; padding: 6px 10px; margin-bottom: 6px; }
   .tabs button { font-size: 14px; padding: 6px 10px; }
   .season-meta { font-size: 12px; }
-  .race-head p { font-size: 12px; margin: 2px 0 8px; }
 }
 
 /* ---------- design pass: personality, hero, market strip, feed, odds, predictions, learn ---------- */
@@ -382,9 +352,9 @@ button.insight { cursor: pointer; } button.insight:hover { border-color: var(--t
 h1, h2, h3 { text-wrap: balance; }
 p, li { text-wrap: pretty; }
 /* Taps respond at once (no double-tap zoom delay) and feel pressed. */
-button, .card, .lane, summary, a { touch-action: manipulation; }
-button, .card, .lane { transition: transform 120ms var(--ease-out); }
-button:active, .card:active, .lane:active { transform: scale(0.97); }
+button, .card, summary, a { touch-action: manipulation; }
+button, .card { transition: transform 120ms var(--ease-out); }
+button:active, .card:active { transform: scale(0.97); }
 .tabs button:active, .seg button:active { transform: none; }   /* tapped constantly: instant, no motion */
 /* The quick view opens from slightly smaller, quickly, and never scrolls the page behind it. */
 dialog.quick { overscroll-behavior: contain; }
@@ -392,7 +362,7 @@ dialog.quick[open] { animation: quick-in 200ms var(--ease-out); }
 @keyframes quick-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   dialog.quick[open] { animation: none; }
-  button:active, .card:active, .lane:active { transform: none; }
+  button:active, .card:active { transform: none; }
 }
 .intro-h { text-wrap: pretty; }   /* sits beside the close button: balancing split it badly */
 /* Which race: a two-button switch with dates, plus one sentence of context (replaces the season menu). */
@@ -537,9 +507,6 @@ svg.timeline { width: 100%; height: auto; display: block; }
 .tl-day { stroke: var(--border); } .tl-hit { fill: transparent; } .tl-row { cursor: pointer; } .tl-row:focus-visible .tl-hit, .tl-row:hover .tl-hit { fill: var(--surface-2); }
 .tl-row:focus { outline: none; } .tl-row:focus-visible { outline: 2px solid var(--accent); }
 /* UX review fixes (Dec 23): race gaps, the S&P 500 lane view, the holdings bar, bigger tap targets */
-.lane-val small { display: block; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.track.vs { width: 100%; background: var(--surface-2); }
-.track .spline { position: absolute; top: 2px; bottom: 2px; border-left: 2px dashed var(--series-0); }
 .alloc { margin: 4px 0 10px; }
 .alloc-bar { position: relative; display: flex; height: 20px; border-radius: 6px; overflow: hidden; background: var(--surface-2); margin-bottom: 8px; }
 .alloc-bar > span { height: 100%; border-right: 2px solid var(--surface-1); }
@@ -556,7 +523,6 @@ details.allhist > summary::before { content: "▸"; color: var(--text-secondary)
 details.allhist[open] > summary::before { content: "▾"; }
 details.allhist > summary h2 { display: inline; margin: 0; font-size: 15px; }
 details.allhist > div { margin-top: 12px; }
-.lane-val { white-space: nowrap; min-width: 0; }
 /* Claude's Pick diary (P-20261222-1) */
 .pick-diary { list-style: none; margin: 8px 0; padding: 0; }
 .pick-diary li { padding: 10px 0; border-top: 1px solid var(--border); }
@@ -577,10 +543,7 @@ details.allhist > div { margin-top: 12px; }
 .pv-bot p { margin: 4px 0; } .pv-goal { font-weight: 600; } .pv-bench { border-style: dashed; }
 /* League "vs S&P" lanes (Dec 25): the gap note ("+$1,451 vs S&P") needs a wider value column than "$101.2K",
    or it runs past the card's right edge. On phones it wraps to two lines inside the column instead. */
-.lane.lane-vs { grid-template-columns: minmax(140px, 215px) minmax(0, 1fr) 118px; }   /* room for the emblem and a full name */
 @media (max-width: 600px) {
-  .lane.lane-vs { grid-template-columns: 96px minmax(0, 1fr) 64px; }
-  .lane.lane-vs .lane-val small { white-space: normal; line-height: 1.2; }
 }
 .fam-card.hl { box-shadow: 0 0 0 2px var(--series-hl); } .fam-card:focus { outline: none; }
 .fam-style { margin: 2px 0 0; } .intro p { margin: 0 0 8px; line-height: 1.45; } details.intro > p:first-of-type { margin-top: 8px; }
@@ -608,7 +571,6 @@ details.allhist > div { margin-top: 12px; }
   details > summary { padding-block: 11px; }
   details.allhist > summary { padding-block: 0; }
 }
-.replay input[type=range] { min-height: 32px; }
 /* UX review Dec 28 (phones): the Leader box and the stat cards line up with every other panel (they were inset 12px
    more), and a bot card reads rank, name, value on one row instead of the value floating above its name. */
 @media (max-width: 600px) {
@@ -659,10 +621,6 @@ details.allhist > div { margin-top: 12px; }
 .fam-badge > summary::-webkit-details-marker { display: none; }
 .fam-badge-why { display: block; font-weight: 400; padding: 2px 0 4px; max-width: 30ch; }
 /* League places over time (L8, Dec 28) */
-.rank-chart h3 { margin: 0 0 4px; }
-.rank-chart .rank-grid { stroke: var(--border); stroke-dasharray: 2 4; }
-.rank-chart .rank-label { font-size: 12px; fill: var(--text-primary); }
-.rank-chart .rank-svg { display: block; max-width: 100%; height: auto; }
 /* League heat strip (L2, L3, Dec 28) */
 .heat-strip { display: flex; gap: 2px; height: 30px; border-radius: 8px; overflow: hidden; }
 .heat-tile { display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-primary); white-space: nowrap; }
@@ -702,10 +660,10 @@ details.allhist > div { margin-top: 12px; }
 @container (max-width: 21px) { .heat-tile .ht-n { display: none; } }
 #family .progress-strip { font-size: 15px; } #family .progress-strip .pbar { height: 10px; }
 #family .podium li, #family .week-facts { font-size: 16px; } #family .fam-top .rank { font-size: 20px; font-weight: 800; }
-#family .ideas summary { font-size: 15px; min-height: 44px; } #family .lane-name { font-size: 15px; } .lg-table { max-width: 860px; } #family .rank-label { font-size: 15px; }
+#family .ideas summary { font-size: 15px; min-height: 44px; } .lg-table { max-width: 860px; } #family .rank-label { font-size: 15px; }
 @media (max-width: 600px) {
   .lg-table li { grid-template-columns: 2em minmax(0, 1fr) auto 2.6em; padding: 6px 4px; }
-  .lg-sp { grid-column: 2 / 4; grid-row: 2; text-align: left; } .lg-mv { grid-row: 1; grid-column: 4; } #family .lane-name { font-size: 12px; }
+  .lg-sp { grid-column: 2 / 4; grid-row: 2; text-align: left; } .lg-mv { grid-row: 1; grid-column: 4; }
 }
 /* Live light in the header (leaderboard.js liveLight, owner Dec 30) */
 .live-light { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px; border-radius: 999px;

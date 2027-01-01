@@ -57,11 +57,11 @@ for(var i=0;i<ds.length&&over();i++){if(ds[i].dataset.drop==='4'){if(over())b.cl
 fit();if(document.fonts)document.fonts.ready.then(fit)})()</script>"""
 
 
-RACE_START = 25     # % of the longest lane where the start line sits, as on the site
+RACE_START = 25     # % of the longest lane where the start line sits (the site's old race lanes, gone Jan 1)
 
 
 def lane_pos(v: float, start: float, top: float) -> float:
-    """Same as lanePos in dashboard/js/charts.js: % of the longest lane, one shared scale for every bot (owner, Dec 22).
+    """As the site's race lanes drew it (retired there Jan 1; the card keeps them): % of the longest lane, one shared scale for every bot (owner, Dec 22).
     Past the start the scale is a square root, so a $110K lane is still long enough to see a move."""
     if v <= start:
         return max(0.0, v / start * RACE_START)

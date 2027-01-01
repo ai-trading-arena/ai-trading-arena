@@ -55,17 +55,6 @@ A11Y = """(sel) => {
 }"""
 
 
-# Race lanes: the value and its note ("+$1,451 vs S&P") must stay inside the lane. A nowrap note in a narrow column
-# spills past the card's edge without making the page scroll, so the sideways-scroll check misses it (Dec 25).
-LANE_SPILL = """(sel) => [...document.querySelectorAll(sel + ' .lane')].filter(l => l.offsetParent).flatMap(l => {
-  const box = l.getBoundingClientRect();
-  return [...l.querySelectorAll('.lane-val, .lane-val small')].filter(e => {
-    const r = e.getBoundingClientRect(), w = e.scrollWidth - e.clientWidth;
-    return r.right > box.right + 1 || r.left < box.left - 1 || w > 1;
-  }).map(() => l.getAttribute('aria-label').split(':')[0].length + '-letter name');
-})"""
-
-
 # Layout (UX review Dec 28, backlog U2): text that runs past the screen's edge, unless it sits in a sideways scroller on
 # purpose (chip rows, wide trade tables), and text clipped by overflow: hidden without an ellipsis. Names the element by
 # tag, class and its first words (public site text only).
@@ -468,8 +457,6 @@ def main(out_dir: str = "out/ui") -> int:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: page scrolls sideways by {wide}px")
                         for x in page.evaluate(LAYOUT, f"#tab-{tab}"):
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: layout: {x}")
-                        for who in page.evaluate(LANE_SPILL, f"#tab-{tab}"):
-                            problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: a race lane's value or note pokes out of its lane ({who})")
                         if len(text.strip()) < 80 or bad:
                             problems.append(f"{name}/{scheme}/{season or 'default'}/{tab}: looks empty or broken"
                                             + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
