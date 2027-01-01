@@ -193,8 +193,8 @@
         "params": {
           "type": "recipe",
           "holdings": {
-            "USD": 0.1,
-            "QLD": 0.1,
+            "QLD": 0.15,
+            "XLE": 0.15,
             "TLT": 0.1,
             "BIL": 0.1
           },
@@ -204,7 +204,7 @@
               "kind": "call",
               "otm": -0.1,
               "months": 4,
-              "weight": 0.3,
+              "weight": 0.25,
               "roll": "expiry"
             },
             {
@@ -219,7 +219,7 @@
               "kind": "call",
               "otm": -0.1,
               "months": 4,
-              "weight": 0.1,
+              "weight": 0.15,
               "roll": "expiry"
             },
             {
@@ -239,21 +239,6 @@
             },
             {
               "under": "GLD",
-              "kind": "call",
-              "side": "sell",
-              "otm": 0.1,
-              "months": 4
-            },
-            {
-              "under": "TLT",
-              "kind": "call",
-              "otm": 0.0,
-              "months": 4,
-              "weight": 0.1,
-              "roll": "expiry"
-            },
-            {
-              "under": "TLT",
               "kind": "call",
               "side": "sell",
               "otm": 0.1,

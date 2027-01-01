@@ -344,7 +344,9 @@
         "TLT": "🏦 Long bonds",
         "SMH": "💽 Chip stocks",
         "QQQ": "⚡ Nasdaq-100",
-        "GLD": "🥇 Gold"
+        "GLD": "🥇 Gold",
+        "QLD": "🚀 2x Nasdaq-100",
+        "XLE": "🛢️ Energy"
       }
     }
   },
