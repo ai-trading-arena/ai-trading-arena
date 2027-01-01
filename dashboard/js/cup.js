@@ -2,7 +2,7 @@
    ended today) and one card per cup, our entry against each rival's best. Scored on our side by arena/cup.py into
    data/rivals.json ("cup"); when that file has no cup for this race yet, our own bots fill in from summary.json.
    Rival text is set as text only, and only plain fields are read: names are trimmed, numbers must be finite. */
-import { dayHash, el, getJSON, nyDayNum, pct, state, usd } from "./ui.js";
+import { dayHash, el, fmtDate, getJSON, nyDayNum, pct, state, usd } from "./ui.js";
 
 const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
 const txt = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, n);
@@ -130,6 +130,15 @@ export function entries(cup, key, team, s) {
       return { bot: c.name, at: c.after_tax, r, beats_sp: beats, max_dd: c.max_dd ?? null, score: r > 0 && c.max_dd != null ? r / Math.max(0.05, Math.abs(c.max_dd)) : r <= 0 ? r : null, eligible: beats && c.max_dd != null }; });
 }
 
+// Cup entries that aren't in this race (Jan 1: Distortion is new for Season 1, so the practice run's line-up doesn't have
+// it): the Season 1 bot with its bucket and the day it joins.
+export function joining(s) {
+  const ce = state.summary.cup_entry || {}, s1 = (state.summary.seasons || []).find(x => x.id === ce.season);
+  if (!s1 || s1 === s || s1.id === s.id) return [];
+  const here = new Set(s.competitors.map(c => c.id)), joins = fmtDate(new Date(s1.start)).replace(/, \d{4}$/, "");
+  return Object.entries(ce.roster || {}).filter(([id]) => !here.has(id))
+    .map(([id, bucket]) => ({ ...(s1.competitors.find(c => c.id === id) || {}), bucket, joins })).filter(c => c.name);
+}
 const dot = t => el("i", { class: "team-dot" + (t.i === null ? " hollow" : ""), style: t.i === null ? "" : `background:var(--series-${t.i + 1})`, "aria-hidden": "true" });
 const status = { undeclared: "No buckets declared yet", down: "Scoreboard not read at the last update", pending: "Signed up, no scoreboard yet" };
 
@@ -240,7 +249,9 @@ function cupRow(key, cup, teams, s, started) {
   return el("div", { class: "cg-row", role: "row" }, rowHead(m.title, m.pts, m.how, call, m.emoji), teams.map((t, i) => {
     const lead = win.includes(t.name), pts = m.pts / Math.max(1, win.length);
     if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
-    if (!ent[i].length) return cell(t, false, 0, el("span", { class: "small muted" }, "No bot entered"));
+    // Our entries that join later (Jan 1: Distortion isn't in the practice run): named in our cell, with the day.
+    const later = t.us ? joining(s).filter(c => c.bucket === key).map(c => el("p", { class: "small muted cg-soon" }, `${c.name} joins at the opening bell, ${c.joins}.`)) : [];
+    if (!ent[i].length) return cell(t, false, 0, later.length ? later : el("span", { class: "small muted" }, "No bot entered"));
     return cell(t, lead, pts, el("ul", { class: "cg-bots" }, ent[i].map(e => {
       const v = val(e), label = !started ? "not started" : rm ? (v !== null ? rmv(v) : e.beats_sp ? "no daily curve yet" : "behind S&P 500") : pct(e.r);
       const bar = rm ? el("span", { class: "cb rm" + (v === null ? " out" : ""), role: "img", "aria-label": `${e.bot}: ${label}` },
@@ -249,7 +260,7 @@ function cupRow(key, cup, teams, s, started) {
           el("i", { style: `left:${e.r < 0 ? 50 - Math.abs(e.r) / top * 50 : 50}%;width:${Math.abs(e.r) / top * 50}%;background:var(--series-${t.i + 1})` }));
       return el("li", {}, el("span", { class: "cg-bot" }, e.bot), el("span", { class: "cr-v" + (rm ? "" : e.r > 0.00005 ? " up" : e.r < -0.00005 ? " down" : "") }, label), bar,
         rm && started ? el("span", { class: "cr-sub muted" }, `${pct(e.r)} return, worst drop ${e.max_dd === null ? "not known" : pct(-Math.abs(e.max_dd))}, ${e.beats_sp ? "beats" : "trails"} the S&P 500`) : null);
-    })));
+    })), ...later);
   }));
 }
 function depthRow(cup, teams, s, started) {

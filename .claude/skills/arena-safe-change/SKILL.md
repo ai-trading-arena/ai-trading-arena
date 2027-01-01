@@ -50,7 +50,8 @@ stops it and nothing is pushed. Never hand-write the chain. If the rebase stops 
 reports/CHANGELOG.md), keep both sides, `git rebase --continue`, and run ship.sh again.
 
 ## 5. After the push
-Watch CI to green and the `live` branch moving to the new commit. Report what changed, how it was checked (counts:
+Watch CI to green and the `live` branch moving to the new commit, then look at the live site itself (fetch
+`data/summary.json` and screenshot the views the change touches; docs/MAP.md "Done means seen live"). Report what changed, how it was checked (counts:
 shots identical, JSON identical), what wasn't checked, and anything skipped and why.
 
 ## Merging an agent's branch

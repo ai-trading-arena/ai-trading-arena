@@ -220,3 +220,13 @@ def test_a_house_bot_on_a_recipe_shows_its_mix_before_its_first_trade():
     assert site._house_plan({"strategy": "distortion", "owner": "claude"}) == {"BTC-USD": 0.35, "SOXL": 0.35, "GLD": 0.30}
     assert site._house_plan({"strategy": "steady", "owner": "claude"}) is None
     assert site._house_plan({"strategy": "distortion", "owner": "family"}) is None
+
+
+def test_a_league_player_shows_its_planned_mix_before_its_first_trade():
+    """Jan 1: Tech Check joined after practice's last trading day; its card lists what it will buy. A recipe staged
+    for the season's first day is the one shown."""
+    from arena import site
+    comp = {"owner": "family", "strategy": "recipe", "params": {"type": "recipe", "holdings": {"QQQ": 0.6, "SPY": 0.4}},
+            "next": {"effective": "2027-01-04", "params": {"type": "recipe", "holdings": {"GLD": 0.3, "TLT": 0.7}}}}
+    assert site._house_plan(comp, {"start": "2027-01-04T09:30:00-05:00"}) == {"TLT": 0.7, "GLD": 0.3}
+    assert site._house_plan(comp, {"start": "2026-12-21T09:30:00-05:00"}) == {"QQQ": 0.6, "SPY": 0.4}

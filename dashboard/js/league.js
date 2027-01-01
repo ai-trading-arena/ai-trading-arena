@@ -1,5 +1,5 @@
 /* The League tab (nicknames only). */
-import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, nyDate, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, newForSeason1, nyDate, nyDay, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
 import { compareChart, renderRace, replayDays, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
@@ -90,13 +90,31 @@ function botsCorner(live, players) {
   const rows = bots.map(c => ({ c, r: wk(c, off, wb) })).sort((a, b) => b.r - a.r);
   const bestP = players.filter(c => c.started).map(c => ({ c, r: wk(c, live, pw) })).sort((a, b) => b.r - a.r)[0];
   const span = wb ? "this week" : "so far", diary = state.summary.diary;
+  const soon = newForSeason1(off);   // Season 1 bots not in the practice run (Jan 1: Distortion)
   return el("section", { class: "panel bots-corner" }, el("h3", {}, "🤖 Bots corner"),
     el("p", { class: "muted small" }, `How the AI bots handled the same market ${span}${diary ? `, in their own words from ${fmtDate(diary.date + "T12:00:00")}` : ""}.`),
     bestP ? el("p", { class: "bc-duel" }, "Best bot ", el("b", {}, rows[0].c.name), ` ${pctFine(rows[0].r)} vs best player `, el("b", {}, bestP.c.name), ` ${pctFine(bestP.r)}: `,
       el("b", {}, bestP.r > rows[0].r ? "the family wins this round." : "the bots win this round.")) : null,
     el("ul", { class: "bc-list" }, rows.map(({ c, r }) => el("li", {},
       el("span", { class: "bc-name" }, avatar(c), " ", c.name), el("span", { class: tone(r) }, pctFine(r)),
-      diary && diary.lines && diary.lines[c.id] ? el("span", { class: "bc-say muted" }, `"${diary.lines[c.id]}"`) : null))));
+      diary && diary.lines && diary.lines[c.id] ? el("span", { class: "bc-say muted" }, `"${diary.lines[c.id]}"`) : null)),
+      ...soon.map(c => el("li", { class: "bc-soon" }, el("span", { class: "bc-name" }, avatar(c), " ", c.name),
+        el("span", { class: "muted" }, "new, joins Jan 4")))));
+}
+
+// When a player who hasn't traded yet starts: the next market open, unless this race ends first (Jan 1: Tech Check
+// joined after the practice run's last trading day), then The League's own start.
+function startsText(live) {
+  const closed = (state.summary.market_day || {}).closed || {}, end = new Date(live.end);
+  const d = new Date(); d.setUTCHours(d.getUTCHours() + 1);
+  for (let i = 0; i < 10; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = nyDay(d), wd = new Date(day + "T12:00:00Z").getUTCDay();
+    if (wd === 0 || wd === 6 || closed[day]) continue;
+    if (new Date(day + "T14:30:00Z") > end) break;
+    return "Joins at the next update on a market day";
+  }
+  const lg = state.summary.seasons.find(s => s.mode === "family");
+  return lg ? `First trades when The League starts, ${fmtDate(lg.start)}` : "Joins when the next race starts";
 }
 
 // Standings at a glance (owner, Dec 29): rank, player, return after tax and against the S&P 500, a crown on the leader
@@ -109,12 +127,16 @@ function standings(live, bd, bench, off, bestBot) {
   const lead = rows[0].c, ln = bd.lines.map(daily);
   return el("section", { class: "panel lg-stand" }, el("h2", {}, live.mode === "rehearsal" ? "League practice standings" : "The League standings"),
     el("p", { class: "lg-lead" }, el("b", {}, lead.name), bd.gap < 1 ? ` and ${rows[1].c.name} are level at the top.` : ` leads at ${pctFine(lead.return_pct || 0)} after tax, ${usd(bd.gap)} ahead of ${rows[1].c.name}${bd.lead_n >= 2 ? ` (${bd.lead_n} closes running)` : ""}.`),
-    el("ol", { class: "lg-table" }, rows.map(r => el("li", { class: r.rank === 1 ? "lead" : "" },
+    el("ol", { class: "lg-table" }, [...rows.map(r => el("li", { class: r.rank === 1 ? "lead" : "" },
       el("span", { class: "lg-rk" }, r.rank), el("b", { class: "lg-nm" }, who(r.c), r.rank === 1 ? el("span", { role: "img", "aria-label": "leading" }, " 👑") : null),
       el("span", { class: "lg-ret " + (r.c.return_pct > 0 ? "up" : r.c.return_pct < 0 ? "down" : "") }, pctFine(r.c.return_pct || 0)),
       el("span", { class: "lg-sp muted" }, r.vs_sp == null ? "" : vsSP(r.vs_sp)),
       el("span", { class: "lg-mv " + tone(r.move, 0.5, "muted"), title: "places moved since the previous close" },
-        r.move == null ? "new" : r.move ? Math.abs(r.move) : "=")))),
+        r.move == null ? "new" : r.move ? Math.abs(r.move) : "="))),
+      // Players who haven't traded yet (Jan 1: Tech Check joined after practice's last trading day): listed, unranked.
+      ...live.competitors.filter(c => !c.benchmark && !rows.some(r => r.id === c.id)).map(c => el("li", { class: "waiting" },
+        el("span", { class: "lg-rk muted" }, "·"), el("b", { class: "lg-nm" }, who(c)),
+        el("span", { class: "lg-wait muted" }, live.mode === "rehearsal" ? "Starts with The League on Jan 4" : "Waiting for its first trade")))]),
     ln.length ? el("p", { class: "lg-quip" }, "🎙️ ", ln[0]) : null,
     ln.length > 1 ? el("ul", { class: "lg-since" }, el("li", { class: "muted" }, bd.prev ? `Since the ${fmtWDay(bd.prev + "T12:00:00")} close:` : "Lately:"), ln.slice(1).map(t => el("li", {}, t))) : null,
     el("p", { class: "muted small" }, `Bars to beat: S&P 500 ${bench && bench.started ? pct(bench.return_pct) : "not started"} · best AI bot${off && off.mode === "rehearsal" ? " (practice)" : ""} `,
@@ -128,10 +150,14 @@ function crowns(live, bd) {
       el("span", { class: "lg-win" }, "👑 ", k.ids.map(i => by[i] ? who(by[i]) : i).join(" & ")), el("span", {}, k.text), el("span", { class: "muted small" }, k.how))))) : null;
 }
 // What they changed (owner, Dec 29): the latest recipe change and how it has gone since, against the S&P 500.
-function changeLine(ch) {
+// Short, not both recipes read back in full (owner, Jan 1: it swamped the card): the player's one-line style for a
+// switch that's coming, else the new recipe's first sentence.
+const firstSentence = t => { const s = recipeWords(t || ""); const i = s.search(/\.\s/); return i > 0 ? s.slice(0, i + 1) : s; };
+function changeLine(ch, pr = {}) {
   if (!ch) return null;
   const on = fmtDate(ch.effective + "T12:00:00");
-  return el("p", { class: "fam-change" }, el("b", {}, ch.since == null ? `🔁 Switching on ${on}: ` : `🔁 Changed ${on}: `), recipeWords(ch.words) || "a new recipe", ch.was ? el("span", { class: "muted" }, ` Was: ${recipeWords(ch.was)}`) : "",
+  return el("p", { class: "fam-change" }, el("b", {}, ch.since == null ? `🔁 Switching on ${on}: ` : `🔁 Changed ${on}: `),
+    (ch.since == null && pr.style) || firstSentence(ch.words) || "a new recipe",
     ch.since == null ? "" : [" Since then ", el("span", { class: tone(ch.since) }, pctFine(ch.since)), ch.sp == null ? "" : ` vs the S&P 500's ${pctFine(ch.sp)}`, "."]);
 }
 
@@ -281,16 +307,19 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
     el("div", { class: "fam-score" }, el("div", { class: "value" }, usd(c.after_tax)),
       c.started ? el("div", { class: "chg " + tone(c.return_pct || 0, 0.00005, "flat") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
-        : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : "Joins at the next update (within 15 minutes on a market day)")),
+        : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : startsText(live))),
     pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
-    changeLine(bd && bd.changes[c.id]),
+    changeLine(bd && bd.changes[c.id], pr),
     heatStrip(all, name),
     held.length ? el("ul", { class: "fam-holdings", "aria-label": "What it owns now" }, held.map(p => {
       const g = sinceBought(p);
       return el("li", {}, el("span", { class: "h-name" }, name(p.sym), p.short ? el("span", { class: "muted" }, " (short)") : null),
         el("span", { class: "h-w" }, `${Math.round(Math.abs(p.weight) * 100)}%`),
         el("span", { class: "h-g " + (g == null ? "flat" : tone(g, 0.0005, "flat")), title: "since it was bought" }, g == null ? "" : pct(g)));
-    })) : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
+    })) : c.plan ? el("ul", { class: "fam-holdings plan", "aria-label": "What it will buy" }, Object.entries(c.plan).slice(0, 8).map(([s, w]) =>
+      el("li", {}, el("span", { class: "h-name" }, name(s)), el("span", { class: "h-w" }, `${Math.round(w * 100)}%`), el("span", { class: "h-g flat" }, ""))))
+      : c.recipe ? el("p", { class: "small" }, recipeWords(c.recipe)) : null,
+    !held.length && c.plan && Object.keys(c.plan).length > 8 ? el("p", { class: "muted small" }, `+${Object.keys(c.plan).length - 8} more`) : null,
     all.length > held.length ? el("p", { class: "muted small" }, `+${all.length - held.length} more`) : null,
     tier2Lines(c),
     pr.rule ? el("p", { class: "fam-rule" }, el("b", {}, (pr.rule.name || "Rule") + ": "), pr.rule.text) : null,

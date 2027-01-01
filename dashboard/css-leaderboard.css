@@ -68,7 +68,21 @@
 .cards.grouped > .cards-h { flex: 1 0 100%; }
 .cgroup { flex: var(--n) 1 calc(var(--n) * 196px); min-width: 0; display: grid; gap: 2px; align-content: start; }
 .cgroup h3 { margin: 0; font-size: 15px; } .cgroup > p { margin: 0 0 6px; min-height: 2.9em; }
-.cgroup-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 10px; }
+.cgroup-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+/* Cup cards (owner, Jan 1: "uneven and messy"): each card a top-aligned column, every card in a row the same height,
+   one-line names and taglines, diary quotes at most three lines, and the mini chart on the card's bottom edge. A card
+   is a <button>, which centres its content unless told otherwise. */
+@media (min-width: 601px) {
+  .cards.grouped { align-items: stretch; }
+  .cgroup { flex-basis: calc(var(--n) * 222px); grid-template-rows: auto auto 1fr; }
+  .cgroup-cards { align-items: stretch; }
+  .cards.grouped .card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+  .cards.grouped .card .name { flex-wrap: nowrap; padding-right: 0; min-width: 0; }
+  .cards.grouped .card .nm, .cards.grouped .card .tagline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .cards.grouped .card .diary { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cards.grouped .card .spark { margin-top: auto; padding-top: 8px; }
+  .cards.grouped .card.soon { justify-content: flex-start; }
+}
 .vs-rival { margin-top: 4px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .goal.quiet { font-size: 11px; margin-top: 4px; }
 @media (max-width: 600px) {

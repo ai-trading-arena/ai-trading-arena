@@ -20,7 +20,9 @@ def test_dashboard_code_budget():
     packed = sum(len(gzip.compress(f.read_bytes(), 9)) for f in code)
     # Dec 29: 90 to 95 KB compressed for the owner-requested Championship Cup Leaderboard (js/cup.js: scoreboard, team x
     # cup grid, commentary lines), after trimming what it replaced.
-    assert packed < 95 * KB, f"dashboard code is {packed // KB} KB compressed, over the 95 KB budget"
+    # Jan 1, 2027: 95 to 100 KB for the owner's review fixes (every Season 1 bot and League player in every view,
+    # planned mixes on cards, even cup cards), after folding the duplicate helpers together.
+    assert packed < 100 * KB, f"dashboard code is {packed // KB} KB compressed, over the 100 KB budget"
     assert total < 300 * KB, f"dashboard code is {total // KB} KB raw, over the 300 KB ceiling"
     assert (ROOT / "dashboard" / "style.css").stat().st_size < 60 * KB
 

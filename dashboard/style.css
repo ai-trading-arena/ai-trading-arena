@@ -689,6 +689,7 @@ details.allhist > div { margin-top: 12px; }
 .lg-rk { font-weight: 800; font-size: 20px; text-align: center; } .lg-nm { overflow-wrap: anywhere; }
 .lg-ret { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; } .lg-sp { font-size: 15px; text-align: right; }
 .lg-mv { font-weight: 800; text-align: right; font-size: 16px; }
+.lg-table li.waiting .lg-wait { grid-column: 3 / -1; text-align: right; font-size: 15px; }
 .lg-quip { font-size: 17px; font-weight: 700; margin: 12px 0 6px; text-wrap: balance; }
 .lg-since { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 16px; }
 .lg-crowns ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }

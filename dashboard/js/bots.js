@@ -91,8 +91,11 @@ const hourET = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 export const fmtSetting = (k, v) => SETTING_NAMES[k] ? [SETTING_NAMES[k][0], String(SETTING_NAMES[k][1](v))] : null;
 
 export async function renderBots() {
-  const s = ["official", "rehearsal"].includes(state.season.mode) ? state.season : state.summary.seasons.find(x => x.mode === "official");
-  const bots = s.competitors;
+  let s = ["official", "rehearsal"].includes(state.season.mode) ? state.season : state.summary.seasons.find(x => x.mode === "official");
+  // Season 1 bots that aren't in the practice run (Jan 1: Distortion) get a pill and a page too.
+  const s1 = state.summary.seasons.find(x => x.mode === "official");
+  const extra = s1 && s1.id !== s.id ? s1.competitors.filter(x => !s.competitors.some(y => y.id === x.id)) : [];
+  const bots = [...s.competitors, ...extra];
   state.botPick = state.botPick && bots.some(c => c.id === state.botPick) ? state.botPick : bots[0].id;
   document.getElementById("bot-pick").replaceChildren(...bots.map(c => el("button", { class: "pill" + (c.id === state.botPick ? " on" : ""), role: "tab",
     "aria-selected": c.id === state.botPick, onclick: () => { state.botPick = c.id; setHash(c.id); renderBots(); } }, avatar(c), c.name.replace(" (buy & hold)", ""))));
@@ -100,6 +103,7 @@ export async function renderBots() {
   const pickRow = document.getElementById("bot-pick"), on = pickRow.querySelector(".on");
   if (on) pickRow.scrollLeft = on.offsetLeft - pickRow.offsetLeft - (pickRow.clientWidth - on.offsetWidth) / 2;
   const c = bots.find(x => x.id === state.botPick), info = (state.summary.bots || {})[c.id] || {}, ch = info.charter || {}, notes = info.notes || {};
+  if (extra.includes(c)) s = s1;
   const key_ = s.id + "/" + c.id;
   if (c.started && !state.details[key_]) {
     try { state.details[key_] = await getJSON(`data/${c.detail || key_ + ".json"}`); } catch { state.details[key_] = { curve: [], trades: [], holdings: [] }; }

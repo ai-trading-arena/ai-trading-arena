@@ -207,10 +207,16 @@ def _league_profile(cid: str) -> dict | None:
     return out if any(out.values()) else None
 
 
-def _house_plan(comp: dict) -> dict | None:
-    """A house bot that trades a fixed mix (Distortion, Jan 1): the mix it will buy, biggest first, shown on its page
-    before its first trade. None for every other bot."""
-    p = config.strategies().get(comp["strategy"]) if comp.get("owner") == "claude" else None
+def _house_plan(comp: dict, season: dict | None = None) -> dict | None:
+    """A house bot that trades a fixed mix (Distortion, Jan 1), or a League player before its first trade (Tech Check,
+    Jan 1): the mix it will buy, biggest first, for its card. A League recipe staged for the season's first day counts.
+    None for every other bot."""
+    if comp.get("owner") == "family":
+        nxt = comp.get("next") if isinstance(comp.get("next"), dict) else {}
+        first = str((season or {}).get("start") or "")[:10]
+        p = nxt.get("params") if nxt.get("params") and str(nxt.get("effective", "9999")) <= first else comp.get("params")
+    else:
+        p = config.strategies().get(comp["strategy"]) if comp.get("owner") == "claude" else None
     if not (isinstance(p, dict) and p.get("type") == "recipe" and isinstance(p.get("holdings"), dict)):
         return None
     legs = [(k, float(w)) for k, w in p["holdings"].items() if isinstance(w, (int, float)) and w > 0]
@@ -238,7 +244,7 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:
         start = season["starting_cash"]
-        plan = _house_plan(comp)
+        plan = _house_plan(comp, season)
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False,
                 **({"plan": plan} if plan else {})}, {}
     if comp.get("owner") == "family":

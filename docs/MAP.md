@@ -45,6 +45,22 @@ backlog worker).
 | Osprey's scoreboard | Bots, values, buckets, daily curves | Same; sign-up buckets in `config/rivals.json` as a fallback |
 | Yahoo, Alpaca, SEC, Kalshi, Fed/CPI calendars | Prices, quotes, insider buys, prediction markets, event dates | Data fetchers in `scripts/` and `arena/` (read-only) |
 
+## On the site: where every bot and player appears
+Check all of these after adding, renaming or re-bucketing a bot or a player (owner, Jan 1). `scripts/ui_smoke.py`
+fails if a Season 1 bot is missing from the cup cards, the race, the bot picker or the Bots corner, or a League player
+from the standings.
+- **Leaderboard:** the Cup scoreboard and cup grid (our cell per cup), "Opus Capital's bots, by cup" cards and the "not
+  in the cup" list, the value chart and its legend, the race (lanes), latest moves (filter chips), Bot of the week and
+  the award race (results only), the daily report text.
+- **Bots tab:** the bot picker and each bot's page (Insights box, holdings or planned mix, backtest, change log).
+- **The League tab:** the standings (players who haven't traded yet listed, unranked), player cards (profile intro,
+  labels, rule, latest, planned mix), the race replay, the Bots corner, category crowns, "This week in The League".
+- **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
+  backtest and odds).
+- **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card.
+- **Private:** the war room, The League page (roster, `BOTS` picks list, family message), the cup declaration draft.
+During the practice run, a Season 1 bot that isn't in it shows as "joins Jan 4" everywhere above.
+
 ## When X changes, update all of these
 
 | Change | Every place it must reach |

@@ -1,6 +1,6 @@
 /* Charts: sparklines, the main value chart, the race track, odds histograms, drawdown, head-to-head,
    a bot's value chart and its holdings donut. */
-import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why, table } from "./ui.js";
+import { SEG, avatar, chartW, color, colorOf, el, fmtDT, fmtDate, fmtWDay, getJSON, isBuy, isContext, isPayout, isFocus, key, laneK, markOf, newForSeason1, nyDate, nyDay, optShort, ownColor, ownMark, pct, pctFine, shape, state, svg, symInfo, usd, usdK, why, table } from "./ui.js";
 import { openQuick, renderCards } from "./leaderboard.js";
 // An SVG path through [x, y] points, scaled by X and Y: "M x y L x y ...".
 const pathD = (pts, X, Y) => pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
@@ -29,7 +29,8 @@ export function drawCurve() {
   const named = series.filter(s => !isContext(s.c)), ctx = series.length - named.length;
   document.getElementById("legend").replaceChildren(...named.map(s =>
     el("button", { class: "leg" + (isFocus(s.c) ? " on" : ""), "aria-pressed": isFocus(s.c), title: "Tap to focus on this line", onclick: () => setHighlight(isFocus(s.c) ? "" : s.c.id) }, key(s.c, true), s.name)),
-    ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (tap the chart, or pick one in Focus on)`) : null].filter(Boolean));
+    ...[ctx ? el("span", { class: "leg muted" }, el("span", { class: "swatch", style: "background:var(--series-ctx)" }), `${ctx} other${ctx > 1 ? "s" : ""} in gray (tap the chart, or pick one in Focus on)`) : null].filter(Boolean),
+    ...newForSeason1(state.season).map(c => el("span", { class: "leg muted" }, key(c, true), `${c.name} (joins Jan 4)`)));
   if (!series.length || series.every(s => s.points.length < 2)) {
     box.classList.add("is-empty");
     box.replaceChildren(el("p", { class: "empty" }, state.season.status === "upcoming" ? "The chart fills in once trading starts." : "Waiting for more data points."));
@@ -217,7 +218,7 @@ export function renderRace(s = state.season, box = document.getElementById("race
   const vs = !!bench && !s.competitors.some(c => !c.benchmark && !c.pending && c.goal);
   const drawLanes = day => {
     const spV = bench ? valueOn(bench, day, s) : start;
-    const lanes = [...s.competitors].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
+    const lanes = [...s.competitors, ...newForSeason1(s)].sort((a, b) => !!a.pending - !!b.pending || valueOn(b, day, s) - valueOn(a, day, s));
     const vals = lanes.map(c => valueOn(c, day, s));
     // One scale for every lane (owner, Dec 28: the dots weren't in proportion): the middle is the $100,000 start, a dot
     // sits at its gain or loss since then, and each lane's gray tick is the S&P 500 over that player's own days.

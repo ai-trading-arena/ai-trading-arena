@@ -86,6 +86,31 @@ LAYOUT = """(sel) => {
 }"""
 
 
+def roster_problems(page, tab: str) -> list[str]:
+    """Every bot and player is listed where people look for them (owner, Jan 1: Distortion was missing from the Bots
+    tab, the cup and the Bots corner, and Tech Check from the League standings, after they were added). Names come
+    from the site's own summary.json, so a new bot or player is checked without editing this test."""
+    js = r"""async ([tab]) => {
+      const sum = await fetch("data/summary.json").then(r => r.json()).catch(() => ({}));
+      const seasons = sum.seasons || [];
+      const s1 = seasons.find(s => s.mode === "official"), lg = seasons.find(s => s.mode === "family");
+      const bots = s1 ? s1.competitors.filter(c => !c.benchmark && !c.pending).map(c => c.name) : [];
+      const players = lg ? lg.competitors.filter(c => !c.benchmark).map(c => c.name) : [];
+      const txt = sel => [...document.querySelectorAll(sel)].map(e => e.innerText).join("\n");
+      const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#race", bots, "the race"]]
+        : tab === "bots" ? [["#bot-pick", bots, "the bot picker"]]
+        : tab === "family" ? [[".lg-stand", players, "the League standings"], [".bots-corner", bots, "the Bots corner"]] : [];
+      const out = [];
+      for (const [sel, names, where] of need) {
+        if (!document.querySelector(sel)) continue;
+        const t = txt(sel), miss = names.filter(n => !t.includes(n));
+        if (miss.length) out.push(`${where} is missing ${miss.join(", ")}`);
+      }
+      return out;
+    }"""
+    return page.evaluate(js, [tab])
+
+
 def league_player_popup_problems(page) -> list[str]:
     """Clicking a League player opens that player's quick view (their portfolio, not a bot's empty template), and its
     button lands on the player's own card on the League tab (Dec 26: it opened Moonshot's profile)."""
@@ -451,6 +476,8 @@ def main(out_dir: str = "out/ui") -> int:
                                             + (f" (shows '{bad.group(1)}')" if bad else f" ({len(text)} chars)"))
                         if season:
                             page.screenshot(path=str(out / f"{name}-{scheme}-{tab}.png"), full_page=(name == "desktop"))
+                        if not season:
+                            problems += [f"{name}/{scheme}/{tab}: {x}" for x in roster_problems(page, tab)]
                         if tab == "family" and not season:
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_player_popup_problems(page)]

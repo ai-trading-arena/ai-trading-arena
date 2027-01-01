@@ -1,9 +1,9 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
-import { tone, NY, REASONS, avatar, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, tier2Lines, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
+import { tone, NY, REASONS, avatar, newForSeason1, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, tier2Lines, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
 import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
-import { CUPS, cupFor, cupKey, cupSeason, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
+import { CUPS, cupFor, cupKey, cupSeason, joining, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
 export function renderIntro() {
   const box = document.getElementById("intro");
@@ -131,7 +131,7 @@ export function renderCards() {
     const rb = grouped && c.bucket ? rivalBest(c, data, s) : null, gap = rb ? c.after_tax - rb.e.at : 0;
     return el("button", { class: "card" + (c.id === state.highlight ? " hl" : ""), onclick: () => { setHighlight(c.id === state.highlight ? "" : c.id); openQuick(c); } },
       c.started && !grouped ? el("span", { class: "rank" }, "#" + (i + 1)) : null,
-      el("div", { class: "name" }, key(c), avatar(c), shortName(c)),
+      el("div", { class: "name" }, key(c), avatar(c), el("span", { class: "nm" }, shortName(c))),
       persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
       el("div", { class: "value" }, usd(c.after_tax)),
       el("div", { class: "chg " + tone(c.return_pct || 0, 0.00005, "flat") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
@@ -149,10 +149,14 @@ export function renderCards() {
   box.classList.toggle("grouped", grouped);
   if (!grouped) return box.replaceChildren(...comps.map(card), ...pendingCards);
   // The cup's line-up (Dec 29): our bots by the cup they race in, then the house bots, then the yardstick.
-  const cup = cupFor(data, s), groups = [];
+  const cup = cupFor(data, s), groups = [], soon = joining(s);
   for (const k of ["moonshot", "real_money", "active_alpha", "prediction"]) {
-    const list = comps.filter(c => !c.benchmark && c.bucket && cupKey(c, cup) === k);
-    if (list.length) groups.push([`${CUPS[k].emoji} ${CUPS[k].title} (${CUPS[k].pts} pt${CUPS[k].pts > 1 ? "s" : ""})`, "Racing in it. " + CUPS[k].how, list]);
+    const list = comps.filter(c => !c.benchmark && c.bucket && cupKey(c, cup) === k), later = soon.filter(c => c.bucket === k);
+    if (list.length || later.length) groups.push([`${CUPS[k].emoji} ${CUPS[k].title} (${CUPS[k].pts} pt${CUPS[k].pts > 1 ? "s" : ""})`, "Racing in it. " + CUPS[k].how, list,
+      later.map(c => el("div", { class: "card pending soon" }, el("div", { class: "name" }, key(c), avatar(c), el("span", { class: "nm" }, shortName(c))),
+        persona(c) ? el("div", { class: "tagline muted" }, persona(c).tagline) : null,
+        el("div", { class: "chips" }, el("span", { class: "chip" }, `Joins at the opening bell, ${c.joins}`)),
+        el("p", { class: "muted pend" }, "New for Season 1, so it isn't in the practice run.")))]);
   }
   const team = state.summary.team_name || "Our team";
   // House bots and the yardstick (owner, Dec 29: keep them compact): one line each, below the cup groups.
@@ -513,7 +517,9 @@ export function renderMoves() {
   try { pick = sessionStorage.getItem(MOVES_KEY) || ""; } catch { /* private mode */ }
   if (!byId[pick] || !byId[pick].started) pick = "";
   const all = seasonMoves(season), list = pick ? all.filter(x => x.bot === pick) : all;
-  if (!all.length) return box.replaceChildren(el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."));
+  const soon = newForSeason1(season), soonNote = soon.length ? el("p", { class: "small muted moves-soon" }, soon.map(c => c.name).join(", "),
+    ` join${soon.length > 1 ? "" : "s"} at the opening bell on Jan 4: ${soon.length > 1 ? "their" : "its"} first moves show up here then.`) : null;
+  if (!all.length) return box.replaceChildren(...[el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."), soonNote].filter(Boolean));
   const choose = id => { try { sessionStorage.setItem(MOVES_KEY, id); } catch { /* ignore */ } state.movesDays = 0; renderMoves(); };
   const count = id => all.filter(x => x.bot === id).length;
   const chips = el("div", { class: "moves-pick", role: "group", "aria-label": "Show moves by" },
@@ -548,7 +554,7 @@ export function renderMoves() {
   }
   const older = days.length > shown.length ? el("button", { class: "pill moves-older", onclick: () => { state.movesDays = (state.movesDays || 0) + 5; renderMoves(); } }, `Show older days (${days.length - shown.length} more)`) : null;
   const c = pick && byId[pick];
-  box.replaceChildren(...[chips,
+  box.replaceChildren(...[chips, soonNote,
     c ? el("p", { class: "small" }, el("button", { class: "linkbtn", onclick: () => feedOpen(c) }, `See ${shortName(c)}'s full profile →`)) : null,
     el("div", { class: "moves-list", tabindex: "0", "aria-label": "Latest moves list" }, ul, older)].filter(Boolean));
   const on = chips.querySelector(".on");

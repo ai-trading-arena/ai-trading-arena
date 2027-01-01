@@ -313,3 +313,13 @@ const qtyText = q => (+q).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export const symInfo = s => (state.summary.symbols || {})[s];
 export const SEG = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];
+
+// Season 1 bots that aren't in the practice run (Jan 1: Distortion), for the practice views: the race, the chart
+// legend, latest moves. Marked pending, with the day they join. Empty for any other race.
+export function newForSeason1(s) {
+  if (!s || s.mode !== "rehearsal" || String(s.id).startsWith("family")) return [];
+  const s1 = (state.summary.seasons || []).find(x => x.mode === "official");
+  if (!s1) return [];
+  return s1.competitors.filter(c => !c.benchmark && !c.pending && !s.competitors.some(x => x.id === c.id))
+    .map(c => ({ ...c, started: false, pending: `New for Season 1: joins at the opening bell, ${fmtDate(s1.start)}` }));
+}

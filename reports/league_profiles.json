@@ -329,14 +329,34 @@
       }
     },
     "p09": {
-      "style": "Four 4-month calls (chips, the Nasdaq-100, gold, long bonds) on a T-bill and bond cushion",
-      "intro": null,
-      "latest": null,
+      "style": "Three 4-month call spreads (chips, the Nasdaq-100, gold) on top of 2x Nasdaq, energy, long bonds and T-bills",
+      "intro": [
+        "📐 **Introducing: CONVEXITY CURVE** 📐",
+        "*Small premiums. Curved payoffs.*",
+        "",
+        "Most players buy stocks. Convexity Curve buys *shapes*: bets that bend upward when a market rallies and can only lose what they cost. 📈",
+        "",
+        "**The Lineup:**",
+        "💽 **25% Chip spread:** a call on chip makers (SMH), with a ceiling 20% above today",
+        "⚡ **15% Nasdaq spread:** the same trick on the Nasdaq-100",
+        "🥇 **10% Gold spread:** a shiny hedge with a lid on it",
+        "🚀 **15% QLD:** 2x Nasdaq-100 for extra lift",
+        "🛢️ **15% Energy:** oil and gas, for the days tech takes a nap",
+        "🏦 **10% Long bonds** and 🛡️ **10% T-bills:** the cushion",
+        "",
+        "**House rule:** every spread's worst case is what it paid. The curve does the rest. 📐",
+        "",
+        "Everyone else: your portfolios are straight lines. Enjoy them."
+      ],
+      "latest": {
+        "date": "2027-01-01",
+        "text": "Practice ran the old four-call recipe. The spread version switches on at the opening bell on Jan 4."
+      },
       "emblem": "📐",
       "tagline": "Small premiums, curved payoffs.",
       "rule": {
         "name": "The Curve",
-        "text": "About 40% in call options that win big if their market rallies and can only lose what they cost; the rest waits in T-bills and long bonds. Options roll at expiry."
+        "text": "Each call spread can only lose what it paid and can win up to its cap; spreads roll to new ones at expiry. The rest holds 2x Nasdaq, energy, long bonds and T-bills, no rebalancing."
       },
       "signoff": "Stay convex. 📐",
       "labels": {
@@ -351,8 +371,27 @@
     },
     "p10": {
       "style": "A Nasdaq-100 core with a 3x boost, a dozen AI and chip leaders, and a dash of Bitcoin",
-      "intro": null,
-      "latest": null,
+      "intro": [
+        "✅ **TECH CHECK has entered The League.** ✅",
+        "*Checking every tech box, twice.*",
+        "",
+        "**The Stack:**",
+        "⚡ **30% Nasdaq-100:** the whole tech party in one fund",
+        "🚀 **25% 3x Nasdaq:** the turbo button",
+        "💽 **Nvidia**, 📡 **Broadcom**, 🏭 **TSMC:** the chip kings",
+        "🪟 Microsoft, 👥 Meta, 🔎 Alphabet, 📦 Amazon: the cloud giants",
+        "🤖 **4% Anthropic:** the newest name on the Nasdaq (yes, the company that makes Claude)",
+        "⚙️ Lam Research, 🔌 Marvell, 🗄️ Oracle, 🛡️ CrowdStrike: the picks and shovels",
+        "₿ **5% Bitcoin:** a little spice",
+        "",
+        "**House rule: The Drift Check.** If anything wanders more than 5 points from its share, it gets pulled back in line. A little borrowed money (7%) for extra push.",
+        "",
+        "Everyone else: when did you last check your tech? ✅"
+      ],
+      "latest": {
+        "date": "2027-01-01",
+        "text": "Joined on New Year's Day, after practice's last trading day. First trades at the opening bell on Jan 4."
+      },
       "emblem": "✅",
       "tagline": "Checking every tech box.",
       "rule": {
