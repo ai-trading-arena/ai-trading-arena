@@ -1,12 +1,13 @@
 {
   "_doc": "Claude's Pick: the portfolio Claude chooses by judgment. The nightly Claude session rewrites this file (skill arena-pick); the trading tick only executes it. Rules: symbols from config/universe.json, weights 0 to max_weight each, total 100% or less (rest is cash), no options. If the file is invalid or more than 5 days old, the bot keeps what it holds (on its very first day, with nothing held, it buys SPY).",
-  "as_of": "2026-12-30",
-  "reasoning": "Stocks fell almost 1% today, and my mix is still up a little, ahead of the S&P 500, because a quarter of it sits safely in T-bills. Tomorrow is the last practice day, so I'm keeping the same mix and seeing how it finishes. The risk I'm watching is year-end selling, which hit utilities and tech today.",
+  "as_of": "2026-12-31",
+  "reasoning": "Season 1 starts fresh on Monday, and the market is still below its long-term trend line, down about 5% in three months, with tech weakest of all. So I'm starting careful: a quarter in health care, some of the whole market, and three steady companies people buy from in good times and bad (Coca-Cola, Costco and McDonald's), plus a quarter in T-bills. The risk I'm watching is a fast rebound in tech, which this mix would mostly miss.",
   "targets": {
-    "SPY": 0.3,
-    "QQQ": 0.15,
-    "XLV": 0.15,
-    "XLU": 0.15,
+    "XLV": 0.25,
+    "SPY": 0.2,
+    "KO": 0.1,
+    "COST": 0.1,
+    "MCD": 0.1,
     "BIL": 0.25
   },
   "history": [
@@ -119,6 +120,17 @@
         "BIL": 0.25
       },
       "reasoning": "Stocks slipped again today, and my mix is up 0.7%, a little ahead of the S&P 500 thanks to health care holding firm. With two practice days left and nothing new in the market, I'm keeping the same mix instead of paying to trade. The risk I'm watching is tech and gold, which both fell today."
+    },
+    {
+      "as_of": "2026-12-30",
+      "targets": {
+        "SPY": 0.3,
+        "QQQ": 0.15,
+        "XLV": 0.15,
+        "XLU": 0.15,
+        "BIL": 0.25
+      },
+      "reasoning": "Stocks fell almost 1% today, and my mix is still up a little, ahead of the S&P 500, because a quarter of it sits safely in T-bills. Tomorrow is the last practice day, so I'm keeping the same mix and seeing how it finishes. The risk I'm watching is year-end selling, which hit utilities and tech today."
     }
   ]
 }
