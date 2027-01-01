@@ -73,7 +73,13 @@ class History:
                 self.upto[f] = i + len(new)
 
     def close(self, sym: str, day: date) -> float:
-        return next(c for d, _, c in self.rows[self.root / f"{sym.replace('^', '_')}.csv"] if d == day)
+        f = self.root / f"{sym.replace('^', '_')}.csv"
+        made = [c for d, _, c in self.rows[f] if d == day]
+        if made:
+            return made[0]
+        # A real close the history already had before the made-up days began (Jan 1: the nightly saved Dec 31's).
+        real = pd.read_csv(f, index_col=0)["Close"]
+        return float(real[day.isoformat()])
 
     def last_close(self, sym: str) -> float | None:
         f = self.root / f"{sym.replace('^', '_')}.csv"

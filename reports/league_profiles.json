@@ -348,6 +348,35 @@
         "QLD": "🚀 2x Nasdaq-100",
         "XLE": "🛢️ Energy"
       }
+    },
+    "p10": {
+      "style": "A Nasdaq-100 core with a 3x boost, a dozen AI and chip leaders, and a dash of Bitcoin",
+      "intro": null,
+      "latest": null,
+      "emblem": "✅",
+      "tagline": "Checking every tech box.",
+      "rule": {
+        "name": "The Drift Check",
+        "text": "When any holding drifts more than 5 points from its share, it trades back. About 7% of the account is borrowed."
+      },
+      "signoff": "Tech checked. ✅",
+      "labels": {
+        "QQQM": "⚡ Nasdaq-100",
+        "TQQQ": "🚀 3x Nasdaq-100",
+        "NVDA": "💽 Nvidia",
+        "BTC-USD": "₿ Bitcoin",
+        "ANT": "🤖 Anthropic",
+        "AVGO": "📡 Broadcom",
+        "TSM": "🏭 TSMC",
+        "MSFT": "🪟 Microsoft",
+        "META": "👥 Meta",
+        "GOOGL": "🔎 Alphabet",
+        "AMZN": "📦 Amazon",
+        "LRCX": "⚙️ Lam Research",
+        "MRVL": "🔌 Marvell",
+        "ORCL": "🗄️ Oracle",
+        "CRWD": "🛡️ CrowdStrike"
+      }
     }
   },
   "rivalries": [
