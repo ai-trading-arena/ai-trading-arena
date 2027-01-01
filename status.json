@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-01T06:51:23-05:00",
+ "generated": "2027-01-01T07:21:23-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-31T22:21:09-05:00",
  "summary": "Website: data/summary.json is 147 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
@@ -9,11 +9,11 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Fri 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2027-01-01T08:44-05:00",
- "stale_fail_after": "2027-01-01T10:37-05:00",
+ "stale_warn_after": "2027-01-01T09:14-05:00",
+ "stale_fail_after": "2027-01-01T11:07-05:00",
  "needs_owner": false,
- "code": "797f4e88897d",
- "content": "797f4e88897d",
+ "code": "f631aaef6c5b",
+ "content": "f631aaef6c5b",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -55,7 +55,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 797f4e8, the newest commit that passed CI.",
+   "text": "Release: the bots run f631aae, the newest commit that passed CI.",
    "since": "2026-12-31T18:50:57-05:00",
    "needs_owner": false
   }
