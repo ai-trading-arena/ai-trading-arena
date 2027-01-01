@@ -160,3 +160,5 @@
 {"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNFLTOTAL-27JAN03PHISF-40:yes","qty":25627,"price":0.48,"fees":447.76,"reason":"bold play","title":"Full Game: over 39.5 points scored? (Over 39.5 points)"}
 {"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNFLGAME-27JAN03PITTEN-TEN:yes","qty":15718,"price":0.44,"fees":271.11,"reason":"bold play","title":"Tennessee wins"}
 {"time":"2027-01-01T10:06:01-05:00","side":"buy","sym":"KXNCAAFGAME-27JAN02OKLAWIS-OKLA:no","qty":3974,"price":0.48,"fees":69.44,"reason":"bold play","title":"Oklahoma wins"}
+{"time":"2027-01-01T10:36:28-05:00","side":"settle","sym":"KXITFMATCH-27JAN01OMASAH-OMA:no","qty":80737,"price":1.0,"fees":0.0,"gain":46267.71,"reason":"settled: won","title":"Amir Omarkhanov wins"}
+{"time":"2027-01-01T10:36:28-05:00","side":"buy","sym":"KXITFDOUBLES-27JAN01KNAZICMAUNGI-MAUNGI:yes","qty":8998,"price":0.38,"fees":148.4,"reason":"bold play","title":"Hugo Maurice / Pierre Ngijol Carre wins"}
