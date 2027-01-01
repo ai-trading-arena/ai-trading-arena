@@ -97,7 +97,7 @@ def roster_problems(page, tab: str) -> list[str]:
       const bots = s1 ? s1.competitors.filter(c => !c.benchmark && !c.pending).map(c => c.name) : [];
       const players = lg ? lg.competitors.filter(c => !c.benchmark).map(c => c.name) : [];
       const txt = sel => [...document.querySelectorAll(sel)].map(e => e.innerText).join("\n");
-      const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#race", bots, "the race"]]
+      const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#legend", bots, "the value chart legend"]]
         : tab === "bots" ? [["#bot-pick", bots, "the bot picker"]]
         : tab === "family" ? [[".lg-stand", players, "the League standings"], [".bots-corner", bots, "the Bots corner"]] : [];
       const out = [];
@@ -139,17 +139,16 @@ def league_player_popup_problems(page) -> list[str]:
 
 
 def league_replay_problems(page) -> list[str]:
-    """The League race replays the League's own days: rewound to its first day, the players show that day's values,
-    not a flat $100,000 each (which is what reading the bots' season instead of the League's looked like)."""
-    sel = "#tab-family .replay input"
-    if not page.locator(sel).count():
+    """The League's money chart (Jan 1, in place of the race replay) draws the League's own players: a line each and
+    a legend entry each, not the bots' season."""
+    if not page.locator("#tab-family .lg-value:not([hidden])").count():
         return []
-    page.eval_on_selector(sel, "e => { e.value = 0; e.dispatchEvent(new Event('input')); }")
-    labels = page.eval_on_selector_all("#tab-family .lane:not(.pending)", "es => es.map(e => e.getAttribute('aria-label'))")
-    page.eval_on_selector(sel, "e => { e.value = e.max; e.dispatchEvent(new Event('input')); }")
-    players = [x for x in labels if not x.startswith("S&P 500")]
-    if players and all(x.endswith(": $100,000 after tax") for x in players):
-        return ["League replay shows every player at $100,000 on its first day (wrong season's dates)"]
+    lines = page.eval_on_selector_all("#tab-family .lg-chart svg path[stroke]", "es => es.length")
+    legend = page.eval_on_selector_all("#tab-family .lg-legend .leg", "es => es.map(e => e.innerText)")
+    if lines < 2 or len(legend) < 2:
+        return [f"League money chart drew {lines} lines and {len(legend)} legend entries"]
+    if not any("S&P 500" in x for x in legend):
+        return ["League money chart legend is missing the S&P 500"]
     return []
 
 

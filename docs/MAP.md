@@ -47,14 +47,18 @@ backlog worker).
 
 ## On the site: where every bot and player appears
 Check all of these after adding, renaming or re-bucketing a bot or a player (owner, Jan 1). `scripts/ui_smoke.py`
-fails if a Season 1 bot is missing from the cup cards, the race, the bot picker or the Bots corner, or a League player
-from the standings.
-- **Leaderboard:** the Cup scoreboard with since-yesterday chips and the team x cup grid (every team's entries side by side, the points-winning cell highlighted, the bots driving each cup and who joins at the opening bell), "Opus Capital's bots, by cup" cards and the "not
-  in the cup" list, the value chart and its legend, the race (lanes), latest moves (filter chips), Bot of the week and
-  the award race (results only), the daily report text.
+fails if a Season 1 bot is missing from the cup cards, the value chart legend, the bot picker or the Bots corner, or a
+League player from the standings.
+- **Leaderboard:** the Cup scoreboard (since-yesterday chips; on the right, Claude's take: the daily report's headline
+  and key points) and the cup board (one summary line per cup with leader, margin, our best vs theirs and our status,
+  and every team's entries always shown under it, the points-winning cell highlighted, who joins at the opening bell),
+  "Opus Capital's bots, by cup" cards (fixed grid) and the "not in the cup" list, the value chart and its legend, latest
+  moves (cup bots first, the rest folded; filter chips), Bot of the week and the award race (results only), the full
+  daily report (folded, at the bottom).
 - **Bots tab:** the bot picker and each bot's page (Insights box, holdings or planned mix, backtest, change log).
 - **The League tab:** the standings (players who haven't traded yet listed, unranked), player cards (profile intro,
-  labels, rule, latest, planned mix), the race replay, the Bots corner, category crowns, "This week in The League".
+  labels, rule, latest, planned mix), "Everyone's money over time" (line chart and legend), the Bots corner, category
+  crowns, the hit list, the award race, "This week in The League".
 - **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
   backtest and odds).
 - **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card.

@@ -1,7 +1,7 @@
 /* The Leaderboard tab: race picker, cards, hero, insights, weeks, moves, detail, report,
    headline strip (rivals live in rivals.js), missed-update banner, final results. */
 import { tone, NY, REASONS, avatar, newForSeason1, color, diaryLine, el, fmtDT, fmtDate, getJSON, isPayout, key, narrow, nyDate, nyDay, nyDayNum, nyToday, pct, pctFine, persona, raceShort, raceSwitch, recipeWords, richLines, state, stratOf, symName, term, tier2Lines, usd, usdK, vsSP, vsSpFair, why } from "./ui.js";
-import { drawCurve, renderRace, setHighlight, sparkline } from "./charts.js";
+import { drawCurve, setHighlight, sparkline } from "./charts.js";
 import { showTab } from "./router.js";
 import { CUPS, cupFor, cupKey, cupSeason, joining, renderCupHero, rivalBest, rivalsNow } from "./cup.js";
 // First visit: a three-step intro, dismissible, remembered on this device only.
@@ -68,7 +68,6 @@ export async function selectSeason(id) {
   renderRecap();
   renderHero();
   renderInsights();
-  renderRace();
   renderCards();
   renderWeeks();
   renderAwardRace();
@@ -81,7 +80,6 @@ export async function selectSeason(id) {
       try { state.details[key] = await getJSON(`data/${c.detail || id + "/" + c.id + ".json"}`); } catch { state.details[key] = { curve: [], trades: [] }; }
     }
   }));
-  renderRace();   // now that curves are loaded, the replay slider can appear
   if (state.season.id === id) renderMoves();   // each bot's own file goes further back than the summary
   // Phones: lines bunch together on a small chart, so open focused on the leader (the S&P 500 always stays in color).
   // The Focus on menu switches to anyone, or back to everyone; a visitor's own choice is kept.
@@ -168,7 +166,7 @@ export function renderCards() {
     el("span", { class: "hr-s muted small" }, c.benchmark ? "Buys and holds. Every bot is measured against it." : c.pending ? "" : bench && bench.started ? vsSP(c.after_tax - bench.after_tax) : "")));
   const houseBox = house.length ? el("section", { class: "cgroup house", "aria-label": "Not in the cup" }, el("h3", {}, "Not in the cup: house bots and the yardstick"),
     el("p", { class: "muted small" }, "They race on this site only. Tap one for its profile."), el("ul", { class: "house-list" }, house.map(line))) : null;
-  // Each group sits side by side with the others on wide screens, as wide as its number of cards.
+  // Two cups to a row on wide screens, two card slots each (css-leaderboard.css), so every card is the same width.
   box.replaceChildren(el("h2", { class: "cards-h" }, `${team}'s bots, by cup`), ...groups.map(([h, sub, list, extra]) => {
     const n = list.length + (extra || []).length;
     return el("section", { class: "cgroup", style: `--n:${n}`, "aria-label": h }, el("h3", {}, h), el("p", { class: "muted small" }, sub),
@@ -228,7 +226,18 @@ export function renderReport() {
       prac ? [" Until then they cover the practice run: ", el("button", { class: "linkbtn", onclick: () => selectSeason(prac.id) }, "read the latest one"), "."] : ""));
     return;
   }
-  box.replaceChildren(...reportCard(r));
+  const take = document.getElementById("hero-take"), panel = box.closest(".daily");
+  if (!take) { panel.classList.remove("folded"); box.replaceChildren(...reportCard(r)); return; }
+  // Claude's take sits in the cup hero; the full report folds into one line further down (owner review, Jan 1).
+  const card = reportCard(r), full = card.find(n => n.classList && n.classList.contains("rep-full"));
+  const day = new Date(r.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  full.querySelector("summary").textContent = `📝 Claude's full report for ${day}`;
+  panel.classList.add("folded");
+  box.replaceChildren(full);
+  const head = card.find(n => n.classList && n.classList.contains("rep-head")), keys = card.find(n => n.classList && n.classList.contains("rep-key"));
+  if (keys) [...keys.children].slice(3).forEach(li => li.remove());
+  take.replaceChildren(...[el("small", {}, "🎙️ Claude's take"), head, keys,
+    el("button", { class: "linkbtn take-more", onclick: () => { full.open = true; panel.scrollIntoView({ behavior: "smooth", block: "start" }); } }, `Written ${day} · read the full report ↓`)].filter(Boolean));
 }
 // The front page shows the report short (UX review P1-1, P1-4): headline, when it was written, 3 to 5 key points.
 // The rest opens under "Read the full report"; the scoreboard section is left out (the cards above are the scoreboard,
@@ -322,7 +331,7 @@ export function oddsBar(c) {
 export function renderHero() {
   const box = document.getElementById("hero"), s = state.season, strip = document.getElementById("cup-strip");
   if (cupSeason(s)) {
-    renderCupHero(box, s).then(() => { if (state.season === s) renderCards(); });   // cards add each rival's best once rivals.json is in
+    renderCupHero(box, s).then(() => { if (state.season === s) { renderCards(); renderReport(); } });   // cards add each rival's best once rivals.json is in
     return;
   }
   box.classList.remove("cup-hero");
@@ -527,15 +536,23 @@ export function renderMoves() {
   if (!all.length) return box.replaceChildren(...[el("p", { class: "muted" }, "No trades yet. The first ones happen at 9:45 AM ET on the first trading day."), soonNote].filter(Boolean));
   const choose = id => { try { sessionStorage.setItem(MOVES_KEY, id); } catch { /* ignore */ } state.movesDays = 0; renderMoves(); };
   const count = id => all.filter(x => x.bot === id).length;
+  const cupFirst = c => (cupSeason(season) && c.id in (state.summary.cup_entry?.roster || {}) ? 1 : 0);
   const chips = el("div", { class: "moves-pick", role: "group", "aria-label": "Show moves by" },
     el("button", { class: "pill" + (pick ? "" : " on"), "aria-pressed": String(!pick), onclick: () => choose("") }, "All"),
-    comps.filter(c => count(c.id)).map(c => el("button", { class: "pill" + (c.id === pick ? " on" : ""), "aria-pressed": String(c.id === pick), onclick: () => choose(c.id) }, avatar(c), shortName(c))));
+    [...comps].sort((a, b) => cupFirst(b) - cupFirst(a)).filter(c => count(c.id)).map(c => el("button", { class: "pill" + (c.id === pick ? " on" : ""), "aria-pressed": String(c.id === pick), onclick: () => choose(c.id) }, avatar(c), shortName(c))));
   // Days, newest first; show a few, then "Show older days".
   const days = [];
   for (const x of list) { const d = nyDay(x.ms); if (!days.length || days[days.length - 1].day !== d) days.push({ day: d, moves: [] }); days[days.length - 1].moves.push(x); }
   const shown = days.slice(0, (pick ? 5 : 3) + (state.movesDays || 0));
-  const ul = el("ul", { class: "feed" });
-  for (const d of shown) {
+  // Owner review (Jan 1): under All, the cup bots' moves come first; bots not racing in the cup fold underneath.
+  const roster = cupSeason(season) ? state.summary.cup_entry?.roster || {} : {}, split = !pick && Object.keys(roster).length > 0;
+  const inCup = x => !split || x.bot in roster;
+  const ul = el("ul", { class: "feed" }), ulOut = el("ul", { class: "feed" });
+  const outBots = split ? comps.filter(c => !(c.id in roster) && count(c.id)) : [];
+  for (const [list2, keep] of [[ul, inCup], ...(split ? [[ulOut, x => !inCup(x)]] : [])])
+  for (const d0 of shown) {
+    const d = { day: d0.day, moves: d0.moves.filter(keep) }, ul = list2;
+    if (!d.moves.length) continue;
     ul.append(el("li", { class: "moves-day" }, el("span", {}, dayLabel(d.day)), pick ? el("span", { class: "small muted" }, dayTally(d.moves)) : null));
     if (pick) { for (const g of groupMoves(d.moves)) ul.append(feedItem(byId[pick], g.time, whyGroup(g, byId[pick]), null, false)); continue; }
     // All: one line per bot per tick, at most PER_BOT_DAY lines per bot per day, the rest behind "and N more".
@@ -561,7 +578,9 @@ export function renderMoves() {
   const c = pick && byId[pick];
   box.replaceChildren(...[chips, soonNote,
     c ? el("p", { class: "small" }, el("button", { class: "linkbtn", onclick: () => feedOpen(c) }, `See ${shortName(c)}'s full profile →`)) : null,
-    el("div", { class: "moves-list", tabindex: "0", "aria-label": "Latest moves list" }, ul, older)].filter(Boolean));
+    el("div", { class: "moves-list", tabindex: "0", "aria-label": "Latest moves list" }, ul, older),
+    outBots.length && ulOut.children.length ? el("details", { class: "moves-out" },
+      el("summary", {}, `Not in the cup: ${outBots.map(c => shortName(c)).join(", ")}`), ulOut) : null].filter(Boolean));
   const on = chips.querySelector(".on");
   if (pick && on) chips.scrollLeft = on.offsetLeft - chips.offsetLeft - 40;   // keep the picked bot's chip in view
 }

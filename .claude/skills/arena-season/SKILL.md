@@ -51,9 +51,9 @@ Process and the message to send family: `docs/FAMILY.md`.
    - **See it live before saying it's done** (owner, Jan 1: Tech Check was added but missing from the standings, and
      its card was bare): once the website rebuilds, open the League tab and check the standings (a player who hasn't
      traded yet is listed, unranked, with when it starts), the player's card (intro, labels, planned mix or holdings,
-     rule, latest), the race and the Bots corner. `scripts/ui_smoke.py` fails if a player is missing from the standings.
+     rule, latest), "Everyone's money over time" and the Bots corner. `scripts/ui_smoke.py` fails if a player is missing from the standings.
 4c. **Adding, renaming or re-bucketing a bot** (owner, Jan 1: Distortion was in the config but missing from the Bots
-   tab, the race, latest moves, the Bots corner and the cup grid). Walk `docs/MAP.md`'s "A bot's goal, name or
+   tab, the value chart legend, latest moves, the Bots corner and the cup board). Walk `docs/MAP.md`'s "A bot's goal, name or
    bucket" row and its "On the site" list; in short:
    - config: `config/seasons/season-1.json`, `config/strategies.json`, `config/charters.json`, `config/personalities.json`,
      `reports/bot_notes.json`, `config/rivals.json` buckets (before Jan 3 only), `config/strategies_week.json` (a new bot
@@ -62,9 +62,9 @@ Process and the message to send family: `docs/FAMILY.md`.
    - images and data: `python scripts/make_og.py` (the share image), dispatch `nightly.yml` (backtest and odds for the
      Season 1 preview);
    - private: the war room (team roster, notes), The League page's `BOTS` picks list, the cup declaration draft;
-   - live check: Leaderboard (cup grid, cup cards, race, chart legend, latest moves), Bots tab (picker and its page),
+   - live check: Leaderboard (cup board, cup cards, chart legend, latest moves), Bots tab (picker and its page),
      League tab (Bots corner), About. During the practice run a Season 1 bot that isn't in it shows as "joins Jan 4"
-     in all of these. `scripts/ui_smoke.py` fails if a Season 1 bot is missing from the cup cards, the race, the bot
+     in all of these. `scripts/ui_smoke.py` fails if a Season 1 bot is missing from the cup cards, the value chart legend, the bot
      picker or the Bots corner.
 5. **Monthly changes:** when a player sends a new portfolio during the season, check it the same way, then in the
    roster doc set `next: {effective: <first trading day of next month>, params: <new recipe>}` (keep `params` as is),

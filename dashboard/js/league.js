@@ -1,6 +1,6 @@
 /* The League tab (nicknames only). */
-import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, chartW, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, newForSeason1, nyDate, nyDay, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
-import { renderRace, replayDays, sparkline, valueOn } from "./charts.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, key, color, el, narrow, fmtDate, fmtWDay, getJSON, vsSP, newForSeason1, nyDate, nyDay, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { lineChart, replayDays, seriesFor, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
 // already loaded: the podium with rank moves since a week ago, the top mover, a rough week, the closest race and how
@@ -51,34 +51,6 @@ function weekCard(live, players, bench) {
       beat != null ? el("li", {}, `📈 ${beat} of ${rows.length} beat the S&P 500 this week (it went ${pctFine(spP)})`) : null,
       ...rows.filter(r => (live.board?.changes[r.c.id] || {}).effective > (base || "") && live.board.changes[r.c.id].effective <= last)
         .map(r => el("li", {}, "🔁 New recipe: ", el("b", {}, who(r.c)), ` switched on ${fmtDate(live.board.changes[r.c.id].effective + "T12:00:00")}`))));
-}
-
-// Rank over time (backlog L8, Dec 28): each player's place at every close, in their race color, so a comeback shows.
-// A player who hadn't joined yet has no point that day. Emblem and name at the end of each line.
-function rankChart(live, players) {
-  const days = replayDays(live), started = players.filter(c => c.started);
-  if (days.length < 3 || started.length < 3) return null;
-  const ids = players.map(x => x.id).sort(), slot = c => LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length];
-  const first = c => { const d = state.details[live.id + "/" + c.id], p0 = d && d.curve && d.curve[0]; return p0 ? p0[0].slice(0, 10) : days[0]; };
-  const small = narrow(), n = started.length, W = chartW(720), padL = 8, padR = small ? 34 : Math.min(190, W * 0.38), rowH = 26, H = n * rowH + 20;
-  const X = i => padL + i * (W - padL - padR) / (days.length - 1), Y = r => 12 + r * rowH;
-  const ranks = days.map(d => { const inn = started.filter(c => first(c) <= d).sort((a, b) => valueOn(b, d, live) - valueOn(a, d, live));
-    return Object.fromEntries(inn.map((c, r) => [c.id, r])); });
-  // Owner review (Jan 1): ten same-weight lines were spaghetti. Today's top three keep their colors and draw on top;
-  // everyone else is a thin gray line, still labelled.
-  const top3 = new Set([...started].sort((a, b) => b.after_tax - a.after_tax).slice(0, 3).map(c => c.id));
-  const lines = [...started].sort((a, b) => top3.has(a.id) - top3.has(b.id)).map(c => {
-    const pts = days.map((d, i) => ranks[i][c.id] == null ? null : [X(i), Y(ranks[i][c.id])]).filter(Boolean);
-    const last = pts[pts.length - 1], hot = top3.has(c.id), col = hot ? color(slot(c)) : "var(--series-ctx)";
-    return [svg("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: col, "stroke-width": hot ? 3 : 1.5, "stroke-linejoin": "round", opacity: hot ? 1 : 0.8 }),
-      svg("circle", { cx: last[0], cy: last[1], r: 4, fill: col }),
-      svg("text", { x: last[0] + 8, y: last[1] + 4, class: "rank-label" }, small ? ((c.profile && c.profile.emblem) || c.name.slice(0, 2)) : `${(c.profile && c.profile.emblem) || ""} ${c.name}`.trim(),
-        svg("title", {}, c.name))];
-  });
-  return el("section", { class: "panel rank-chart" }, el("h3", {}, "📊 Places over time"),
-    el("p", { class: "muted small" }, `Each player's place at every close, ${fmtDate(days[0] + "T12:00:00")} to ${fmtDate(days[days.length - 1] + "T12:00:00")}. Top line is first place; today's top three in color.`),
-    svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "rank-svg", role: "img", "aria-label": `Places over time for ${n} players; now first: ${[...started].sort((a, b) => b.after_tax - a.after_tax)[0].name}` },
-      ...[...Array(n).keys()].map(r => svg("line", { x1: padL, x2: W - padR, y1: Y(r), y2: Y(r), class: "rank-grid" })), ...lines.flat()));
 }
 
 // Bots corner (backlog L6, Dec 28): how the AI bots handled the same week, from their own race (the practice run
@@ -424,7 +396,12 @@ export async function renderFamily() {
   // Rank only players who have traded; anyone still waiting for their first trade goes last, unnumbered.
   const ranked = [...players.filter(c => c.started).sort((a, b) => b.after_tax - a.after_tax), ...players.filter(c => !c.started)];
   const lead = ranked.find(c => c.started);
-  const raceBox = el("section", { class: "panel race" });
+  // Owner review (Jan 1): the race lanes and the places chart go; one line chart of everyone's money, like the
+  // Leaderboard's, says both more briefly. Drawn after the page is in place (it needs its width).
+  const chartBox = el("div", { class: "chart lg-chart", "aria-label": "Each player's money over time" });
+  const raceBox = el("section", { class: "panel lg-value" }, el("h2", {}, "📈 Everyone's money over time"),
+    el("p", { class: "muted small" }, "After tax, since the start. Dashed: the S&P 500. Tap a name to follow one line; a line far from the pack is drawn to the edge and labelled there."),
+    el("div", { class: "legend lg-legend" }), chartBox);
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
   const bd = live.board;
   box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
@@ -438,12 +415,12 @@ export async function renderFamily() {
     // Owner review (Jan 1): the fun analysis first (the week, crowns, the hit list), then the players' cards, the
     // awards; the race and the places chart after; no head-to-head picker ("not useful").
     weekCard(live, players, bench),
+    raceBox,
     bd && crowns(live, bd), ...rivalryPanels(live),
     ...[comingPanel(live, players)].filter(Boolean),
     (b => el("div", { class: "fam-grid" }, ranked.map((c, i) => playerCard(c, i, live, bench, players, b[c.id] || [], bd))))(badges(live, players, bench)),
     ...[awardRacePanel(live), weeksPanel(live, "🏆 Player of the week")].filter(Boolean),
-    raceBox,
-    ...[rankChart(live, players), botsCorner(live, players)].filter(Boolean),
+    ...[botsCorner(live, players)].filter(Boolean),
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless). From Jan 4 they can also trade spreads with a limit on the loss (a bought option that covers a sold one, its most it can lose held in cash) and LEAPS, options more than 9 months out, a quarter on margin."),
@@ -451,6 +428,21 @@ export async function renderFamily() {
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();
   const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length] }) };
-  renderRace(colored, raceBox);
+  const series = seriesFor(colored);
+  if (series.length < 2 || series.every(x => x.points.length < 2)) { raceBox.hidden = true; return; }
+  // Tap a name to focus its line (the rest go gray). The Leaderboard's own focus (state.highlight, a bot id) is
+  // swapped out while this chart draws, so a bot focused there never grays out every player here.
+  let focus = "";
+  const draw = () => {
+    const prev = state.highlight;
+    state.highlight = focus;
+    try {
+      raceBox.querySelector(".lg-legend").replaceChildren(...series.map(x => el("button", { class: "leg" + (focus === x.c.id ? " on" : ""), "aria-pressed": String(focus === x.c.id),
+        title: "Tap to focus on this line", onclick: () => { focus = focus === x.c.id ? "" : x.c.id; draw(); } }, key(x.c, true),
+        x.c.benchmark ? "S&P 500" : `${(x.c.profile && x.c.profile.emblem) || ""} ${x.name}`.trim())));
+      lineChart(chartBox, series, { start: live.starting_cash, goals: [], zoom: true });
+    } finally { state.highlight = prev; }
+  };
+  draw();
 }
 

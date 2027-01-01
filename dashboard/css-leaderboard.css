@@ -34,21 +34,40 @@
 .team-dot.hollow { background: none; box-shadow: none !important; border: 2px solid currentColor; opacity: .7; }
 .cup-why { font-size: 15px; text-wrap: pretty; margin: 0 0 4px !important; }
 .cup-hero .hero-side p { margin-top: 4px; }
-/* The team x cup grid: rows are cups, columns teams. On phones each row folds into a card, team by team. */
-.cup-grid { display: grid; grid-template-columns: minmax(150px, 1.15fr) repeat(var(--teams, 2), minmax(0, 1fr)); margin: 0 0 12px;
+/* The cup board (owner review, Jan 1): one summary line per cup with every team's entries under it, always shown. One column template
+   for the header and every line, so the columns align; on phones each cup is a three-line card. */
+.cup-board { --cb-cols: minmax(190px, 1.25fr) minmax(130px, 1fr) minmax(92px, .6fr) minmax(0, 2.3fr) 78px; margin: 0 0 12px;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.cg-row { display: contents; }
-.cg-row > * { padding: 10px 12px; border-top: 1px solid var(--border); min-width: 0; }
-.cg-head > * { border-top: 0; background: var(--surface-2); font-weight: 700; font-size: 14px; padding: 8px 12px; overflow-wrap: anywhere; }
-.cg-cup { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
-.cg-cup b { font-size: 15px; }
-.cg-how { line-height: 1.35; } .cg-call { font-weight: 600; line-height: 1.35; }
-.cg-cell { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.cg-cell + .cg-cell, .cg-cup + .cg-cell { border-left: 1px solid var(--border); }
+.cb-head, .cb-row > .cb-sum { display: grid; grid-template-columns: var(--cb-cols); column-gap: 14px; align-items: center; padding: 0 16px; }
+.cb-head { background: var(--surface-2); font-size: 12px; font-weight: 700; color: var(--text-secondary); min-height: 34px; }
+.cb-head span:nth-child(3) { text-align: right; } .cb-head span:nth-child(5) { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-row { border-top: 1px solid var(--border); }
+.cb-row > .cb-sum { min-height: 56px; background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.cb-cup { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; } .cb-cup b { font-size: 15px; }
+.cb-lead { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.cb-margin { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; }
+.cb-margin small { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.cb-line { font-size: 13px; color: var(--text-secondary); line-height: 1.35; min-width: 0; font-variant-numeric: tabular-nums; }
+.cb-line b { color: var(--text-primary); font-weight: 600; }
+.cb-st { justify-self: center; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border); color: var(--text-secondary); }
+.st-ours .cb-st { color: var(--good); border-color: currentColor; background: color-mix(in srgb, var(--good) 14%, transparent); }
+.st-close .cb-st { color: #8a5a00; border-color: currentColor; background: color-mix(in srgb, #f2a600 16%, transparent); }
+.st-behind .cb-st { color: var(--bad); border-color: currentColor; background: color-mix(in srgb, var(--bad) 12%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .st-close .cb-st { color: #ffc83d; } }
+.cb-row.st-off > .cb-sum { color: var(--text-secondary); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cb-detail { padding: 2px 16px 14px; }
+.cb-how { margin: 4px 0 2px !important; } .cg-call { font-weight: 600; margin: 0 0 8px !important; }
+.cb-cells { display: grid; grid-template-columns: repeat(var(--teams, 2), minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.cb-foot { margin: 0 !important; padding: 8px 16px; border-top: 1px solid var(--border); }
+.cg-cell { display: flex; flex-direction: column; gap: 4px; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
 .cg-cell.lead { background: color-mix(in srgb, #f2a600 12%, var(--surface-1)); }
 .cg-lead { font-size: 12px; font-weight: 700; }
-.cg-team { display: none; font-weight: 700; }
-.cg-span { color: var(--text-secondary); }
+.cg-team { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+#rivals h2 { margin-bottom: 2px; } #rivals h2 + p { margin-top: 0; }
+.rv-board .moves-pick { margin: 8px 0; } .rv-board td:first-child { color: var(--text-secondary); width: 2em; }
+.rv-board td:nth-child(n+4), .rv-board th:nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; }
+.rv-all { margin-top: 8px; } .rv-more { margin-top: 10px; }
 .cg-bots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cg-bots li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; align-items: center; }
 .cg-bots .cb, .cg-bots .cr-sub { grid-column: 1 / -1; }
@@ -73,8 +92,12 @@
    is a <button>, which centres its content unless told otherwise. */
 @media (min-width: 601px) {
   .cards.grouped { align-items: stretch; }
-  .cgroup { flex-basis: calc(var(--n) * 222px); grid-template-rows: auto auto 1fr; }
-  .cgroup-cards { align-items: stretch; }
+  /* Owner, Jan 1 ("different widths... not planned out"): a fixed grid. Two cups side by side, two card slots each,
+     so every card is exactly a quarter of the row; a one-bot cup leaves its second slot empty. */
+  .cards.grouped { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
+  .cards.grouped > .cards-h, .cgroup.house { grid-column: 1 / -1; }
+  .cgroup { grid-template-rows: auto auto 1fr; }
+  .cgroup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .cards.grouped .card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
   .cards.grouped .card .name { flex-wrap: nowrap; padding-right: 0; min-width: 0; }
   .cards.grouped .card .nm, .cards.grouped .card .tagline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -85,13 +108,14 @@
 .vs-rival { margin-top: 4px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .goal.quiet { font-size: 11px; margin-top: 4px; }
 @media (max-width: 600px) {
-  .cup-grid { display: grid; grid-template-columns: 1fr; background: none; border: 0; gap: 8px; overflow: visible; }
-  .cg-row.cg-head { display: none; }
-  .cg-row { display: grid; background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-  .cg-row > * { border-top: 0; } .cg-row > .cg-cell { border-left: 0; border-top: 1px solid var(--border); }
-  .cg-cup { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; } .cg-how, .cg-call { flex-basis: 100%; }
-  .cg-team { display: block; }
-  .cg-span { grid-column: auto !important; } .cg-pending { grid-row: auto !important; }
+  .cb-head { display: none; }
+  .cb-row > .cb-sum { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cup st" "lead margin" "line line";
+    row-gap: 3px; column-gap: 10px; padding: 10px 12px; min-height: 0; }
+  .cb-cup { grid-area: cup; } .cb-st { grid-area: st; }   .cb-lead { grid-area: lead; font-size: 13px; } .cb-margin { grid-area: margin; font-size: 13px; } .cb-line { grid-area: line; font-size: 12px; }
+  .cb-detail { padding: 0 12px 12px; } .cb-cells { grid-template-columns: 1fr; }
+  .cb-margin small { display: inline; margin-left: 6px; }
+  .rv-board td:nth-child(4), .rv-board th:nth-child(4) { display: none; }
+  .rv-board td, .rv-board th { padding: 6px 4px; } .rv-board td:nth-child(2) { white-space: normal; }
   .cup-hero { min-height: 0; } .cs-pts b { font-size: 26px; }
   .card .vs-rival { grid-column: 1 / -1; }
   .cgroup { flex-basis: 100%; } .cgroup > p { min-height: 0; } .cgroup-cards { grid-template-columns: 1fr; gap: 6px; }
@@ -114,7 +138,7 @@
 .cup-quip { font-style: italic; margin: 2px 0 4px !important; color: #ffe9a8; }
 .side-fact { margin-top: 6px !important; }
 @media (prefers-reduced-motion: reduce) { .cg-lead, .crown { animation: none; } }
-/* "Since yesterday" chips in the hero (Jan 1, 2027). */
+/* "Since yesterday" chips in the hero and the Cup points over time chart (Jan 1, 2027). */
 .cup-since { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .since-h { flex-basis: 100%; font-size: 12px; opacity: .8; }
 .cup-hero .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 10px; color: inherit;
@@ -122,12 +146,14 @@
 .cup-hero .chip .team-dot { margin: 0; width: 8px; height: 8px; box-shadow: none; }
 .cup-hero .chip.gain b { color: #7ee2b8; } .cup-hero .chip.loss b { color: #ff9b9b; } .cup-hero .chip.flat b { opacity: .75; }
 .cup-hero .chip.swap { border-color: rgba(255,211,77,.6); background: rgba(255,211,77,.14); }
-/* Every bot, one leaderboard (rivals.js, Jan 1). */
-#rivals h2 { margin-bottom: 2px; } #rivals h2 + p { margin-top: 0; }
-.rv-board .moves-pick { margin: 8px 0; } .rv-board td:first-child { color: var(--text-secondary); width: 2em; }
-.rv-board td:nth-child(n+4), .rv-board th:nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; }
-.rv-all { margin-top: 8px; } .rv-more { margin-top: 10px; }
-@media (max-width: 600px) {
-  .rv-board td:nth-child(4), .rv-board th:nth-child(4) { display: none; }
-  .rv-board td, .rv-board th { padding: 6px 4px; } .rv-board td:nth-child(2) { white-space: normal; }
-}
+
+/* Claude's take in the cup hero (owner review, Jan 1); the full report folds to one line near the bottom. */
+.hero-take { display: flex; flex-direction: column; gap: 6px; }
+.hero-take .rep-head { margin: 2px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; }
+.hero-take .rep-key { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.4; opacity: .92; }
+.hero-take .rep-key li + li { margin-top: 3px; }
+.hero-take .take-more { align-self: flex-start; color: inherit; opacity: .85; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.daily.folded h2 { display: none; }
+.daily.folded .rep-full > summary { font-size: 15px; }
+.moves-out { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.moves-out > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
