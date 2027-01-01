@@ -710,3 +710,4 @@ details.allhist > div { margin-top: 12px; }
   .mm-row { grid-template-columns: 1.2em minmax(0, 1fr) 112px; grid-template-areas: "rank name val" "rank spark val"; gap: 2px 10px; }
   .mm-name { font-size: 13px; } .mm-spark { height: 34px; }
 }
+@media (max-width: 600px) { .mm-v small { white-space: normal; } }

@@ -380,7 +380,8 @@ function moneyRows(series, start) {
         bench ? svg("path", { d: path(bench), class: "mm-sp" }) : null,
         svg("path", { d: path(x), fill: "none", stroke: col, "stroke-width": 2.2, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })),
       el("span", { class: "mm-v" }, el("b", {}, usd(v)),
-        el("small", { class: vs == null ? "muted" : tone(vs) }, vs == null ? "" : off ? ` ${vsSP(vs)} (off the scale)` : ` ${vsSP(vs)}`)));
+        el("small", { class: vs == null ? "muted" : tone(vs) }, vs == null ? "" : ` ${vsSP(vs)}`)),
+      off ? el("span", { class: "vh" }, "Its line runs off the shared scale.") : null);
   });
   return el("ol", { class: "mm-grid" }, rows);
 }
@@ -406,7 +407,7 @@ export async function renderFamily() {
   // Owner review (Jan 1): the race lanes and the places chart went; then ten lines on one chart were a jumble on a
   // phone. Now small multiples: one row per player, best first, each line against the S&P 500 on one shared scale.
   const raceBox = el("section", { class: "panel lg-value" }, el("h2", {}, "📈 Everyone's money over time"),
-    el("p", { class: "muted small" }, "One row per player, best first, after tax. Gray dashes: the S&P 500 over the same days. Same scale on every row, so a taller swing is a bigger one."));
+    el("p", { class: "muted small" }, "One row per player, best first, after tax. Gray dashes: the S&P 500 over the same days. Same scale on every row, so a taller swing is a bigger one; a line that runs off it stops at the edge."));
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
   const bd = live.board;
   box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
