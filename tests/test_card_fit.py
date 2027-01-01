@@ -112,10 +112,10 @@ def test_every_card_fits_with_its_footer(tmp_path, monkeypatch):
                 assert "Season 1 preview" in txt and "Long shot" in txt and "aren't a promise" in txt, got
                 assert pg.evaluate("[...document.querySelectorAll('.b')].some(e => e.innerText.includes('Season 1 preview') && e.offsetHeight > 0)"), got
                 assert "4" not in got["dropped"] and "Practice run so far" in txt, got
-            if name == "weekly":
-                assert got["dropped"] == [] and "Coming up" in pg.inner_text("body"), got   # a normal Saturday keeps every box
+            n = len(json.loads((Path(__file__).resolve().parents[1] / "config" / "seasons" / "season-1.json").read_text())["competitors"])
+            if name == "weekly":   # a normal Saturday keeps every box and every Season 1 row (11 since Jan 1, with Distortion)
+                assert got["dropped"] == [] and "Coming up" in pg.inner_text("body") and got["rows"] == n >= 11, got
             if name == "weekly-overfull":
-                n = len(json.loads((Path(__file__).resolve().parents[1] / "config" / "seasons" / "rehearsal.json").read_text())["competitors"])
                 assert "1" in got["dropped"] and got["rows"] == n, got   # Coming up goes first; every standings row stays
         b.close()
 

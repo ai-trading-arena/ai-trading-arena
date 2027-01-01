@@ -198,13 +198,25 @@ def test_big_game_note_only_above_a_quarter_of_its_money():
     assert "big_game" not in insights.crystal_insights(st(100.0), [], predict.rules(), 500_000)
 
 
-def test_a_claude_owned_mix_says_its_mix_schedule_and_drift():
-    """Distortion (Jan 1): a Claude-owned bot holding a set mix gets rule sentences, not the League's empty list."""
-    p = {"type": "recipe", "holdings": {"QXA": 0.5, "QXB": 0.3, "QXC": 0.2}, "rebalance": "weekly"}
-    st = {"cash": 0.0, "last_prices": {"QXA": 60.0, "QXB": 25.0, "QXC": 20.0},
-          "lots": {"QXA": [{"qty": 10, "cost": 50.0}], "QXB": [{"qty": 10, "cost": 30.0}], "QXC": [{"qty": 10, "cost": 20.0}]}}
-    lines = insights.decides("qxmix", p, st, [])
-    assert lines[0].startswith("It keeps a set mix (50% QXA, 30% QXB, 20% QXC) and puts it back to those shares every week")
-    assert "QXA is 7 points over its share" in lines[1] and "QXB is 6 points under its share" in lines[1]
-    assert insights.decides("recipe", p, st, []) == []      # a League recipe keeps its own lines (none without shorts)
-    assert all("\u2014" not in t for t in lines)
+def test_a_house_bot_on_a_recipe_reads_its_recipe_back_and_its_drift():
+    """Distortion (Jan 1) trades a recipe under its own name: its Insights box says the recipe and how far prices moved
+    the mix; League players' recipe lines (only borrowing, shorts, options) stay as they were."""
+    p = {"type": "recipe", "holdings": {"BTC-USD": 0.35, "GLD": 0.30, "SOXL": 0.35}, "rebalance": "weekly"}
+    lot = lambda q: [{"qty": q, "price": 1.0, "time": "2027-01-04T09:46:00-05:00"}]
+    st = {"cash": 0.0, "lots": {"BTC-USD": lot(1.0), "GLD": lot(10.0), "SOXL": lot(100.0)},
+          "last_prices": {"BTC-USD": 40_000.0, "GLD": 3_000.0, "SOXL": 300.0}}
+    lines = insights.decides("distortion", p, st, [])
+    assert lines[0] == "Its recipe: 35% BTC-USD, 35% SOXL, 30% GLD. Every week it trades back to those percentages."
+    assert lines[1].startswith("Right now the mix is 40% BTC-USD, 30% GLD, 30% SOXL: prices moved it")
+    st["last_prices"] = {"BTC-USD": 35_000.0, "GLD": 3_000.0, "SOXL": 350.0}
+    assert insights.decides("distortion", p, st, [])[1] == "Right now it sits on its recipe."
+    assert insights.decides("recipe", p, st, []) == []   # a League player: no change
+    assert insights.decides("distortion", {}, st, []) == []
+
+
+def test_a_house_bot_on_a_recipe_shows_its_mix_before_its_first_trade():
+    """Before its first tick (Jan 1 to 3) Distortion's page lists the mix it will buy; other bots get no plan."""
+    from arena import site
+    assert site._house_plan({"strategy": "distortion", "owner": "claude"}) == {"BTC-USD": 0.35, "SOXL": 0.35, "GLD": 0.30}
+    assert site._house_plan({"strategy": "steady", "owner": "claude"}) is None
+    assert site._house_plan({"strategy": "distortion", "owner": "family"}) is None

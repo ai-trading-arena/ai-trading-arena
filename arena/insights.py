@@ -666,27 +666,20 @@ def _recipe(p: dict, st: dict, pos: dict) -> list[str]:
     return out
 
 
-_EVERY = {"daily": "every trading day", "weekly": "every week", "monthly": "every month", "quarterly": "every quarter"}
-
-
-def _mix(p: dict, st: dict, pos: dict) -> list[str]:
-    """A Claude-owned bot that holds a set mix (Distortion, started from the owner's recipe, Jan 1): the mix, how
-    often it is put back, and how far each piece has drifted since."""
-    hold = {s: float(w) for s, w in (p.get("holdings") or {}).items() if float(w)}
-    if not hold:
-        return []
-    when = _EVERY.get(str(p.get("rebalance", "")).lower(), "on a schedule")
-    mix = ", ".join(f"{w * 100:.0f}% {s}" for s, w in sorted(hold.items(), key=lambda kv: (-kv[1], kv[0])))
-    out = [f"It keeps a set mix ({mix}) and puts it back to those shares {when}: it sells some of whatever grew past "
-           "its share and buys more of whatever shrank."]
-    eq, lp = _equity(st), st.get("last_prices") or {}
-    if eq > 0 and pos:
-        now = {s: q * float(lp.get(s, 0)) / eq for s, q in pos.items()}
-        drift = sorted(((s, now.get(s, 0.0) - w) for s, w in hold.items()), key=lambda kv: -abs(kv[1]))
-        big = [(s, d) for s, d in drift if abs(d) >= 0.01]
-        if big:
-            out.append("Since the last tune-up: " + ", ".join(f"{s} is {abs(d) * 100:.0f} points {'over' if d > 0 else 'under'} its share"
-                                                              for s, d in big[:3]) + ".")
+def _house_recipe(p: dict, st: dict, pos: dict) -> list[str]:
+    """A Claude-owned bot that trades a fixed mix (Distortion, Jan 1): the recipe read back, and how far the mix has
+    drifted from it since the last rebalance. Then the League lines (borrowing, shorts, options) if any apply."""
+    from .strategies import describe_recipe
+    out = [describe_recipe(p).replace("Buys at the opening bell: ", "Its recipe: ", 1)]
+    lp = st.get("last_prices") or {}
+    vals = {s: q * float(lp.get(s, 0)) for s, q in pos.items() if q > 0 and " " not in s}
+    total = sum(vals.values()) + float(st.get("cash", 0))
+    if total > 0 and vals:
+        now = ", ".join(f"{v / total:.0%} {s}" for s, v in sorted(vals.items(), key=lambda kv: -kv[1]))
+        h = p["holdings"]
+        moved = any(abs(vals.get(s, 0) / total - w) >= 0.01 for s, w in h.items() if w > 0)
+        out.append(f"Right now the mix is {now}: prices moved it since the last rebalance." if moved
+                   else "Right now it sits on its recipe.")
     return out + _recipe(p, st, pos)
 
 
@@ -694,8 +687,8 @@ def decides(strategy: str, p: dict, st: dict, trades: list[dict], bet: str | Non
     pos = {s: q for s, q in held_qty(st).items() if abs(q) > 1e-9}
     fn = {"steady": _steady, "aggressive": _aggressive, "cautious": _cautious,
           "whale": _whale, "claude": _claude, "recipe": _recipe}.get(strategy)
-    if fn is None and p.get("type") == "recipe":
-        fn = _mix
+    if fn is None and (p or {}).get("type") == "recipe" and (p or {}).get("holdings"):
+        fn = _house_recipe   # a Claude-owned bot under its own name that trades a recipe
     try:
         if strategy == "sp500":
             return _sp500(p, st, pos, trades)

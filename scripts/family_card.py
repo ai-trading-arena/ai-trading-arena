@@ -40,14 +40,16 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .bio{display:grid;grid-template-columns:28px 1fr;gap:6px;font-size:11.5px;line-height:1.3;color:#c8d4e0}.bio span{font-size:18px}.bio b{color:#fff}
 .f{flex-shrink:0;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}
 .m{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
-.tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:21px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
+.rows{display:flex;flex-direction:column;gap:5px}
+.tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:20px}.tight .rows{gap:3px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
 .tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}
 .bio.one>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.bio.one{align-items:center;font-size:13px}"""
 # The footer (scoreboard address and the pretend-money line) is pinned below the content box and never moves.
 # If the content is too tall (rehearsal, Dec 23: the Jan 2 card was 61px over), the page fits itself before the
 # screenshot: tighter spacing first, then it drops optional boxes in data-drop order (1 Coming up, 2 headline,
 # 3 Learn, 4 practice run). Bot bios clamp to two lines before any box goes, and to one line before the practice
-# run box goes (10 bots since Dec 28). Never the standings or the footer.
+# run box goes (10 bots since Dec 28). Tight spacing packs the standings closer (11 Season 1 rows since Jan 1, with
+# Distortion). Never the standings or the footer.
 FIT = """<script>(function(){var b=document.body,m=document.querySelector('.m'),over=function(){return m.scrollHeight>m.clientHeight+1};
 function fit(){b.classList.remove('tight','tighter','tightest');document.querySelectorAll('[data-drop]').forEach(function(e){e.style.display=''});
 if(over()){b.classList.add('tight');if(over())b.classList.add('tighter');var ds=[].slice.call(document.querySelectorAll('[data-drop]')).sort(function(x,y){return x.dataset.drop-y.dataset.drop});
@@ -301,7 +303,7 @@ def build(summary: dict, site_dir: Path, url: str, now: datetime | None = None) 
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c"><div class="m">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
             + (f'<div class="hl" data-drop="2">{e(headline)}</div>' if headline else "") +
-            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}</div>'
+            f'<div class="rows">{body}</div>{extra}</div>'
             f'<div class="f">Live scoreboard<span>{e(url)}</span>Pretend money. No real trades. Not investment advice.</div></div>{FIT}</body></html>')
     stamp = now.strftime("%Y-%m-%d")
     return page, caption, stamp
@@ -354,7 +356,7 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
              f'The site\'s About tab explains how it was built.</p></div>')
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c"><div class="m">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
-            f'<div style="display:flex;flex-direction:column;gap:5px">{body}</div>{extra}</div>'
+            f'<div class="rows">{body}</div>{extra}</div>'
             f'<div class="f">Live scoreboard<span>{e(url)}</span>Simulated money. No real trades. Not investment advice.</div></div>{FIT}</body></html>')
     caption = (f"{month} in the AI Trading Arena: {beat} of {len(bots)} AI bots {'is' if beat == 1 else 'are'} beating the S&P 500 after costs. "
                f"Simulated money, real prices. {url}")

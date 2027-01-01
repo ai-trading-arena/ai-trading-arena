@@ -207,6 +207,16 @@ def _league_profile(cid: str) -> dict | None:
     return out if any(out.values()) else None
 
 
+def _house_plan(comp: dict) -> dict | None:
+    """A house bot that trades a fixed mix (Distortion, Jan 1): the mix it will buy, biggest first, shown on its page
+    before its first trade. None for every other bot."""
+    p = config.strategies().get(comp["strategy"]) if comp.get("owner") == "claude" else None
+    if not (isinstance(p, dict) and p.get("type") == "recipe" and isinstance(p.get("holdings"), dict)):
+        return None
+    legs = [(k, float(w)) for k, w in p["holdings"].items() if isinstance(w, (int, float)) and w > 0]
+    return dict(sorted(legs, key=lambda kv: -kv[1])) or None
+
+
 def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
     st = store.load_state(season["id"], cid)
     if comp.get("owner") == "family" and comp.get("params"):
@@ -228,7 +238,9 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
     if not st:
         start = season["starting_cash"]
-        return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False}, {}
+        plan = _house_plan(comp)
+        return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False,
+                **({"plan": plan} if plan else {})}, {}
     if comp.get("owner") == "family":
         base["stops"] = stop_tracker(st.get("trades") or [])
         base["change"] = recipe_change(season, cid)

@@ -46,7 +46,7 @@ export async function renderOdds() {
     }), comps.filter(c => !pf(c) && !c.benchmark && !short.includes(c)).map(c => el("tr", { class: "pending-row" }, el("td", {}, key(c), c.name),
       el("td", { colspan: 8, class: "muted" }, c.pending ? "Backtest in progress: being built and tested now. Results here by Jan 2."
         : c.strategy === "claude" ? "Can't be backtested: Claude makes a fresh judgment call each night with that day's news, and the past can't be replayed without knowing what happened next."
-        : "Backtest waiting for its history download. Results appear after the next nightly run."))))))),
+        : "Not backtested yet: results appear after the next nightly run."))))))),
     ...short.map(c => el("p", { class: "muted small" }, shortNote(c, bt.portfolios[c.id]))),
     el("p", { class: "muted small" }, "Each chart below has its own dollar scale."));
   document.getElementById("odds-hists").replaceChildren(...comps.filter(pf).map(c => histogram(c, pf(c))));
@@ -150,9 +150,11 @@ export async function renderBots() {
   // holdings now
   const isEvent = c.strategy === "crystal";
   const pos = c.positions || [];
+  // Before its first trade: Magnum Opus shows tonight's pick, a bot on a fixed mix its recipe (Distortion, Jan 1).
+  const plan = c.started || c.pending ? null : c.strategy === "claude" && pk ? pk.targets : c.plan;
   const nowBox = el("section", { class: "panel" }, el("h3", {}, isEvent ? "Open predictions" : "What it owns now"),
-    !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell. Here's what it is set up to buy:") : null,
-    !c.started && c.strategy === "claude" && pk ? holdTable(Object.entries(pk.targets).map(([s, w]) => ({ sym: s, weight: w }))) : null,
+    !c.started ? el("p", { class: "muted" }, c.pending ? c.pending : "Starts trading at the opening bell." + (plan ? " Here's what it is set up to buy:" : "")) : null,
+    plan ? holdTable(Object.entries(plan).map(([s, w]) => ({ sym: s, weight: w }))) : null,
     c.started && !pos.length ? el("p", { class: "muted" }, "All cash right now.") : null,
     c.started && pos.length && isEvent ? betSummary(c, pos) : c.started && pos.length ? allocationBar(pos) : null,
     c.started && pos.length ? (isEvent ? el("div", { class: "pgrid" }, pos.map(betCard)) : holdTable(pos)) : null,
