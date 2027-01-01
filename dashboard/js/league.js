@@ -293,11 +293,12 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
         el("b", { class: tone(x.saved, 1) }, verdict), x.how === "now" ? " so far." : ".");
     })) : null,
     c.borrowed > 1 ? el("p", { class: "muted small" }, `Borrowing ${usd(c.borrowed)} on margin.`, c.margin_calls ? ` ${c.margin_calls} margin call${c.margin_calls === 1 ? "" : "s"} so far.` : "") : null,
-    el("details", { class: "ideas" }, el("summary", {}, ideasTitle(c.ideas)),
+    // Only when there are ideas (Jan 1): an empty fold was a dead tap; when they come is in the change-day banner.
+    c.ideas && (c.ideas.ideas || []).length ? el("details", { class: "ideas" }, el("summary", {}, ideasTitle(c.ideas)),
       c.ideas && (c.ideas.ideas || []).length ? [el("ol", { class: "idea-cards" }, c.ideas.ideas.map(x => el("li", { class: "idea-card" },
         typeof x === "string" ? x : [x.text || "", x.what_if ? el("span", { class: "idea-what-if" }, x.what_if) : null]))),
         el("p", { class: "muted small" }, `Claude's ideas, ${fmtDate(c.ideas.updated + "T12:00:00")}. Suggestions only: nothing changes unless you send a change.`)]
-        : el("p", { class: "muted small" }, "Claude writes 2 or 3 ideas in the last week of each month, before the change window on the 1st. Suggestions only: your portfolio changes only if you send a change.")),
+        : null) : null,
     sparkline(c),
     pr.signoff ? el("p", { class: "fam-signoff" }, pr.signoff) : null);
 }

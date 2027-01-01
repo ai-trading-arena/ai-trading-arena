@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-01: League cards: this week's notes for p01-p08 (the Friday rewrite; today is a market holiday); the ideas fold shows only when a card has ideas.
 - 2027-01-01: Fix: on phones the League standings squeezed Tech Check's name (not started yet) into a few letters per line; its row now puts the note under the name. ui_smoke checks League names get room for a whole word.
 - 2027-01-01: Phone review: the header's Today line hides on the Leaderboard while Claude's take shows the same headline; the since-last-close chips become one line when no cup points moved; the house-bot rows keep names on one line on phones.
 - 2027-01-01: Cleanup: the race lanes' code and styles are removed (no page shows them now); the Saturday family card keeps its own lanes.
