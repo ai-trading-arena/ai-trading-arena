@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-31T20:51:08-05:00",
+ "generated": "2026-12-31T21:21:02-05:00",
  "overall": "OK",
  "overall_since": "2026-12-29T13:32:13-05:00",
  "summary": "All systems normal",
@@ -9,11 +9,11 @@
  "day": "trading day",
  "mode": "offhours",
  "next": "Fri 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2026-12-31T22:44-05:00",
- "stale_fail_after": "2027-01-01T00:37-05:00",
+ "stale_warn_after": "2026-12-31T23:14-05:00",
+ "stale_fail_after": "2027-01-01T01:07-05:00",
  "needs_owner": false,
- "code": "667cbfccab67",
- "content": "667cbfccab67",
+ "code": "71dd373555bf",
+ "content": "71dd373555bf",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -48,7 +48,7 @@
   {
    "id": "live_lag",
    "level": "OK",
-   "text": "Release: the bots run 667cbfc, the newest commit that passed CI.",
+   "text": "Release: the bots run 71dd373, the newest commit that passed CI.",
    "since": "2026-12-31T18:50:57-05:00",
    "needs_owner": false
   }
