@@ -196,62 +196,92 @@ function heroLine(cup, teams, started, out) {
   const rm = cupOf(cup, "real_money"), off = rm && !(rm.winners || []).length ? " The Real-Money Cup's 3 points are up for grabs until a Real-Money bot passes the S&P 500." : "";
   return `${lead} leads with ${fmtPts(p(lead))} of ${out}` + (list ? `, ahead on ${list}.` : ".") + off;
 }
-// ---------------------------------------------------------------- the team x cup grid
-// Rows are the cups, columns the teams: each cell holds that team's counted bots with the cup's own measure, on one
-// scale per row, and the leading cell says so in words. On phones each row folds into a card, team by team.
+// ---------------------------------------------------------------- the cup board (owner review, Jan 1)
+// One line per cup: who leads, by how much in the cup's own measure, our best entry against the best rival's, and
+// where that leaves us. Each line opens to the team-by-team detail (bars, notes, the cup's rules).
+// "Close" means one ordinary stretch could flip it: the best entries under 2% of value apart in the value cups; in the
+// Real-Money Cup within 0.05 of score, or (while nobody qualifies) our best within 2% of its S&P 500; for the depth
+// bonuses within one bot on the share or 2% on the average. A cup we lead only on a tie is Close too.
+const CLOSE_V = 0.02, CLOSE_S = 0.05;
+const ST = { ours: "Ours", close: "Close", behind: "Behind", open: "Open", wait: "Waiting", off: "Off" };
 function renderGrid(data, s) {
   const box = document.getElementById("cup-strip");
   if (!box) return;
   const cup = cupFor(data, s), teams = cupTeams(data, cup), started = s.competitors.some(c => c.started);
-  box.hidden = false;
-  box.style.setProperty("--teams", teams.length);
-  box.setAttribute("role", "table");
-  box.setAttribute("aria-label", "The cups by team");
-  const keys = ["moonshot", "real_money", "active_alpha", "prediction"];
-  // A team signed up without a scoreboard gets one cell down its whole column, not the same words in every row.
-  const live = teams.filter(t => t.state !== "pending"), waiting = teams.filter(t => t.state === "pending");
-  const rows = [...keys.map(k => cupRow(k, cup, live, s, started)), depthRow(cup, live, s, started)];
-  waiting.forEach(t => rows[0].append(el("div", { class: "cg-cell wait cg-pending", role: "cell", "aria-rowspan": rows.length, style: `grid-row: span ${rows.length}` },
-    el("span", { class: "cg-team" }, dot(t), t.name), el("span", { class: "small muted" }, `${t.name} has signed up. Its entries show here once its scoreboard is live.`))));
-  box.replaceChildren(
-    el("div", { class: "cg-row cg-head", role: "row" }, el("span", { class: "cg-cup", role: "columnheader" }, "Cup"),
-      teams.map(t => el("span", { class: "cg-cell", role: "columnheader" }, el("span", {}, dot(t), t.name)))), ...rows);
+  const live = teams.filter(t => t.state !== "pending"), waiting = teams.filter(t => t.state === "pending"), us = teams[0].name;
+  Object.assign(box, { hidden: false, className: "cup-board" });
+  box.removeAttribute("role");
+  box.style.setProperty("--teams", live.length);
+  box.setAttribute("aria-label", "The cups at a glance");
+  const rows = [...["moonshot", "real_money", "active_alpha", "prediction"].map(k => cupRow(k, cup, live, s, started)), depthRow(cup, live, s, started)];
+  box.replaceChildren(el("div", { class: "cb-head", "aria-hidden": "true" }, ["Cup", "Leading", "Margin", "Our best vs their best", us].map(x => el("span", {}, x))), ...rows,
+    waiting.length ? el("p", { class: "small muted cb-foot" }, `${waiting.map(t => t.name).join(" and ")} signed up; entries show here once ${waiting.length > 1 ? "their scoreboards are" : "its scoreboard is"} live.`) : "");
 }
 const winnersOf = (cup, key) => ((cupOf(cup, key) || {}).winners || []).map(w => txt(w.team, 30));
-function rowHead(title, pts, how, call, emoji) {
-  return el("div", { class: "cg-cup", role: "rowheader" }, el("b", {}, emoji ? el("span", { "aria-hidden": "true" }, emoji + " ") : null, title), el("span", { class: "cupc-pts" }, `${pts} pt${pts > 1 ? "s" : ""}`),
-    el("span", { class: "small muted cg-how" }, how), call ? el("span", { class: "small cg-call" }, call) : null);
+// The leading cell: the team (dot and name), a tie, or nothing yet.
+function leadOf(win, teams, started, cup) {
+  if (!started || !cup) return el("span", { class: "muted" }, "Not scored yet");
+  if (!win.length) return el("span", { class: "muted" }, "Not awarded yet");
+  if (win.length > 1) return `Tied: ${win.join(", ")}`;
+  const t = teams.find(x => x.name === win[0]);
+  return [t ? dot(t) : null, el("b", {}, win[0])];
+}
+function boardRow(m, key, lead, margin, line, st, us, ...detail) {
+  return el("details", { class: "cb-row st-" + st, "data-cup": key },
+    el("summary", { title: m.how },
+      el("span", { class: "cb-cup" }, el("span", { "aria-hidden": "true" }, m.emoji + " "), el("b", {}, m.title), el("span", { class: "cupc-pts" }, `${m.pts} pt${m.pts > 1 ? "s" : ""}`)),
+      el("span", { class: "cb-lead" }, lead), el("span", { class: "cb-margin" }, margin), el("span", { class: "cb-line" }, [line].flat(4)),
+      el("span", { class: "cb-st" }, el("span", { class: "vh" }, us + ": "), ST[st])),
+    el("div", { class: "cb-detail" }, el("p", { class: "small muted cb-how" }, m.how), ...detail));
 }
 function cell(t, lead, pts, ...body) {
-  return el("div", { class: "cg-cell" + (lead ? " lead" : "") + (t.state === "in" ? "" : " wait"), role: "cell" },
+  return el("div", { class: "cg-cell" + (lead ? " lead" : "") + (t.state === "in" ? "" : " wait") },
     el("span", { class: "cg-team" }, dot(t), t.name), lead ? el("span", { class: "cg-lead" }, `🏆 Leading: +${fmtPts(pts)}`) : null, ...body);
 }
+const cells = (...c) => el("div", { class: "cb-cells" }, ...c);
+// "Crystal Ball" or, with more than one rival, "Crystal Ball (Team)": the rival's bot in the one-line matchup.
+const who = (e, t, n) => (n > 1 && !t.us ? `${e.bot} (${t.name})` : e.bot);
 function cupRow(key, cup, teams, s, started) {
-  const m = CUPS[key], rm = key === "real_money";
+  const m = CUPS[key], rm = key === "real_money", us = teams[0].name;
   if (key === "prediction" && !predOn(cup)) {
     const ours = s.competitors.find(c => c.bucket === "prediction");
-    return el("div", { class: "cg-row off", role: "row" }, rowHead(m.title, m.pts, "Off for now", null, m.emoji),
-      el("div", { class: "cg-cell cg-span small", role: "cell", style: `grid-column: 2 / span ${teams.length}` }, ours ? `Only one team has a prediction bot, so ${ours.name} races in the Moonshot Cup. This cup turns on (and the total goes to 11 points) once a second team enters one.`
+    return boardRow(m, key, el("span", { class: "muted" }, "Off for now"), "", ours ? `${ours.name} races in the Moonshot Cup` : "No prediction bots yet", "off", us,
+      el("p", { class: "small" }, ours ? `Only one team has a prediction bot, so ${ours.name} races in the Moonshot Cup. This cup turns on (and the total goes to 11 points) once a second team enters one.`
         : "No team has entered a prediction-market bot."));
   }
   const ent = teams.map(t => (t.state === "in" ? entries(cup, key, t, s) : []));
   const val = e => (rm ? (e.eligible && e.score !== null ? e.score : null) : e.r);
   const all = ent.flat().filter(e => val(e) !== null), top = Math.max(rm ? 0.1 : 0.01, ...all.map(e => Math.abs(val(e))));
-  const best = ent.map(es => es.find(e => val(e) !== null)), win = started ? winnersOf(cup, key) : [];
-  const order = teams.map((t, i) => ({ t, e: best[i] })).filter(x => x.e).sort((a, b) => val(b.e) - val(a.e));
-  // A Real-Money score is return / worst drop when the return is positive, else the return itself (shown as a %).
+  const win = started && cup ? winnersOf(cup, key) : [], later = joining(s).filter(c => c.bucket === key);
   const rmv = v => (v > 0 ? `score ${v.toFixed(2)}` : `${pct(v)} return`);
-  const gap = order.length > 1 ? (rm ? (val(order[0].e) > 0 ? `${order[0].t.name} ahead, ${rmv(val(order[0].e))} to ${val(order[1].e) > 0 ? val(order[1].e).toFixed(2) : rmv(val(order[1].e))}.`
-      : `${order[0].t.name} ahead: no Real-Money bot is up yet, so the smaller loss leads (${pct(val(order[0].e))} vs ${pct(val(order[1].e))}).`)
-    : `${order[0].t.name} ahead by ${usd(Math.abs(order[0].e.at - order[1].e.at))}.`) : "";
+  // Each team's headline entry: the best scored one (Real-Money: qualified first, then the highest return).
+  const cmp = (a, b) => (rm ? (val(b) ?? -9) - (val(a) ?? -9) || b.r - a.r : b.at - a.at);
+  const bestOf = teams.map((t, i) => ({ t, e: [...ent[i]].sort(cmp)[0] })).filter(x => x.e);
+  const mine = bestOf.find(x => x.t.us), theirs = bestOf.filter(x => !x.t.us).sort((a, b) => cmp(a.e, b.e))[0];
+  const sp = n => num(((cup && cup.sp) || {})[n], null);
+  const n = teams.filter(t => !t.us && t.state === "in").length;
+  const say = x => who(x.e, x.t, n) + " " + (!rm ? usd(x.e.at) : val(x.e) !== null ? rmv(val(x.e)) : x.e.beats_sp ? "needs a daily curve"
+    : sp(x.t.name) !== null ? `${usd(sp(x.t.name) - x.e.at)} short of the S&P 500` : "trails the S&P 500");
+  const order = bestOf.filter(x => !rm || val(x.e) !== null).sort((a, b) => (rm ? val(b.e) - val(a.e) : b.e.at - a.e.at));
+  const d = order.length > 1 ? (rm ? val(order[0].e) - val(order[1].e) : order[0].e.at - order[1].e.at) : null;
+  const margin = !win.length || d === null ? (rm && win.length ? "Only one qualifies" : "") : rm ? (val(order[1].e) > 0 ? `${d.toFixed(2)} score` : `${(d * 100).toFixed(1)} pts`) : usd(d);
+  let st = !started || !cup ? "wait" : "open";
+  if (st === "open" && mine) {
+    const weLead = win.includes(us), near = !theirs ? false : rm ? val(mine.e) !== null && val(theirs.e) !== null && Math.abs(val(mine.e) - val(theirs.e)) < CLOSE_S
+      : Math.abs(mine.e.at - theirs.e.at) / Math.max(mine.e.at, theirs.e.at) < CLOSE_V;
+    const spNear = rm && !win.length && (mine.e.beats_sp || (sp(us) && (sp(us) - mine.e.at) / sp(us) < CLOSE_V));
+    st = win.length ? (near || (weLead && win.length > 1) ? "close" : weLead ? "ours" : "behind") : spNear ? "close" : "open";
+  } else if (st === "open" && win.length) st = "behind";
+  const line = !started || !cup ? `Ours: ${mine ? ent[0].map(e => e.bot).join(", ") : "no bot yet"}` : [mine ? el("b", {}, say(mine)) : "No bot entered", theirs ? [" vs ", say(theirs)] : ""];
+  const soon = later.length ? el("span", { class: "muted" }, ` (+ ${later.map(c => c.name).join(", ")} from ${later[0].joins})`) : null;
   const call = !started ? "Scored from the opening bell." : !cup ? "Scored at the next scoreboard update."
-    : win.length > 1 ? `Tied: ${win.join(" and ")} split it.` : win.length ? gap || `${win[0]} unopposed so far.` : rm ? "Up for grabs: the first Real-Money bot to pass the S&P 500 takes the lead." : "Not awarded yet.";
-  return el("div", { class: "cg-row", role: "row" }, rowHead(m.title, m.pts, m.how, call, m.emoji), teams.map((t, i) => {
+    : win.length > 1 ? `Tied: ${win.join(" and ")} split it.` : win.length ? "" : rm ? "Up for grabs: the first Real-Money bot to pass the S&P 500 takes the lead." : "Not awarded yet.";
+  return boardRow(m, key, leadOf(win, teams, started, cup), margin, [line, soon], st, us, call ? el("p", { class: "small cg-call" }, call) : null, cells(teams.map((t, i) => {
     const lead = win.includes(t.name), pts = m.pts / Math.max(1, win.length);
     if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
     // Our entries that join later (Jan 1: Distortion isn't in the practice run): named in our cell, with the day.
-    const later = t.us ? joining(s).filter(c => c.bucket === key).map(c => el("p", { class: "small muted cg-soon" }, `${c.name} joins at the opening bell, ${c.joins}.`)) : [];
-    if (!ent[i].length) return cell(t, false, 0, later.length ? later : el("span", { class: "small muted" }, "No bot entered"));
+    const soonP = t.us ? later.map(c => el("p", { class: "small muted cg-soon" }, `${c.name} joins at the opening bell, ${c.joins}.`)) : [];
+    if (!ent[i].length) return cell(t, false, 0, soonP.length ? soonP : el("span", { class: "small muted" }, "No bot entered"));
     return cell(t, lead, pts, el("ul", { class: "cg-bots" }, ent[i].map(e => {
       const v = val(e), label = !started ? "not started" : rm ? (v !== null ? rmv(v) : e.beats_sp ? "no daily curve yet" : "behind S&P 500") : pct(e.r);
       const bar = rm ? el("span", { class: "cb rm" + (v === null ? " out" : ""), role: "img", "aria-label": `${e.bot}: ${label}` },
@@ -260,25 +290,42 @@ function cupRow(key, cup, teams, s, started) {
           el("i", { style: `left:${e.r < 0 ? 50 - Math.abs(e.r) / top * 50 : 50}%;width:${Math.abs(e.r) / top * 50}%;background:var(--series-${t.i + 1})` }));
       return el("li", {}, el("span", { class: "cg-bot" }, e.bot), el("span", { class: "cr-v" + (rm ? "" : e.r > 0.00005 ? " up" : e.r < -0.00005 ? " down" : "") }, label), bar,
         rm && started ? el("span", { class: "cr-sub muted" }, `${pct(e.r)} return, worst drop ${e.max_dd === null ? "not known" : pct(-Math.abs(e.max_dd))}, ${e.beats_sp ? "beats" : "trails"} the S&P 500`) : null);
-    })), ...later);
-  }));
+    })), ...soonP);
+  })));
 }
+const DEPTH = { emoji: "🏅", title: "Depth bonuses", pts: 2, how: "1 pt each, for teams with 3+ Real-Money and Active Alpha bots: most beating the S&P 500, best average value." };
 function depthRow(cup, teams, s, started) {
-  const dep = (cup && cup.depth) || {};
+  const dep = (cup && cup.depth) || {}, us = teams[0].name;
   const ws = started ? winnersOf(cup, "bonus_share") : [], wa = started ? winnersOf(cup, "bonus_average") : [];
+  const info = teams.map(t => { const x = dep[t.name], n = x ? num(x.n, 0) : 0, share = x ? num(x.share, null) : null;
+    return { t, n, share, k: share === null ? 0 : Math.round(share * n), avg: x ? num(x.average, null) : null }; });
+  const ok = info.filter(x => x.t.state === "in" && x.share !== null), mine = ok.find(x => x.t.us);
+  const theirs = ok.filter(x => !x.t.us).sort((a, b) => b.share - a.share || b.avg - a.avg)[0];
+  const byK = [...ok].sort((a, b) => b.k - a.k), byA = [...ok].sort((a, b) => b.avg - a.avg);
+  const win = [...new Set([...ws, ...wa])], both = ws.length === 1 && wa.length === 1 && ws[0] === wa[0];
+  const lead = !started || !cup ? leadOf([], teams, started, cup) : both ? leadOf(ws, teams, true, cup) : win.length ? `Split: ${win.join(", ")}` : leadOf([], teams, true, cup);
+  const margin = byK.length > 1 ? [`${byK[0].k - byK[1].k} bot${byK[0].k - byK[1].k === 1 ? "" : "s"}`, el("small", {}, `${usd(byA[0].avg - byA[1].avg)} avg`)] : "";
+  const pts = n => (ws.includes(n) ? 1 / ws.length : 0) + (wa.includes(n) ? 1 / wa.length : 0), ours = pts(us);
+  const near = mine && theirs && (Math.abs(mine.k - theirs.k) <= 1 || Math.abs(mine.avg - theirs.avg) / Math.max(mine.avg, theirs.avg) < CLOSE_V);
+  const st = !started || !cup ? "wait" : !win.length ? "open" : ours >= 2 && !near ? "ours" : ours > 0 || near ? "close" : "behind";
+  const say = (x, long) => `${x.k} of ${x.n}${long ? " beat the S&P 500" : ""}, avg ${usd(x.avg)}`;
+  // Our Real-Money and Active Alpha bots not in this race (Jan 1: Distortion joins on Jan 4) count toward depth later.
+  // Counted against our Season 1 cup roster's Real-Money and Active Alpha entries.
+  const dq = b => ["real_money", "active_alpha"].includes(b), later = joining(s).filter(c => dq(c.bucket));
+  const ros = Object.entries(state.summary.cup_entry?.roster || {}).filter(([, b]) => dq(b)), here = new Set(s.competitors.map(c => c.id));
+  const soon = later.length ? `${ros.filter(([id]) => here.has(id)).length} of ${ros.length} counted: ${later.map(c => c.name).join(", ")} join${later.length > 1 ? "" : "s"} ${later[0].joins}` : "";
+  const line = mine ? [el("b", {}, say(mine, 1)), theirs ? [" vs ", say(theirs)] : "", soon ? el("span", { class: "muted" }, ` (${soon})`) : ""] : !cup ? "Scored from the opening bell" : "We need 3 Real-Money and Active Alpha bots";
   const call = !started ? "Scored from the opening bell." : !cup ? "Scored at the next scoreboard update."
     : ws.length || wa.length ? `Most beating the S&P 500: ${ws.join(" and ") || "nobody yet"}. Best average: ${wa.join(" and ") || "nobody yet"}.` : "Not awarded yet: no team has 3 Real-Money and Active Alpha bots.";
-  return el("div", { class: "cg-row", role: "row" }, rowHead("Depth bonuses", 2, "1 pt each, teams with 3+ Real-Money and Active Alpha bots: most beating the S&P 500, best average value.", call, "🏅"),
-    teams.map(t => {
-      if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
-      const d = dep[t.name], n = d ? num(d.n, 0) : 0, share = d ? num(d.share, null) : null, avg = d ? num(d.average, null) : null;
-      const pts = (ws.includes(t.name) ? 1 / ws.length : 0) + (wa.includes(t.name) ? 1 / wa.length : 0);
-      if (share === null) return cell(t, false, 0, el("span", { class: "small muted" }, !cup ? "Not scored yet" : `Only ${n} bot${n === 1 ? "" : "s"}: needs 3`));
-      return cell(t, pts > 0, pts, el("span", { class: "small" }, `${Math.round(share * n)} of ${n} beat the S&P 500`),
-        el("span", { class: "cb rm", role: "img", "aria-label": `${t.name}: ${Math.round(share * 100)}% beat the S&P 500` },
-          el("i", { style: `width:${Math.max(2, share * 100)}%;background:var(--series-${t.i + 1})` })),
-        el("span", { class: "small" }, `Average ${usd(avg)}`));
-    }));
+  return boardRow(DEPTH, "depth", lead, margin, line, st, us, el("p", { class: "small cg-call" }, call), cells(info.map(({ t, n, share, avg }) => {
+    if (t.state !== "in") return cell(t, false, 0, el("span", { class: "small muted" }, status[t.state]));
+    const p = pts(t.name), note = t.us && soon ? el("p", { class: "small muted cg-soon" }, soon + ".") : null;
+    if (share === null) return cell(t, false, 0, el("span", { class: "small muted" }, !cup ? "Not scored yet" : `Only ${n} bot${n === 1 ? "" : "s"}: needs 3`), note);
+    return cell(t, p > 0, p, el("span", { class: "small" }, `${Math.round(share * n)} of ${n} beat the S&P 500`),
+      el("span", { class: "cb rm", role: "img", "aria-label": `${t.name}: ${Math.round(share * 100)}% beat the S&P 500` },
+        el("i", { style: `width:${Math.max(2, share * 100)}%;background:var(--series-${t.i + 1})` })),
+      el("span", { class: "small" }, `Average ${usd(avg)}`), note);
+  })));
 }
 
 // For a bot card: its cup, and the best rival entry in the same cup (null when no rival has declared one).

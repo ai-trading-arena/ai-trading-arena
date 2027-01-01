@@ -80,7 +80,7 @@ async function fairStart(teams) {
   } catch { return differ; }
   fixes.forEach(([c, r]) => (c.r = r));
   fairDay = common;
-  return `Fair start: the teams started on different days, so every return here counts from ${fmtDay(common)}, when all of them had started.`;
+  return `Fair start: returns count from ${fmtDay(common)}, when every team had started.`;
 }
 
 export async function renderRivals() {
@@ -130,23 +130,19 @@ export async function renderRivals() {
   const all = live.flatMap(bots).sort((a, b) => b.r - a.r);   // by the return shown (after a fair start, not by balance)
   const two = live.length === 2;
   const report = two ? await battleReport(mine, live[1].label, rule) : null;
-  // Dec 29 (owner: "clear by team, by category"): the cup grid above is the score. Here the battle report comes first;
-  // the average-return face-off and the slot-by-slot matchups are another way to compare, folded away.
-  const more = el("details", { class: "rv-more" }, el("summary", {}, two ? "Bot vs bot, slot by slot (average return, not the cup score)" : "Team standings and bot vs bot (average return, not the cup score)"),
-    ...[two ? faceOff(live, groups, { rule, label, season, started, even, gap, show }) : podium(live, { rule, label, season, started, even, gap, show }),
+  // Jan 1 (owner review: "mostly disclaimers"): one line of context and every bot on one leaderboard; the battle
+  // report, unreachable teams and the average-return comparisons are folded away. The cup board above is the score.
+  const more = el("details", { class: "rv-more" }, el("summary", {}, two ? "Bot vs bot, slot by slot, and the battle report (average return, not the cup score)" : "Team standings and bot vs bot (average return, not the cup score)"),
+    ...[...notes, report, two ? faceOff(live, groups, { rule, label, season, started, even, gap, show }) : podium(live, { rule, label, season, started, even, gap, show }),
       groups.length ? el("p", { class: "muted small" }, two ? "Each bot faces the rival bot in the same slot. Whoever is ahead has pulled more of the rope to their side."
         : "Each slot races its bots from every team. The bar grows right for a gain and left for a loss; the crown marks the leader.") : null,
       groups.length ? el("ol", { class: "matchups" }, groups.map(g => (two ? ropeRow(g) : barRow(g, groups)))) : null,
       !two && solo.length ? el("div", { class: "solo" }, live.filter(t => solo.some(c => c.t === t.i)).map(t =>
         el("p", { class: "small" }, el("b", {}, `Only on ${t.label}: `), solo.filter(c => c.t === t.i).map(c => `${c.name} ${pct(c.r)}`).join(", ")))) : null].filter(Boolean));
-  box.replaceChildren(...[
-    el("h2", {}, two ? `Rivals: ${live[0].label} vs ${live[1].label}` : `Rivals: ${live.length} teams`),
-    el("p", { class: "muted small" }, `Same code, same rules, same $100,000 start. Each team's AI designs and tunes its own bots. Showing ${season}${season === "the practice run" ? " (Season 1 starts Jan 4)" : ""}.`),
-    fair ? el("p", { class: "small" }, fair) : null,
-    ...notes,
-    report,
-    more,
-    allBotsTable(all, live)].filter(Boolean));
+  box.replaceChildren(
+    el("h2", {}, `Every bot, one leaderboard (${all.length})`),
+    el("p", { class: "muted small" }, `${ourOff ? "Season 1" : "Practice run"}: same code, same rules, $100,000 start.${fair ? " " + fair : ""}`),
+    allBotsTable(all, live), more);
 }
 
 // Battle report (backlog R1, Dec 28): Claude's note on the rivalry, written each evening, plus the record from
@@ -239,16 +235,20 @@ function barRow(g, groups) {
       el("span", { class: "mb-v " + cls(c.r) }, pct(c.r)));
   })));
 }
-// Every bot, one leaderboard, with a team filter.
+// Every bot, one leaderboard, with a team filter: the top 10, and the rest a click away (kept in the page, hidden).
 function allBotsTable(all, live) {
   const tbody = el("tbody", {}), pick = el("div", { class: "moves-pick", role: "group", "aria-label": "Show bots from" });
+  let full = false, cur = "";
+  const more = el("button", { class: "pill rv-all", onclick: () => { full = !full; fill(cur); } });
   const fill = f => {
-    tbody.replaceChildren(...all.filter(c => !f || c.team === f).map((c, i) => el("tr", {}, el("td", {}, i + 1), el("td", {}, c.name),
+    const list = all.filter(c => !f || c.team === f);
+    cur = f;
+    tbody.replaceChildren(...list.map((c, i) => el("tr", { hidden: !full && i >= 10 }, el("td", {}, i + 1), el("td", {}, c.name),
       el("td", {}, el("span", { class: "team-tag" }, dot(live.find(t => t.i === c.t)), c.team)), el("td", {}, usd(c.at)), el("td", { class: cls(c.r) }, pct(c.r)))));
+    Object.assign(more, { hidden: list.length <= 10, textContent: full ? "Show the top 10" : `Show all ${list.length}` });
     pick.replaceChildren(...["", ...live.map(t => t.label)].map(l => el("button", { class: "pill" + (l === f ? " on" : ""), "aria-pressed": String(l === f), onclick: () => fill(l) },
       l ? dot(live.find(t => t.label === l)) : null, l || "All")));
   };
   fill("");
-  return el("details", { class: "table-view" }, el("summary", {}, `Every bot, one leaderboard (${all.length})`), pick,
-    table(["#", "Bot", "Team", "Value after tax", "Change"], tbody));
+  return el("div", { class: "rv-board" }, pick, table(["#", "Bot", "Team", "Value after tax", "Change"], tbody), more);
 }

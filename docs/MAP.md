@@ -49,7 +49,7 @@ backlog worker).
 Check all of these after adding, renaming or re-bucketing a bot or a player (owner, Jan 1). `scripts/ui_smoke.py`
 fails if a Season 1 bot is missing from the cup cards, the race, the bot picker or the Bots corner, or a League player
 from the standings.
-- **Leaderboard:** the Cup scoreboard and cup grid (our cell per cup), "Opus Capital's bots, by cup" cards and the "not
+- **Leaderboard:** the Cup scoreboard and cup board (one line per cup with leader, margin, our best vs theirs and our status; each opens to every team's cell), "Opus Capital's bots, by cup" cards and the "not
   in the cup" list, the value chart and its legend, the race (lanes), latest moves (filter chips), Bot of the week and
   the award race (results only), the daily report text.
 - **Bots tab:** the bot picker and each bot's page (Insights box, holdings or planned mix, backtest, change log).

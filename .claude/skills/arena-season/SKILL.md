@@ -53,7 +53,7 @@ Process and the message to send family: `docs/FAMILY.md`.
      traded yet is listed, unranked, with when it starts), the player's card (intro, labels, planned mix or holdings,
      rule, latest), the race and the Bots corner. `scripts/ui_smoke.py` fails if a player is missing from the standings.
 4c. **Adding, renaming or re-bucketing a bot** (owner, Jan 1: Distortion was in the config but missing from the Bots
-   tab, the race, latest moves, the Bots corner and the cup grid). Walk `docs/MAP.md`'s "A bot's goal, name or
+   tab, the race, latest moves, the Bots corner and the cup board). Walk `docs/MAP.md`'s "A bot's goal, name or
    bucket" row and its "On the site" list; in short:
    - config: `config/seasons/season-1.json`, `config/strategies.json`, `config/charters.json`, `config/personalities.json`,
      `reports/bot_notes.json`, `config/rivals.json` buckets (before Jan 3 only), `config/strategies_week.json` (a new bot
@@ -62,7 +62,7 @@ Process and the message to send family: `docs/FAMILY.md`.
    - images and data: `python scripts/make_og.py` (the share image), dispatch `nightly.yml` (backtest and odds for the
      Season 1 preview);
    - private: the war room (team roster, notes), The League page's `BOTS` picks list, the cup declaration draft;
-   - live check: Leaderboard (cup grid, cup cards, race, chart legend, latest moves), Bots tab (picker and its page),
+   - live check: Leaderboard (cup board and its opened rows, cup cards, race, chart legend, latest moves), Bots tab (picker and its page),
      League tab (Bots corner), About. During the practice run a Season 1 bot that isn't in it shows as "joins Jan 4"
      in all of these. `scripts/ui_smoke.py` fails if a Season 1 bot is missing from the cup cards, the race, the bot
      picker or the Bots corner.

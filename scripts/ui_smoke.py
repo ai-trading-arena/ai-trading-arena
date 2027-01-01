@@ -236,8 +236,7 @@ def rivals_problems(page, site: Path, url: str, tag: str, out: Path, teams: dict
             if page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") > 2:
                 problems.append(f"{where}: page scrolls sideways")
             if case == "three":   # the team filter on the combined table
-                page.click("#rivals .table-view summary")
-                page.click("#rivals .table-view .pill:has-text('Zyteam')")
+                page.click("#rivals .rv-board .moves-pick .pill:has-text('Zyteam')")   # the list is open since Jan 1
                 shown = set(page.eval_on_selector_all("#rivals tbody tr td:nth-child(3)", "es => es.map(e => e.innerText.trim())"))
                 if shown != {"Zyteam"}:
                     problems.append(f"{where}: team filter shows {sorted(shown)}")
