@@ -737,3 +737,7 @@ details.allhist > div { margin-top: 12px; }
 .race-side .preview-cta { margin: 0; font-size: 13px; }
 @media (max-width: 600px) { .race-side { justify-items: start; text-align: left; } }
 .race-side .preview-cta { border: 0; padding: 0; background: none; border-radius: 0; }
+
+/* League cards (owner review, Jan 1): the heat strip's key once, on the first card, not on all ten. */
+.fam-grid .fam-card:not(:first-child) .heat-key { display: none; }
+.week-pod-h { margin: 8px 0 2px; }

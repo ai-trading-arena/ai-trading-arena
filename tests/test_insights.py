@@ -230,3 +230,13 @@ def test_a_league_player_shows_its_planned_mix_before_its_first_trade():
             "next": {"effective": "2027-01-04", "params": {"type": "recipe", "holdings": {"GLD": 0.3, "TLT": 0.7}}}}
     assert site._house_plan(comp, {"start": "2027-01-04T09:30:00-05:00"}) == {"TLT": 0.7, "GLD": 0.3}
     assert site._house_plan(comp, {"start": "2026-12-21T09:30:00-05:00"}) == {"QQQ": 0.6, "SPY": 0.4}
+
+
+def test_a_league_player_with_an_account_but_no_trades_is_not_started(tmp_path, monkeypatch):
+    """Jan 1: Tech Check's practice account existed with no trades and ranked 3rd at 0.00%; it isn't in the race yet."""
+    from arena import site, store
+    monkeypatch.setattr(store, "load_state", lambda sid, cid: {"cash": 100000.0, "start_cash": 100000.0, "lots": {}, "trades": []})
+    season = {"id": "family-practice", "mode": "rehearsal", "starting_cash": 100000, "start": "2026-12-21T09:30:00-05:00"}
+    comp = {"name": "Qx Player", "owner": "family", "strategy": "recipe", "params": {"type": "recipe", "holdings": {"QQQ": 1.0}}}
+    summary, detail = site._competitor(season, "p42", comp)
+    assert summary["started"] is False and summary["plan"] == {"QQQ": 1.0} and detail == {}

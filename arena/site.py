@@ -242,7 +242,11 @@ def _competitor(season: dict, cid: str, comp: dict) -> tuple[dict, dict]:
             "profile": profile, "bucket": cup_bucket(cid) if season.get("mode") in ("official", "rehearsal") else None,
             "color_slot": comp.get("color_slot"), "benchmark": bool(comp.get("benchmark")),
             "strategy": comp["strategy"], "detail": f"{season['id']}/{cid}.json"}
-    if not st:
+    # A League player whose account exists but hasn't traded yet (Jan 1: Tech Check joined after practice's last
+    # trading day) isn't in the race: it would rank 3rd at 0.00% and win "closest to the S&P 500" at $0 apart.
+    idle = comp.get("owner") == "family" and st and st.get("kind") != "event" and not st.get("trades") \
+        and not any(st.get("lots", {}).values()) and not any((st.get("shorts") or {}).values())
+    if not st or idle:
         start = season["starting_cash"]
         plan = _house_plan(comp, season)
         return {**base, "equity": start, "after_tax": start, "return_pct": 0.0, "started": False,
