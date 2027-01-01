@@ -22,23 +22,18 @@ let hist = null;
 // data/rivals_history.json: one row per New York day (each team's average and best bot, and cup points once scored).
 export const loadHistory = () => hist || (hist = getJSON("data/rivals_history.json").then(r => (Array.isArray(r) ? r.filter(x => x && typeof x === "object") : []), () => []));
 
-// "Since the last close": the change from the day before the latest row, in cup points when both days have them,
-// and in each team's average bot return.
-export function sinceLine(rows, s, teams) {
-  const mine = rows.filter(r => r.season === s.id && typeof r.d === "string" && /^\d{4}-\d\d-\d\d$/.test(r.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
-  const cur = mine[mine.length - 1], prev = cur && mine.filter(r => r.d < cur.d).pop();
-  if (!prev) return "";
-  const day = new Date(prev.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  const avg = (r, t) => num(t.us ? (r.us || {}).avg : ((r.them || {})[t.name] || {}).avg, null);
-  const bits = [];
-  if (cur.cup && prev.cup && typeof cur.cup === "object" && typeof prev.cup === "object") {
-    const pts = teams.filter(t => num(cur.cup[t.name], null) !== null && num(prev.cup[t.name], null) !== null)
-      .map(t => [t.name, cur.cup[t.name] - prev.cup[t.name]]);
-    if (pts.length) bits.push(pts.every(([, d]) => Math.abs(d) < 0.01) ? "no change in cup points" : "cup points " + pts.map(([n, d]) => `${n} ${d > 0 ? "+" : d < 0 ? "-" : ""}${fmtPts(Math.abs(d))}`).join(", "));
-  }
-  const ar = teams.map(t => [t.name, avg(cur, t), avg(prev, t)]).filter(([, a, b]) => a !== null && b !== null);
-  if (ar.length) bits.push("average bot " + ar.map(([n, a, b]) => `${n} ${pct(a - b, 2)}`).join(", "));
-  return bits.length ? `Since the ${day} close: ${bits.join("; ")}.` : "";
+// "Since yesterday" chips (owner, Jan 1): each team's cup-point change between the last two scored closes, and a lead
+// change when the leader differs. [] before the second scored close.
+export function sinceChips(past, s, teams) {
+  const rows = cupRows(past, s).filter(r => r.cup && typeof r.cup === "object"), cur = rows[rows.length - 1], prev = rows[rows.length - 2];
+  if (!prev) return [];
+  const chg = teams.filter(t => num(cur.cup[t.name], null) !== null && num(prev.cup[t.name], null) !== null).map(t => [t, cur.cup[t.name] - prev.cup[t.name]]);
+  if (!chg.length) return [];
+  const a = top(cur.cup), b = top(prev.cup), day = new Date(prev.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
+  const chip = (cls, ...k) => el("span", { class: "chip " + cls }, ...k);
+  return [el("span", { class: "since-h" }, `Since ${day}'s close`),
+    ...chg.map(([t, d]) => chip(d > 0.004 ? "gain" : d < -0.004 ? "loss" : "flat", dot(t), t.name, el("b", {}, Math.abs(d) < 0.005 ? "±0" : (d > 0 ? "+" : "−") + fmtPts(Math.abs(d))))),
+    a && b && a !== b ? chip("swap", "👑 ", el("b", {}, a), " takes the lead from ", b) : null];
 }
 
 // ---------------------------------------------------------------- the commentary booth
@@ -74,26 +69,13 @@ export function quip(cup, teams, past, s) {
   const flavor = lead === us.name ? "us" : b === us.name ? "usBack" : /zero-day/i.test(lead) ? "hack" : "";
   return gap >= 5 ? pick("blowout", lead, b) : gap <= 1 ? pick("close", lead, b) : (new Date().getDate() % 2 && flavor ? themed(flavor, b) : pick("lead", lead, b));
 }
-// How many closes in a row the current leader has led, and the biggest mover since the last close.
+// How many closes in a row the current leader has led (each team's move since the last close is in the chips).
 export function streakLine(cup, past, s) {
   const rows = cupRows(past, s).filter(r => r.cup && typeof r.cup === "object"), lead = txt(cup.leader, 30);
   let n = 0;
   for (let i = rows.length - 1; i >= 0 && lead && top(rows[i].cup) === lead; i--) n++;
   return n >= 2 ? `👑 ${lead} has led ${n} closes running.` : "";
 }
-export function moverLine(past, s, teams) {
-  const rows = cupRows(past, s), cur = rows[rows.length - 1], prev = cur && rows.filter(r => r.d < cur.d).pop();
-  if (!prev) return "";
-  const day = new Date(prev.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
-  const pts = cur.cup && prev.cup ? teams.map(t => [t.name, num(cur.cup[t.name], null), num(prev.cup[t.name], null)]).filter(x => x[1] !== null && x[2] !== null)
-    .map(([n, a, b]) => [n, a - b]).filter(x => Math.abs(x[1]) >= 0.01).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])) : [];
-  if (pts.length) return `${pts[0][1] > 0 ? "📈" : "📉"} Biggest mover since ${day}'s close: ${pts[0][0]}, ${pts[0][1] > 0 ? "+" : "-"}${fmtPts(Math.abs(pts[0][1]))} cup pts.`;
-  const avg = (r, t) => num(t.us ? (r.us || {}).avg : ((r.them || {})[t.name] || {}).avg, null);
-  const ar = teams.map(t => [t.name, avg(cur, t), avg(prev, t)]).filter(x => x[1] !== null && x[2] !== null).map(([n, a, b]) => [n, a - b])
-    .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
-  return ar.length && Math.abs(ar[0][1]) >= 0.0005 ? `${ar[0][1] > 0 ? "📈" : "📉"} Biggest mover since ${day}'s close: ${ar[0][0]}, average bot ${pct(ar[0][1], 2)}.` : "";
-}
-
 export const cupSeason = s => !!s && ["official", "rehearsal"].includes(s.mode) && !s.id.startsWith("family") && s.competitors.some(c => c.bucket);
 
 // Every team in the rivalry and where it stands: "in" (scored), "undeclared" (no buckets yet), "down" (scoreboard
@@ -156,7 +138,7 @@ export async function renderCupHero(box, s) {
   const out = cup ? num(cup.out_of, 10) : predOn(cup) ? 11 : 10, practice = s.mode === "rehearsal";
   const scored = t => t.state === "in" && (cup || !started);
   const pts = t => (!started ? 0 : num((cup.points || {})[t.name], 0));
-  const d = nyDays(s);
+  const d = nyDays(s), chips = started ? sinceChips(past, s, teams) : [];
   const rows = teams.map(t => {
     const p = scored(t) ? pts(t) : null;
     const crown = started && cup && txt(cup.leader, 30) === t.name;
@@ -172,12 +154,12 @@ export async function renderCupHero(box, s) {
       el("ol", { class: "cup-score", "aria-label": "Cup points by team" }, rows),
       el("p", { class: "cup-why" }, heroLine(cup, teams, started, out)),
       (t => t ? el("p", { class: "cup-quip" }, el("span", { "aria-hidden": "true" }, "🎙️ "), t) : null)(started && cup ? quip(cup, teams, past, s) : ""),
-      (t => t ? el("p", { class: "small cup-since" }, t) : null)(started ? sinceLine(past, s, teams) : "")),
+      (c => c.length ? el("div", { class: "cup-since", role: "group", "aria-label": "Since the last close" }, c) : null)(chips)),
     el("div", { class: "hero-side" },
       el("small", {}, s.status === "upcoming" || d.toStart > 0 ? "Starts in" : s.status === "finished" ? "Final" : "Days left"),
       el("b", { class: "hero-mid" }, d.toStart > 0 ? `${d.toStart} day${d.toStart === 1 ? "" : "s"}` : s.status === "finished" ? "Done" : `${d.left} day${d.left === 1 ? "" : "s"}`),
-      el("p", { class: "small" }, d.toStart > 0 ? `${d.total} days of racing after that.` : `Day ${Math.max(1, d.done)} of ${d.total}.`),
-      ...[started && cup ? streakLine(cup, past, s) : "", started ? moverLine(past, s, teams) : ""].filter(Boolean).map(t => el("p", { class: "small side-fact" }, t)),
+      d.toStart > 0 ? el("p", { class: "small" }, `${d.total} days of racing after that.`) : null,
+      ...[started && cup ? streakLine(cup, past, s) : ""].filter(Boolean).map(t => el("p", { class: "small side-fact" }, t)),
       practice ? el("p", { class: "small muted" }, "Practice only: these points don't count. The real cup starts at the opening bell on Jan 4.") : null));
   renderGrid(data, s);
 }
