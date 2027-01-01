@@ -97,7 +97,7 @@ def roster_problems(page, tab: str) -> list[str]:
       const bots = s1 ? s1.competitors.filter(c => !c.benchmark && !c.pending).map(c => c.name) : [];
       const players = lg ? lg.competitors.filter(c => !c.benchmark).map(c => c.name) : [];
       const txt = sel => [...document.querySelectorAll(sel)].map(e => e.innerText).join("\n");
-      const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#legend", bots, "the value chart legend"]]
+      const need = tab === "board" ? [["#cards", bots, "the cup cards"], ["#legend, #highlight", bots, "the value chart legend or its focus menu"]]
         : tab === "bots" ? [["#bot-pick", bots, "the bot picker"]]
         : tab === "family" ? [[".lg-stand", players, "the League standings"], [".bots-corner", bots, "the Bots corner"]] : [];
       const out = [];
