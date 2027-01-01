@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-01: Fix: on phones the League standings squeezed Tech Check's name (not started yet) into a few letters per line; its row now puts the note under the name. ui_smoke checks League names get room for a whole word.
 - 2027-01-01: Phone review: the header's Today line hides on the Leaderboard while Claude's take shows the same headline; the since-last-close chips become one line when no cup points moved; the house-bot rows keep names on one line on phones.
 - 2027-01-01: Cleanup: the race lanes' code and styles are removed (no page shows them now); the Saturday family card keeps its own lanes.
 - 2027-01-01: League "Everyone's money over time" is now small multiples: one row per player, best first, its line against the S&P 500's dashed line on one shared scale, with value and gap to the S&P 500 (owner: the ten-line chart was a jumble on a phone).

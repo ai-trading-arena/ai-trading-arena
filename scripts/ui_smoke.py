@@ -127,6 +127,14 @@ def league_player_popup_problems(page) -> list[str]:
     return out
 
 
+def squeezed_names(page) -> list[str]:
+    """Names in the League standings get room for a whole word (Jan 1: a player not yet started had its name squeezed
+    into a column a few letters wide on phones, breaking "Tech Check" letter by letter; overflow checks can't see that)."""
+    narrow = page.eval_on_selector_all("#tab-family .lg-table .lg-nm",
+        "es => es.filter(e => e.offsetParent && e.getBoundingClientRect().width < 70).map(e => e.innerText.trim())")
+    return [f"League standings squeeze the name {n!r} into a narrow column" for n in narrow]
+
+
 def league_replay_problems(page) -> list[str]:
     """The League's money rows (Jan 1, small multiples in place of the race replay) draw the League's own players:
     one row each with its line, and the S&P 500's dashed line for comparison."""
@@ -465,7 +473,7 @@ def main(out_dir: str = "out/ui") -> int:
                         if not season:
                             problems += [f"{name}/{scheme}/{tab}: {x}" for x in roster_problems(page, tab)]
                         if tab == "family" and not season:
-                            problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page)]
+                            problems += [f"{name}/{scheme}/family: {x}" for x in league_replay_problems(page) + squeezed_names(page)]
                             problems += [f"{name}/{scheme}/family: {x}" for x in league_player_popup_problems(page)]
                 # The System status line (About tab): filled from data/status.json, never left at "Checking...".
                 page.click('[data-tab="about"]')
