@@ -57,7 +57,7 @@ League player from the standings.
   daily report (folded, at the bottom).
 - **Bots tab:** the bot picker and each bot's page (Insights box, holdings or planned mix, backtest, change log).
 - **The League tab:** the standings (players who haven't traded yet listed, unranked), player cards (profile intro,
-  labels, rule, latest, planned mix), "Everyone's money over time" (line chart and legend), category
+  labels, rule, latest, planned mix), "Everyone's money over time" (one row per player with the S&P 500), category
   crowns, the hit list, the award race, "This week in The League".
 - **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
   backtest and odds).

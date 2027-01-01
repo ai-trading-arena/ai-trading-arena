@@ -1,6 +1,6 @@
 /* The League tab (nicknames only). */
-import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, key, color, el, narrow, fmtDate, fmtWDay, getJSON, vsSP, newForSeason1, nyDate, nyDay, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
-import { lineChart, replayDays, seriesFor, sparkline, valueOn } from "./charts.js";
+import { tone, LEAGUE_SLOTS, NY, avatar, dayHash, color, el, narrow, svg, fmtDate, fmtWDay, getJSON, vsSP, newForSeason1, nyDate, nyDay, optName, pct, pctFine, raceSwitch, recipeWords, state, symInfo, term, tier2Lines, usd, visibleRaces, vsSpFair } from "./ui.js";
+import { replayDays, seriesFor, sparkline, valueOn } from "./charts.js";
 import { awardRacePanel, weeksPanel } from "./leaderboard.js";
 // "This week in The League" (backlog L1, Dec 28): the first thing a weekly visitor sees. From the curves the race
 // already loaded: the podium with rank moves since a week ago, the top mover, a rough week, the closest race and how
@@ -352,6 +352,38 @@ function leadLine(lead, bench) {
   const gap = -vsSp(lead, bench);
   return ["Nobody is beating the S&P 500 yet. Closest: ", el("b", {}, lead.name), gap < 0.5 ? ", about even with it." : `, ${usd(gap)} behind.`];
 }
+// "Everyone's money over time" as small multiples (owner, Jan 1: the one-chart version was unreadable on a phone).
+// Shared x and y scales; a value far outside the pack (over 3x the typical move) is pinned to the row's edge, and
+// its row says so, so one wild player doesn't flatten everyone else.
+function moneyRows(series, start) {
+  const bench = series.find(x => x.c.benchmark), ppl = series.filter(x => !x.c.benchmark);
+  if (!ppl.length) return null;
+  const last = x => x.points[x.points.length - 1][1];
+  ppl.sort((a, b) => last(b) - last(a));
+  const ext = x => Math.max(...x.points.map(p => Math.abs(p[1] / start - 1)));
+  const ex = [...ppl, ...(bench ? [bench] : [])].map(ext).sort((a, b) => a - b);
+  const lim = Math.max(0.02, Math.min(ex[ex.length - 1], 3 * (ex[Math.floor(ex.length / 2)] || 0))) * 1.08;
+  const lo = start * (1 - lim), hi = start * (1 + lim);
+  const xs = series.flatMap(x => x.points.map(p => p[0])), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const W = 240, H = 44, X = t => ((t - x0) / (x1 - x0 || 1)) * W, Y = v => H - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * H;
+  const path = x => x.points.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const spAt = t => { if (!bench) return null; let v = null; for (const p of bench.points) { if (p[0] > t) break; v = p[1]; } return v; };
+  const rows = ppl.map((x, k) => {
+    const v = last(x), sp = spAt(x.points[x.points.length - 1][0]), off = ext(x) > lim;
+    const col = color(x.c.color_slot), vs = bench && bench.c.started ? vsSp(x.c, bench.c) : null;   // same gap as the standings
+    return el("li", { class: "mm-row" },
+      el("span", { class: "mm-rank muted" }, String(k + 1)),
+      el("span", { class: "mm-name" }, `${(x.c.profile && x.c.profile.emblem) || ""} ${x.name}`.trim()),
+      svg("svg", { class: "mm-spark", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img",
+        "aria-label": `${x.name}: ${usd(v)} after tax${sp == null ? "" : `, S&P 500 line for the same days`}` },
+        svg("line", { x1: 0, x2: W, y1: Y(start), y2: Y(start), class: "mm-base" }),
+        bench ? svg("path", { d: path(bench), class: "mm-sp" }) : null,
+        svg("path", { d: path(x), fill: "none", stroke: col, "stroke-width": 2.2, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" })),
+      el("span", { class: "mm-v" }, el("b", {}, usd(v)),
+        el("small", { class: vs == null ? "muted" : tone(vs) }, vs == null ? "" : off ? ` ${vsSP(vs)} (off the scale)` : ` ${vsSP(vs)}`)));
+  });
+  return el("ol", { class: "mm-grid" }, rows);
+}
 export async function renderFamily() {
   const box = document.getElementById("family");
   const fams = visibleRaces(state.summary.seasons.filter(s => s.mode === "family" || (s.mode === "rehearsal" && s.id.startsWith("family"))));
@@ -371,12 +403,10 @@ export async function renderFamily() {
   // Rank only players who have traded; anyone still waiting for their first trade goes last, unnumbered.
   const ranked = [...players.filter(c => c.started).sort((a, b) => b.after_tax - a.after_tax), ...players.filter(c => !c.started)];
   const lead = ranked.find(c => c.started);
-  // Owner review (Jan 1): the race lanes and the places chart go; one line chart of everyone's money, like the
-  // Leaderboard's, says both more briefly. Drawn after the page is in place (it needs its width).
-  const chartBox = el("div", { class: "chart lg-chart", "aria-label": "Each player's money over time" });
+  // Owner review (Jan 1): the race lanes and the places chart went; then ten lines on one chart were a jumble on a
+  // phone. Now small multiples: one row per player, best first, each line against the S&P 500 on one shared scale.
   const raceBox = el("section", { class: "panel lg-value" }, el("h2", {}, "📈 Everyone's money over time"),
-    el("p", { class: "muted small" }, "After tax, since the start. Dashed: the S&P 500. Tap a name to follow one line; a line far from the pack is drawn to the edge and labelled there."),
-    el("div", { class: "legend lg-legend" }), chartBox);
+    el("p", { class: "muted small" }, "One row per player, best first, after tax. Gray dashes: the S&P 500 over the same days. Same scale on every row, so a taller swing is a bigger one."));
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
   const bd = live.board;
   box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
@@ -402,21 +432,9 @@ export async function renderFamily() {
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();
   const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length] }) };
-  const series = seriesFor(colored);
-  if (series.length < 2 || series.every(x => x.points.length < 2)) { raceBox.hidden = true; return; }
-  // Tap a name to focus its line (the rest go gray). The Leaderboard's own focus (state.highlight, a bot id) is
-  // swapped out while this chart draws, so a bot focused there never grays out every player here.
-  let focus = "";
-  const draw = () => {
-    const prev = state.highlight;
-    state.highlight = focus;
-    try {
-      raceBox.querySelector(".lg-legend").replaceChildren(...series.map(x => el("button", { class: "leg" + (focus === x.c.id ? " on" : ""), "aria-pressed": String(focus === x.c.id),
-        title: "Tap to focus on this line", onclick: () => { focus = focus === x.c.id ? "" : x.c.id; draw(); } }, key(x.c, true),
-        x.c.benchmark ? "S&P 500" : `${(x.c.profile && x.c.profile.emblem) || ""} ${x.name}`.trim())));
-      lineChart(chartBox, series, { start: live.starting_cash, goals: [], zoom: true });
-    } finally { state.highlight = prev; }
-  };
-  draw();
+  const series = seriesFor(colored).filter(x => x.points.length > 1);
+  const grid = moneyRows(series, live.starting_cash);
+  if (!grid) { raceBox.hidden = true; return; }
+  raceBox.append(grid);
 }
 

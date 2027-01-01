@@ -139,16 +139,17 @@ def league_player_popup_problems(page) -> list[str]:
 
 
 def league_replay_problems(page) -> list[str]:
-    """The League's money chart (Jan 1, in place of the race replay) draws the League's own players: a line each and
-    a legend entry each, not the bots' season."""
+    """The League's money rows (Jan 1, small multiples in place of the race replay) draw the League's own players:
+    one row each with its line, and the S&P 500's dashed line for comparison."""
     if not page.locator("#tab-family .lg-value:not([hidden])").count():
         return []
-    lines = page.eval_on_selector_all("#tab-family .lg-chart svg path[stroke]", "es => es.length")
-    legend = page.eval_on_selector_all("#tab-family .lg-legend .leg", "es => es.map(e => e.innerText)")
-    if lines < 2 or len(legend) < 2:
-        return [f"League money chart drew {lines} lines and {len(legend)} legend entries"]
-    if not any("S&P 500" in x for x in legend):
-        return ["League money chart legend is missing the S&P 500"]
+    rows = page.eval_on_selector_all("#tab-family .mm-row", "es => es.length")
+    lines = page.eval_on_selector_all("#tab-family .mm-spark path[stroke]", "es => es.length")
+    sp = page.eval_on_selector_all("#tab-family .mm-sp", "es => es.length")
+    if rows < 2 or lines < rows:
+        return [f"League money rows: {rows} rows, {lines} lines"]
+    if not sp:
+        return ["League money rows are missing the S&P 500 line"]
     return []
 
 

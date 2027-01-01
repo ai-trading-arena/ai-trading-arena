@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-01: League "Everyone's money over time" is now small multiples: one row per player, best first, its line against the S&P 500's dashed line on one shared scale, with value and gap to the S&P 500 (owner: the ten-line chart was a jumble on a phone).
 - 2027-01-01: Cup board: a line under it says the percentages are each bot's total change since its team's start (after tax, not today's move), with each team's start day (owner asked).
 - 2027-01-01: League page: the Bots corner is removed (owner).
 - 2027-01-01 (owner review, later): Leaderboard: the cup board is back with every cup's team-by-team entries always shown under its summary line (no clicking); the race lanes are gone (the value chart says the same); latest moves show the cup bots first and fold the others; the cup cards sit on a fixed grid (two cups a row, two equal slots each); Claude's take (the daily report's headline and 3 key points) fills the right of the cup hero, the days left move into its title, and the full report folds to one line at the bottom. League: the race replay and places over time are replaced by one "Everyone's money over time" line chart (tap a name to follow it), right after the week. Practice run: Crystal Ball's goal label says $200,000 like its stop (it already stopped there).
