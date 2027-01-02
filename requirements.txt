@@ -2,5 +2,5 @@
 # and pip-audit (CI) fails the build if any pinned version has a known vulnerability.
 yfinance==1.9.0
 pandas==3.1.2
-numpy==2.5.5
+numpy==2.6.0
 requests==2.34.2
