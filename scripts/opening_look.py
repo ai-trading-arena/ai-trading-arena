@@ -4,8 +4,8 @@
 
 <store> is a checkout of the data branch; it is never changed. On a fresh copy this runs that day's 9:46 and
 10:05 ET updates offline (the release check's market passes: rehearsal quotes, made-up listed options, sample
-Kalshi markets), builds the site with the clock at 10:30 ET, then opens the Leaderboard and The League on a phone
-and a desktop with the page's clock at 10:30 ET too. It fails (exit 1) on a script error, a tab that shows
+Kalshi markets), builds the site with the clock at 10:30 ET, then opens the Leaderboard, The League and every bot's page on a
+phone and a desktop with the page's clock at 10:30 ET too. It fails (exit 1) on a script error, a tab that shows
 "null", "undefined" or "NaN", or a League card that still shows a note written before its race started.
 Screenshots go to out_dir (default out/opening).
 
@@ -106,6 +106,21 @@ def _look(site: Path, now: datetime, out: Path) -> list[str]:
                     if (m := BAD.search(text)):
                         problems.append(f"{name}/{tab}: shows '{m.group(1)}'")
                     page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+                # Every bot's own page (Jan 2): on the first morning each shows its new race's data for the first time.
+                page.click('button[data-tab="bots"]')
+                page.wait_for_timeout(1500)
+                for k in range(page.locator("#bot-pick button").count()):
+                    btn = page.locator("#bot-pick button").nth(k)
+                    who = btn.inner_text().strip()
+                    btn.click()
+                    page.wait_for_timeout(900)
+                    text = page.inner_text("#tab-bots")
+                    if (m := BAD.search(text)):
+                        problems.append(f"{name}/bots/{who}: shows '{m.group(1)}'")
+                    if len(text.strip()) < 200:
+                        problems.append(f"{name}/bots/{who}: looks empty ({len(text.strip())} chars)")
+                    if name == "desktop":
+                        page.screenshot(path=str(out / f"bot-{k:02d}.png"), full_page=True)
                 problems += [f"{name}: script error: {e}" for e in errs]
                 ctx.close()
             b.close()

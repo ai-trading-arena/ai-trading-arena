@@ -322,7 +322,7 @@ def _momentum_lines(p: dict, label: str) -> list[str]:
     else:
         why = (f"the Nasdaq-100 is below its {p['trend_sma']}-day average" if not qqq_ok
                else "the S&P 500 is more than 3% below its 200-day average")
-        out.append(f"Market trend signal is off: {why}, so it only picks from its safe list: {_names(p['risk_off_pool'])}.")
+        out.append(f"Market trend signal is off: {why}, so it only picks from its down-market list: {_names(p['risk_off_pool'])}.")
     if ok:
         out.append("Top climbers it can pick right now (blended recent climb): "
                    + ", ".join(f"{s} {_pct(float(mom[s]), 1)}" for s in ok[:4]) + ".")
@@ -457,7 +457,8 @@ def bet_words(frac: float, goal: float, low: float, short: bool = False, lead: s
     elif frac >= 0.5:
         why, brief = f"it's far from its {_money(goal)} goal", "far from the goal, so it bets big"
     else:
-        why, brief = f"it's getting closer to its {_money(goal)} goal", "closer to the goal, so it bets less"
+        # Not "getting closer" (Jan 2): on its first day a middle-sized bet just means the goal is a smaller climb.
+        why, brief = f"it sizes the bet to how far it still is from its {_money(goal)} goal", "sized to how far it is from the goal"
     cut = (f" It spent {spent * 100:.0f}%: its limit on borrowed money trimmed the whole mix."
            if spent is not None and frac - spent >= 0.03 else "")
     if short:

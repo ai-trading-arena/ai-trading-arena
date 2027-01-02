@@ -85,7 +85,7 @@ def test_bold_fraction_is_what_the_trading_step_applies():
 def test_bet_words_far_middle_near_and_the_spending_cut():
     far = insights.bet_words(0.75, 1_000_000, 0.1, short=True)
     assert far == "Options bet: 75% of its money (far from the goal, so it bets big)."
-    assert "closer to the goal" in insights.bet_words(0.3, 1_000_000, 0.1, short=True)
+    assert "sized to how far it is from the goal" in insights.bet_words(0.3, 1_000_000, 0.1, short=True)
     assert "close to the goal" in insights.bet_words(0.1, 1_000_000, 0.1, short=True)
     long = insights.bet_words(0.75, 1_000_000, 0.1)
     assert long == ("Options bet: 75% of its money, because it's far from its $1,000,000 goal; "

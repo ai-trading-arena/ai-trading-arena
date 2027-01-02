@@ -61,7 +61,7 @@ League player from the standings.
   crowns, the hit list, the award race, "This week in The League".
 - **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
   backtest and odds).
-- **Opening morning:** `scripts/opening_look.py` shows both pages as they will be on the next trading day (run it
+- **Opening morning:** `scripts/opening_look.py` shows the Leaderboard, The League and every bot's page as they will be on the next trading day (run it
   before a season starts; see the arena-season skill).
 - **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card
   (rows, the change line and "What's next"; `tests/test_family_card.py` checks a new bot shows up in each).
