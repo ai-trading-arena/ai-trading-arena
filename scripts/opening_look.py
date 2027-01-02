@@ -4,7 +4,7 @@
 
 <store> is a checkout of the data branch; it is never changed. On a fresh copy this runs that day's 9:46 and
 10:05 ET updates offline (the release check's market passes: rehearsal quotes, made-up listed options, sample
-Kalshi markets), builds the site with the clock at 10:30 ET, then opens the Leaderboard, The League and every bot's page on a
+Kalshi markets), builds the site with the clock at 10:30 ET, then opens every tab (Leaderboard, The League, Learn, About) and every bot's page on a
 phone and a desktop with the page's clock at 10:30 ET too. It fails (exit 1) on a script error, a tab that shows
 "null", "undefined" or "NaN", or a League card that still shows a note written before its race started.
 Screenshots go to out_dir (default out/opening).
@@ -98,7 +98,7 @@ def _look(site: Path, now: datetime, out: Path) -> list[str]:
                 page.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
                 page.goto(url, wait_until="networkidle")
                 page.wait_for_timeout(2500)
-                for tab in ("board", "family"):
+                for tab in ("board", "family", "learn", "about"):
                     if tab != "board":
                         page.click(f'button[data-tab="{tab}"]')
                         page.wait_for_timeout(2500)

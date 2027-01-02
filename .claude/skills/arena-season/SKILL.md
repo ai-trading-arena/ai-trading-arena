@@ -17,7 +17,7 @@ description: Create, start, close or archive AI Trading Arena seasons and add co
 - Starting: the evening before a season (or a League race) starts, and after any website change that week, run
   `python scripts/opening_look.py ../store out/opening` (a data-branch checkout; `--day YYYY-MM-DD` for another
   day). It runs that day's 9:46 and 10:05 updates offline on a copy, builds the site at 10:30 ET and opens the
-  Leaderboard, The League and every bot's page on a phone and a desktop; fix anything it flags and look at the screenshots. The
+  Leaderboard, The League, Learn, About and every bot's page on a phone and a desktop; fix anything it flags and look at the screenshots. The
   website check only ever sees practice-time data (Jan 1: a first-morning "null", stale notes and day-one awards).
 - Closing: after the final close the tick writes a provisional final; the nightly job's `arena.final` replaces it with official closes. Write `reports/<season>-final.md` (scoreboard, lessons and charts) after that nightly.
 
