@@ -61,6 +61,8 @@ League player from the standings.
   crowns, the hit list, the award race, "This week in The League".
 - **Learn and About:** lessons and the quiz that name bots, About's bot list, the Season 1 preview (from the nightly
   backtest and odds).
+- **Opening morning:** `scripts/opening_look.py` shows both pages as they will be on the next trading day (run it
+  before a season starts; see the arena-season skill).
 - **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card.
 - **Private:** the war room, The League page (roster, `BOTS` picks list, family message), the cup declaration draft.
 During the practice run, a Season 1 bot that isn't in it shows as "joins Jan 4" everywhere above.

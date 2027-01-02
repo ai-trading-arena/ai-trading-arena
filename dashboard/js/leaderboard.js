@@ -169,7 +169,8 @@ export function renderCards() {
   // Two cups to a row on wide screens, two card slots each (css-leaderboard.css), so every card is the same width.
   box.replaceChildren(el("h2", { class: "cards-h" }, `${team}'s bots, by cup`), ...groups.map(([h, sub, list, extra]) => {
     const n = list.length + (extra || []).length;
-    return el("section", { class: "cgroup", style: `--n:${n}`, "aria-label": h }, el("h3", {}, h), el("p", { class: "muted small" }, sub),
+    // A cup with 3 or 4 bots (Moonshot takes Crystal Ball while the Prediction Cup is off) gets the whole row.
+    return el("section", { class: "cgroup" + (n > 2 ? " wide" : ""), style: `--n:${n}`, "aria-label": h }, el("h3", {}, h), el("p", { class: "muted small" }, sub),
       el("div", { class: "cgroup-cards" }, ...list.map(card), ...(extra || [])));
   }), houseBox);
 }
@@ -237,7 +238,9 @@ export function renderReport() {
   box.replaceChildren(full);
   const head = card.find(n => n.classList && n.classList.contains("rep-head")), keys = card.find(n => n.classList && n.classList.contains("rep-key"));
   if (keys) [...keys.children].slice(3).forEach(li => li.remove());
-  take.replaceChildren(...[el("small", {}, "🎙️ Claude's take"), head, keys,
+  const s0 = state.season, older = s0 && s0.start && r.date < s0.start.slice(0, 10);
+  take.replaceChildren(...[el("small", {}, older ? "🎙️ Claude's take: the last practice report" : "🎙️ Claude's take"), head, keys,
+    older ? el("p", { class: "small take-note" }, "The first Season 1 report comes tonight, after the close (around 11:45 PM ET).") : null,
     el("button", { class: "linkbtn take-more", onclick: () => { full.open = true; panel.scrollIntoView({ behavior: "smooth", block: "start" }); } }, `Written ${day} · read the full report ↓`)].filter(Boolean));
 }
 // The front page shows the report short (UX review P1-1, P1-4): headline, when it was written, 3 to 5 key points.
@@ -462,7 +465,9 @@ export function renderAwardRace() {
   if (panel) box.replaceChildren(...panel.childNodes);
 }
 export function awardRacePanel(season) {
-  const list = season.status === "live" ? season.award_race || [] : [];
+  // From the race's first full week (Jan 1 opening-day check: day one said "Most patient: only 0 trades so far").
+  const week = season.start && Date.now() - new Date(season.start) >= 5 * 864e5;
+  const list = season.status === "live" && week ? season.award_race || [] : [];
   if (!list.length) return null;
   return el("section", { class: "panel awards award-race" }, el("h2", {}, "🏅 Award race: leading right now"),
     el("p", { class: "muted small" }, "The awards handed out when the season ends, and who would win each one today."),

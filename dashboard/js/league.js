@@ -95,6 +95,7 @@ function standings(live, bd, bench, off, bestBot) {
 }
 // Category crowns (owner, Dec 29): award-style superlatives from the race's own numbers (arena/site.py), ties share.
 function crowns(live, bd) {
+  if (replayDays(live).length < 3) return null;   // day one crowned six players "closest to the S&P 500" at $30 apart
   const by = Object.fromEntries(live.competitors.map(c => [c.id, c]));
   return bd.cats.length ? el("section", { class: "panel lg-crowns" }, el("h3", {}, "👑 Category crowns"),
     el("ul", {}, bd.cats.map(k => el("li", {}, el("span", { class: "lg-ic", "aria-hidden": "true" }, k.icon), el("b", {}, k.title),
@@ -265,7 +266,8 @@ function playerCard(c, i, live, bench, players, earned = [], bd) {
       c.started ? el("div", { class: "chg " + tone(c.return_pct || 0, 0.00005, "flat") }, `${pctFine(c.return_pct || 0)} `, term("after tax"),
         gap !== null ? el("span", { class: "muted" }, ` · ${Math.abs(gap) < 0.5 ? "about even with" : gap > 0 ? "beating" : "behind"} the S&P 500`) : null)
         : el("div", { class: "chg flat" }, live.status === "upcoming" ? "Starts with everyone on opening day" : startsText(live))),
-    pr.latest ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
+    // A note written before this race started (the practice week's) doesn't carry into it (Jan 1 opening-day check).
+    pr.latest && !(pr.latest.date && pr.latest.date < live.start.slice(0, 10)) ? el("p", { class: "fam-latest" }, el("b", {}, "This week: "), pr.latest.text) : null,
     changeLine(bd && bd.changes[c.id], pr),
     heatStrip(all, name),
     held.length ? el("ul", { class: "fam-holdings", "aria-label": "What it owns now" }, held.map(p => {
@@ -411,7 +413,8 @@ export async function renderFamily() {
     el("p", { class: "muted small" }, "One row per player, best first, after tax. Gray dashes: the S&P 500 over the same days. Same scale on every row, so a taller swing is a bigger one; a line that runs off it stops at the edge."));
   const pick = el("div", { class: "fam-pick" }, raceSwitch(fams, live, id => { state.familySeason = id; renderFamily(); }));
   const bd = live.board;
-  box.replaceChildren(pick, ...[entriesBanner()].filter(Boolean),
+  // Filtered (Jan 1): a section with nothing to say is null, and replaceChildren would print it as the word "null".
+  box.replaceChildren(...[pick, ...[entriesBanner()].filter(Boolean),
     bd ? standings(live, bd, bench, off, bestBot) : el("section", { class: "hero" }, el("div", { class: "hero-main" }, el("small", {}, live.mode === "rehearsal" ? "League practice" : "The League"),
         el("div", { class: "hero-num" }, lead ? usd(lead.after_tax) : `${players.length} player${players.length === 1 ? "" : "s"}`),
         el("p", {}, lead ? leadLine(lead, bench) : `Everyone starts with $100,000 of pretend money on ${nyDate(live.start)}.`)),
@@ -430,7 +433,7 @@ export async function renderFamily() {
     el("section", { class: "panel prose" }, el("h3", {}, "How The League works"),
       el("p", {}, "Each player describes a portfolio in their own words; Claude turns it into a real one and reads it back for approval. Same $100,000 of pretend money, same prices, costs and taxes as the bots. Players can change their portfolio once a month; it switches on the first trading day of the next month."),
       el("p", {}, "Since Dec 24 players can also use the bots' tools, with the same real rules: ", term("leverage", "borrowing"), " (up to 2x, with interest and ", term("margin call", "margin calls"), "), ", term("short", "shorts"), " (a bet that a price falls, with no limit on the loss) and buying calls and puts (", term("option", "options"), ", paid in cash, which can expire worthless). From Jan 4 they can also trade spreads with a limit on the loss (a bought option that covers a sold one, its most it can lose held in cash) and LEAPS, options more than 9 months out, a quarter on margin."),
-      el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice.")));
+      el("p", { class: "muted small" }, "Nicknames only. No real names, ever. Pretend money, not investment advice."))].filter(Boolean));
   // On this tab each player gets their own color and shape (stable by player id), like the bots do.
   const ids = players.map(c => c.id).sort();
   const colored = { ...live, competitors: live.competitors.map(c => c.benchmark ? c : { ...c, color_slot: LEAGUE_SLOTS[ids.indexOf(c.id) % LEAGUE_SLOTS.length] }) };

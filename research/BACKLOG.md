@@ -91,7 +91,7 @@ The nightly session checks the **Calendar** below every night and does (or remin
 - [ ] **Jan 2 (Sat) morning: the first weekly family-chat summary** (practice week; skill arena-analyst, "Weekly family-chat summary"). Owner sets the tone from this one.
 - [ ] **Jan 2 (Sat):** first-Saturday work card ("December in review", practice). Entries close. Every player is in `config/league_roster.json` on main with CI green (owner decision Dec 25), then the owner runs the roster check (see below) and one Trading tick.
 - [x] **(Done Jan 1, practice trading is over) p09's profile to its Jan 4 recipe** (reports/league_profiles.json `style` and `rule`: three 4-month call spreads on chips, the Nasdaq-100 and gold, with 2x Nasdaq-100, energy, long bonds and T-bills), once practice has ended.
-- [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges.
+- [ ] **Jan 3 (Sun) evening:** CI green on main (live = main); fresh Claude's Pick written; no risky merges; `python scripts/opening_look.py ../store out/opening` passes (first run Jan 1 passed after four fixes) and its screenshots look right.
 - [ ] **Jan 4 (Mon):** opening day. Owner starts the heartbeat by hand at 9:15 AM as a backup; automatic check at 10:20 AM. Evening: practice runs' official finals saved by the nightly.
 - [ ] **Jan 9 (Sat):** first "Week 1" family card. Check it before 10 AM.
 - [ ] **Jan 18 (MLK Day), Feb 15 (Presidents Day), Mar 26 (Good Friday):** market holidays: no stock decisions; crypto and Crystal Ball still run. Glance at the health check the next morning.

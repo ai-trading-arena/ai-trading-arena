@@ -98,6 +98,7 @@
   .cards.grouped > .cards-h, .cgroup.house { grid-column: 1 / -1; }
   .cgroup { grid-template-rows: auto auto 1fr; }
   .cgroup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .cgroup.wide { grid-column: 1 / -1; } .cgroup.wide .cgroup-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cards.grouped .card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
   .cards.grouped .card .name { flex-wrap: nowrap; padding-right: 0; min-width: 0; }
   .cards.grouped .card .nm, .cards.grouped .card .tagline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -164,3 +165,4 @@
 .moves-out > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
 /* Claude's take carries the day's headline on the Leaderboard, so the header's "Today" line would say it twice. */
 body[data-tab="board"][data-take] .headline { display: none; }
+.hero-take .take-note { margin: 0; opacity: .8; }
