@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-01T23:18:39-05:00",
+ "generated": "2027-01-01T23:48:11-05:00",
  "overall": "OK",
  "overall_since": "2027-01-01T22:03:15-05:00",
  "summary": "All systems normal",
@@ -9,8 +9,8 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Sat 09:41 AM ET: family card (done by 09:55)",
- "stale_warn_after": "2027-01-02T01:11-05:00",
- "stale_fail_after": "2027-01-02T03:04-05:00",
+ "stale_warn_after": "2027-01-02T01:41-05:00",
+ "stale_fail_after": "2027-01-02T03:34-05:00",
  "needs_owner": false,
  "code": "84bed632ba69",
  "content": "84bed632ba69",
