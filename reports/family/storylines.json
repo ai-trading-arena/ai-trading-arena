@@ -1,5 +1,36 @@
 {
   "_doc": "Running storylines for the weekly family-chat summary (backlog S2), keyed by player id, never by name. A few short lines each: streaks, comebacks, firsts, quotes from intros worth calling back. The rivalry tallies Hype Hunter (p06) vs The Kneecapper (p04) by weeks won. Updated by Claude every Saturday with the summary (skill arena-analyst).",
-  "rivalry": {"p04": 0, "p06": 0, "weeks": []},
-  "players": {}
+  "rivalry": {
+    "p04": 0,
+    "p06": 1,
+    "weeks": [
+      {
+        "week": "2027-01-02",
+        "winner": "p06",
+        "p06": 425.8,
+        "p04": -2696.34,
+        "practice": true
+      }
+    ]
+  },
+  "players": {
+    "p03": [
+      "Practice champion: #1 both practice weeks, the only original player above $100,000 at the end."
+    ],
+    "p06": [
+      "Only player up in practice's final week (+0.4%), a red week for everyone else; won rivalry round one."
+    ],
+    "p02": [
+      "Rough final practice week (-5.7%), the swingy recipe's first test."
+    ],
+    "p08": [
+      "Smallest worst day of practice; climbed from #8 to #4 in the final week."
+    ],
+    "p09": [
+      "Joined Dec 29; call spreads had no up day to work with in practice."
+    ],
+    "p10": [
+      "Joined Dec 31; first trades on Jan 4."
+    ]
+  }
 }

@@ -1,3 +1,7 @@
 {
-  "_doc": "Claude's headline for the week, per League season id, written with the Saturday family summary (skill arena-analyst). It leads the 'This week in The League' card on the public League tab for 8 days. Nicknames only, no em dashes, under 200 characters."
+  "_doc": "Claude's headline for the week, per League season id, written with the Saturday family summary (skill arena-analyst). It leads the 'This week in The League' card on the public League tab for 8 days. Nicknames only, no em dashes, under 200 characters.",
+  "family-practice": {
+    "date": "2027-01-02",
+    "headline": "💎 Blinged Up keeps the crown as practice wraps; Hype Hunter the only player up in a red week"
+  }
 }

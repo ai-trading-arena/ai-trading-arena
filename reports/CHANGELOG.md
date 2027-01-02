@@ -291,3 +291,4 @@
 - 2026-12-31: Final practice report and diary (what practice caught and fixed), rivalry note; Magnum Opus opens Season 1 defensive (health care, S&P 500, KO, COST, MCD, T-bills) because the market is below its trend line. Practice review: books match, all 170 market-hour updates ran.
 - 2027-01-01: Practice report cards for all 10 League players (with a tip each) on the private League page; P-20261226-3 done.
 - 2027-01-01: Research 11, the walk-forward check (research/11-walk-forward-2027-01-01.md): no strategy changes. Distortion, Staccato and Blue Chip hold up before and after 2020; Tempo leans on recent years; HODL My Beer's edge is lumpy. Magnum Opus's pick for Jan 4 unchanged. Test fix: the opening-week test pins its stale pick's date instead of reading the nightly pick.
+- 2027-01-02: First weekly family-chat summary (practice week) in reports/family/2027-01-02.md, its headline in reports/league_week.json, storylines started.
