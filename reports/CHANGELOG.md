@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-02: Website wording, prediction-market bet cards: "closes in 1 day" (was "1 days"), on Crystal Ball's page.
 - 2027-01-02: The opening-day rehearsal also opens every bot's page (all 11 passed for Jan 4). Moonshot's page: a middle-sized options bet now reads "sized to how far it still is from its goal" (on day one it said "getting closer to its goal"), and its risk-off pool (3x inverse funds) is its "down-market list", not its "safe list".
 - 2027-01-02: Family card fit: a card counts as too full when its last box ends within 4px of the frame (the practice box's border sat under the footer), and the tightest spacing level squeezes a little more, so an optional box drops before the practice results do.
 - 2027-01-02: Family and work cards: every font rule now falls back to sans-serif or monospace (GitHub's machines have neither Inter nor JetBrains Mono, so titles and numbers came out in a serif font); a test checks it.
