@@ -120,3 +120,15 @@ def test_work_card_names_every_bot_new_bots_and_who_joins_next():
         assert name in page, name
     assert "3 changes" in page and "New bot: Qx Alpha." in page and "New engine for Qx Beta." in page
     assert "What's next" in page and "Qx Newcomer joining" in page
+
+
+def test_card_fonts_always_fall_back_to_a_plain_family():
+    """Jan 2: GitHub's machines have neither Inter nor JetBrains Mono, and a font rule naming only those fell back to
+    the browser's serif default, so the published cards' titles and numbers came out in Times."""
+    import re
+    import family_card
+    rules = re.findall(r"font(?:-family)?:[^;}]*", family_card.CSS)
+    assert rules
+    for r in rules:
+        if "Inter" in r or "Mono" in r:
+            assert re.search(r"\b(sans-serif|monospace)\b", r), r

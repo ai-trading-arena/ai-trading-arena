@@ -29,16 +29,16 @@ LEARN = [
 ]
 CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;background:#0d1b2a;color:#f3f6f9;font-family:Inter,sans-serif;overflow:hidden}
 .c{padding:22px 24px 14px;height:100%;display:flex;flex-direction:column;gap:10px;background:radial-gradient(circle at 100% 0,#1f3b5c 0,transparent 55%)}
-.k{font:700 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:#ffc94d}h1{font:800 30px/1.05 "Inter Display",Inter}
+.k{font:700 11px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffc94d}h1{font:800 30px/1.05 "Inter Display",Inter,sans-serif}
 .hl{font-size:13px;color:#dbe4ec;background:#132538;border-left:3px solid #ffc94d;padding:7px 10px;border-radius:6px}
 .row{display:grid;grid-template-columns:24px 98px 1fr 74px;gap:6px;align-items:center;font-size:12px;height:24px}
 .av{font-size:16px}.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t{position:relative;height:12px;background:#1c3249;border-radius:6px}
 .t i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#6f8aa5}.t .s{position:absolute;top:-2px;bottom:-2px;border-left:2px solid #9fb2c4}.t b{position:absolute;right:3px;top:50%;transform:translateY(-50%);font-size:8px;line-height:1}
-.v{text-align:right;font:600 11.5px "JetBrains Mono"}.up{color:#7ee2a8}.dn{color:#ff8f8f}.win i{background:#ffc94d}
+.v{text-align:right;font:600 11.5px "JetBrains Mono",ui-monospace,monospace}.up{color:#7ee2a8}.dn{color:#ff8f8f}.win i{background:#ffc94d}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b{background:#132538;border-radius:10px;padding:9px 11px;border:1px solid #233a52}
 .b b{display:block;font-size:12px;margin-bottom:3px;color:#ffc94d}.b p{font-size:11px;color:#c8d4e0;line-height:1.35}
 .bio{display:grid;grid-template-columns:28px 1fr;gap:6px;font-size:11.5px;line-height:1.3;color:#c8d4e0}.bio span{font-size:18px}.bio b{color:#fff}
-.f{flex-shrink:0;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono";color:#7fd3ff}
+.f{flex-shrink:0;text-align:center;font-size:10px;color:#7f93a7}.f span{display:block;font:600 12px "JetBrains Mono",ui-monospace,monospace;color:#7fd3ff}
 .m{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
 .rows{display:flex;flex-direction:column;gap:5px}
 .tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:20px}.tight .rows{gap:3px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
