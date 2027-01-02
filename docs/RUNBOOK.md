@@ -159,7 +159,8 @@ simulated money; nothing on this page can move real money.
   - *Website: ... behind*: the site didn't redeploy. Actions, "Publish dashboard", Run workflow.
   - *Final results: ... no official final yet*: Actions, "Nightly data and backtest", Run workflow (it saves them).
   - *Whale Watcher data* or *Crystal Ball history*: Actions, the matching data workflow, Run workflow.
-  - *Family card: no successful run this Saturday*: Actions, "Family card (Saturday)", Run workflow.
+  - *Family card: no successful run this Saturday*: the heartbeat starts it between 9:20 and 9:50 AM ET if GitHub
+    hasn't, so look for a failed run first. Then Actions, "Family card (Saturday)", Run workflow.
   - *A status line was hidden*: a line matched the private-words list; find it with the monitor run locally.
 - **Changing a limit:** edit `config/schedule.json` (the tests check it still covers every workflow). It changes
   alarms only, never trading. The heartbeat's cadence lives there too, so keep `tick.every_min` and

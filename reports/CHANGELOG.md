@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-02: The Saturday family card no longer depends on GitHub starting it on time (it was hours late on Dec 26 and had not started by noon on Jan 2): if no card run has started by 9:20 AM New York time, the heartbeat starts it, so it is ready before the phone Shortcut at 10 AM.
 - 2027-01-01: Opening-day rehearsal (new scripts/opening_look.py: the next trading day's updates offline on a copy of the real data, the site at 10:30 ET, both pages on a phone and a desktop). Fixed what it found for Jan 4: a stray "null" on The League when a section is empty, the practice week's notes on League cards (notes from before a race started are hidden), day-one category crowns (from the third close) and award race (from day 5), Claude's take saying it is the last practice report until the first Season 1 one, and the cup cards' grid with three bots in one cup (that cup takes the whole row).
 - 2027-01-01: The latest moves moved out of summary.json into data/moves.json, which the Latest moves panel loads (summary.json budget; backlog).
 - 2027-01-01: League cards: this week's notes for p01-p08 (the Friday rewrite; today is a market holiday); the ideas fold shows only when a card has ideas.

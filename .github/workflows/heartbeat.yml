@@ -5,7 +5,8 @@ name: Market-day heartbeat
 # marked and their stops and margin checked (60 minutes until Dec 24; architecture review P1-10). scripts/heartbeat_mode.py decides the mode in New York time. A job can run 6 hours at most, so each run
 # hands off to a fresh one when its time or its mode ends. Only one heartbeat runs at a time, and every tick that
 # starts also starts one if none is running (tick.yml, keepalive), so one run getting through is enough.
-# It also starts the nightly job if GitHub hasn't by 02:00 UTC (Tue-Sat).
+# It also starts the nightly job if GitHub hasn't by 02:00 UTC (Tue-Sat), and the Saturday family card if GitHub
+# hasn't by 9:20 AM New York time.
 # The listed start times are backups. It starts other workflows only (actions: write), reads no secrets and
 # touches no data. Three weekday backups since Dec 24 (efficiency scan E11; six before): before the open in both
 # EST and EDT, around the winter open, and midday. Every scheduled tick also starts a heartbeat (tick.yml keepalive).
@@ -66,6 +67,31 @@ jobs:
             fi
             return 0
           }
+          # The same backup for the Saturday family card, which the owner's phone picks up at 10 AM (GitHub started it
+          # hours late on Dec 26 and Jan 2). In New York time: from 9:20 AM, so a beat every 30 minutes always lands
+          # before 9:50, unless a card run was already created today. GitHub's own late run only draws it again.
+          card_done=""
+          kick_card() {
+            local today runs n
+            today=$(TZ=America/New_York date +%F)
+            if [ "$card_done" = "$today" ]; then return 0; fi
+            if [ "$(TZ=America/New_York date +%u)" != 6 ]; then return 0; fi
+            if [ "$((10#$(TZ=America/New_York date +%H%M)))" -lt 920 ]; then return 0; fi
+            if ! runs=$(gh api "repos/$REPO/actions/workflows/family-card.yml/runs?per_page=5" 2>/dev/null); then
+              echo "::warning::could not read the family card runs"; return 0
+            fi
+            # 05:00 UTC is midnight in New York (1 AM in summer): Friday evening's runs don't count.
+            if ! n=$(echo "$runs" | jq --arg t "${today}T05:00:00Z" '[.workflow_runs[] | select(.created_at >= $t)] | length' 2>/dev/null); then
+              echo "::warning::could not read the family card runs"; return 0
+            fi
+            if [ "${n:-0}" -gt 0 ]; then card_done=$today; return 0; fi
+            if gh api -X POST "repos/$REPO/actions/workflows/family-card.yml/dispatches" -f ref=main >/dev/null 2>&1; then
+              echo "$(date -u +%H:%M) family card had not started today: started it"; card_done=$today
+            else
+              echo "::warning::could not start the family card"
+            fi
+            return 0
+          }
           # A broken helper must stop here (not loop through failed runs): its output is checked before use.
           out=$(python3 scripts/heartbeat_mode.py) || { echo "::error::heartbeat_mode.py failed"; exit 1; }
           eval "$out"
@@ -80,6 +106,7 @@ jobs:
           [ "$until" -lt "$deadline" ] && deadline=$until
           while :; do
             kick_nightly || true
+            kick_card || true
             gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=live \
               && echo "$(date -u +%H:%M) tick started" || echo "$(date -u +%H:%M) could not start a tick"
             left=$(( deadline - $(date -u +%s) ))

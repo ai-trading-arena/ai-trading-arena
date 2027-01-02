@@ -58,9 +58,10 @@ def _step_script(name: str) -> str:
 STEP = "Start ticks (every 15 min in market hours, every 30 min otherwise), then hand off"
 
 
-def _setup(tmp_path, now: str, runs: list | None = None, gh_fails: bool = False):
+def _setup(tmp_path, now: str, runs: list | None = None, gh_fails: bool = False,
+           cards: list | None = None):
     """A checkout with the helper, plus fake gh, date and sleep: the clock starts at `now` and only moves when the
-    step sleeps; gh logs every call, serves the nightly's run list and records a nightly dispatch as a new run."""
+    step sleeps; gh logs every call, serves the nightly's and the family card's run lists and records a dispatch as a new run."""
     (tmp_path / "scripts").mkdir()
     shutil.copy(HELPER, tmp_path / "scripts")
     shutil.copytree(ROOT / "arena", tmp_path / "arena", ignore=shutil.ignore_patterns("__pycache__"))
@@ -69,17 +70,23 @@ def _setup(tmp_path, now: str, runs: list | None = None, gh_fails: bool = False)
     clock, log, runs_f = tmp_path / "clock", tmp_path / "gh.log", tmp_path / "runs.json"
     clock.write_text(str(utc(now.rstrip("Z"))))
     runs_f.write_text(json.dumps({"workflow_runs": [{"created_at": t} for t in (runs or [])]}))
+    cards_f = tmp_path / "cards.json"
+    cards_f.write_text(json.dumps({"workflow_runs": [{"created_at": t} for t in (cards or [])]}))
     real_date = shutil.which("date")
     (bindir / "date").write_text(
         f'#!/bin/bash\nfor a in "$@"; do [ "$a" = -d ] && exec {real_date} "$@"; done\n'
         f'exec {real_date} -d "@$(cat {clock})" "$@"\n')
     (bindir / "sleep").write_text(f'#!/bin/sh\necho $(( $(cat {clock}) + $1 )) > {clock}\n')
     fail = "exit 1" if gh_fails else f"cat {runs_f}"
+    fail_card = "exit 1" if gh_fails else f"cat {cards_f}"
     (bindir / "gh").write_text(
         f'#!/bin/sh\necho "$*" >> {log}\ncase "$*" in\n'
         f'  *nightly.yml/runs*) {fail};;\n'
         f'  *nightly.yml/dispatches*) jq --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
         f"'.workflow_runs += [{{created_at: $t}}]' {runs_f} > {runs_f}.new && mv {runs_f}.new {runs_f};;\n"
+        f'  *family-card.yml/runs*) {fail_card};;\n'
+        f'  *family-card.yml/dispatches*) jq --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+        f"'.workflow_runs += [{{created_at: $t}}]' {cards_f} > {cards_f}.new && mv {cards_f}.new {cards_f};;\n"
         f'esac\n')
     for f in bindir.iterdir():
         f.chmod(0o755)
@@ -170,6 +177,47 @@ def test_heartbeat_carries_on_when_the_runs_api_fails(tmp_path):
     out, calls = _run_step(tmp_path, env, log)
     assert "::warning::could not read the nightly runs" in out
     assert not _nightly_kicks(calls)
+    assert any("tick.yml/dispatches" in c for c in calls)
+    assert "workflows/heartbeat.yml/dispatches" in calls[-1]
+
+
+def _card_kicks(calls):
+    return [c for c in calls if "workflows/family-card.yml/dispatches" in c]
+
+
+@pytest.mark.parametrize("now, cards, started", [
+    ("2027-01-02T13:03Z", ["2026-12-26T19:06:35Z"], "14:33"),    # Saturday 8:03 AM EST: started at 9:33
+    ("2027-01-02T13:49Z", [], "14:49"),                          # the latest beat before 10 AM: 9:49
+    ("2027-01-02T16:00Z", ["2027-01-02T01:00:00Z"], "16:00"),    # a Friday evening run doesn't count
+    ("2027-06-12T12:40Z", [], "13:40"),                          # summer time: 9:40 AM EDT
+])
+def test_heartbeat_starts_a_late_family_card_once(tmp_path, now, cards, started):
+    day = now[:10]
+    env, log = _setup(tmp_path, now, runs=[f"{day}T01:40:00Z"], cards=cards)
+    out, calls = _run_step(tmp_path, env, log)
+    assert len(_card_kicks(calls)) == 1
+    assert f"{started} family card had not started today: started it" in out
+    log.write_text("")      # a second heartbeat the same day leaves it alone
+    _out, calls = _run_step(tmp_path, env, log)
+    assert not _card_kicks(calls)
+
+
+@pytest.mark.parametrize("now, cards", [
+    ("2027-01-02T14:30Z", ["2027-01-02T13:41:00Z"]),     # GitHub ran it on time
+    ("2027-01-03T14:30Z", []),                           # Sunday
+    ("2027-01-02T02:30Z", []),                           # Friday 9:30 PM in New York, Saturday in UTC
+])
+def test_heartbeat_leaves_the_family_card_alone(tmp_path, now, cards):
+    env, log = _setup(tmp_path, now, runs=[f"{now[:10]}T01:40:00Z"], cards=cards)
+    _out, calls = _run_step(tmp_path, env, log)
+    assert not _card_kicks(calls)
+
+
+def test_heartbeat_carries_on_when_the_card_runs_cannot_be_read(tmp_path):
+    env, log = _setup(tmp_path, "2027-01-02T15:00Z", gh_fails=True)
+    out, calls = _run_step(tmp_path, env, log)
+    assert "::warning::could not read the family card runs" in out
+    assert not _card_kicks(calls)
     assert any("tick.yml/dispatches" in c for c in calls)
     assert "workflows/heartbeat.yml/dispatches" in calls[-1]
 
