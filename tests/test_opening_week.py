@@ -271,8 +271,8 @@ def test_opening_week(week, tmp_path, monkeypatch):
     bets = {t["sym"].split(":")[0] for t in _trades(store, "season-1", "crystal") if t["side"] == "buy"}
     assert not any({f"KXHIGHQX-{d}-T30", f"KXHIGHQX-{d}-T35"} <= bets for d in ("270104", "270105"))
 
-    # ---- Wed Jan 6: the nightly session missed several nights (the committed pick, from Dec 21): Claude's Pick holds
-    pick["now"] = base
+    # ---- Wed Jan 6: the nightly session missed several nights (a pick from Dec 21): Claude's Pick holds
+    pick["now"] = {**base, "as_of": "2026-12-21"}   # pinned: the committed pick moves every night
     n = len(_trades(store, "season-1", "claude"))
     rep = tick(_et(2027, 1, 6, 9, 48))
     assert "Magnum Opus held: no fresh pick" in rep["warnings"] and len(_trades(store, "season-1", "claude")) == n

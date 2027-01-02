@@ -21,7 +21,7 @@ taken, and some note numbers differ from the topic numbers below).
 | Dec 29 | Moonshot | 07 Crypto trend and weekend effects as a sleeve. |
 | Dec 30 | Whale Watcher | Done early (W2, Dec 22: no change). Free slot: Whale Watcher data upgrade (officer titles, market cap) if time. |
 | Dec 31 | Crystal Ball | CB1 review: read its backtest (kalshi-data), tune price band, stake caps and market mix. |
-| Jan 1 | All | 11 Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2. |
+| Jan 1 | All | Done Jan 1 (research/11-walk-forward-2027-01-01.md: no changes; Tempo leans on recent years, HODL My Beer is lumpy, overlap distinct). 11 Walk-forward check of every bot's chosen version; `arena.overlap` on backtest targets; freeze Jan 2. |
 | Jan 2-3 | All | 12 Dress rehearsal; confirm everything resets to $100,000 for Jan 4. |
 
 ## Checklist (tick as done)
