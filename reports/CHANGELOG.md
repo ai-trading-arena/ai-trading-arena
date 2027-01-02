@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-20
+- 2027-01-02: Family card fit: a card counts as too full when its last box ends within 4px of the frame (the practice box's border sat under the footer), and the tightest spacing level squeezes a little more, so an optional box drops before the practice results do.
 - 2027-01-02: Family and work cards: every font rule now falls back to sans-serif or monospace (GitHub's machines have neither Inter nor JetBrains Mono, so titles and numbers came out in a serif font); a test checks it.
 - 2027-01-02: Monthly work card: "What the AI changed" names the month's new bots and new engines (it showed one truncated example), and a practice month's card adds "What's next" (the real race's start and the bots joining it). A test checks every bot reaches the card; docs/MAP.md lists what the card shows.
 - 2027-01-02: The Saturday family card no longer depends on GitHub starting it on time (it was hours late on Dec 26 and had not started by noon on Jan 2): if no card run has started by 9:20 AM New York time, the heartbeat starts it, so it is ready before the phone Shortcut at 10 AM.

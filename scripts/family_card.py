@@ -42,7 +42,7 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 .m{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px}
 .rows{display:flex;flex-direction:column;gap:5px}
 .tight .c{padding-top:16px;gap:6px}.tight .m{gap:6px}.tight .row{height:20px}.tight .rows{gap:3px}.tight .b{padding:6px 10px}.tight .hl{padding:5px 9px}
-.tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}
+.tighter .bio>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tightest .bio>div{-webkit-line-clamp:1}.tightest .m{gap:4px}.tightest .rows{gap:1px}
 .bio.one>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.bio.one{align-items:center;font-size:13px}"""
 # The footer (scoreboard address and the pretend-money line) is pinned below the content box and never moves.
 # If the content is too tall (rehearsal, Dec 23: the Jan 2 card was 61px over), the page fits itself before the
@@ -50,7 +50,9 @@ CSS = """*{box-sizing:border-box;margin:0}body{width:540px;height:675px;backgrou
 # 3 Learn, 4 practice run). Bot bios clamp to two lines before any box goes, and to one line before the practice
 # run box goes (10 bots since Dec 28). Tight spacing packs the standings closer (11 Season 1 rows since Jan 1, with
 # Distortion). Never the standings or the footer.
-FIT = """<script>(function(){var b=document.body,m=document.querySelector('.m'),over=function(){return m.scrollHeight>m.clientHeight+1};
+# "Over" also means the last box ends within 4px of the frame (Jan 2: a box's bottom border sat under the footer).
+# (scrollHeight alone can't tell: it equals clientHeight whenever the content fits.)
+FIT = """<script>(function(){var b=document.body,m=document.querySelector('.m'),over=function(){if(m.scrollHeight>m.clientHeight+1)return true;var k=[].filter.call(m.children,function(e){return e.offsetParent}),l=k[k.length-1];return !!l&&l.getBoundingClientRect().bottom>m.getBoundingClientRect().bottom-4};
 function fit(){b.classList.remove('tight','tighter','tightest');document.querySelectorAll('[data-drop]').forEach(function(e){e.style.display=''});
 if(over()){b.classList.add('tight');if(over())b.classList.add('tighter');var ds=[].slice.call(document.querySelectorAll('[data-drop]')).sort(function(x,y){return x.dataset.drop-y.dataset.drop});
 for(var i=0;i<ds.length&&over();i++){if(ds[i].dataset.drop==='4'){if(over())b.classList.add('tighter');if(over())b.classList.add('tightest');if(!over())break}ds[i].style.display='none'}if(over())b.classList.add('tighter');if(over())b.classList.add('tightest')}b.dataset.fit=over()?'over':'ok'}
