@@ -341,12 +341,27 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
                if since <= c.get("date", "") < until]
     names = {c["id"]: c["name"] for c in race["competitors"]}
     if changes:
-        newest = max(c.get("date", "") for _, c in changes)
-        cid, last = min(((i, c) for i, c in changes if c.get("date") == newest), key=lambda x: len(x[1]["what"]))
-        first = last["what"].split(". ")[0].rstrip(".")
-        first = first + "." if len(first) <= 120 else first[:117].rsplit(" ", 1)[0] + "…"
-        changed = (f"Claude changed {len(changes)} thing{'s' if len(changes) != 1 else ''} in the bots last month, each backtested first. "
-                   f"For example, {e(names.get(cid, cid))}: {e(first)}")
+        # Lead with the month's big moves (Jan 2: one truncated example read "Magnum Opus: Magnum Opus now aims…"):
+        # bots that were created and bots that got a new engine, by their current names; else the newest change.
+        def who(kind: tuple) -> list:
+            out = []
+            for i, c in changes:
+                n = names.get(i)
+                if n and c.get("what", "").startswith(kind) and n not in out:
+                    out.append(n.replace(" (buy & hold)", ""))
+            return out
+        born, engines = who(("New bot", "Created")), who(("New engine", "New: an options engine"))
+        lead = f"Claude made {len(changes)} change{'s' if len(changes) != 1 else ''} to the bots last month, each backtested first."
+        parts = ([f"New bot{'s' if len(born) > 1 else ''}: {', '.join(born[:5])}."] if born else []) + \
+                ([f"New engine{'s' if len(engines) > 1 else ''} for {', '.join(engines[:4])}."] if engines else [])
+        if not parts:
+            newest = max(c.get("date", "") for _, c in changes)
+            cid, last = min(((i, c) for i, c in changes if c.get("date") == newest), key=lambda x: len(x[1]["what"]))
+            first = last["what"].split(". ")[0].rstrip(".")
+            first = first + "." if len(first) <= 120 else first[:117].rsplit(" ", 1)[0] + "…"
+            nm = names.get(cid, cid)
+            parts = [first if first.startswith(nm) else f"{nm}: {first}"]
+        changed = e(" ".join([lead, *parts]))
     else:
         changed = "No strategy changes last month."
     extra = (f'<div class="b"><b>📊 Scorecard</b><p>{score} Leader: {e(ranked[0]["name"])} at {signed(ranked[0]["return_pct"])}.</p></div>'
@@ -354,6 +369,14 @@ def build_work(summary: dict, url: str) -> tuple[str, str, str]:
              f'<div class="b"><b>🧱 How it works</b><p>Plain code trades fictional $100,000 accounts every 15 minutes at real prices, with real fees, '
              f'margin and taxes. Claude researches, backtests and tunes the strategies each night, and never places a trade. '
              f'The site\'s About tab explains how it was built.</p></div>')
+    if practice and off.get("start"):
+        # What's next (Jan 2): a practice month's card points at the real race, and names any bot new for it.
+        new = [c["name"] for c in off["competitors"] if c["id"] not in {x["id"] for x in race["competitors"]}
+               and not c.get("benchmark")]
+        start_day = datetime.fromisoformat(off["start"]).strftime("%A, %b %-d")
+        extra += (f'<div class="b"><b>🏁 What\'s next</b><p>{e(off.get("name", "Season 1"))} starts at the opening bell on '
+                  f'{e(start_day)}: every bot restarts at $100,000 and the scores count'
+                  + (f', with {e(", ".join(new))} joining the line-up' if new else "") + '.</p></div>')
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body><div class="c"><div class="m">'
             f'<div><div class="k">{e(tag)}</div><h1>{e(title)}</h1></div>'
             f'<div class="rows">{body}</div>{extra}</div>'

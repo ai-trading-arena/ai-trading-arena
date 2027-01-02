@@ -1,6 +1,6 @@
 """The weekly family card builds during Season 1 and names the bot and the League player of the week."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import dry_run  # noqa: E402
@@ -95,3 +95,28 @@ def test_bot_change_logs_live_in_their_own_file_and_reach_the_work_card(tmp_path
     monkeypatch.setattr("sys.argv", ["family_card.py", "--work", "--html-only"])
     family_card.main(str(site_dir), str(tmp_path / "out"))
     assert {cid: b["changes"] for cid, b in seen["bots"].items()} == logs
+
+
+def test_work_card_names_every_bot_new_bots_and_who_joins_next():
+    """Jan 2: the monthly work card is a place bots appear (docs/MAP.md). Every bot in the race gets a row; the
+    change line names the month's new bots and new engines by their current names; a practice month's card says
+    which bots join the real race. Artificial names only."""
+    import family_card
+    now = datetime.now(timezone.utc)
+    last_month = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m-15")
+
+    def bot(i, name, v, **k):
+        return {"id": i, "name": name, "started": True, "after_tax": v, "return_pct": v / 100000 - 1, "goal": None, **k}
+    practice = [bot("qa", "Qx Alpha", 101000), bot("qb", "Qx Beta", 99000), bot("sp", "S&P 500 (buy & hold)", 99500, benchmark=True)]
+    season1 = [{**c, "started": False} for c in practice] + [{"id": "qn", "name": "Qx Newcomer", "started": False}]
+    summary = {"seasons": [{"id": "rehearsal", "mode": "rehearsal", "starting_cash": 100000, "competitors": practice},
+                           {"id": "season-1", "mode": "official", "name": "Season 1", "start": "2027-01-04T09:30:00-05:00",
+                            "starting_cash": 100000, "competitors": season1}],
+               "bots": {"qa": {"changes": [{"date": last_month, "what": "New bot: Qx Alpha trades quietly."}]},
+                        "qb": {"changes": [{"date": last_month, "what": "New engine: swing trading."},
+                                           {"date": last_month, "what": "Tested three things. Kept its rules."}]}}}
+    page, caption, _ = family_card.build_work(summary, "example.test")
+    for name in ("Qx Alpha", "Qx Beta", "S&amp;P 500"):
+        assert name in page, name
+    assert "3 changes" in page and "New bot: Qx Alpha." in page and "New engine for Qx Beta." in page
+    assert "What's next" in page and "Qx Newcomer joining" in page

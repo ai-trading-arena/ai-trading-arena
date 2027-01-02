@@ -18,7 +18,7 @@ Private pages are found by title among the owner's own claude.ai artifacts. Thei
 | Website, About tab | How it works, system status, practice wrap-up | `data/status.json`, `data/practice_wrapup.json` | Every update's self-check (`arena/monitor.py`) |
 | Our scoreboard file | What the rivals read: values, buckets, daily curves, `cup_entry` (team Opus Capital, roster, fill model) | `data/summary.json` | Every trading update |
 | Family card (Saturdays) | The week's standings picture and caption | `data/family/latest.png`, `latest.txt` (`scripts/family_card.py`) | Family card workflow |
-| Monthly work card | What Claude built that month | `data/work/latest.*` | First-Saturday workflow |
+| Monthly work card | Every bot's month, the scorecard, what Claude changed (new bots and new engines by name, from `bot_changes.json`), and in a practice month what's next (bots joining the real race, from the season file) | `data/work/latest.*` | First-Saturday run of `family-card.yml` (`scripts/family_card.py --work`) |
 | GitHub repo | Code, `reports/CHANGELOG.md`, `research/`, daily reports, docs | `main` branch | Every commit (`scripts/ship.sh`) |
 
 The rivals can read everything public, our changelog included. Game plans go only in the private war room.
@@ -63,7 +63,8 @@ League player from the standings.
   backtest and odds).
 - **Opening morning:** `scripts/opening_look.py` shows both pages as they will be on the next trading day (run it
   before a season starts; see the arena-season skill).
-- **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card.
+- **Images and cards:** `dashboard/og.png` (`scripts/make_og.py`), the Saturday family card, the monthly work card
+  (rows, the change line and "What's next"; `tests/test_family_card.py` checks a new bot shows up in each).
 - **Private:** the war room, The League page (roster, `BOTS` picks list, family message), the cup declaration draft.
 During the practice run, a Season 1 bot that isn't in it shows as "joins Jan 4" everywhere above.
 
