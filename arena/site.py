@@ -1593,8 +1593,12 @@ def build(tick_report: dict | None = None) -> dict:
     out["league_profiles"] = share_profiles(out["seasons"])
     # The bots' change logs (14 KB) go to their own file, which only the Bots tab and the monthly card read (Dec 29).
     store.write_site("bot_changes.json", {cid: b["changes"] for cid, b in out["bots"].items()})
-    store.write_site("summary.json", slim_finished_practice(
-        {**out, "bots": {cid: {k: v for k, v in b.items() if k != "changes"} for cid, b in out["bots"].items()}}, now))
+    slim = slim_finished_practice(
+        {**out, "bots": {cid: {k: v for k, v in b.items() if k != "changes"} for cid, b in out["bots"].items()}}, now)
+    # Each race's latest moves (15 KB in practice, more once Season 1 trades) go to their own file too (Jan 1,
+    # summary.json budget): the Latest moves panel loads it, and each bot's own file has its full trade list.
+    store.write_site("moves.json", slim.pop("moves", {}))
+    store.write_site("summary.json", slim)
     rivals.publish(store.root() / "site", rivals.pick_season(out["seasons"]), config.CONFIG_DIR / "rivals.json")
     pv = _guarded("the Season 1 preview could not be built ({e})", preview, s1)
     if pv:

@@ -153,7 +153,10 @@ def _check_day(store, tmp_path, label, now):
     from arena import health, privacy, replay
     site = store / "site"
     summary = json.loads((site / "summary.json").read_text())
+    moves = json.loads((site / "moves.json").read_text())   # its own file since Jan 1 (summary.json budget)
     assert _finite(summary), label
+    assert "moves" not in summary, label
+    summary["moves"] = moves
     for s in summary["seasons"]:
         for c in s["competitors"]:
             assert all(c.get(k) is not None for k in ("equity", "after_tax", "return_pct")), (label, s["id"], c["id"])

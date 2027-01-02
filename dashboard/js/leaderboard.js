@@ -480,8 +480,17 @@ function dayLabel(day) {
   return day === today ? "Today" : day === yest ? "Yesterday"
     : new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
+// Latest moves come from data/moves.json (Jan 1: out of summary.json for its budget), loaded the first time the
+// panel draws; each bot's own file, once loaded, has its full list and wins.
+let movesLoad = null;
+function loadMoves() {
+  movesLoad = movesLoad || getJSON("data/moves.json").then(m => { state.moves = m || {}; }, () => { state.moves = {}; })
+    .then(() => renderMoves());
+  return movesLoad;
+}
 export function seasonMoves(season) {
-  const sum = (state.summary.moves || {})[season.id] || [], out = [];
+  if (!state.moves) loadMoves();
+  const sum = ((state.moves || state.summary.moves || {})[season.id]) || [], out = [];
   for (const c of season.competitors.filter(x => x.started)) {
     const d = state.details[season.id + "/" + c.id], own = d && (d.trades || []).length ? d.trades : sum.filter(t => t.bot === c.id);
     for (const t of own) if (t && t.time) out.push({ ...t, bot: c.id, ms: Date.parse(t.time) });
