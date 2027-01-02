@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-02T12:34:26-05:00",
+ "generated": "2027-01-02T12:49:17-05:00",
  "overall": "OK",
  "overall_since": "2027-01-02T12:19:13-05:00",
  "summary": "All systems normal",
@@ -9,11 +9,11 @@
  "day": "weekend",
  "mode": "offhours",
  "next": "Sun 10:00 AM ET: Crystal Ball scans for bets until 16:00 (first scan FAIL at 11:00)",
- "stale_warn_after": "2027-01-02T14:27-05:00",
- "stale_fail_after": "2027-01-02T16:20-05:00",
+ "stale_warn_after": "2027-01-02T14:42-05:00",
+ "stale_fail_after": "2027-01-02T16:35-05:00",
  "needs_owner": false,
  "code": "19b2166eab53",
- "content": "19b2166eab53",
+ "content": "23c37c7c1705",
  "rolled_back": false,
  "rollback": null,
  "checks": [
@@ -43,13 +43,6 @@
    "level": "OK",
    "text": "Magnum Opus (Claude's Pick): made for 2027-01-01.",
    "since": "2026-12-24T11:16:43-05:00",
-   "needs_owner": false
-  },
-  {
-   "id": "live_lag",
-   "level": "OK",
-   "text": "Release: the bots run 19b2166, the newest commit that passed CI.",
-   "since": "2026-12-31T18:50:57-05:00",
    "needs_owner": false
   }
  ]
