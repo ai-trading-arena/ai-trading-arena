@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2027-01-01T21:03:31-05:00",
+ "generated": "2027-01-01T21:33:28-05:00",
  "overall": "WARN",
  "overall_since": "2026-12-31T22:21:09-05:00",
  "summary": "Website: data/summary.json is 149 KB, near its 153 KB budget (tests/test_budgets.py); trim what it repeats before it grows past it.",
@@ -9,11 +9,11 @@
  "day": "holiday",
  "mode": "offhours",
  "next": "Sat 09:41 AM ET: family card (done by 09:55)",
- "stale_warn_after": "2027-01-01T22:56-05:00",
- "stale_fail_after": "2027-01-02T00:49-05:00",
+ "stale_warn_after": "2027-01-01T23:26-05:00",
+ "stale_fail_after": "2027-01-02T01:19-05:00",
  "needs_owner": false,
  "code": "b30ca9fd76c7",
- "content": "b30ca9fd76c7",
+ "content": "a9909fff94ea",
  "rolled_back": false,
  "rollback": null,
  "checks": [
